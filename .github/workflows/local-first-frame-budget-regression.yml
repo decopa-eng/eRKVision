@@ -12,13 +12,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
-      SOURCE_SHA: aaab0ae45f5f8a4a256b2f68a0c59759a8645b65
+      SOURCE_SHA: 9cc62003530d706b6a2aaf603e5dc369983213e4
     steps:
       - name: Fetch exact playback candidate
         run: |
           set -euo pipefail
           git init project
-          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
       - name: Restore existing Gradle dependency cache
@@ -32,8 +32,9 @@ jobs:
         working-directory: project
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "e55228d479463f8e079e224a3399b6d22290977c"
-          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
+          test "$(git rev-parse HEAD^)" = "aaab0ae45f5f8a4a256b2f68a0c59759a8645b65"
+          test "$(git rev-parse HEAD~2)" = "e55228d479463f8e079e224a3399b6d22290977c"
+          git diff --name-only HEAD~2 HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
           cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
           upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalDocumentPlayback.kt
           upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalRenderState.kt
@@ -58,16 +59,16 @@ jobs:
               assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in suite)
               print("PASS",folder,len(suite))
               return suite
-          core=read("core/build/test-results/testLibreDebugUnitTest",301)
+          core=read("core/build/test-results/testLibreDebugUnitTest",302)
           read("architecture/build/test-results/test",75)
-          for name,count in (("LocalVideoDiagnosticsTest",9),("LocalAudioDiagnosticsTest",7),("LocalAudioChoiceTest",10),("LocalRenderStateTest",10)):
+          for name,count in (("LocalVideoDiagnosticsTest",9),("LocalAudioDiagnosticsTest",7),("LocalAudioChoiceTest",10),("LocalRenderStateTest",11)):
               selected=[c for c in core if c.get("classname","").endswith("."+name)]
               assert len(selected)==count,(name,len(selected))
               if name=="LocalVideoDiagnosticsTest":
                   assert "unsupportedSelectedVideoDoesNotClaimCurrentRepresentation" in {c.get("name","").removesuffix("()") for c in selected}
               if name=="LocalRenderStateTest":
                   names={c.get("name","").removesuffix("()") for c in selected}
-                  assert {"firstFrameBudgetDoesNotChargeBeforePlayOrWhileStopped","repeatedActiveNotificationsDoNotRestartBudget","repeatedInactiveNotificationsDoNotSpendBudget","elapsedBudgetRemainsExpiredAfterPauseAndResume","newSessionHasIndependentBudget"} <= names,names
+                  assert {"firstFrameBudgetDoesNotChargeBeforePlayOrWhileStopped","repeatedActiveNotificationsDoNotRestartBudget","repeatedInactiveNotificationsDoNotSpendBudget","elapsedBudgetRemainsExpiredAfterPauseAndResume","newSessionHasIndependentBudget","remainingActiveTimeDistinguishesSuspendedFromExhausted"} <= names,names
               print("PASS",name,count)
           PY
           git diff --exit-code -- docs/architecture
