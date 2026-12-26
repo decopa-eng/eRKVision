@@ -1,0 +1,93 @@
+name: Offline LGPL notice metadata
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/offline-lgpl-notice-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  notices:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SOURCE_SHA: 1743f1da0b5297ebbb63a0ed7684d745414c33e9
+      BASE_SHA: c989dd2216f7bcad5baf8f29942a1fc3d074929d
+      NOTICE_KEY: e0deb79316377348046c5a35d1eba645
+    steps:
+      - name: Fetch exact notice-only successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/decopa-eng/eRKVision/actions/runs/52016633507 --jq '.conclusion')" = success
+          test "$(gh api repos/decopa-eng/eRKVision/actions/runs/52016633507 --jq '.head_sha')" = d9cf1c6cbb4f2ed80899fd2b0c96738301b18180
+          mkdir -p evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
+          test "$(git -C project diff --name-status HEAD^ HEAD)" = "$(printf 'A\tupstream/ephyra/config/aboutlibraries/licenses/%s.json' "$NOTICE_KEY")"
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          p=Path("project/upstream/ephyra/config/aboutlibraries/licenses")/(os.environ["NOTICE_KEY"]+".json")
+          notice=json.loads(p.read_text())
+          assert set(notice)=={"name","hash","content"}
+          assert notice["name"]=="GNU Lesser General Public License v3.0"
+          assert notice["hash"]==os.environ["NOTICE_KEY"]
+          raw=notice["content"].encode("utf-8")
+          assert hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()=="513d1c01fe5b5b9724e999d8eb041ff17d444eaa"
+          print("PASS pinned SPDX verbatim LGPL and GPL text, no license grant override")
+          PY
+      - name: Restore existing Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-tmdb-contract-v1-${{ runner.os }}-${{ hashFiles('project/upstream/ephyra/**/build.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Generate actual phone and TV license metadata only
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --console=plain --no-build-cache --rerun-tasks :app:phone:prepareLibraryDefinitionsLibreDebug :app:tv:prepareLibraryDefinitionsLibreDebug | tee ../../../evidence/notice-generation.txt
+          if grep -F 'does not contain the license text' ../../../evidence/notice-generation.txt | grep -F "$NOTICE_KEY"; then
+            echo "The original LGPL warning persists" >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          key=os.environ["NOTICE_KEY"]
+          expected=json.loads((Path("config/aboutlibraries/licenses")/(key+".json")).read_text())
+          results=[]
+          for app in ("phone","tv"):
+              files=list((Path("app")/app/"build").rglob("aboutlibraries.json"))
+              assert len(files)==1,(app,[str(p) for p in files])
+              p=files[0]
+              raw=p.read_bytes()
+              data=json.loads(raw)
+              actual=data["licenses"][key]
+              assert actual["content"]==expected["content"],app
+              refs=sorted({lib["uniqueId"] for lib in data["libraries"] if key in lib.get("licenses",[])})
+              results.append({"app":app,"path":str(p),"sha256":hashlib.sha256(raw).hexdigest(),"library_references":refs,"text_sha256":hashlib.sha256(actual["content"].encode()).hexdigest(),"exact_text":True})
+              (Path("../../../evidence")/(app+"-aboutlibraries.json")).write_bytes(raw)
+              print("PASS actual "+app+" LGPL metadata",len(refs))
+          assert any(row["library_references"] for row in results),"notice is not linked to any dependency"
+          Path("../../../evidence/lgpl-notice-results.json").write_text(json.dumps(results,indent=2)+"\n")
+          PY
+      - name: Preserve notice evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: offline-lgpl-notice-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
