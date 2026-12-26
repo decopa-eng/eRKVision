@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "source": "b5030ae229b43e1a651d360fb4778ad310463543",
+  "apk_sha256": "be8f440e5c1e1871b58019f0e040ab68dc4af9957c374cd8b8bad3e61d413742",
+  "archive_sha256": "dc2d95e562190a1af8f24db154be40a5218355f4df794fb61dabf9438f9c9ce5",
+  "run_id": 51987304104,
+  "artifact_id": 17927489937,
+  "sample_count": 16,
+  "series": {
+    "threads": {
+      "idle": 34,
+      "playing": [
+        51,
+        52,
+        52,
+        52,
+        52
+      ],
+      "close_3s": [
+        42,
+        42,
+        42,
+        42,
+        42
+      ],
+      "close_15s": [
+        41,
+        41,
+        41,
+        41,
+        41
+      ],
+      "last_minus_first_close": 0,
+      "last_minus_idle": 7
+    },
+    "local_binders": {
+      "idle": 23,
+      "playing": [
+        33,
+        39,
+        34,
+        51,
+        67
+      ],
+      "close_3s": [
+        25,
+        42,
+        38,
+        54,
+        70
+      ],
+      "close_15s": [
+        25,
+        42,
+        38,
+        54,
+        70
+      ],
+      "last_minus_first_close": 45,
+      "last_minus_idle": 47
+    },
+    "proxy_binders": {
+      "idle": 62,
+      "playing": [
+        77,
+        78,
+        78,
+        78,
+        78
+      ],
+      "close_3s": [
+        74,
+        74,
+        74,
+        74,
+        74
+      ],
+      "close_15s": [
+        68,
+        70,
+        70,
+        70,
+        70
+      ],
+      "last_minus_first_close": 2,
+      "last_minus_idle": 8
+    },
+    "app_contexts": {
+      "idle": 5,
+      "playing": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "close_3s": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "close_15s": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "last_minus_first_close": 0,
+      "last_minus_idle": 0
+    },
+    "view_roots": {
+      "idle": 1,
+      "playing": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "close_3s": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "close_15s": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "last_minus_first_close": 0,
+      "last_minus_idle": 0
+    },
+    "parcels": {
+      "idle": 42,
+      "playing": [
+        66,
+        70,
+        70,
+        70,
+        70
+      ],
+      "close_3s": [
+        50,
+        52,
+        52,
+        52,
+        52
+      ],
+      "close_15s": [
+        52,
+        52,
+        52,
+        52,
+        52
+      ],
+      "last_minus_first_close": 0,
+      "last_minus_idle": 10
+    },
+    "death_recipients": {
+      "idle": 0,
+      "playing": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "close_3s": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "close_15s": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "last_minus_first_close": 0,
+      "last_minus_idle": 2
+    }
+  },
+  "limits": "Raw process/object counts, not retained-object ownership or causal leak attribution."
+}

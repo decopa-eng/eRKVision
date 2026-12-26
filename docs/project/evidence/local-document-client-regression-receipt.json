@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "source": "beac360da72c3d2728e6a7fed493432ab8868ad2",
+  "run_id": 51990642434,
+  "job_id": 160747828641,
+  "artifact": {
+    "id": 17928283045,
+    "bytes": 129666,
+    "sha256": "24e319618c2eb138bf9dad89535952811696705d712f44c6b786f22aa4b8b0ed",
+    "expires_at": "2026-12-29T18:42:10Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 115,
+    "crc_verified": true,
+    "xml_reports": {
+      "player": 81,
+      "architecture": 28
+    }
+  },
+  "counts": {
+    "player": 621,
+    "architecture": 75
+  },
+  "total": 696,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "phone_compile": true,
+  "tv_compile": true,
+  "named_tests": [
+    "derivedMediaClientRejectsBeforeDns",
+    "originalClientRejectsHttpAndHttps",
+    "localSessionsReuseDedicatedClientAndTransportResources"
+  ],
+  "limits": [
+    "Focused independent test archive verification; not actual installed APK or measured performance gain.",
+    "Overlapping cases must not be added to previous 1670 combined regression."
+  ]
+}
