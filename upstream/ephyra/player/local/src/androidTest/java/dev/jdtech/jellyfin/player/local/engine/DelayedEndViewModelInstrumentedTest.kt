@@ -38,6 +38,9 @@ import dev.jdtech.jellyfin.domain.playback.port.DeviceCodecs
 import dev.jdtech.jellyfin.player.local.*
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.player.local.engine.exo.ExoEngine
+import dev.jdtech.jellyfin.player.local.engine.mpv.MpvEngine
+import dev.jdtech.jellyfin.player.local.engine.mpv.MPVPlayer
+import androidx.media3.exoplayer.ExoPlayer
 import dev.jdtech.jellyfin.player.local.presentation.AndroidPlayerMediaSessions
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
@@ -54,7 +57,7 @@ import okhttp3.OkHttpClient
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Real ViewModel, ExoEngine and MediaSession; only catalog/account/report ports are synthetic.
+/** Real ViewModel, selected production engine and MediaSession; catalog/account/media/report ports are synthetic.
  * No injected player callbacks, private state mutation, or HTTP timeout assumption. */
 @OptIn(UnstableApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -105,6 +108,9 @@ class DelayedEndViewModelInstrumentedTest {
         check(!metadataMode || (!replay && !releaseDuringWait))
         check(!pauseReplay || replay)
         check(!releaseDuringWait || !replay)
+        val backend = InstrumentationRegistry.getArguments().getString("delayedEndEngine", "exoplayer")
+        check(backend == "exoplayer" || backend == "mpv")
+        val mpv = backend == "mpv"
         val app = inst.targetContext.applicationContext as Application
         val file = File.createTempFile("delayed-end-", ".mp4", app.cacheDir)
         val replacement = File(app.cacheDir, file.nameWithoutExtension + "-replacement.mp4")
@@ -146,7 +152,7 @@ class DelayedEndViewModelInstrumentedTest {
             }
         }
         val settings = object : PlayerSettings {
-            override val backend = "exoplayer"
+            override val backend = if (mpv) "mpv" else "exoplayer"
             override val backgroundAudio = false
             override val autoPlayNext = AutoPlayNextSetting.SERVER
             override val upNextCard = false
@@ -298,7 +304,11 @@ class DelayedEndViewModelInstrumentedTest {
                             savedStateHandle = SavedStateHandle(), playbackEvents = playbackEvents,
                             sessionStore = sessionStore, mediaHttpClient = MediaHttpClient { http },
                             appVariant = AppVariant.PHONE,
-                            engines = mapOf(PlayerEngineId.EXOPLAYER to ExoEngine(app, AppPreferences(prefs), DeviceCodecs.NONE)),
+                            engines = if (mpv) {
+                                mapOf(PlayerEngineId.MPV to MpvEngine(app, AppPreferences(prefs)))
+                            } else {
+                                mapOf(PlayerEngineId.EXOPLAYER to ExoEngine(app, AppPreferences(prefs), DeviceCodecs.NONE))
+                            },
                             playbackReporter = PlaybackReporter(reports, playbackEvents, scope, Dispatchers.IO, AppLog.NONE),
                             resolvePlayback = resolve,
                             networkSignals = object : NetworkSignals {
@@ -330,6 +340,10 @@ class DelayedEndViewModelInstrumentedTest {
                 vm.initializePlayer(episodes.first().id, ItemKind.EPISODE.serialName, true)
             }
             val player = vm.player
+            main {
+                check(if (mpv) player is MPVPlayer else player is ExoPlayer)
+                Log.i(TAG, "ENGINE case=$label backend=$backend")
+            }
             if (outroMode) {
                 await("first item and closing outro metadata ready with held preference") {
                     check(player.playerError == null)
@@ -370,7 +384,10 @@ class DelayedEndViewModelInstrumentedTest {
                         player.currentMediaItem?.mediaId == first && player.isPlaying &&
                             player.currentMediaItem?.localConfiguration?.uri == Uri.fromFile(replacement) &&
                             player.hasNextMediaItem() && player.currentPosition in 4000L..16000L &&
-                            outroLoads.count { it == episodes.first().id } >= 2 &&
+                            // MPV deliberately emits no same-ID media transition on reload:
+                            // the existing metadata remains valid. Exo refreshes it.
+                            (if (mpv) outroLoads.count { it == episodes.first().id } == 1
+                             else outroLoads.count { it == episodes.first().id } >= 2) &&
                             vm.uiState.value.currentSegments == listOf(outro) &&
                             replacementRequests.containsAll(episodes.map { it.id }) &&
                             cap == 1_000_000 && pending.isActive && !response.isCompleted
@@ -530,7 +547,7 @@ class DelayedEndViewModelInstrumentedTest {
                     check(player.playerError == null)
                     player.currentMediaItem?.mediaId == first &&
                         player.playbackState == Player.STATE_READY && !player.playWhenReady &&
-                        player.currentPosition in 1900L..2100L
+                        player.currentPosition in (if (mpv) 1500L..2500L else 1900L..2100L)
                 }
                 // Public poll: verifies the tracker's actual Ask decision as well as the seek bar.
                 runBlocking { withTimeout(5000L) { vm.updateCurrentSegment() } }
