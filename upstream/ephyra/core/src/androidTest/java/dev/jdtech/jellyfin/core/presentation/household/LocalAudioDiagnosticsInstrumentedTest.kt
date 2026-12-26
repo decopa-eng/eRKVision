@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -85,10 +90,16 @@ class LocalAudioDiagnosticsInstrumentedTest {
                 }
             }
             select(2)
+            val owner = object : LifecycleOwner {
+                override val lifecycle = LifecycleRegistry(this)
+            }
+            inst.runOnMainSync { owner.lifecycle.currentState = Lifecycle.State.STARTED }
             compose.setContent {
-                ErkHouseholdTheme {
-                    Surface {
-                        Column(Modifier.verticalScroll(rememberScrollState())) { LocalAudioDiagnostics(engine) }
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    ErkHouseholdTheme {
+                        Surface {
+                            Column(Modifier.verticalScroll(rememberScrollState())) { LocalAudioDiagnostics(engine) }
+                        }
                     }
                 }
             }
@@ -117,6 +128,22 @@ class LocalAudioDiagnosticsInstrumentedTest {
             waitText(selectedText(6))
             compose.onNodeWithText(selectedText(2)).assertDoesNotExist()
             Log.i(TAG, "PASS actual selected track changed while panel open")
+            inst.runOnMainSync { owner.lifecycle.currentState = Lifecycle.State.CREATED }
+            val unknownSelection = context.getString(dev.jdtech.jellyfin.core.R.string.erk_audio_selected,
+                context.getString(dev.jdtech.jellyfin.core.R.string.erk_audio_unknown))
+            waitText(unknownSelection)
+            compose.onNodeWithText(selectedText(6)).assertDoesNotExist()
+            select(2)
+            compose.waitForIdle()
+            compose.onNodeWithText(unknownSelection).assertExists()
+            compose.onNodeWithText(selectedText(2)).assertDoesNotExist()
+            inst.runOnMainSync { owner.lifecycle.currentState = Lifecycle.State.STARTED }
+            waitText(selectedText(2))
+            waitText(routeText())
+            compose.onNodeWithText(unknownSelection).assertDoesNotExist()
+            Log.i(TAG, "PASS stopped lifecycle clears evidence and restart refreshes selected track")
+            select(6)
+            waitText(selectedText(6))
             compose.onNodeWithText(hide).performScrollTo().performClick()
             compose.onNodeWithText(warning).assertDoesNotExist()
             compose.onNodeWithText(selectedText(6)).assertDoesNotExist()

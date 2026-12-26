@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,12 +25,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import dev.jdtech.jellyfin.core.R
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 
 internal data class AdvertisedDigitalOutput(val type: Int, val encodings: List<Int>)
@@ -159,7 +162,7 @@ private fun queryDirectBitstream(manager: AudioManager?, format: Format?): Direc
 @OptIn(UnstableApi::class)
 @Composable
 internal fun LocalAudioDiagnostics(player: Player) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(player) { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         TextButton(onClick = { expanded = !expanded }) {
             Text(stringResource(if (expanded) R.string.erk_audio_hide else R.string.erk_audio_show))
@@ -171,54 +174,69 @@ internal fun LocalAudioDiagnostics(player: Player) {
 
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
-    var outputs by remember(manager) { mutableStateOf(advertisedOutputs(manager)) }
-    var selected by remember(player) { mutableStateOf(selectedAudioFormat(player.currentTracks)) }
-    var direct by remember(manager, player) { mutableStateOf(queryDirectBitstream(manager, selected)) }
-    var routes by remember(manager) { mutableStateOf(anticipatedRoutes(manager)) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var outputs by remember(manager, player, lifecycle) { mutableStateOf<List<AdvertisedDigitalOutput>?>(null) }
+    var selected by remember(manager, player, lifecycle) { mutableStateOf<Format?>(null) }
+    var direct by remember(manager, player, lifecycle) { mutableStateOf(DirectBitstreamQuery.UNKNOWN) }
+    var routes by remember(manager, player, lifecycle) { mutableStateOf<List<String>?>(null) }
 
-    // Device-add/remove callbacks alone miss switches between already connected devices.
-    // Only refresh while this diagnostic panel is composed; never force a route.
-    LaunchedEffect(manager, player) {
-        if (Build.VERSION.SDK_INT >= 33 && manager != null) {
-            while (true) {
-                delay(2000)
+    // A composed Activity can remain stopped. Own all listeners and periodic platform queries
+    // only during the started interval, and discard stale evidence before the next interval.
+    LaunchedEffect(manager, player, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var active = true
+            var listening = false
+            var registered = false
+            fun refreshRoute() {
+                if (!active) return
                 routes = anticipatedRoutes(manager)
                 direct = queryDirectBitstream(manager, selected)
             }
-        }
-    }
-
-    DisposableEffect(manager, player) {
-        val listener = object : Player.Listener {
-            override fun onTracksChanged(tracks: Tracks) {
-                selected = selectedAudioFormat(tracks)
-                direct = queryDirectBitstream(manager, selected)
-            }
-        }
-        val callback = object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+            fun refreshDevices() {
+                if (!active) return
                 outputs = advertisedOutputs(manager)
-                routes = anticipatedRoutes(manager)
-                direct = queryDirectBitstream(manager, selected)
+                refreshRoute()
             }
-
-            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
-                outputs = advertisedOutputs(manager)
-                routes = anticipatedRoutes(manager)
-                direct = queryDirectBitstream(manager, selected)
+            val listener = object : Player.Listener {
+                override fun onTracksChanged(tracks: Tracks) {
+                    if (!active) return
+                    selected = selectedAudioFormat(tracks)
+                    refreshRoute()
+                }
             }
-        }
-        player.addListener(listener)
-        val registered = manager != null && runCatching {
-            manager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
-        }.isSuccess
-        outputs = advertisedOutputs(manager)
-        routes = anticipatedRoutes(manager)
-        selected = selectedAudioFormat(player.currentTracks)
-        direct = queryDirectBitstream(manager, selected)
-        onDispose {
-            player.removeListener(listener)
-            if (registered) runCatching { manager?.unregisterAudioDeviceCallback(callback) }
+            val callback = object : AudioDeviceCallback() {
+                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = refreshDevices()
+                override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = refreshDevices()
+            }
+            try {
+                player.addListener(listener)
+                listening = true
+                registered = manager != null && runCatching {
+                    manager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
+                }.isSuccess
+                selected = selectedAudioFormat(player.currentTracks)
+                refreshDevices()
+                // Device callbacks alone miss switches between already connected outputs.
+                if (Build.VERSION.SDK_INT >= 33 && manager != null) {
+                    while (true) {
+                        delay(2000)
+                        refreshRoute()
+                    }
+                } else {
+                    awaitCancellation()
+                }
+            } finally {
+                active = false
+                outputs = null
+                routes = null
+                selected = null
+                direct = DirectBitstreamQuery.UNKNOWN
+                try {
+                    if (listening) player.removeListener(listener)
+                } finally {
+                    if (registered) runCatching { manager?.unregisterAudioDeviceCallback(callback) }
+                }
+            }
         }
     }
 
