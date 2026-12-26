@@ -35,7 +35,7 @@ import org.junit.runner.RunWith
 class LocalFirstFrameWaitInstrumentedTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
 
-    @Test fun actualPlayerInactiveBudgetAndRenderedFrame() = runBlocking {
+    @Test fun actualPlayerInactiveBudgetAndRenderedFrame(): Unit = runBlocking {
         withTimeout(45_000L) {
             val file = File.createTempFile("first-frame-", ".mp4", inst.targetContext.cacheDir)
             val drain = HandlerThread("first-frame-drain").apply { start() }
@@ -103,6 +103,7 @@ class LocalFirstFrameWaitInstrumentedTest {
                                 while (images.get() < 3) delay(25)
                             }
                             Log.i(TAG, "PASS actual rendered frame completes shared wait images=${images.get()}")
+                            Unit
                         } finally {
                             render.cancelAndJoin()
                         }
