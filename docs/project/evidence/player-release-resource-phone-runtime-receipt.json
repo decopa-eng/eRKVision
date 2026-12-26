@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "source": "b5030ae229b43e1a651d360fb4778ad310463543",
+  "workflow_head_sha": "3ccb9d3cbac3124cbe0e7ca341df332db598d4d8",
+  "workflow_definition_commit": "7b67a4c34139dc6c2f8aa300ad4473d1d7697ea0",
+  "run_id": 51982198607,
+  "job_id": 160721013435,
+  "regression": {
+    "source": "d484a2463ffeed0ee03d2503e819e720f89bba95",
+    "run": 51974172787,
+    "total": 1670
+  },
+  "successor_regression": {
+    "source": "b5030ae229b43e1a651d360fb4778ad310463543",
+    "run": 51980744329,
+    "total": 393,
+    "counts": {
+      "core": 318,
+      "architecture": 75
+    }
+  },
+  "artifact": {
+    "id": 17925618867,
+    "bytes": 1217350,
+    "sha256": "115c5598ecfed0ff2872a81e55e608745276dc54f13fa6ace23febf0e2bc191b",
+    "expires_at": "2026-12-29T17:42:17Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 81,
+    "crc_verified": true
+  },
+  "debug_certificate_sha256": "6496f823f00fdd4472d8358be5ac99e01fd9b05b2156b46e408c36b369908dff",
+  "packages": [
+    {
+      "target": "phone",
+      "abi": "x86_64",
+      "apk_sha256": "1b0c4dd256a59130a7f9aba304545a0cfa9e0a9de7053abc4739a956440b6e50",
+      "apk_bytes": 169798949,
+      "dex_bytes": 76926804,
+      "dex_compressed_bytes": 76926804,
+      "native_count": 17,
+      "native_bytes": 64893408
+    },
+    {
+      "target": "phone",
+      "abi": "x86",
+      "apk_sha256": "a0b983fd5a9b7a81077dee575e1ae6412a0712e1f518df531a86a10948d7dacc",
+      "apk_bytes": 165576654,
+      "dex_bytes": 76926804,
+      "dex_compressed_bytes": 76926804,
+      "native_count": 16,
+      "native_bytes": 60692412
+    },
+    {
+      "target": "phone",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "24fc57266ead36dd0ac61a0df3f913416ebde490a36ebe61dacb48caa10c8982",
+      "apk_bytes": 147670314,
+      "dex_bytes": 76926804,
+      "dex_compressed_bytes": 76926804,
+      "native_count": 16,
+      "native_bytes": 42744188
+    },
+    {
+      "target": "phone",
+      "abi": "arm64-v8a",
+      "apk_sha256": "1bc01c52a44bc76931444b25e53318e4762b45a6b91a136231c81d62fc8cef6a",
+      "apk_bytes": 159219584,
+      "dex_bytes": 76926804,
+      "dex_compressed_bytes": 76926804,
+      "native_count": 17,
+      "native_bytes": 54322080
+    },
+    {
+      "target": "tv",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "d8010efbde22a8fd84c41033efcdc5dbc85f170137be8daa09954dd79b3b28f3",
+      "apk_bytes": 145680084,
+      "dex_bytes": 75045160,
+      "dex_compressed_bytes": 75045160,
+      "native_count": 16,
+      "native_bytes": 42744188
+    },
+    {
+      "target": "tv",
+      "abi": "x86",
+      "apk_sha256": "0f9f6c28c9255d3777d2691fa5b21c95ebf331f37b0b845bd3b1d007382306ab",
+      "apk_bytes": 163586424,
+      "dex_bytes": 75045160,
+      "dex_compressed_bytes": 75045160,
+      "native_count": 16,
+      "native_bytes": 60692412
+    },
+    {
+      "target": "tv",
+      "abi": "x86_64",
+      "apk_sha256": "4df1b4f58e1966a02695863f6cf6eecd54573082c06e2ffbd1b5174baab04fbb",
+      "apk_bytes": 167808719,
+      "dex_bytes": 75045160,
+      "dex_compressed_bytes": 75045160,
+      "native_count": 17,
+      "native_bytes": 64893408
+    },
+    {
+      "target": "tv",
+      "abi": "arm64-v8a",
+      "apk_sha256": "169b983770c7668e3b682cc3268f9623b85ee968008828b1608d9c68eae1a17a",
+      "apk_bytes": 157229354,
+      "dex_bytes": 75045160,
+      "dex_compressed_bytes": 75045160,
+      "native_count": 17,
+      "native_bytes": 54322080
+    }
+  ],
+  "phone_runtime": {
+    "platform": "Android API35 x86_64 phone emulator",
+    "apk_sha256": "1b0c4dd256a59130a7f9aba304545a0cfa9e0a9de7053abc4739a956440b6e50",
+    "installed_file_digest_verified": true,
+    "zip_scenarios": [
+      "PASS explicit second ZIP entry reaches selected native text track and cleans on close",
+      "PASS explicit ZIP skip renders video without a prepared sidecar",
+      "PASS unsafe ZIP rejected, video renders and private storage cleaned",
+      "PASS background cancels unresolved ZIP selection without publication or archive change",
+      "PASS abrupt main process death recovers only marked ZIP root and fresh playback"
+    ],
+    "tmdb_closed_gate": "PASS actual product TMDB closed settings and healthy-file inspection preserve profile and private records",
+    "translation_scenarios": [
+      "PASS actual local translated SRT equals independent reference; original unchanged",
+      "PASS Turkish track selected in actual native player",
+      "PASS original native subtitle remains selectable",
+      "PASS translation session cleanup preserves external original SRT"
+    ],
+    "audio_selection": "PASS actual English Turkish English audio selections retain rendered playback",
+    "audio_codec_language": [
+      [
+        "aac",
+        "eng"
+      ],
+      [
+        "aac",
+        "tur"
+      ]
+    ],
+    "observed_selection_order": [
+      "en",
+      "tr",
+      "en"
+    ],
+    "successful": true
+  },
+  "resource_baseline": {
+    "fixture_sha256": "4fe2309012570b917d77b460648b07eee9fd1ae619ee31f8423d1593231a85e4",
+    "platform": "API35 x86_64 emulator",
+    "pid": 9072,
+    "start_ticks": 47180,
+    "clock_ticks_per_second": 100,
+    "page_size": 4096,
+    "phases": [
+      "idle",
+      "playing",
+      "playing",
+      "playing",
+      "playing",
+      "after_close"
+    ],
+    "pss_kib": [
+      135094,
+      153295,
+      151303,
+      151395,
+      151409,
+      153641
+    ],
+    "rss_kib": [
+      272228,
+      302960,
+      300996,
+      301320,
+      301132,
+      303700
+    ],
+    "cpu_percent_one_core": [
+      10.293518145182503,
+      9.367784089795363,
+      9.368744919091373
+    ],
+    "playing_pss_median_kib": 151402,
+    "playing_rss_median_kib": 301226,
+    "cpu_median_percent_one_core": 9.368744919091373,
+    "picker_to_first_frame_ui_ms": 16946,
+    "raw_counters_independently_reconciled": true,
+    "verifier_blob": "9bfe95ecb5f2c1ed98305c8916f9a5ecb410008f",
+    "breakdown": {
+      "native_heap_alloc_kib": [
+        21331,
+        29543,
+        28531,
+        28537,
+        28540,
+        23118
+      ],
+      "dalvik_heap_alloc_kib": [
+        7310,
+        14952,
+        14924,
+        14896,
+        14924,
+        8782
+      ],
+      "apk_mmap_pss_kib": [
+        76340,
+        77332,
+        77332,
+        77332,
+        77332,
+        77332
+      ],
+      "views": [
+        14,
+        82,
+        82,
+        82,
+        82,
+        15
+      ],
+      "activities": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "after_close_minus_idle_pss_kib": 18547
+    }
+  },
+  "independent_reconciliation": {
+    "footprints": 8,
+    "signers": 8,
+    "native_rows": 132,
+    "changed_paths": 69,
+    "successor_paths": 7,
+    "runtime_markers": 11,
+    "resource_samples": 6,
+    "resource_cpu_intervals": 3,
+    "installed_apk_receipt_hash_matches": true,
+    "actual_apk_bytes_independently_downloaded": false
+  },
+  "limits": [
+    "One synthetic debug emulator measurement; app process only, CPU percent of one logical core, PSS/RSS snapshots at distinct sample times. UI elapsed includes picker interaction and polling, not decoder latency.",
+    "After-close PSS above initial snapshot is not a leak diagnosis. Heap allocated counts and view count decreased from playback. No measured optimization gain or physical AVR/TV/HDR/device acceptance.",
+    "Evidence archive only; no raw APK, live TMDB, 32-bit translation parity, durable upgrade, native security admission or release."
+  ]
+}
