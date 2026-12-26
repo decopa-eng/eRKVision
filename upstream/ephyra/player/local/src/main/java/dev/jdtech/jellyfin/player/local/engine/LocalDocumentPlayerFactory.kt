@@ -104,13 +104,11 @@ class LocalDocumentPlayerFactory @Inject constructor(
         createAudioSession(scope, subtitleDelayUs, durationUs, audioProcessing).player
 
     fun createAudioSession(scope: CoroutineScope, subtitleDelayUs: () -> Long, durationUs: () -> Long, audioProcessing: SessionAudioProcessing): EnginePlayer {
-        // A local preview does not follow HTTP media references or carry server credentials.
-        val client = OkHttpClient.Builder().addInterceptor {
-            throw IOException("Network media is disabled in local document preview")
-        }.build()
+        // Reuse only the dedicated, credential-free network-denying client.
+        // Every player still gets a fresh engine and its own playback state.
         val player = engines.getValue(PlayerEngineId.EXOPLAYER).create(
             PlayerEngineConfig(
-                httpClient = client,
+                httpClient = LocalDocumentNetworkClient.instance,
                 subtitleDelayUs = subtitleDelayUs,
                 itemDurationUs = durationUs,
                 subtitleDelayUsFor = { subtitleDelayUs() },
@@ -120,5 +118,14 @@ class LocalDocumentPlayerFactory @Inject constructor(
         )
         // The common ExoEngine owns the sole video telemetry observer.
         return player
+    }
+}
+
+/** Shared only by local-document playback; derived media clients inherit the denial interceptor. */
+internal object LocalDocumentNetworkClient {
+    val instance: OkHttpClient by lazy {
+        OkHttpClient.Builder().addInterceptor {
+            throw IOException("Network media is disabled in local document preview")
+        }.build()
     }
 }
