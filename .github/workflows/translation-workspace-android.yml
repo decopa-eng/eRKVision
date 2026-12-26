@@ -13,7 +13,7 @@ jobs:
   telemetry:
     if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
     env:
-      SOURCE_SHA: 9225c088a37624d10ed52702a58b557aa0d7cfd5
+      SOURCE_SHA: c7500059f841fbd53735b814183e456f93d8408f
       ANDROID_SERIAL: emulator-5554
     runs-on: ubuntu-24.04
     timeout-minutes: 65
@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           git init project
-          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
           git init harness
@@ -41,9 +41,10 @@ jobs:
         working-directory: project
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "35d9acee76d888e05c62144eaa8b0f2ddc6ccedd"
-          test "$(git rev-parse HEAD~2)" = "b02914b168dbddd972b6efbaaf64dbe8bdef8171"
-          git diff --name-only HEAD~2 HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
+          test "$(git rev-parse HEAD^)" = "9225c088a37624d10ed52702a58b557aa0d7cfd5"
+          test "$(git rev-parse HEAD~2)" = "35d9acee76d888e05c62144eaa8b0f2ddc6ccedd"
+          test "$(git rev-parse HEAD~3)" = "b02914b168dbddd972b6efbaaf64dbe8bdef8171"
+          git diff --name-only HEAD~3 HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
           cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
           upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/LocalSrtTranslationInstrumentedTest.kt
           upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/LocalSrtTranslation.kt
@@ -184,7 +185,7 @@ jobs:
           assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
           markers=["PASS actual reusable translation preserves original and host parity","PASS rejected translation preserves foreign work and pending files","PASS admitted cancellation cleans only its workspace"]
           assert all(t.count(m)==1 for m in markers),t
-          (p/"translation-workspace.json").write_text(json.dumps({"source":"9225c088a37624d10ed52702a58b557aa0d7cfd5","tests":expected,"markers":markers,"limits":"synthetic 64-bit model fixture; no 32-bit support, production quality, UI or atomic filesystem claim against unrelated actors"},indent=2)+"\n")
+          (p/"translation-workspace.json").write_text(json.dumps({"source":"c7500059f841fbd53735b814183e456f93d8408f","tests":expected,"markers":markers,"limits":"synthetic 64-bit model fixture; no 32-bit support, production quality, UI or atomic filesystem claim against unrelated actors"},indent=2)+"\n")
           print(t)
           print("PASS actual translation workspace ownership and host parity")
           PY
