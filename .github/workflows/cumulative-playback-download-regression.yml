@@ -1,0 +1,211 @@
+name: Cumulative playback and download integration regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cumulative-playback-download-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  resolution:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      SOURCE_SHA: 2f6da106cb7f4355c978bfbc2af7b698432f54ea
+      BASE_SHA: 442cf9223108801620c9f8ecf361a6a23b3a0388
+    steps:
+      - name: Fetch exact playback candidate
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=27 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Restore existing Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-tmdb-contract-v1-${{ runner.os }}-${{ hashFiles('project/upstream/ephyra/**/build.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify exact cumulative 26-commit 27-path delta
+        working-directory: project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD~26)" = "$BASE_SHA"
+          test "$(git rev-list --count "$BASE_SHA"..HEAD)" = 26
+          git diff --name-only "$BASE_SHA" HEAD | LC_ALL=C sort > "$RUNNER_TEMP/changed.txt"
+          cat > "$RUNNER_TEMP/expected.txt" <<'PATHS'
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadSpeed.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/MediaStreamRetryScheduler.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCharacterisationTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadSpeedTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/MediaStreamRetrySchedulerTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/QueueVirtualTime.kt
+          upstream/ephyra/core/src/androidTest/java/dev/jdtech/jellyfin/core/presentation/household/LocalAudioDiagnosticsInstrumentedTest.kt
+          upstream/ephyra/core/src/androidTest/java/dev/jdtech/jellyfin/core/presentation/household/LocalFirstFrameWaitInstrumentedTest.kt
+          upstream/ephyra/core/src/androidTest/java/dev/jdtech/jellyfin/core/presentation/household/LocalVideoDiagnosticsInstrumentedTest.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalAudioDiagnostics.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalDocumentPlayback.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalFirstFrameWait.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalRenderState.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalVideoDiagnostics.kt
+          upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalRenderStateTest.kt
+          upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalVideoDiagnosticsTest.kt
+          upstream/ephyra/player/local/src/androidTest/AndroidManifest.xml
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvAudioDelayPreviewInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvContentFixtureProvider.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvContentUriInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/exo/MultichannelDownmixInstrumentedTest.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ExoEngine.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/AudioDelayEngineContractTest.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/changed.txt"
+          test "$(wc -l < upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt)" -le 1066
+          mkdir -p ../evidence
+          git log --format='%H %s' "$BASE_SHA"..HEAD > ../evidence/commits.txt
+          git diff --name-status "$BASE_SHA" HEAD > ../evidence/changed-paths.txt
+          git diff --exit-code "$BASE_SHA" HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+      - name: Execute player Core settings application and architecture regressions
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          mkdir -p ../../../evidence
+          ./gradlew --no-daemon --console=plain :player:local:testDebugUnitTest :core:testLibreDebugUnitTest :settings:testDebugUnitTest :application:test :architecture:test | tee ../../../evidence/cumulative-regression.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          cases=[c for p in Path("player/local/build/test-results/testDebugUnitTest").glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)>=618 and len(cases)==len({(c.get("classname"),c.get("name")) for c in cases}) and all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in cases)
+          expected={
+              "AudioDelayEngineContractTest":(3,{"defaultsDoNotEnableAudioDelay","optInCannotCombineWithPcmEnhancement","unsupportedEngineRejectsWithoutCallbackOrPlayerAccess"}),
+              "MpvCallQueueTest":(13,{"late timeout and stale zero poll cannot reinstate a recovered stall","interrupt preserves caller flag without cancelling an accepted native read","racing submissions never execute after destroy and only one close wins","close does not wait for a running native read"}),
+              "MpvAudioDelayPreviewTest":(7,{"closedQueueRejectsRequestInsteadOfReportingQueued","queuedRequestUsesPathSnapshot","signedBoundsAndReadback","unknownEncodedOrForeignNativeStateRejectsWithoutWrite","failedReadbackDoesNotClaimApplication","supersededQueuedRequestCannotWriteAfterReset","onlyLatestPendingRequestWritesAndLateDeliveryIsIgnored"}),
+              "StereoPcmSignalQualityTest":(3,{"settledNightToneReducesResidualComparedWithPreviousStaticCurve","centreEmphasisMaintainsMidAndHalvesSideWithoutMixingFrequencies","quietSignalAndSilenceRemainExactWhenNoAttenuationIsRequired"}),
+              "StereoPcmEnhancementTest":(10,{"admissionRequiresExplicitModeDecodedStereoAndNoOriginalRequest","offIsBitExactAndRestoresFutureUnprocessedFrames","nightLeavesQuietSignalAndLinksStereoPeakCompression","centreEmphasisPreservesMonoAndReducesOpposedSideSignal","processingIsFrameLocalAndChunkInvariant","invalidFrameRangesAreRejectedBeforeMutation","bothModesAreBoundedAndChannelSwapSymmetric","nightHoldAndReleaseAreSampleRateBounded","resetAndModeSwitchNeverLeakPreviousGain","invalidSampleRatesFailAndEmptyInputPreservesState"}),
+              "MpvStreamBreakTest":(20,{"explicit HTTP error survives later generic stream errors without retry","denied seek keeps target and is not an automatic retry","recovered or replaced stream forgets earlier HTTP rejection","HTTP error text inside a non HTTP log is not an explicit rejection"}),
+              "MpvErrorRecoveryTest":(21,{"only explicit HTTP status warnings enter the failure classifier","observed HTTP warning before or after generic load failure ends recovery","explicit HTTP rejection ends network recovery even after a connection error","known unsupported format after network loss is not an automatic retry","denied reload ends the domain wait while later manual retry remains possible"}),
+              "NetworkRecoveryTest":(16,{"another error while waiting ends the wait and is shown","after ten minutes it gives up","timer and network callbacks share one retry interval","offline or busy checks do not consume the first eligible retry","deadline holds even when not eligible and callbacks are frequent","new item or ended wait receives a fresh interval without stale reservation"}),
+              "LocalVideoTelemetryTest":(9,{"decoder and reported geometry is bounded and unknown stays unknown", "renderer names are bounded and never admit paths or newlines"}),
+              "DisplayModeIdentityGuardTest":(4,{"initial unattached display does not prevent first valid attachment",
+                  "different display invalidates attachment even when mode id is reused",
+                  "display disappearance requires a new attachment before requesting again",
+                  "display handoff preserves foreign explicit preference"}),
+              "LocalDisplaySessionTest":(7,{"local evidence requires selected geometry and actual reported size agreement",
+                  "ambiguous sizes and anamorphic or invalid evidence do not request exact resolution",
+                  "foreground lifecycle restores on pause and attaches once on resume",
+                  "closed binding cannot reacquire from late player or lifecycle callbacks",
+                  "never resumed binding does not touch window even on disposal",
+                  "display eligibility rejects every stale or unavailable playback combination",
+                  "error releases the owned display request and only clean recovery can reacquire"}),
+              "DisplayResolutionPolicyTest":(6,{"only known exact square pixel source geometry qualifies",
+                  "resolution only preserves refresh and supports all exact modes",
+                  "combined request selects exact resolution and matching cadence",
+                  "missing exact size never falls back to a different size",
+                  "invalid modes and ambiguous identities do not get requested",
+                  "exact equal rates choose stable identity regardless of enumeration order"}),
+              "DisplayModePreferenceLeaseTest":(8,{"only owned preference is restored once",
+                  "explicit external preference is never overridden or reset",
+                  "external takeover relinquishes attachment",
+                  "reset after external takeover preserves foreign preference",
+                  "unknown new item releases previous mode and next valid item can claim",
+                  "current mode needs no claim but stale pending request is replaced",
+                  "replacement window leases remain separate",
+                  "only unambiguous finite selected rates are admitted"}),
+              "DisplayRefreshRateManagerTest":(16,{"never falls back to another resolution when current resolution is absent",
+                  "invalid rates modes and overflowing cadence ratios cannot be selected",
+                  "equal alternatives use deterministic mode identity independent of enumeration order",
+                  "conflicting valid cadence mode identities are rejected before size filtering",
+                  "invalid or conflicting current cadence identity cannot select a mode"}),
+              "SelectedVideoFrameRateTest":(5,{"nonfinite selected track cannot hint the display"}),
+              "TunneledFrameRateTest":(8,{"nonfinite server rate never changes the tunneled stream or format",
+                  "nonfinite container rate can be filled only by valid server evidence"}),
+          }
+          for name,(count,required) in expected.items():
+              selected=[c for c in cases if c.get("classname","").endswith("."+name)]
+              names={c.get("name","").removesuffix("()") for c in selected}
+              assert len(selected)==len(names)==count and required<=names,(name,names)
+              assert all(not c.findall("skipped") for c in selected)
+              print("PASS",name,count)
+          quality=list(Path("player/local/build/test-results/testDebugUnitTest").glob("TEST-*StereoPcmSignalQualityTest.xml"))
+          assert len(quality)==1
+          output=ET.parse(quality[0]).getroot().findtext("system-out") or ""
+          assert "DSP steady-tone input_residual=" in output and "DSP mid_gain_db=" in output
+          print(output)
+          for folder,minimum in (("core/build/test-results/testLibreDebugUnitTest",302),("settings/build/test-results/testDebugUnitTest",36),("application/build/test-results/test",510)):
+              suite=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+              assert len(suite)>=minimum,(folder,len(suite))
+              assert len(suite)==len({(c.get("classname"),c.get("name")) for c in suite})
+              assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in suite)
+              if folder.startswith("core/"):
+                  render=[c for c in suite if c.get("classname","").endswith(".LocalRenderStateTest")]
+                  names={c.get("name","").removesuffix("()") for c in render}
+                  assert len(render)==len(names)==11 and {"firstFrameBudgetDoesNotChargeBeforePlayOrWhileStopped","repeatedActiveNotificationsDoNotRestartBudget","repeatedInactiveNotificationsDoNotSpendBudget","elapsedBudgetRemainsExpiredAfterPauseAndResume","newSessionHasIndependentBudget","remainingActiveTimeDistinguishesSuspendedFromExhausted"}<=names
+                  video=[c for c in suite if c.get("classname","").endswith(".LocalVideoDiagnosticsTest")]
+                  assert len(video)==9
+                  print("PASS LocalRenderStateTest",len(render),"LocalVideoDiagnosticsTest",len(video))
+                  choice=[c for c in suite if c.get("classname","").endswith(".LocalAudioChoiceTest")]
+                  assert len(choice)==10 and {c.get("name","").removesuffix("()") for c in choice}=={"diagnosticDoesNotInvokeUnrequestedObservation","failedDiagnosticIsUnavailableAndRecoveryIsNotSuppressed","diagnosticPreservesCancellationAndFatalErrors","defaultNeverRequestsProcessing","explicitChoicesRequireAvailableStandaloneVideoRoute","unknownRestoredChoiceIsRejectedNotSilentlyApplied","overlappingPickerAndAuthorizationCannotReplacePendingIntent","audioResultRequiresCurrentAccessibleProfileAndLocalRoute","previewRequiresRealVideoHandlerAndZipOnlyRequiresSecondHandler","processingObservationDoesNotConfuseRequestWithActualSamples"}
+                  print("PASS LocalAudioChoiceTest",len(choice))
+                  audio=[c for c in suite if c.get("classname","").endswith(".LocalAudioDiagnosticsTest")]
+                  names={c.get("name","").removesuffix("()") for c in audio}
+                  assert len(audio)==len(names)==7 and {"selectedAudioMustBeUniqueAndSupported","anticipatedRouteNeverGuessesFromEmptyOrFailedQuery","anticipatedRoutesRetainMixedOutputsWithoutPromotingHdmi"}<=names
+                  print("PASS LocalAudioDiagnosticsTest",len(audio))
+                  found=[c for c in suite if c.get("classname","").endswith(".AppPreferencesPlayerSettingsTest")]
+                  assert len(found)==4
+                  assert "resolution matching defaults off and is independent of cadence" in {c.get("name","").removesuffix("()") for c in found}
+                  print("PASS default-off independent TV resolution preference")
+              if folder.startswith("application/"):
+                  scheduler=[c for c in suite if c.get("classname","").endswith(".MediaStreamRetrySchedulerTest")]
+                  assert {c.get("name","").removesuffix("()") for c in scheduler}=={"cooldownAndOwnershipAreIndependent","pruningDoesNotReleaseAnExecutingRequest","inactiveCompletedTransferDoesNotKeepCooldown","concurrentAdmissionHasExactlyOneWinner","staleEligibilitySkipsPortAndLaterRetryCanRun","failureAndCancellationReleaseOwnershipWithoutLoggingCancellation"}
+                  assert len(scheduler)==6
+                  speed=[c for c in suite if c.get("classname","").endswith(".DownloadSpeedTest")]
+                  assert len(speed)==8 and "a restarted byte counter resets speed and accepts a new baseline" in {c.get("name","").removesuffix("()") for c in speed}
+                  queue=[c for c in suite if c.get("classname","").endswith(".DownloadQueueCharacterisationTest")]
+                  assert len(queue)==30 and {"download speed ignores wall clock jumps and recovers from a reset counter","media stream retry throttle ignores wall clock jumps and paused or pending snapshots","slow media stream retry is not duplicated and completion permits another retry","paused and pending downloads clear rate and resumed transfer starts a new sample"}<={c.get("name","").removesuffix("()") for c in queue}
+                  print("PASS MediaStreamRetrySchedulerTest",len(scheduler),"DownloadSpeedTest",len(speed),"DownloadQueueCharacterisationTest",len(queue))
+                  audio=[c for c in suite if c.get("classname","").endswith(".TranscodeAudioTest")]
+                  names={c.get("name","").removesuffix("()") for c in audio}
+                  assert len(audio)==len(names)==20 and {"server response must confirm requested transcode track without ambiguity","confirmed server transcode preserves cap and selected track","remembered numeric index is not reused across different versions","remembered index is not reused after track metadata changes in the same source","removed remembered track falls through to preferred language","ambiguous remembered and explicit indices are not requested"}<=names
+                  print("PASS TranscodeAudioTest",len(audio))
+              print("PASS",folder,len(suite))
+          arch=[c for p in Path("architecture/build/test-results/test").glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(arch)>=75 and len(arch)==len({(c.get("classname"),c.get("name")) for c in arch}) and all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in arch)
+          print("PASS player total",len(cases),"skipped",sum(bool(c.findall("skipped")) for c in cases),"architecture",len(arch))
+          import json
+          counts={"player":len(cases),"architecture":len(arch)}
+          for module,folder in (("core","core/build/test-results/testLibreDebugUnitTest"),("settings","settings/build/test-results/testDebugUnitTest"),("application","application/build/test-results/test")):
+              counts[module]=sum(len(ET.parse(p).getroot().findall("testcase")) for p in Path(folder).glob("TEST-*.xml"))
+          print("PASS cumulative regression",sum(counts.values()),counts)
+          Path("../../../evidence/regression.json").write_text(json.dumps({"counts":counts,"total":sum(counts.values()),"failures":0,"errors":0,"skips":0},indent=2)+"\n")
+          PY
+          git diff --exit-code -- docs/architecture
+      - name: Compile both actual app composition and playback call sites
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --console=plain :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin | tee ../../../evidence/compile.txt
+      - name: Preserve player and architecture evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cumulative-playback-download-regression-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+            project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/settings/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/application/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
