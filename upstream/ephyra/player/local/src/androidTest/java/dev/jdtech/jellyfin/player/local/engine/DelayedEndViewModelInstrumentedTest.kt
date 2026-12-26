@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import android.view.SurfaceView
+import android.view.SurfaceHolder
+import androidx.media3.common.C
 import androidx.annotation.OptIn
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -260,6 +262,8 @@ class DelayedEndViewModelInstrumentedTest {
         val playbackEvents = PlaybackEvents()
         val resolve = ResolvePlayback(media, settings, connectivity, false)
         var activity: DisplayFixtureActivity? = null
+        var surfaceCreated = false
+        var firstFrame = false
         var store: PlaybackSessionStore? = null
         try {
             inst.context.assets.open("matched-avc.mp4").use { input ->
@@ -325,9 +329,20 @@ class DelayedEndViewModelInstrumentedTest {
                 sessionStore.onUiAttached()
                 scope.launch { vm.eventsChannelFlow.collect { events.add(it) } }
                 surface = SurfaceView(window)
-                window.setContentView(surface)
+                // Register engine first, then observe the actual surface callback.
+                // MPV deselects video without a surface; a video-only source must not
+                // be prepared before surface creation.
                 vm.player.setVideoSurfaceView(surface)
+                surface.holder.addCallback(object : SurfaceHolder.Callback {
+                    override fun surfaceCreated(holder: SurfaceHolder) {
+                        surfaceCreated = holder.surface.isValid
+                    }
+                    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+                    override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceCreated = false }
+                })
+                window.setContentView(surface)
                 vm.player.addListener(object : Player.Listener {
+                    override fun onRenderedFirstFrame() { firstFrame = true }
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         mediaItem?.mediaId?.let { transitions.add(it) }
                     }
@@ -337,6 +352,12 @@ class DelayedEndViewModelInstrumentedTest {
                         }
                     }
                 })
+            }
+            await("actual surface created before initial media load") {
+                surfaceCreated && surface.holder.surface.isValid && surface.width > 0 && surface.height > 0
+            }
+            main {
+                Log.i(TAG, "SURFACE case=$label ready-before-load=1")
                 vm.initializePlayer(episodes.first().id, ItemKind.EPISODE.serialName, true)
             }
             val player = vm.player
@@ -344,6 +365,15 @@ class DelayedEndViewModelInstrumentedTest {
                 check(if (mpv) player is MPVPlayer else player is ExoPlayer)
                 Log.i(TAG, "ENGINE case=$label backend=$backend")
             }
+            await("actual initial video track and first frame") {
+                check(player.playerError == null) {
+                    "Initial playback error: " + player.playerError?.errorCode + " " + player.playerError?.message
+                }
+                player.currentMediaItem?.mediaId == first &&
+                    player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) &&
+                    firstFrame && player.isPlaying && player.currentPosition >= 500L
+            }
+            main { Log.i(TAG, "VIDEO case=$label selected=1 first-frame=1") }
             if (outroMode) {
                 await("first item and closing outro metadata ready with held preference") {
                     check(player.playerError == null)
