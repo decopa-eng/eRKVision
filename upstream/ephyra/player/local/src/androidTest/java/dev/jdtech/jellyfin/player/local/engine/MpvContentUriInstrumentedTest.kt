@@ -1,17 +1,27 @@
 package dev.jdtech.jellyfin.player.local.engine
 
+import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.lifecycle.Lifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.jdtech.jellyfin.player.local.engine.mpv.MPVPlayer
+import dev.jdtech.jellyfin.player.local.engine.mpv.MpvEngine
+import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import okhttp3.OkHttpClient
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
@@ -368,6 +378,97 @@ class MpvContentUriInstrumentedTest {
             } finally {
                 changeGrant("REVOKE")
             }
+        }
+    }
+
+    @Test fun actualMpvEngineFactoryAudioDelayContract() {
+        val app = inst.targetContext.applicationContext as Application
+        val prefsName = "mpv-delay-factory-fixture"
+        val prefs = AppPreferences(app.getSharedPreferences(prefsName, Context.MODE_PRIVATE))
+        val file = File(app.cacheDir, MpvContentFixtureProvider.FILE_NAME)
+        val uri = MpvContentFixtureProvider.URI
+        var activity: DisplayFixtureActivity? = null
+        try {
+            app.assets.open("mpv-delay.mp4").use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            }
+            val expected = digest(file.inputStream())
+            check(digest(requireNotNull(app.contentResolver.openInputStream(uri))) == expected)
+            Log.i(TAG, "PASS factory fixture sha256=$expected")
+            val window = inst.startActivitySync(Intent(app, DisplayFixtureActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DisplayFixtureActivity
+            activity = window
+            val deadline = SystemClock.elapsedRealtime() + 15_000
+            var focused = false
+            while (!focused && SystemClock.elapsedRealtime() < deadline) {
+                main { focused = window.lifecycle.currentState == Lifecycle.State.RESUMED && window.hasWindowFocus() }
+                if (!focused) Thread.sleep(50)
+            }
+            check(focused)
+            main {
+                prefs.setValue(prefs.playerMpvVo, "null")
+                prefs.setValue(prefs.playerMpvAo, "audiotrack")
+                prefs.setValue(prefs.playerMpvHwdec, "no")
+            }
+            for (mode in SessionAudioDelayPreview.entries) {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+                var session: EnginePlayer? = null
+                val results = LinkedBlockingQueue<OffsetResult>()
+                try {
+                    main {
+                        val config = PlayerEngineConfig(
+                            OkHttpClient.Builder().addInterceptor { error("Synthetic local fixture only") }.build(),
+                            { 0L }, { 20_000_000L }, { 0L }, scope,
+                        )
+                        if (mode == SessionAudioDelayPreview.DISABLED) {
+                            for (pcm in listOf(SessionAudioProcessing.PCM_NIGHT, SessionAudioProcessing.PCM_CENTRE)) {
+                                check(runCatching { MpvEngine(app, prefs).create(config.copy(audioProcessing = pcm)) }
+                                    .exceptionOrNull() is IllegalArgumentException)
+                            }
+                            Log.i(TAG, "PASS factory rejects unsupported PCM modes")
+                        }
+                        session = MpvEngine(app, prefs).create(config.copy(audioDelayPreview = mode))
+                    }
+                    val engine = requireNotNull(session)
+                    val player = engine.player as MPVPlayer
+                    fun load(source: Uri, id: String) {
+                        main {
+                            player.setMediaItem(MediaItem.Builder().setUri(source).setMediaId(id).build())
+                            player.playWhenReady = true
+                            player.prepare()
+                        }
+                        check(observe(player, id).outcome == "ADVANCING")
+                        main { player.pause() }
+                    }
+                    fun request(id: String, ms: Int, expectedAdmission: Boolean) {
+                        check(results.isEmpty())
+                        main {
+                            check(engine.requestAudioDelayPreview(id, ms) { results.add(OffsetResult(it)) } == expectedAdmission)
+                        }
+                        if (expectedAdmission) {
+                            check(requireNotNull(results.poll(15, TimeUnit.SECONDS)).value == ms)
+                            var actual: Double? = null
+                            main { actual = player.readAudioDelayPreviewMs() }
+                            check(actual?.let { abs(it - ms) < 0.5 } == true)
+                        } else check(results.poll(750, TimeUnit.MILLISECONDS) == null)
+                    }
+                    load(Uri.fromFile(file), "factory-file")
+                    request("factory-file", 125, mode != SessionAudioDelayPreview.DISABLED)
+                    main { player.stop() }
+                    MpvContentFixtureProvider.opens.set(0)
+                    load(uri, "factory-content")
+                    check(MpvContentFixtureProvider.opens.get() > 0)
+                    request("factory-content", -175, mode == SessionAudioDelayPreview.LOCAL_FILE_AND_CONTENT)
+                    main { player.stop() }
+                    Log.i(TAG, "PASS factory mode=$mode file=${mode != SessionAudioDelayPreview.DISABLED} content=${mode == SessionAudioDelayPreview.LOCAL_FILE_AND_CONTENT}")
+                } finally {
+                    main { scope.cancel(); session?.player?.release() }
+                }
+            }
+        } finally {
+            main { activity?.finish() }
+            file.delete()
+            app.deleteSharedPreferences(prefsName)
         }
     }
 

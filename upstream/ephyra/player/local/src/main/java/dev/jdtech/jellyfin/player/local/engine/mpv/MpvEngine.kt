@@ -9,6 +9,7 @@ import dev.jdtech.jellyfin.player.local.engine.EngineDefaults
 import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngine
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
+import dev.jdtech.jellyfin.player.local.engine.SessionAudioProcessing
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -22,6 +23,9 @@ constructor(private val application: Application, private val appPreferences: Ap
     override val id = PlayerEngineId.MPV
 
     override fun create(config: PlayerEngineConfig): EnginePlayer {
+        require(config.audioProcessing == SessionAudioProcessing.PRESERVE_OUTPUT) {
+            "Explicit PCM enhancement is not supported by MPV"
+        }
         val trackSelector = EngineDefaults.trackSelector(application, appPreferences)
         val audioAttributes = EngineDefaults.audioAttributes()
 
