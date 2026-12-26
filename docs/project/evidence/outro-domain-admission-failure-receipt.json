@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "source": "20c8f16cf4365c5aabe8231349609b27eabb0cbd",
+  "workflow_sha": "dc3af797a0539d5b406b16006828ff18f318558e",
+  "run_id": 52008058639,
+  "job_id": 160803638839,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17934524080,
+    "bytes": 182421,
+    "sha256": "ceab7207bc1f492f7599b642d242f9ea42bc2209141d70a53710465a65a85356",
+    "expires_at": "2026-12-29T21:05:55Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 165,
+    "crc_verified": true,
+    "xml_reports": {
+      "domain": 49,
+      "player": 81,
+      "architecture": 28
+    }
+  },
+  "counts": {
+    "domain": 452,
+    "player": 621,
+    "architecture": 75,
+    "passed": 1147,
+    "failed": 1,
+    "errors": 0,
+    "skips": 0
+  },
+  "failure": {
+    "class": "dev.jdtech.jellyfin.player.local.PlayerInvariantsTest",
+    "test": "the end of an item is decided by EndOfItemSteps()",
+    "message": "java.lang.AssertionError: PlayerViewModel must call endOfItem.outroTarget("
+  },
+  "app_compiles": "skipped",
+  "correction_source": "9ca3f6d7f3988e4bab5020565218313200e89099",
+  "limits": [
+    "Failure is not acceptance. Corrected successor must pass domain/player/architecture and both app compiles.",
+    "No actual Android outro race acceptance."
+  ]
+}
