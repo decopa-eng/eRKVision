@@ -1,5 +1,8 @@
 name: Cumulative debug APK build and packaging qualification
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cumulative-debug-apk-qualification.yml']
   workflow_run:
     workflows: ["Cumulative playback and download integration regression"]
     types: [completed]
@@ -13,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   qualification:
-    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 51966780342 && github.event.workflow_run.conclusion == 'success'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.workflow_run.id == 51966780342 && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -236,7 +239,61 @@ jobs:
               "$aapt" dump xmltree "$apk" AndroidManifest.xml > "$prefix-manifest.txt"
               if grep -E '^[[:space:]]*E: instrumentation([[:space:]]|$)' "$prefix-manifest.txt"; then exit 1; fi
               "$bt/apksigner" verify --print-certs "$apk" > "$prefix-signer.txt"
-              grep -F 'Signer #1 certificate SHA-256 digest:' "$prefix-signer.txt"
+              grep -E '^(Signer #1|V2 Signer:) certificate SHA-256 digest: [a-fA-F0-9]{64}
+              unzip -p "$apk" assets/erkvision/translation/model.tflite | sha256sum | grep -F '6bab379f1f20f8ba927a1494603dcaca25e1882d5f83c2efecfb71060d7ac723'
+              unzip -p "$apk" assets/erkvision/silero_vad_16k_op15.onnx | sha256sum | grep -F '59892301a48e373121ff29ef512598b4e5ff7ebba1a461e05d490fb3c21b354b'
+              python3 preflight/ci/check-zip-native-apk.py "$apk" --library liberkvision_archive_fd.so --abi "$abi"
+              case "$abi" in
+                arm64-v8a|x86_64) "$bt/zipalign" -c -P 16 4 "$apk" ;;
+                armeabi-v7a|x86) "$bt/zipalign" -c -P 4 4 "$apk" ;;
+              esac
+              python3 preflight/ci/audit-native-apk.py "$apk" --abi "$abi" > "$prefix-native.json"
+              python3 - "$apk" "$target" "$abi" "$prefix-footprint.json" <<'PY'
+          import hashlib,json,re,sys,zipfile
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          with p.open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
+          with zipfile.ZipFile(p) as z:
+              entries=z.infolist()
+              assert len(entries)==len({i.filename for i in entries})
+              dex=[i for i in entries if re.fullmatch(r"classes(?:[0-9]+)?\.dex",i.filename)]
+              assert dex
+              native=[i for i in entries if i.filename.startswith("lib/") and i.filename.endswith(".so")]
+              assert native
+              result={"target":sys.argv[2],"abi":sys.argv[3],"apk_sha256":digest,"apk_bytes":p.stat().st_size,"dex_bytes":sum(i.file_size for i in dex),"dex_compressed_bytes":sum(i.compress_size for i in dex),"native_count":len(native),"native_bytes":sum(i.file_size for i in native)}
+          Path(sys.argv[4]).write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS APK packaging",result)
+          PY
+              count=$((count+1))
+            done < <(find "project/upstream/ephyra/app/$target/build/outputs/apk" -type f -name '*.apk' -print0)
+            test "$count" -eq 4
+            unset seen
+          done
+          python3 - <<'PY'
+          import json,re
+          from pathlib import Path
+          p=Path("evidence")
+          rows=[json.loads(f.read_text()) for f in sorted(p.glob("*-footprint.json"))]
+          assert len(rows)==8 and {(r["target"],r["abi"]) for r in rows}=={(t,a) for t in ("phone","tv") for a in ("arm64-v8a","armeabi-v7a","x86","x86_64")}
+          certificates=set()
+          for f in p.glob("*-signer.txt"):
+              digest_lines=[line for line in f.read_text().splitlines() if "certificate SHA-256 digest:" in line]
+              assert len(digest_lines)==1,(f,digest_lines)
+              m=re.fullmatch(r"(?:Signer #1|V2 Signer:) certificate SHA-256 digest: ([a-fA-F0-9]{64})",digest_lines[0])
+              assert m is not None,(f,digest_lines)
+              certificates.add(m.group(1).lower())
+          assert len(list(p.glob("*-signer.txt")))==8 and len(certificates)==1
+          (p/"packaging.json").write_text(json.dumps({"source":"2f6da106cb7f4355c978bfbc2af7b698432f54ea","regression_run":51966780342,"debug_certificate_sha256":next(iter(certificates)),"packages":rows,"admission":"build and static packaging only; no distributed APK, release, upgrade, runtime or native security admission"},indent=2)+"\n")
+          PY
+      - name: Preserve text and JSON qualification evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cumulative-debug-apk-packaging-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: error
+ "$prefix-signer.txt"
               unzip -p "$apk" assets/erkvision/translation/model.tflite | sha256sum | grep -F '6bab379f1f20f8ba927a1494603dcaca25e1882d5f83c2efecfb71060d7ac723'
               unzip -p "$apk" assets/erkvision/silero_vad_16k_op15.onnx | sha256sum | grep -F '59892301a48e373121ff29ef512598b4e5ff7ebba1a461e05d490fb3c21b354b'
               python3 preflight/ci/check-zip-native-apk.py "$apk" --library liberkvision_archive_fd.so --abi "$abi"
