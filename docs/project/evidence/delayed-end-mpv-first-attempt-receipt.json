@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "production_source": "1743f1da0b5297ebbb63a0ed7684d745414c33e9",
+  "test_overlay": "7584c68a25a5781df0cc37efbe934ad75e402472",
+  "workflow_run": 52025755482,
+  "job_id": 160860219972,
+  "workflow_conclusion": "failure",
+  "artifact": {
+    "id": 17942391773,
+    "bytes": 115385,
+    "sha256": "5c4468861e7254459978f67381e938529b61646c017ca09f86975521847904c7",
+    "unique_entries": 12,
+    "crc_ok": true
+  },
+  "reported_test_apk_sha256": "29b2f9c8ce1c558b2f1de60d8a93bb8fa5f5f4e4d3323a1e4ab3475abe4e9543",
+  "tests_started": 10,
+  "tests_failed": 10,
+  "accepted_cases": 0,
+  "engine_markers": 10,
+  "engine": "mpv",
+  "android_crash_log_empty": true,
+  "aggregate_result_json_present": false,
+  "observed_error": "cplayer: No video or audio streams selected.",
+  "failure_locations": [
+    349,
+    459,
+    569
+  ],
+  "classification": "Initial playback failure before delayed decision acceptance. Source inspection identifies video-only fixture opening before surface creation as a plausible harness cause; not proven until retry. No production change or MPV acceptance.",
+  "retry_overlay": "1af098b0c581c743774887e0128160e594c3d3f1",
+  "retry_workflow": "0870ddddfdcaf115ad19d6f6eef70b7535b41db2"
+}
