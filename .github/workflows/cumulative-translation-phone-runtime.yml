@@ -1,0 +1,410 @@
+name: Cumulative translation actual phone runtime
+on:
+  workflow_run:
+    workflows: ["Cumulative translation and download integration regression"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-cumulative-translation-phone-d484a246
+  cancel-in-progress: false
+jobs:
+  qualification:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 51974172787 && github.event.workflow_run.head_sha == '7790d3572ff75bd72e0af31a0d6faa721fd57f46' && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    env:
+      SOURCE_SHA: d484a2463ffeed0ee03d2503e819e720f89bba95
+      ANDROID_SERIAL: emulator-5554
+      ZIP_REQUIRE_RECOVERY: '1'
+      ERKVISION_AVD_DATA_MB: '3072'
+      PREVIOUS_PREVIEW_SHA: f125ec6bc9fefd0cddf7fe9590702477cebdc6ad
+      REGRESSION_RUN: '51974172787'
+    steps:
+      - name: Require exact successful cumulative regression and verified receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/decopa-eng/eRKVision/actions/runs/$REGRESSION_RUN" | jq -e '.id==51974172787 and .path==".github/workflows/cumulative-translation-integration-regression.yml" and .head_sha=="7790d3572ff75bd72e0af31a0d6faa721fd57f46" and .head_branch=="main" and .head_repository.full_name=="decopa-eng/eRKVision" and .status=="completed" and .conclusion=="success"' >/dev/null
+          mkdir -p evidence
+          gh api "repos/decopa-eng/eRKVision/actions/runs/$REGRESSION_RUN/artifacts" > "$RUNNER_TEMP/artifacts.json"
+          row="$(jq -cer '[.artifacts[] | select(.name=="cumulative-translation-integration-regression-evidence" and .expired==false)] | if length==1 then .[0] else error("missing or ambiguous regression artifact") end' "$RUNNER_TEMP/artifacts.json")"
+          jq -e '.size_in_bytes>0 and .size_in_bytes<=10000000 and .workflow_run.id==51974172787 and .workflow_run.head_sha=="7790d3572ff75bd72e0af31a0d6faa721fd57f46"' <<< "$row" >/dev/null
+          id="$(jq -er '.id' <<< "$row")"
+          digest="$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$")) | sub("^sha256:";"")' <<< "$row")"
+          gh api "repos/decopa-eng/eRKVision/actions/artifacts/$id/zip" > "$RUNNER_TEMP/regression.zip"
+          echo "$digest  $RUNNER_TEMP/regression.zip" | sha256sum --check --strict
+          unzip -p "$RUNNER_TEMP/regression.zip" evidence/regression.json > evidence/regression.json
+          jq -e '.failures==0 and .errors==0 and .skips==0 and .counts.player>=618 and .counts.core>=306 and .counts.settings>=36 and .counts.application>=510 and .counts.architecture>=75 and .counts.downloads>=125 and .source=="d484a2463ffeed0ee03d2503e819e720f89bba95" and (.counts|keys)==["application","architecture","core","downloads","player","settings"] and .total>=1670 and .total==([.counts[]]|add)' evidence/regression.json
+      - name: Fetch exact candidate and verify historical preview delta
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=78 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD~77)" = "$PREVIOUS_PREVIEW_SHA"
+          git -C project diff --name-only "$PREVIOUS_PREVIEW_SHA" HEAD | LC_ALL=C sort > evidence/changed-paths.txt
+          cat > "$RUNNER_TEMP/expected.txt" <<'PATHS'
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/MainActivity.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/MainActivity.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadSpeed.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/MediaStreamRetryScheduler.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TranscodeAudio.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCharacterisationTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadSpeedTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/MediaStreamRetrySchedulerTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/QueueVirtualTime.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/TranscodeAudioTest.kt
+          upstream/ephyra/core/src/androidTest/java/dev/jdtech/jellyfin/core/presentation/household/LocalAudioDiagnosticsInstrumentedTest.kt
+          upstream/ephyra/core/src/androidTest/java/dev/jdtech/jellyfin/core/presentation/household/LocalFirstFrameWaitInstrumentedTest.kt
+          upstream/ephyra/core/src/androidTest/java/dev/jdtech/jellyfin/core/presentation/household/LocalVideoDiagnosticsInstrumentedTest.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdStartGate.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalAudioChoice.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalAudioDiagnostics.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalDocumentPlayback.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalFirstFrameWait.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalRenderState.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalTranslationControl.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalVideoDiagnostics.kt
+          upstream/ephyra/core/src/main/res/values-tr/erk_audio_preview.xml
+          upstream/ephyra/core/src/main/res/values/erk_audio_preview.xml
+          upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml
+          upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalAudioChoiceTest.kt
+          upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalAudioDiagnosticsTest.kt
+          upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalRenderStateTest.kt
+          upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalTranslationControlTest.kt
+          upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalVideoDiagnosticsTest.kt
+          upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
+          upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/ResumeOwnPartialTest.kt
+          upstream/ephyra/player/local/build.gradle.kts
+          upstream/ephyra/player/local/src/androidTest/AndroidManifest.xml
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/LocalAudioCodecMatrixInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/LocalAvClockInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/LocalSrtTranslationInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MatchedEngineInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvAudioDelayInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvAudioDelayPreviewInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvContentFixtureProvider.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvContentUriInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/TvPhotoPickerInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/exo/ExoSessionStereoProcessingInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/exo/MultichannelDownmixInstrumentedTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/exo/StereoEnhancementAudioProcessorInstrumentedTest.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/LocalDocumentPlayerFactory.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/LocalSrtTranslation.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ExoEngine.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/StereoEnhancementAudioProcessor.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/StereoPcmEnhancement.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvAudioDelayPreview.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvCallQueue.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/AudioDelayEngineContractTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/StereoPcmEnhancementTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/StereoPcmSignalQualityTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvAudioDelayPreviewTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvCallQueueTest.kt
+          upstream/ephyra/server/jellyfin/src/test/java/dev/jdtech/jellyfin/server/jellyfin/contract/JellyfinContractTests.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected.txt" evidence/changed-paths.txt
+          git -C project diff --exit-code "$PREVIOUS_PREVIEW_SHA" HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+      - name: Require emulator host PulseAudio library
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig-before.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig-before.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          ldconfig -p > evidence/host-libraries.txt
+          grep -F 'libpulse.so.0 (libc6,x86-64)' evidence/host-libraries.txt
+      - name: Generate exact model and host token reference
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/translation-model"
+          assets=project/upstream/ephyra/player/local/src/androidTest/assets
+          mkdir -p "$root" "$assets" evidence
+          base='https://huggingface.co/Helsinki-NLP/opus-mt_tiny_eng-tur/resolve/daadff27d04f77a1f37b43ab4983ee50468ea7d7'
+          for file in model.tflite source.spm target.spm vocab.json config.json; do
+            curl --fail --silent --show-error --location --proto '=https' --max-time 120 --max-filesize 25000000 --retry 2 -o "$root/$file" "$base/$file"
+          done
+          (cd "$root" && sha256sum -c <<'HASHES'
+          6bab379f1f20f8ba927a1494603dcaca25e1882d5f83c2efecfb71060d7ac723  model.tflite
+          fe55e84b94d17b424eafba19d1e4815a90b23cd52138b9cdb1072d1b65c9795c  source.spm
+          fe55e84b94d17b424eafba19d1e4815a90b23cd52138b9cdb1072d1b65c9795c  target.spm
+          5ad08bcc77230030648df7079b1523db693030fb9a206d83effbc66f2944f268  vocab.json
+          480c811721f0a0dca0aa632ceb566570f06c46d15ad9bbdfcbec58af4734aef0  config.json
+          HASHES
+          )
+          python3 -m venv "$RUNNER_TEMP/translation-venv"
+          "$RUNNER_TEMP/translation-venv/bin/python" -m pip install --only-binary=:all: --retries 2 ai-edge-litert==2.5.0 numpy==2.2.6 sentencepiece==0.2.1
+          "$RUNNER_TEMP/translation-venv/bin/python" project/research/translation-native-fixture.py "$root" evidence/translation-fixture.json
+          model_assets=project/upstream/ephyra/player/local/src/main/assets/erkvision/translation
+          mkdir -p "$model_assets"
+          cp "$root/model.tflite" "$root/config.json" "$root/source.spm" "$root/vocab.json" "$model_assets/"
+          cp evidence/translation-fixture.json "$assets/translation-fixture.json"
+      - name: Build pinned official SentencePiece JNI for test APK
+        run: |
+          set -euo pipefail
+          spm="$RUNNER_TEMP/sentencepiece"
+          git init "$spm"
+          git -C "$spm" fetch --depth=1 --no-tags https://github.com/google/sentencepiece.git 31646a467d2051eb904e0b45de3a73e91fe1c1e3
+          git -C "$spm" checkout --detach FETCH_HEAD
+          test "$(git -C "$spm" rev-parse HEAD)" = 31646a467d2051eb904e0b45de3a73e91fe1c1e3
+          ndk="$ANDROID_HOME/ndk/27.2.12479018"
+          if [ ! -f "$ndk/build/cmake/android.toolchain.cmake" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;27.2.12479018'
+          fi
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          for abi in x86_64 arm64-v8a; do
+            cmake -S project/research/native-sentencepiece -B "$RUNNER_TEMP/spm-build-$abi" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static \
+              -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+              '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384' \
+              -DCMAKE_BUILD_TYPE=Release -DSENTENCEPIECE_SOURCE="$spm"
+            cmake --build "$RUNNER_TEMP/spm-build-$abi" --target erkvision_sentencepiece_test --parallel 2
+            # Fail before packaging if the actual generated library is not 16 KiB aligned.
+            so="$RUNNER_TEMP/spm-build-$abi/liberkvision_sentencepiece_test.so"
+            "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -lW "$so" > "evidence/sentencepiece-$abi-loads.txt"
+            python3 - "evidence/sentencepiece-$abi-loads.txt" <<'PY'
+          import pathlib, sys
+          rows = [line.split() for line in pathlib.Path(sys.argv[1]).read_text().splitlines()
+                  if line.split()[:1] == ["LOAD"]]
+          assert rows, "no PT_LOAD segments"
+          for row in rows:
+              alignment = int(row[-1], 16)
+              assert alignment >= 16384 and alignment & (alignment - 1) == 0, row
+              assert int(row[1], 16) % alignment == int(row[2], 16) % alignment, row
+          print("PASS SentencePiece PT_LOAD alignment", sys.argv[1], len(rows))
+          PY
+            target=project/upstream/ephyra/player/local/src/main/jniLibs/$abi
+            mkdir -p "$target"
+            cp "$RUNNER_TEMP/spm-build-$abi/liberkvision_sentencepiece_test.so" "$target/"
+            sha256sum "$target/liberkvision_sentencepiece_test.so" >> evidence/tokenizer-native.sha256
+          done
+          cp "$spm/LICENSE" project/upstream/ephyra/player/local/src/main/assets/erkvision/translation/sentencepiece-LICENSE
+          cp "$spm/LICENSE" evidence/sentencepiece-LICENSE
+      - name: Prepare verified VAD model asset
+        run: |
+          set -euo pipefail
+          asset=project/upstream/ephyra/player/local/src/main/assets/erkvision/silero_vad_16k_op15.onnx
+          mkdir -p "$(dirname "$asset")"
+          curl --fail --silent --show-error --location --max-time 90 --retry 5 --retry-max-time 180 -o "$asset" 'https://raw.githubusercontent.com/snakers4/silero-vad/63d4a2a7bfce8cd9bb39ed8fa0afcb5236d73e01/src/silero_vad/data/silero_vad_16k_op15.onnx'
+          echo "59892301a48e373121ff29ef512598b4e5ff7ebba1a461e05d490fb3c21b354b  $asset" | sha256sum --check --strict
+          curl --fail --silent --show-error --location --max-time 60 --retry 5 --retry-max-time 180 -o "$(dirname "$asset")/silero-LICENSE" 'https://raw.githubusercontent.com/snakers4/silero-vad/63d4a2a7bfce8cd9bb39ed8fa0afcb5236d73e01/LICENSE'
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml', 'project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties', 'project/upstream/ephyra/gradle.properties', 'project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
+            erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
+      - name: Require exact descriptor native toolchain and preflight harness
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          test -x "$ANDROID_HOME/ndk/28.2.13676358/ndk-build"
+          test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+          git init preflight
+          git -C preflight fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
+          git -C preflight checkout --detach FETCH_HEAD
+          test "$(git -C preflight rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 preflight/ci/test-check-zip-native-apk.py
+      - name: Assemble branded debug phone and TV APKs
+        shell: bash
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon :app:phone:assembleLibreDebug :app:tv:assembleLibreDebug
+      - name: Verify exact APK identities signatures native libraries and footprint
+        run: |
+          set -euo pipefail
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          test -x "$aapt" && test -x "$bt/apksigner" && test -x "$bt/zipalign"
+          for target in phone tv; do
+            count=0
+            declare -A seen=()
+            while IFS= read -r -d '' apk; do
+              report="$("$aapt" dump badging "$apk")"
+              grep -q "^package: name='com.decopa.erkvision.debug'" <<< "$report"
+              grep -q "^application-label:'eRKVISION Debug'" <<< "$report"
+              native="$(grep '^native-code:' <<< "$report")"
+              if [[ "$native" =~ ^native-code:[[:space:]]\'(armeabi-v7a|arm64-v8a|x86|x86_64)\'[[:space:]]*$ ]]; then
+                abi="${BASH_REMATCH[1]}"
+              else
+                echo "Unexpected ABI: $native" >&2
+                exit 1
+              fi
+              test -z "${seen[$abi]:-}"
+              seen[$abi]=1
+              prefix="evidence/$target-$abi"
+              printf '%s\n' "$report" > "$prefix-badging.txt"
+              "$aapt" dump xmltree "$apk" AndroidManifest.xml > "$prefix-manifest.txt"
+              if grep -E '^[[:space:]]*E: instrumentation([[:space:]]|$)' "$prefix-manifest.txt"; then exit 1; fi
+              "$bt/apksigner" verify --print-certs "$apk" > "$prefix-signer.txt"
+              grep -E '^(Signer #1|V2 Signer:) certificate SHA-256 digest: [a-fA-F0-9]{64}$' "$prefix-signer.txt"
+              unzip -p "$apk" assets/erkvision/translation/model.tflite | sha256sum | grep -F '6bab379f1f20f8ba927a1494603dcaca25e1882d5f83c2efecfb71060d7ac723'
+              unzip -p "$apk" assets/erkvision/silero_vad_16k_op15.onnx | sha256sum | grep -F '59892301a48e373121ff29ef512598b4e5ff7ebba1a461e05d490fb3c21b354b'
+              python3 preflight/ci/check-zip-native-apk.py "$apk" --library liberkvision_archive_fd.so --abi "$abi"
+              case "$abi" in
+                arm64-v8a|x86_64) "$bt/zipalign" -c -P 16 4 "$apk" ;;
+                armeabi-v7a|x86) "$bt/zipalign" -c -P 4 4 "$apk" ;;
+              esac
+              python3 preflight/ci/audit-native-apk.py "$apk" --abi "$abi" > "$prefix-native.json"
+              python3 - "$apk" "$target" "$abi" "$prefix-footprint.json" <<'PY'
+          import hashlib,json,re,sys,zipfile
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          with p.open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
+          with zipfile.ZipFile(p) as z:
+              entries=z.infolist()
+              assert len(entries)==len({i.filename for i in entries})
+              dex=[i for i in entries if re.fullmatch(r"classes(?:[0-9]+)?\.dex",i.filename)]
+              assert dex
+              native=[i for i in entries if i.filename.startswith("lib/") and i.filename.endswith(".so")]
+              assert native
+              result={"target":sys.argv[2],"abi":sys.argv[3],"apk_sha256":digest,"apk_bytes":p.stat().st_size,"dex_bytes":sum(i.file_size for i in dex),"dex_compressed_bytes":sum(i.compress_size for i in dex),"native_count":len(native),"native_bytes":sum(i.file_size for i in native)}
+          Path(sys.argv[4]).write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS APK packaging",result)
+          PY
+              count=$((count+1))
+            done < <(find "project/upstream/ephyra/app/$target/build/outputs/apk" -type f -name '*.apk' -print0)
+            test "$count" -eq 4
+            unset seen
+          done
+          python3 - <<'PY'
+          import json,re
+          from pathlib import Path
+          p=Path("evidence")
+          rows=[json.loads(f.read_text()) for f in sorted(p.glob("*-footprint.json"))]
+          assert len(rows)==8 and {(r["target"],r["abi"]) for r in rows}=={(t,a) for t in ("phone","tv") for a in ("arm64-v8a","armeabi-v7a","x86","x86_64")}
+          certificates=set()
+          for f in p.glob("*-signer.txt"):
+              digest_lines=[line for line in f.read_text().splitlines() if "certificate SHA-256 digest:" in line]
+              assert len(digest_lines)==1,(f,digest_lines)
+              m=re.fullmatch(r"(?:Signer #1|V2 Signer:) certificate SHA-256 digest: ([a-fA-F0-9]{64})",digest_lines[0])
+              assert m is not None,(f,digest_lines)
+              certificates.add(m.group(1).lower())
+          assert len(list(p.glob("*-signer.txt")))==8 and len(certificates)==1
+          (p/"packaging.json").write_text(json.dumps({"source":"d484a2463ffeed0ee03d2503e819e720f89bba95","regression_run":51974172787,"debug_certificate_sha256":next(iter(certificates)),"packages":rows,"admission":"build and static packaging only; no distributed APK, release, upgrade, runtime or native security admission"},indent=2)+"\n")
+          PY
+      - name: Prepare synthetic phone runtime fixture and exact audited APK
+        run: |
+          set -euo pipefail
+          python3 preflight/ci/integrated-zip-phone-smoke.py --self-test
+          python3 preflight/ci/tmdb-product-closed-gate-smoke.py --self-test
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 180 -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -movflags +faststart "$RUNNER_TEMP/smoke-video.mp4"
+          echo "SMOKE_VIDEO=$RUNNER_TEMP/smoke-video.mp4" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          rows=json.loads(Path("evidence/packaging.json").read_text())["packages"]
+          expected=[r["apk_sha256"] for r in rows if r["target"]=="phone" and r["abi"]=="x86_64"]
+          assert len(expected)==1
+          matches=[]
+          for p in Path("project/upstream/ephyra/app/phone/build/outputs/apk").rglob("*.apk"):
+              with p.open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
+              if digest==expected[0]: matches.append(p.resolve())
+          assert len(matches)==1
+          Path(os.environ["RUNNER_TEMP"],"erkvision-apk").write_text(str(matches[0])+"\n")
+          print("PASS exact audited phone APK SHA256",expected[0])
+          PY
+      - name: Boot disposable API35 phone and install audited APK
+        run: |
+          set -euo pipefail
+          bash preflight/ci/boot-android-emulator.sh 'system-images;android-35;google_apis;x86_64' erkvision-successor-phone
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb shell wm size 1080x1920
+          adb shell wm density 240
+          adb install "$(cat "$RUNNER_TEMP/erkvision-apk")"
+          package=com.decopa.erkvision.debug
+          remote="$(adb shell pm path "$package" | tr -d '\r' | sed -n 's/^package://p')"
+          test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+          test -n "$remote"
+          adb pull "$remote" "$RUNNER_TEMP/installed.apk"
+          sha256sum "$RUNNER_TEMP/installed.apk" | tee evidence/installed-apk.sha256
+          test "$(sha256sum "$RUNNER_TEMP/installed.apk" | cut -d ' ' -f1)" = "$(sha256sum "$(cat "$RUNNER_TEMP/erkvision-apk")" | cut -d ' ' -f1)"
+      - name: Execute actual ZIP playback and closed TMDB gate
+        run: |
+          set -euo pipefail
+          timeout 1200 python3 preflight/ci/integrated-zip-phone-smoke.py | tee evidence/zip-runtime.txt
+          grep -Fx 'PASS explicit second ZIP entry reaches selected native text track and cleans on close' evidence/zip-runtime.txt
+          grep -Fx 'PASS explicit ZIP skip renders video without a prepared sidecar' evidence/zip-runtime.txt
+          grep -Fx 'PASS unsafe ZIP rejected, video renders and private storage cleaned' evidence/zip-runtime.txt
+          grep -Fx 'PASS background cancels unresolved ZIP selection without publication or archive change' evidence/zip-runtime.txt
+          grep -Fx 'PASS abrupt main process death recovers only marked ZIP root and fresh playback' evidence/zip-runtime.txt
+          timeout 240 python3 preflight/ci/tmdb-product-closed-gate-smoke.py phone | tee evidence/tmdb-product-runtime.txt
+          grep -Fx 'PASS actual product TMDB closed settings and healthy-file inspection preserve profile and private records' evidence/tmdb-product-runtime.txt
+      - name: Execute actual local translation and both native subtitle selections
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/translation-fixture"
+          cp "$SMOKE_VIDEO" "$RUNNER_TEMP/translation-fixture/erkvision-translation-video.mp4"
+          timeout 900 python3 preflight/ci/translation-player-runtime.py "$RUNNER_TEMP/translation-fixture" evidence/translation-fixture.json | tee evidence/translation-runtime.txt
+          grep -Fx 'PASS actual local translated SRT equals independent reference; original unchanged' evidence/translation-runtime.txt
+          grep -Fx 'PASS Turkish track selected in actual native player' evidence/translation-runtime.txt
+          grep -Fx 'PASS original native subtitle remains selectable' evidence/translation-runtime.txt
+      - name: Record exact successful installed phone runtime
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("evidence")
+          packaging=json.loads((root/"packaging.json").read_text())
+          assert packaging["source"]=="d484a2463ffeed0ee03d2503e819e720f89bba95"
+          rows=[r for r in packaging["packages"] if r["target"]=="phone" and r["abi"]=="x86_64"]
+          assert len(rows)==1
+          zip_markers=[
+              "PASS explicit second ZIP entry reaches selected native text track and cleans on close",
+              "PASS explicit ZIP skip renders video without a prepared sidecar",
+              "PASS unsafe ZIP rejected, video renders and private storage cleaned",
+              "PASS background cancels unresolved ZIP selection without publication or archive change",
+              "PASS abrupt main process death recovers only marked ZIP root and fresh playback",
+          ]
+          lines=(root/"zip-runtime.txt").read_text().splitlines()
+          assert all(lines.count(marker)==1 for marker in zip_markers)
+          tmdb="PASS actual product TMDB closed settings and healthy-file inspection preserve profile and private records"
+          assert (root/"tmdb-product-runtime.txt").read_text().splitlines().count(tmdb)==1
+          translation_markers=["PASS actual local translated SRT equals independent reference; original unchanged","PASS Turkish track selected in actual native player","PASS original native subtitle remains selectable"]
+          translation_lines=(root/"translation-runtime.txt").read_text().splitlines()
+          assert all(translation_lines.count(marker)==1 for marker in translation_markers)
+          assert (root/"installed-apk.sha256").read_text().split()[0]==rows[0]["apk_sha256"]
+          receipt={"translation_scenarios":translation_markers,"installed_file_digest_verified":True,"source":packaging["source"],"apk_sha256":rows[0]["apk_sha256"],"platform":"Android API35 x86_64 phone emulator","zip_scenarios":zip_markers,"tmdb_closed_gate":tmdb,"limits":"synthetic phone scenarios only; no TV runtime, physical hardware, live TMDB, durable upgrade or release acceptance"}
+          (root/"phone-runtime.json").write_text(json.dumps(receipt,indent=2)+"\n")
+          print("PASS exact installed phone runtime receipt")
+          PY
+      - name: Collect disposable emulator diagnostics
+        if: always()
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          mkdir -p evidence
+          timeout 20 adb logcat -d -t 2000 > evidence/logcat.txt 2>&1 || true
+          timeout 15 adb exec-out screencap -p > evidence/final-screen.png 2>/dev/null || true
+          cp "$RUNNER_TEMP/emulator.log" evidence/ 2>/dev/null || true
+          timeout 15 adb emu kill || true
+      - name: Preserve synthetic runtime and static evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cumulative-translation-phone-runtime-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: error
