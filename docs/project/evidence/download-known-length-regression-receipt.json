@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "source": "371ec95824fa4f2df9b6e5f67304453458103d78",
+  "workflow_sha": "f66d81ddc7edf317ce4e5010364a4206867088fc",
+  "run_id": 52000748650,
+  "job_id": 160780203487,
+  "artifact": {
+    "id": 17933101970,
+    "bytes": 63584,
+    "sha256": "06939299018f500ff5ff311963474c6339b6a96cc3a9fa65c6e391e9e118f0ec",
+    "expires_at": "2026-12-29T20:07:10Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 50,
+    "crc_verified": true,
+    "xml_reports": {
+      "downloads": 16,
+      "architecture": 28
+    }
+  },
+  "counts": {
+    "downloads": 129,
+    "architecture": 75
+  },
+  "total": 204,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "phone_compile": true,
+  "tv_compile": true,
+  "named_new_tests": [
+    "cleanEarlyEofWithKnownLengthKeepsPartialAndFails",
+    "shortResumedRangeNeverReportsComplete",
+    "oversizedResponseRollsBackToResumeStart",
+    "unknownLengthFullResponseStillCompletesAtEof"
+  ],
+  "limits": [
+    "Synthetic intercepted HTTP bodies, no live Jellyfin server or installed app runtime acceptance.",
+    "No cryptographic content verification; subsequent range hardening outside this accepted source.",
+    "Overlapping suites are not additive."
+  ]
+}
