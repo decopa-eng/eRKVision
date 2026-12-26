@@ -130,7 +130,9 @@ internal fun LocalDocumentPlayback(
     // Scope the experimental ZIP request to this exact local playback composition.
     val archiveCurrent = remember(selection) { AtomicBoolean(true) }
     val archiveLease = remember(selection) { AtomicReference<ZipPlaybackRootLease?>(null) }
-    val archiveReleased = remember(player, selection) { CompletableDeferred<Boolean>() }
+    val playerReleased = remember(player, selection) { CompletableDeferred<Boolean>() }
+    val plainWorkspace = remember(selection) { PlainSubtitleWorkspace() }
+    var plainAttached by remember(selection) { mutableStateOf(false) }
     var archiveAttached by remember(selection) { mutableStateOf(false) }
     var archiveChoice by remember(selection) { mutableStateOf<LocalZipChoiceRequest?>(null) }
 
@@ -364,7 +366,7 @@ internal fun LocalDocumentPlayback(
                     player.release()
                     released = true
                 } finally {
-                    archiveReleased.complete(released)
+                    playerReleased.complete(released)
                 }
             }
         }
@@ -431,6 +433,7 @@ internal fun LocalDocumentPlayback(
                     )
                 }
                 if (selection.archiveZip) archiveAttached = true
+                else if (external != null) plainAttached = true
                 player.setMediaItem(item.build(), previous?.positionMs ?: 0L)
                 player.prepare()
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) player.play()
@@ -457,14 +460,16 @@ internal fun LocalDocumentPlayback(
             } finally {
                 if (selection.subtitleUri != null) {
                     // Read composition state on Main before switching dispatcher.
-                    val waitForRelease = selection.archiveZip && archiveAttached
+                    val waitForRelease = if (selection.archiveZip) archiveAttached else plainAttached
                     withContext(NonCancellable + Dispatchers.IO) {
                         // Do not delete a potentially live sidecar if release throws.
                         // A failed-release root is retained for later safe recovery.
+                        val released = !waitForRelease || playerReleased.await()
                         if (selection.archiveZip) {
-                            val released = !waitForRelease || archiveReleased.await()
                             archiveLease.get()?.finish(released)
-                        } else subtitleRoot.deleteRecursively()
+                        } else {
+                            plainWorkspace.finish(released) { subtitleRoot.deleteRecursively() }
+                        }
                     }
                 }
             }
@@ -540,7 +545,14 @@ internal fun LocalDocumentPlayback(
                 }
                 val sidecar=importedSubtitle
                 if (renderState.canRecord && !closing && sidecar != null && analyzeLocalSubtitle != null) {
-                    LocalAutoSubtitleControl(player,selection.uri,sidecar,subtitleDelayMs,analyzeLocalSubtitle,
+                    LocalAutoSubtitleControl(player,selection.uri,sidecar,subtitleDelayMs,
+                        analyze = { uri, source, tracks, duration, position ->
+                            if (selection.archiveZip) requireNotNull(archiveLease.get()).withWriter {
+                                analyzeLocalSubtitle(uri, source, tracks, duration, position)
+                            } else plainWorkspace.withUse {
+                                analyzeLocalSubtitle(uri, source, tracks, duration, position)
+                            }
+                        },
                         canAccess={service.canAccess(selection.profileId)},
                         onChange={subtitleDelayMs=timing.setDelayMs(it)})
                 }
@@ -549,7 +561,9 @@ internal fun LocalDocumentPlayback(
                         correct = { uri, source, tracks, duration, root, progress ->
                             if (selection.archiveZip) requireNotNull(archiveLease.get()).withWriter {
                                 correctLocalSubtitleDrift(uri, source, tracks, duration, root, progress)
-                            } else correctLocalSubtitleDrift(uri, source, tracks, duration, root, progress)
+                            } else plainWorkspace.withUse {
+                                correctLocalSubtitleDrift(uri, source, tracks, duration, root, progress)
+                            }
                         }, canAccess={service.canAccess(selection.profileId)})
                 }
                 if (renderState.canRecord && !closing && sidecar != null && translateLocalSubtitle != null) {
@@ -557,7 +571,9 @@ internal fun LocalDocumentPlayback(
                         translate = { source, root, progress ->
                             if (selection.archiveZip) requireNotNull(archiveLease.get()).withWriter {
                                 translateLocalSubtitle(source, root, progress)
-                            } else translateLocalSubtitle(source, root, progress)
+                            } else plainWorkspace.withUse {
+                                translateLocalSubtitle(source, root, progress)
+                            }
                         },
                         canAccess={service.canAccess(selection.profileId)})
                 }
