@@ -48,6 +48,9 @@ class LocalAudioDiagnosticsInstrumentedTest {
         val context = inst.targetContext
         val file = File.createTempFile("audio-diagnostic-", ".mka", context.cacheDir)
         var player: ExoPlayer? = null
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
         try {
             inst.context.assets.open("audio-diagnostic.mka").use { input ->
                 file.outputStream().use { input.copyTo(it) }
@@ -90,9 +93,6 @@ class LocalAudioDiagnosticsInstrumentedTest {
                 }
             }
             select(2)
-            val owner = object : LifecycleOwner {
-                override val lifecycle = LifecycleRegistry(this)
-            }
             inst.runOnMainSync { owner.lifecycle.currentState = Lifecycle.State.STARTED }
             compose.setContent {
                 CompositionLocalProvider(LocalLifecycleOwner provides owner) {
@@ -131,10 +131,18 @@ class LocalAudioDiagnosticsInstrumentedTest {
             inst.runOnMainSync { owner.lifecycle.currentState = Lifecycle.State.CREATED }
             val unknownSelection = context.getString(dev.jdtech.jellyfin.core.R.string.erk_audio_selected,
                 context.getString(dev.jdtech.jellyfin.core.R.string.erk_audio_unknown))
+            val unknownRoute = context.getString(dev.jdtech.jellyfin.core.R.string.erk_audio_anticipated_route,
+                context.getString(dev.jdtech.jellyfin.core.R.string.erk_audio_unknown))
             waitText(unknownSelection)
+            waitText(unknownRoute)
+            waitText(context.getString(dev.jdtech.jellyfin.core.R.string.erk_audio_inventory_unknown))
             compose.onNodeWithText(selectedText(6)).assertDoesNotExist()
             select(2)
+            // Cross the periodic route refresh interval while the lifecycle remains stopped.
+            Thread.sleep(2200)
             compose.waitForIdle()
+            compose.onNodeWithText(unknownRoute).assertExists()
+            compose.onNodeWithText(context.getString(dev.jdtech.jellyfin.core.R.string.erk_audio_inventory_unknown)).assertExists()
             compose.onNodeWithText(unknownSelection).assertExists()
             compose.onNodeWithText(selectedText(2)).assertDoesNotExist()
             inst.runOnMainSync { owner.lifecycle.currentState = Lifecycle.State.STARTED }
@@ -156,7 +164,12 @@ class LocalAudioDiagnosticsInstrumentedTest {
             compose.onNodeWithText(hide).performScrollTo().performClick()
             Log.i(TAG, "PASS actual closed selection change and reopen without stale format")
         } finally {
-            inst.runOnMainSync { player?.release() }
+            inst.runOnMainSync {
+                if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) {
+                    owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+                }
+                player?.release()
+            }
             file.delete()
         }
     }
