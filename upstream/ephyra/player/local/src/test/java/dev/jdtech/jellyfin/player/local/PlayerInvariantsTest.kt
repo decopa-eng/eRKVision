@@ -510,6 +510,26 @@ class PlayerInvariantsTest {
     }
 
     @Test
+    fun `segment responses belong to a transition generation not only an item id`() {
+        val viewModel = source("presentation/PlayerViewModel.kt")
+        val transition = Regex("""override fun onMediaItemTransition\([\s\S]*?\n    }""").find(viewModel)!!.value
+        val capture = transition.indexOf("val segmentEpoch = ++segmentLoadEpoch")
+        val clear = transition.indexOf("segmentTracker.setSegments(emptyList())")
+        val launch = transition.indexOf("viewModelScope.launch")
+        assertTrue(capture >= 0 && capture < clear && clear < launch)
+        assertTrue(transition.contains("getSegments(item.itemId, segmentEpoch)"))
+        val load = Regex("""private suspend fun getSegments\([\s\S]*?\n    }""").find(viewModel)!!.value
+        val guard = "if (epoch != segmentLoadEpoch || _uiState.value.currentItemId != itemId) return"
+        val request = load.indexOf("media.getSegments(itemId)")
+        val apply = load.indexOf("segmentTracker.setSegments(segments)")
+        assertTrue(load.indexOf(guard) in 0 until request)
+        assertTrue(load.lastIndexOf(guard) > request && load.lastIndexOf(guard) < apply)
+        assertTrue(load.contains("catch (e: CancellationException) {\n                throw e"))
+        val release = Regex("""fun releasePlayer\([\s\S]*?\n    }""").find(viewModel)!!.value
+        assertTrue(release.indexOf("segmentLoadEpoch++") in 0 until release.indexOf("player.release()"))
+    }
+
+    @Test
     fun `the end of an item is decided by EndOfItemSteps`() {
         // ADR 0003, P7: the order of the end of an item is EndOfItemSteps' (EndOfItemStepsTest has
         // a row per case). The view model carries the steps out and must not decide again by

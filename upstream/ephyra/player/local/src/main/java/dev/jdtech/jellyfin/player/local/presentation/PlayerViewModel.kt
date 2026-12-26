@@ -915,7 +915,6 @@ constructor(
 
     private fun releasePlayer() {
         endDecisionEpoch++
-        // CE (#450): nothing loads again once the player is closing.
         endNetworkWait()
         displayRefreshRateManager.reset()
         clearDisplayRateLog()
@@ -1110,6 +1109,8 @@ constructor(
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         endDecisionEpoch++
+        val segmentEpoch = ++segmentLoadEpoch
+        segmentTracker.setSegments(emptyList())
         Timber.d("Playing MediaItem: ${mediaItem?.mediaId}")
         updateItemDuration()
         // CE (#619): the delay is the item's. A reload of the same item (quality or transcode
@@ -1158,17 +1159,11 @@ constructor(
                             )
                         }
 
-                        segmentTracker.setSegments(emptyList())
                         playlistManager.setCurrentMediaItemIndex(item.itemId)
                         followNetworkQuality(item)
 
-                        // Trickplay and the neighbouring items are not needed to show the first
-                        // frame, so they wait for the player to be ready. When it already is (an
-                        // auto-advance), they start now.
-                        // CE (#657): set up here, not after the stop report below: they send no
-                        // report, and an item left before that report got through (a slow server,
-                        // Next pressed quickly) never loaded its neighbours, while this coroutine
-                        // then set them up for an item the player was no longer on.
+                        // CE (#657): schedule trickplay/neighbours before waiting for the stop report;
+                        // they need readiness, not reporting, and must not start on a departed item.
                         deferredWork = item
                         if (player.playbackState == ExoPlayer.STATE_READY) {
                             runDeferredWork()
@@ -1190,11 +1185,12 @@ constructor(
                             )
                         }
 
-                        // CE (#681): the seek bar shows them even with every type ignored.
                         if (segmentsOnSeekBar || shouldPollSegments()) {
-                            getSegments(item.itemId)
+                            getSegments(item.itemId, segmentEpoch)
                         }
                     }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e)
             }
@@ -1252,6 +1248,7 @@ constructor(
      */
     private var lastPlayWhenReady = true
     private var endDecisionEpoch = 0L
+    private var segmentLoadEpoch = 0L // Item transitions/release only, not pause or seek.
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         val wasPlayWhenReady = lastPlayWhenReady
@@ -2116,17 +2113,18 @@ constructor(
         )
     }
 
-    private suspend fun getSegments(itemId: ItemId) {
+    private suspend fun getSegments(itemId: ItemId, epoch: Long) {
+        if (epoch != segmentLoadEpoch || _uiState.value.currentItemId != itemId) return
         val segments =
             try {
-                // Debuggable builds can fake segments for testing (#271).
                 device.debugSegments() ?: media.getSegments(itemId)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e)
                 emptyList()
             }
-        // Another item took over while these were loading.
-        if (_uiState.value.currentItemId != itemId) return
+        if (epoch != segmentLoadEpoch || _uiState.value.currentItemId != itemId) return
         segmentTracker.setSegments(segments)
         if (segmentsOnSeekBar) _uiState.update { it.copy(currentSegments = segments) }
     }
