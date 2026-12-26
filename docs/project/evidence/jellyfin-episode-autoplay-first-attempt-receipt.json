@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "source_sha": "3bf90f7cb607bdd493d5619b4e4e629fe4dd3198",
+  "workflow_run": 52015275707,
+  "job": 160826762660,
+  "workflow_conclusion": "failure",
+  "artifact": {
+    "id": 17938167955,
+    "size_bytes": 13581,
+    "sha256": "71934bf79ed599399928aa09ab7fe813cd286501fd0e4cc8c969b8899d554084",
+    "unique_entries": 10,
+    "crc_verified": true
+  },
+  "assembly": "success",
+  "reported_built_and_installed_apk_sha256": "de6e8ac4336609ff3554453a457010fb1ef77e79aa7583615d62fb9bf0164824",
+  "server_image": "jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771",
+  "fixture_reported_sha256": [
+    "70683c9dbfc2dc3aa35e74431a4875f22eb10c32a1cfde38bd569a2aaceee484",
+    "c0a6f151d1cad5f9fcde128c8c46b576fdf954a4e5073ef546d60f611a6c1639"
+  ],
+  "failure": "Timed out waiting for Play after title-based tap. Actual hierarchy still showed focused EditText with same title as result and exact poster content-desc. Selector collision is supported by log and source; no episode playback marker or result JSON.",
+  "android_crash_log_empty": true,
+  "accepted_episode_cases": 0,
+  "limits": "Archive bytes independently hashed and CRC verified; APK and fixture hashes compared as reports only. No actual episode playback or product defect established. Corrected harness bfcbb9de667e7799b03981cb4d58fd838d4ef898, retry 52017026708."
+}
