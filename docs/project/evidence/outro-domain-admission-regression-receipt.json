@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "source": "9ca3f6d7f3988e4bab5020565218313200e89099",
+  "workflow_sha": "c787ab50325827d4743ac6240a6fae87a5b337e4",
+  "run_id": 52009505833,
+  "job_id": 160808312448,
+  "artifact": {
+    "id": 17935942168,
+    "bytes": 187399,
+    "sha256": "653fc42979d3a538f9bd0962fdfc629ab60a8c3043a159380a4fd17e1f4cf024",
+    "expires_at": "2026-12-29T21:21:43Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 166,
+    "crc_verified": true,
+    "xml_reports": {
+      "domain": 49,
+      "player": 81,
+      "architecture": 28
+    }
+  },
+  "counts": {
+    "domain": 455,
+    "player": 621,
+    "architecture": 75
+  },
+  "total": 1151,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "phone_compile": true,
+  "tv_compile": true,
+  "end_of_item_cases": 51,
+  "invariant": "the end of an item is decided by EndOfItemSteps",
+  "named_cases": [
+    "O7 automatic outro routes through the still watching policy",
+    "O8 a countdown advance must not be handled twice",
+    "O9 the outro decision respects the resolved autoplay preference",
+    "late outro wait rejects stale context even with sleep timer",
+    "late outro wait gives timer precedence over paused intent",
+    "late outro wait only updates card with current playing intent"
+  ],
+  "limits": [
+    "Pure domain and player source invariants plus compilation; not actual Android episode/outro race acceptance.",
+    "Latest installed accepted phone source remains 673b07a4 until successor runtime evidence passes.",
+    "Overlapping test counts are not additive."
+  ]
+}
