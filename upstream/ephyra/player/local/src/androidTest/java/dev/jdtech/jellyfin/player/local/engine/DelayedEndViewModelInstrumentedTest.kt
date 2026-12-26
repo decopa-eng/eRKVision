@@ -83,10 +83,18 @@ class DelayedEndViewModelInstrumentedTest {
     @Test fun releaseCancelsPendingEndDecision() =
         scenario("release", true, false, releaseDuringWait = true)
 
+    @Test fun lateFirstVisitSegmentsCannotOverwriteNewVisit() =
+        scenario("segments_aba", false, false, metadataMode = true)
+    @Test fun releaseCancelsPendingSegmentLoad() =
+        scenario("segments_release", false, false, metadataMode = true, releaseMetadata = true)
+
     private fun scenario(
         label: String, preference: Boolean, replay: Boolean,
         pauseReplay: Boolean = false, releaseDuringWait: Boolean = false,
+        metadataMode: Boolean = false, releaseMetadata: Boolean = false,
     ) {
+        check(!releaseMetadata || metadataMode)
+        check(!metadataMode || (!replay && !releaseDuringWait))
         check(!pauseReplay || replay)
         check(!releaseDuringWait || !replay)
         val app = inst.targetContext.applicationContext as Application
@@ -95,6 +103,14 @@ class DelayedEndViewModelInstrumentedTest {
         val response = CompletableDeferred<Boolean>()
         val responseReturned = CompletableDeferred<Unit>()
         val requestCancelled = CompletableDeferred<Unit>()
+        // Distinct segment types and end positions, in the PlaybackMedia port's milliseconds.
+        val oldA = Segment(SegmentType.INTRO, 1000L, 6000L)
+        val newA = Segment(SegmentType.RECAP, 1000L, 9000L)
+        val segmentB = Segment(SegmentType.PREVIEW, 1000L, 7000L)
+        val segmentGates = List(3) { CompletableDeferred<List<Segment>>() }
+        val segmentRequests = mutableListOf<ItemId>()
+        val segmentReturns = mutableListOf<Int>()
+        val segmentCancellations = mutableListOf<Int>()
         val events = CopyOnWriteArrayList<PlayerEvents>()
         val stops = CopyOnWriteArrayList<ItemId>()
         val transitions = mutableListOf<String>()
@@ -181,7 +197,19 @@ class DelayedEndViewModelInstrumentedTest {
                 check(episodes.any { it.id == itemId })
                 return listOf(source)
             }
-            override suspend fun getSegments(itemId: ItemId): List<Segment> = emptyList()
+            override suspend fun getSegments(itemId: ItemId): List<Segment> {
+                if (!metadataMode) return emptyList()
+                val index = segmentRequests.size
+                segmentRequests.add(itemId)
+                check(index < segmentGates.size)
+                check(itemId == if (index == 1) episodes.last().id else episodes.first().id)
+                val result = try { segmentGates[index].await() } catch (e: CancellationException) {
+                    segmentCancellations.add(index)
+                    throw e
+                }
+                segmentReturns.add(index)
+                return result
+            }
             override suspend fun getTrickplayData(itemId: ItemId, width: Int, index: Int,
                 mediaSourceId: MediaSourceId?): ByteArray? = error("unexpected trickplay")
             override fun chapterImageUrl(itemId: ItemId, chapterIndex: Int, tag: String): String? = null
@@ -231,11 +259,13 @@ class DelayedEndViewModelInstrumentedTest {
                                 override val promptTimeoutSeconds = 30
                             },
                             segmentSettings = object : MediaSegmentSettings {
-                                override val actions = emptyMap<String, String>()
-                                override val skipButtonDurationSeconds = 0L
+                                override val actions = if (metadataMode) {
+                                    mapOf("INTRO" to "ASK", "RECAP" to "ASK", "PREVIEW" to "ASK")
+                                } else emptyMap()
+                                override val skipButtonDurationSeconds = if (metadataMode) 10L else 0L
                                 override val nextEpisodeThresholdMs = 0L
                                 override val autoSkipMode = "always"
-                                override val onSeekBar = false
+                                override val onSeekBar = metadataMode
                             },
                             savedStateHandle = SavedStateHandle(), playbackEvents = playbackEvents,
                             sessionStore = sessionStore, mediaHttpClient = MediaHttpClient { http },
@@ -272,6 +302,119 @@ class DelayedEndViewModelInstrumentedTest {
                 vm.initializePlayer(episodes.first().id, ItemKind.EPISODE.serialName, true)
             }
             val player = vm.player
+            if (metadataMode) {
+                // Resolve the unrelated autoplay preference; only metadata calls are held.
+                main { check(response.complete(false)) }
+                await("first A metadata request held, first item actually playing") {
+                    check(player.playerError == null)
+                    segmentRequests == listOf(episodes.first().id) && segmentReturns.isEmpty() &&
+                        vm.uiState.value.currentItemId == episodes.first().id &&
+                        vm.uiState.value.currentSegments.isEmpty() &&
+                        player.currentMediaItem?.mediaId == first && player.isPlaying &&
+                        player.currentPosition >= 500L && player.hasNextMediaItem()
+                }
+                main { trace.add("old-a-held") }
+                if (releaseMetadata) {
+                    main {
+                        requireNotNull(store).clear()
+                        store = null
+                        trace.add("release")
+                    }
+                    await("segment request cancelled and release report") {
+                        segmentCancellations == listOf(0) && stops.size == 1
+                    }
+                    main {
+                        check(stops.single() == episodes.first().id)
+                        check(segmentReturns.isEmpty())
+                        check(segmentGates[0].complete(listOf(oldA)))
+                        trace.add("old-a-offered-after-release")
+                    }
+                    inst.waitForIdleSync()
+                    val until = SystemClock.elapsedRealtime() + 1000L
+                    while (SystemClock.elapsedRealtime() < until) {
+                        main {
+                            check(segmentRequests == listOf(episodes.first().id))
+                            check(segmentCancellations == listOf(0) && segmentReturns.isEmpty())
+                            check(vm.uiState.value.currentSegments.isEmpty())
+                            check(playbackEvents.playingItemId.value == null)
+                            check(stops.size == 1 && transitions.count { it == second } == 0)
+                            check(events.none { it is PlayerEvents.NavigateBack || it is PlayerEvents.PlayerError })
+                        }
+                        Thread.sleep(50)
+                    }
+                    main {
+                        trace.add("cancelled-no-metadata")
+                        Log.i(TAG, "TRACE case=$label events=" + trace.joinToString("|"))
+                        Log.i(TAG, "PASS metadata=$label requests=1 returned=0 cancelled=1")
+                    }
+                    return
+                }
+                main { player.seekToNextMediaItem(); player.play() }
+                await("B metadata request while old A still pending") {
+                    check(player.playerError == null)
+                    segmentRequests == listOf(episodes.first().id, episodes.last().id) &&
+                        segmentReturns.isEmpty() && player.currentMediaItem?.mediaId == second &&
+                        vm.uiState.value.currentItemId == episodes.last().id
+                }
+                main { check(segmentGates[1].complete(listOf(segmentB))) }
+                await("B metadata published") {
+                    segmentReturns == listOf(1) &&
+                        vm.uiState.value.currentSegments == listOf(segmentB) &&
+                        player.currentMediaItem?.mediaId == second && player.isPlaying
+                }
+                main {
+                    trace.add("b-published")
+                    check(player.currentMediaItemIndex > 0)
+                    val previousIndex = player.currentMediaItemIndex - 1
+                    check(player.getMediaItemAt(previousIndex).mediaId == first)
+                    player.seekTo(previousIndex, 0L)
+                    player.play()
+                }
+                await("new visit to A requests fresh metadata") {
+                    check(player.playerError == null)
+                    segmentRequests == listOf(episodes.first().id, episodes.last().id, episodes.first().id) &&
+                        segmentReturns == listOf(1) && player.currentMediaItem?.mediaId == first &&
+                        vm.uiState.value.currentItemId == episodes.first().id &&
+                        vm.uiState.value.currentSegments.isEmpty() && player.isPlaying
+                }
+                main { check(segmentGates[2].complete(listOf(newA))) }
+                await("new A metadata published") {
+                    segmentReturns == listOf(1, 2) && vm.uiState.value.currentSegments == listOf(newA)
+                }
+                main {
+                    trace.add("new-a-published")
+                    check(segmentGates[0].complete(listOf(oldA)))
+                }
+                await("old A returned last") { segmentReturns == listOf(1, 2, 0) }
+                inst.waitForIdleSync()
+                main {
+                    trace.add("old-a-returned")
+                    check(vm.uiState.value.currentSegments == listOf(newA))
+                    player.pause()
+                    player.seekTo(2000L)
+                }
+                await("same new A paused inside distinct overlapping segments") {
+                    check(player.playerError == null)
+                    player.currentMediaItem?.mediaId == first &&
+                        player.playbackState == Player.STATE_READY && !player.playWhenReady &&
+                        player.currentPosition in 1900L..2100L
+                }
+                // Public poll: verifies the tracker's actual Ask decision as well as the seek bar.
+                runBlocking { withTimeout(5000L) { vm.updateCurrentSegment() } }
+                main {
+                    check(vm.uiState.value.currentSegments == listOf(newA))
+                    check(vm.uiState.value.currentSegment == newA)
+                    check(vm.uiState.value.skipButtonInWindow)
+                    check(segmentCancellations.isEmpty())
+                    check(segmentRequests.size == 3 && segmentReturns == listOf(1, 2, 0))
+                    check(transitions.count { it == second } == 1)
+                    check(events.none { it is PlayerEvents.NavigateBack || it is PlayerEvents.PlayerError })
+                    trace.add("new-a-ask-retained")
+                    Log.i(TAG, "TRACE case=$label events=" + trace.joinToString("|"))
+                    Log.i(TAG, "PASS metadata=$label requests=3 returned=3 cancelled=0")
+                }
+                return
+            }
             await("request held and actual first episode ready with queued next") {
                 check(player.playerError == null)
                 requestEntered.isCompleted && !response.isCompleted &&
