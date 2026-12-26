@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "source": "673b07a4f97d5bb0546317fabc69b4afb53e123c",
+  "workflow_sha": "6307c1f255213cc2e9d348dc3f1882d26b1a9f10",
+  "run_id": 52006107096,
+  "job_id": 160797356775,
+  "artifact": {
+    "id": 17935037155,
+    "bytes": 187389,
+    "sha256": "c8c464ca7b5fd750c9a6f3a1acbe4773da38d241746fb77b7717e3db38c5e0bf",
+    "expires_at": "2026-12-29T20:52:00Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 166,
+    "crc_verified": true,
+    "xml_reports": {
+      "domain": 49,
+      "player": 81,
+      "architecture": 28
+    }
+  },
+  "counts": {
+    "domain": 452,
+    "player": 621,
+    "architecture": 75
+  },
+  "total": 1148,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "phone_compile": true,
+  "tv_compile": true,
+  "end_of_item_cases": 48,
+  "limits": [
+    "Domain and player JVM regressions, not actual Android race execution or latest installed runtime acceptance.",
+    "New outro successor outside this accepted source.",
+    "Overlapping suites are not additive."
+  ]
+}
