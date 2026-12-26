@@ -48,4 +48,55 @@ class LocalRenderStateTest {
         assertTrue(next.firstFrame().canRecord)
         assertFalse(old.canRecord)
     }
+
+    @Test fun firstFrameBudgetDoesNotChargeBeforePlayOrWhileStopped() {
+        val budget = LocalFirstFrameBudget()
+        budget.setActive(false, 0)
+        assertFalse(budget.expired(120_000))
+        budget.setActive(true, 120_000)
+        budget.setActive(false, 125_000)
+        assertFalse(budget.expired(400_000))
+        budget.setActive(true, 400_000)
+        assertFalse(budget.expired(424_999))
+        assertTrue(budget.expired(425_000))
+    }
+
+    @Test fun repeatedActiveNotificationsDoNotRestartBudget() {
+        val budget = LocalFirstFrameBudget(1000)
+        budget.setActive(true, 10)
+        budget.setActive(true, 410)
+        budget.setActive(true, 810)
+        assertFalse(budget.expired(1009))
+        assertTrue(budget.expired(1010))
+    }
+
+    @Test fun repeatedInactiveNotificationsDoNotSpendBudget() {
+        val budget = LocalFirstFrameBudget(1000)
+        budget.setActive(true, 0)
+        budget.setActive(false, 400)
+        budget.setActive(false, 100_000)
+        budget.setActive(true, 200_000)
+        assertFalse(budget.expired(200_599))
+        assertTrue(budget.expired(200_600))
+    }
+
+    @Test fun elapsedBudgetRemainsExpiredAfterPauseAndResume() {
+        val budget = LocalFirstFrameBudget(1000)
+        budget.setActive(true, 0)
+        budget.setActive(false, 1001)
+        assertTrue(budget.expired(1001))
+        budget.setActive(true, 120_000)
+        assertTrue(budget.expired(120_000))
+    }
+
+    @Test fun newSessionHasIndependentBudget() {
+        val old = LocalFirstFrameBudget(1000)
+        old.setActive(true, 0)
+        assertTrue(old.expired(1000))
+        val next = LocalFirstFrameBudget(1000)
+        next.setActive(true, 1000)
+        assertFalse(next.expired(1000))
+        assertTrue(next.expired(2000))
+    }
+
 }

@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.core.presentation.household
 
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -56,7 +57,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
@@ -435,10 +435,30 @@ internal fun LocalDocumentPlayback(
                 player.setMediaItem(item.build(), previous?.positionMs ?: 0L)
                 player.prepare()
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) player.play()
-                val rendered = withTimeoutOrNull(30_000L) {
-                    while (renderState == LocalRenderState.AWAITING && player.playerError == null) delay(250)
-                    renderState.canRecord && player.playerError == null
-                } == true
+                // Do not charge the first-frame budget while the user is away or playback
+                // is paused. Lifecycle and play-intent transitions settle the active interval.
+                val firstFrameBudget = LocalFirstFrameBudget()
+                fun updateBudget() {
+                    firstFrameBudget.setActive(
+                        lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && player.playWhenReady,
+                        SystemClock.elapsedRealtime(),
+                    )
+                }
+                val budgetObserver = LifecycleEventObserver { _, _ -> updateBudget() }
+                val budgetListener = object : Player.Listener {
+                    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = updateBudget()
+                }
+                player.addListener(budgetListener)
+                try {
+                    lifecycle.addObserver(budgetObserver)
+                    updateBudget()
+                    while (renderState == LocalRenderState.AWAITING && player.playerError == null &&
+                        !firstFrameBudget.expired(SystemClock.elapsedRealtime())) delay(250)
+                } finally {
+                    lifecycle.removeObserver(budgetObserver)
+                    player.removeListener(budgetListener)
+                }
+                val rendered = renderState.canRecord && player.playerError == null
                 if (!rendered) {
                     val error = player.playerError
                     if (error != null) failRender(LocalRenderFailure.PLAYER_ERROR, error.errorCode)
