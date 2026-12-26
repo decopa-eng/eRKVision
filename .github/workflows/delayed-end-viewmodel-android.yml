@@ -75,8 +75,82 @@ jobs:
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
-          ./gradlew --no-daemon --console=plain :player:local:assembleDebugAndroidTest
+          # Retry only exact SDK packages on this disposable runner; do not change versions.
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ready=0
+          for attempt in 1 2 3; do
+            if "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' &&
+               test -x "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" &&
+               grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*28\.2\.13676358
+      - name: Boot exclusive Android 35 emulator
+        run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-matched-engine
+      - name: Require three causal real ViewModel delayed response cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx x86_64
+          mapfile -d '' apks < <(find player/local/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/test-apk.sha256
+          adb install -t "${apks[0]}"
+          adb logcat -c
+          runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell pm list instrumentation | tee ../../../evidence/instrumentation.txt
+          grep -F "instrumentation:$runner" ../../../evidence/instrumentation.txt
+          timeout 480 adb shell am instrument -w -r -e class dev.jdtech.jellyfin.player.local.engine.DelayedEndViewModelInstrumentedTest "$runner" | tr -d '\r' | tee ../../../evidence/runtime.txt
+          adb logcat -d -s eRKVISION.DelayedEndVM:I '*:S' > ../../../evidence/delayed-end-events.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p=Path("../../../evidence")
+          s=(p/"runtime.txt").read_text()
+          from collections import Counter
+          names=re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)
+          assert Counter(names)=={"delayedTrueWithoutInterventionAdvances":2,"delayedTrueAfterReplayDoesNotAdvance":2,"delayedFalseAfterReplayDoesNotClose":2},names
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0","1","0","1","0"]
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          t=(p/"delayed-end-events.txt").read_text()
+          passes=re.findall(r"PASS case=(control|replay_true|replay_false) natural_end=1 next_transitions=(\d+) stops=(\d+) navigate_back=0",t)
+          assert Counter(passes)=={("control","1","1"):1,("replay_true","0","0"):1,("replay_false","0","0"):1},passes
+          traces=re.findall(r"TRACE case=(control|replay_true|replay_false) events=([^\r\n]+)",t)
+          assert Counter(role for role,_ in traces)=={"control":1,"replay_true":1,"replay_false":1}
+          assert dict(traces)=={"control":"request-held|natural-end-held|response-released|second-progress","replay_true":"request-held|natural-end-held|same-item-replay|response-released|first-progress","replay_false":"request-held|natural-end-held|same-item-replay|response-released|first-progress"}
+          import json
+          (p/"delayed-end-results.json").write_text(json.dumps({"cases":passes,"traces":dict(traces),"limits":"real production ViewModel and ExoEngine, synthetic controlled account/catalog/media/report ports; no real delayed HTTP, MPV, outro or A-B-A segment race acceptance"},indent=2)+"\n")
+          print("PASS actual ViewModel delayed preference control and replay cases")
+          PY
+      - name: Preserve crash diagnostics and stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          timeout 25 adb logcat -d -t 2500 > evidence/android-logcat.txt 2>&1 || true
+          adb shell pm list instrumentation > evidence/instrumentation-runners.txt 2>&1 || true
+          cp "$RUNNER_TEMP/emulator.log" evidence/emulator.log 2>/dev/null || true
+          adb emu kill || true
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: delayed-end-viewmodel-android-evidence
+          path: evidence/
+          retention-days: 3
+ "$ANDROID_HOME/ndk/28.2.13676358/source.properties" &&
+               test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; then
+              ready=1
+              break
+            fi
+            echo "SDK install/validation failed on attempt $attempt" >&2
+            if [ "$attempt" -lt 3 ]; then
+              sleep 5
+            fi
+          done
+          test "$ready" = 1
+          "$ANDROID_HOME/cmake/3.22.1/bin/cmake" --version | tee ../../../evidence/cmake-version.txt
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:assembleDebugAndroidTest | tee ../../../evidence/assembly.txt
       - name: Boot exclusive Android 35 emulator
         run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-matched-engine
       - name: Require three causal real ViewModel delayed response cases
