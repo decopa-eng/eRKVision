@@ -214,5 +214,109 @@ class MpvContentUriInstrumentedTest {
         }
     }
 
+    /**
+     * CI installs an independent, non-exported synthetic provider APK. Its activity
+     * grants/revokes exactly one read URI to this test package, never a prefix or write grant.
+     * Revocation is checked after stopping; an already-open descriptor need not be invalidated.
+     */
+    @Test fun actualExternalGrantAndReopenDenial() {
+        val context = inst.targetContext
+        val uri = Uri.parse("content://dev.jdtech.jellyfin.fixture.external/fixture.mp4")
+        val expected = digest(context.assets.open("mpv-delay.mp4"))
+        val results = LinkedBlockingQueue<OffsetResult>()
+        var player: MPVPlayer? = null
+
+        fun shell(command: String): String =
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                inst.uiAutomation.executeShellCommand(command)
+            ).bufferedReader().use { it.readText() }
+
+        fun changeGrant(action: String) {
+            check(action == "GRANT" || action == "REVOKE")
+            val result = shell("am start -W -n dev.jdtech.jellyfin.fixture.external/.GrantActivity -a dev.jdtech.jellyfin.fixture.external.$action")
+            check(result.contains("Status: ok")) { "Fixture activity failed: $result" }
+        }
+
+        fun denied(): Boolean = try {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { }
+            false
+        } catch (_: SecurityException) {
+            true
+        }
+
+        fun awaitGrant(granted: Boolean) {
+            val deadline = SystemClock.elapsedRealtime() + 10_000
+            while (SystemClock.elapsedRealtime() < deadline) {
+                if (denied() != granted) return
+                Thread.sleep(100)
+            }
+            error("Grant state did not change")
+        }
+
+        try {
+            changeGrant("REVOKE")
+            awaitGrant(false)
+            check(denied())
+            Log.i(TAG, "PASS external provider denies ungranted read")
+            changeGrant("GRANT")
+            awaitGrant(true)
+            check(digest(requireNotNull(context.contentResolver.openInputStream(uri))) == expected)
+            Log.i(TAG, "PASS external grant bytes sha256=$expected")
+            main {
+                player = MPVPlayer(context, handleAudioFocus = false, videoOutput = "null",
+                    audioOutput = "audiotrack", hwDec = "no", enableAudioDelayPreview = true,
+                    enableContentAudioDelayPreview = true)
+            }
+            val engine = requireNotNull(player)
+            fun load() = main {
+                engine.setMediaItem(MediaItem.Builder().setUri(uri).setMediaId("external-offset").build())
+                engine.playWhenReady = true
+                engine.prepare()
+            }
+            fun request(ms: Int) {
+                check(results.isEmpty())
+                main {
+                    check(engine.requestAudioDelayPreview("external-offset", ms) { results.add(OffsetResult(it)) })
+                }
+                check(requireNotNull(results.poll(15, TimeUnit.SECONDS)).value == ms)
+                var actual: Double? = null
+                main { actual = engine.readAudioDelayPreviewMs() }
+                check(actual?.let { abs(it - ms) < 0.5 } == true)
+                Log.i(TAG, "PASS external_stage expected=$ms readback=$actual")
+            }
+            load()
+            check(observe(engine, "external-offset").outcome == "ADVANCING")
+            main { engine.pause() }
+            request(300)
+            request(-200)
+            main { engine.stop() }
+            // Stop is asynchronous on the native queue; a readback confirms prior queued reset.
+            val deadline = SystemClock.elapsedRealtime() + 10_000
+            var zero = false
+            while (!zero && SystemClock.elapsedRealtime() < deadline) {
+                main { zero = engine.readAudioDelayPreviewMs()?.let { abs(it) < 0.5 } == true }
+                if (!zero) Thread.sleep(100)
+            }
+            check(zero)
+            Log.i(TAG, "PASS external stop reset")
+            changeGrant("REVOKE")
+            awaitGrant(false)
+            check(denied())
+            load()
+            val deniedLoad = observe(engine, "external-offset")
+            check(deniedLoad.outcome == "PLAYER_ERROR") { "Expected denied reopen error, got ${deniedLoad.outcome}" }
+            main {
+                check(!engine.requestAudioDelayPreview("external-offset", 100) { error("Denied load accepted") })
+            }
+            Log.i(TAG, "PASS external revoked grant denies native reopen error=${deniedLoad.error}")
+        } finally {
+            try {
+                main { player?.release() }
+            } finally {
+                changeGrant("REVOKE")
+            }
+        }
+    }
+
     private companion object { const val TAG = "eRKVISION.MpvContent" }
 }
