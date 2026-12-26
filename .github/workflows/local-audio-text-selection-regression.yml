@@ -1,0 +1,88 @@
+name: Local audio and text track selection regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/local-audio-text-selection-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  resolution:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      SOURCE_SHA: 8f0d3e48f0e81d70aef9cd7180d900ce9a97fc1e
+    steps:
+      - name: Fetch exact playback candidate
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Restore existing Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-tmdb-contract-v1-${{ runner.os }}-${{ hashFiles('project/upstream/ephyra/**/build.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify exact two-path audio and text selection delta
+        working-directory: project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "d484a2463ffeed0ee03d2503e819e720f89bba95"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/changed.txt"
+          cat > "$RUNNER_TEMP/expected.txt" <<'PATHS'
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalTrackControls.kt
+          upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalAudioTextSelectionTest.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/changed.txt"
+          git diff --exit-code HEAD^ HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+      - name: Execute Core and architecture regressions
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          mkdir -p ../../../evidence
+          ./gradlew --no-daemon --console=plain :core:testLibreDebugUnitTest :architecture:test | tee ../../../evidence/audio-text-selection.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for folder,minimum in (("core/build/test-results/testLibreDebugUnitTest",310),("architecture/build/test-results/test",75)):
+              suite=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+              assert len(suite)>=minimum and len(suite)==len({(c.get("classname"),c.get("name")) for c in suite})
+              assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in suite)
+              if folder.startswith("core/"):
+                  selected=[c for c in suite if c.get("classname","").endswith(".LocalTranslationControlTest")]
+                  names={c.get("name","").removesuffix("()") for c in selected}
+                  assert len(selected)==4 and names=={"exactCapturedItemAndOriginalSrtAreAccepted","changedOrMissingMediaSelectionIsRejected","missingDuplicateOrChangedOriginalTrackIsRejected","alreadyTranslatedOrChangedTrackConfigurationIsRejected"},names
+                  print("PASS LocalTranslationControlTest",len(selected))
+                  selected=[c for c in suite if c.get("classname","").endswith(".LocalAudioTextSelectionTest")]
+                  names={c.get("name","").removesuffix("()") for c in selected}
+                  assert len(selected)==4 and names=={"explicitAudioSelectionPreservesTextAndVideoPolicy","ambiguousStaleUnsupportedAndInvalidIndexAreRejected","textOffAutoAndExplicitSelectionRetainOtherOverrides","wrongTypeAndContradictoryExplicitOffAreRejected"},names
+                  print("PASS LocalAudioTextSelectionTest",len(selected))
+              print("PASS",folder,len(suite))
+          PY
+          git diff --exit-code -- docs/architecture
+      - name: Compile both actual app composition and playback call sites
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --console=plain :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin | tee ../../../evidence/compile.txt
+      - name: Preserve player and architecture evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: local-audio-text-selection-regression-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/architecture/build/test-results/test/
+            project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
