@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "source_sha": "4427d825d8174719591f6b79498957047a7432c1",
+  "workflow_run": 52016215192,
+  "job": 160829748789,
+  "workflow_conclusion": "failure",
+  "artifact": {
+    "id": 17939110624,
+    "size_bytes": 127937,
+    "sha256": "f10f2ebe76ee82c138e7c3f3f44ccdafeb4d0b88ba129031be219a1d4c8399a0",
+    "unique_entries": 115,
+    "crc_verified": true,
+    "xml_reports": 109
+  },
+  "suites": [
+    {
+      "name": "player/local",
+      "xml_reports": 81,
+      "unique_cases": 623
+    },
+    {
+      "name": "architecture",
+      "xml_reports": 28,
+      "unique_cases": 75
+    }
+  ],
+  "total_unique_per_suite": 698,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "named_invariant": "segment responses belong to a transition generation not only an item id()",
+  "app_compile": {
+    "status": "failed",
+    "task": ":player:cast:compileLibreDebugKotlin",
+    "error": "CastSegmentSkipper.kt:134:21 No value passed for parameter 'isPlaying'."
+  },
+  "limits": "Original ZIP SHA-256, CRC, XML identities and outcomes reconciled locally. Passing test stage only; same missing Cast caller as predecessor, corrected on c989dd2216f7bcad5baf8f29942a1fc3d074929d pending qualification."
+}
