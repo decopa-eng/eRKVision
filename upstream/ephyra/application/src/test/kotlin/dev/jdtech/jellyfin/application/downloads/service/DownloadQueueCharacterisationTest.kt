@@ -295,6 +295,39 @@ class DownloadQueueCharacterisationTest {
     }
 
     @Test
+    fun `media stream retry throttle ignores wall clock jumps and paused or pending snapshots`() = runTest {
+        var offset = 0L
+        val queue = queueInVirtualTime(
+            downloader = downloader,
+            settings = TestDownloadSettings(maxConcurrentDownloads = 1),
+            downloadSources = database.sources,
+            connectivity = connectivity,
+            wallClockOffsetMs = { offset },
+        )
+        queue.enqueue(first)
+        val id = awaitEntry(queue, first) { it.downloadId != null }.downloadId!!
+        downloader.progressOf[id] = Downloader.Progress(EngineStatus.RUNNING, 10, 100L, 1000L)
+        awaitCondition("initial media stream retry missing") { downloader.mediaStreamRetries.size == 1 }
+        offset = 3_600_000L
+        letQueueRun(10_000L)
+        assertEquals(1, downloader.mediaStreamRetries.size)
+        offset = -3_600_000L
+        letQueueRun(21_000L)
+        assertEquals(2, downloader.mediaStreamRetries.size)
+        downloader.progressOf[id] = Downloader.Progress(EngineStatus.PAUSED, 10, 100L, 1000L)
+        awaitEntry(queue, first) { it.stage is DownloadStage.Paused }
+        letQueueRun(35_000L)
+        assertEquals(2, downloader.mediaStreamRetries.size)
+        downloader.progressOf[id] = Downloader.Progress(EngineStatus.PENDING, 10, 100L, 1000L)
+        awaitEntry(queue, first) { it.stage is DownloadStage.Running }
+        letQueueRun(35_000L)
+        assertEquals(2, downloader.mediaStreamRetries.size)
+        downloader.progressOf[id] = Downloader.Progress(EngineStatus.RUNNING, 20, 200L, 1000L)
+        awaitCondition("media stream retry did not resume") { downloader.mediaStreamRetries.size == 3 }
+        assertEquals(listOf(first.id, first.id, first.id), downloader.mediaStreamRetries.toList())
+    }
+
+    @Test
     fun `download speed ignores wall clock jumps and recovers from a reset counter`() = runTest {
         var offset = 0L
         val queue = queueInVirtualTime(

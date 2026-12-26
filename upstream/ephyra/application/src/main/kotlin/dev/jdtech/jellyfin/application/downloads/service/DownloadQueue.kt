@@ -184,7 +184,7 @@ class DownloadQueue(
      */
     @Volatile private var lastServerConfirmedAt = 0L
 
-    // Refreshed at most every MEDIA_STREAM_RETRY_INTERVAL_MS, keyed by downloadId, by a
+    // Refreshed at most every MEDIA_STREAM_RETRY_INTERVAL_MS (monotonic), keyed by downloadId, by a
     // fire-and-forget check so the tight progress-polling loop below is never blocked on
     // a network call.
     private val lastMediaStreamRetryCheck = ConcurrentHashMap<Long, Long>()
@@ -564,7 +564,7 @@ class DownloadQueue(
                 }
             // Prune speed samples for download ids no longer active (removed,
             // completed, or failed).
-            if (lastSamples.isNotEmpty()) {
+            if (lastSamples.isNotEmpty() || lastMediaStreamRetryCheck.isNotEmpty()) {
                 val activeDlIds = active.mapNotNull { it.downloadId }.toSet()
                 lastSamples.keys.retainAll(activeDlIds)
                 lastMediaStreamRetryCheck.keys.retainAll(activeDlIds)
@@ -609,10 +609,10 @@ class DownloadQueue(
                     // with no recovery. Throttled and fire-and-forget so this network call
                     // never blocks the poll loop; only while genuinely downloading, not
                     // paused/offline.
-                    if (entry.stage is DownloadStage.Running) {
-                        val lastCheck = lastMediaStreamRetryCheck[dlId] ?: 0L
-                        if (now - lastCheck >= MEDIA_STREAM_RETRY_INTERVAL_MS) {
-                            lastMediaStreamRetryCheck[dlId] = now
+                    if (entry.stage is DownloadStage.Running && snapshot.status == EngineStatus.RUNNING) {
+                        val lastCheck = lastMediaStreamRetryCheck[dlId]
+                        if (lastCheck == null || sampleAtMs - lastCheck >= MEDIA_STREAM_RETRY_INTERVAL_MS) {
+                            lastMediaStreamRetryCheck[dlId] = sampleAtMs
                             val item = entry.item
                             scope.launch(io) {
                                 try {
