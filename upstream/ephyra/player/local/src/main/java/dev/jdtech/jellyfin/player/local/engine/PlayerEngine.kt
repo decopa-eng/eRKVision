@@ -56,7 +56,12 @@ interface EnginePlayer {
     /** Shifts subtitles by [delayMs] (positive = later, negative = earlier). */
     fun setSubtitleDelayMs(delayMs: Int)
 
-    /** True means queued only. Unsupported engines reject without delivering a callback. */
+    /**
+     * Experimental request on the player thread, for the current item only.
+     * True means queued, not applied; a delivered value is native readback, null is
+     * unavailable. Superseded or released requests may have no callback.
+     * Unsupported engines reject synchronously without delivering a callback.
+     */
     fun requestAudioDelayPreview(mediaId: String, delayMs: Int, result: (Int?) -> Unit): Boolean = false
 
     /**

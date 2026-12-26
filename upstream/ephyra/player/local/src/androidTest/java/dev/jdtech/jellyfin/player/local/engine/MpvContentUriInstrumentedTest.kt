@@ -84,8 +84,10 @@ class MpvContentUriInstrumentedTest {
             check(MpvContentFixtureProvider.opens.get() > 0)
             Log.i(TAG, "PASS provider control sha256=$expected")
             main {
-                player = MPVPlayer(context, handleAudioFocus = false, videoOutput = "null",
-                    audioOutput = "audiotrack", hwDec = "no", enableAudioDelayPreview = true)
+                player = MPVPlayer.Builder(context)
+                    .setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, false)
+                    .setVideoOutput("null").setAudioOutput("audiotrack").setHwDec("no")
+                    .setAudioDelayPreview(SessionAudioDelayPreview.LOCAL_FILE).build()
             }
             val engine = requireNotNull(player)
             fun load(source: Uri, id: String) {
@@ -99,6 +101,12 @@ class MpvContentUriInstrumentedTest {
             val control = observe(engine, "file-control")
             check(control.outcome == "ADVANCING") { "File control failed: ${control.outcome} ${control.error}" }
             Log.i(TAG, "PASS file control advancing")
+            val fileResult = LinkedBlockingQueue<OffsetResult>()
+            main {
+                check(engine.requestAudioDelayPreview("file-control", 125) { fileResult.add(OffsetResult(it)) })
+            }
+            check(requireNotNull(fileResult.poll(15, TimeUnit.SECONDS)).value == 125)
+            Log.i(TAG, "PASS file-only builder admits file offset")
             main {
                 engine.stop()
                 check(engine.playbackState == Player.STATE_IDLE)
