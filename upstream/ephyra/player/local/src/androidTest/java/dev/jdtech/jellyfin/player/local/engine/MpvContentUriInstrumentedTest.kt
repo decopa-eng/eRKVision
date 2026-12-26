@@ -138,9 +138,10 @@ class MpvContentUriInstrumentedTest {
             Log.i(TAG, "PASS opt-in provider control sha256=$expected")
             MpvContentFixtureProvider.opens.set(0)
             main {
-                player = MPVPlayer(context, handleAudioFocus = false, videoOutput = "null",
-                    audioOutput = "audiotrack", hwDec = "no", enableAudioDelayPreview = true,
-                    enableContentAudioDelayPreview = true)
+                player = MPVPlayer.Builder(context)
+                    .setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, false)
+                    .setVideoOutput("null").setAudioOutput("audiotrack").setHwDec("no")
+                    .setAudioDelayPreview(SessionAudioDelayPreview.LOCAL_FILE_AND_CONTENT).build()
             }
             val engine = requireNotNull(player)
             main {

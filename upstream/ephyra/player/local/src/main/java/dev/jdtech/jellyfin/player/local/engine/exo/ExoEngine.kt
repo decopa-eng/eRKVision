@@ -26,6 +26,7 @@ import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngine
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
 import dev.jdtech.jellyfin.player.local.engine.SessionAudioProcessing
+import dev.jdtech.jellyfin.player.local.engine.SessionAudioDelayPreview
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import javax.inject.Inject
 
@@ -40,6 +41,9 @@ constructor(
     override val id = PlayerEngineId.EXOPLAYER
 
     override fun create(config: PlayerEngineConfig): EnginePlayer {
+        require(config.audioDelayPreview == SessionAudioDelayPreview.DISABLED) {
+            "Audio delay preview is not supported by ExoPlayer"
+        }
         val trackSelector = EngineDefaults.trackSelector(application, appPreferences)
         val enhancement = when (config.audioProcessing) {
             SessionAudioProcessing.PRESERVE_OUTPUT -> null

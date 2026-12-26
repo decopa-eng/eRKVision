@@ -41,6 +41,7 @@ import androidx.media3.common.util.Size
 import androidx.media3.common.util.Util
 import dev.jdtech.jellyfin.player.local.mapping.startAudioLanguage
 import dev.jdtech.jellyfin.settings.domain.Constants
+import dev.jdtech.jellyfin.player.local.engine.SessionAudioDelayPreview
 import dev.jdtech.mpv.MPVLib
 import dev.jdtech.mpv.MPVLib.MpvEvent
 import dev.jdtech.mpv.MPVLib.MpvFormat
@@ -242,6 +243,8 @@ class MPVPlayer(
         matchRefreshRate = builder.matchRefreshRate,
         subtitleOptions = builder.subtitleOptions,
         subtitleHttpClient = builder.subtitleHttpClient,
+        enableAudioDelayPreview = builder.audioDelayPreview != SessionAudioDelayPreview.DISABLED,
+        enableContentAudioDelayPreview = builder.audioDelayPreview == SessionAudioDelayPreview.LOCAL_FILE_AND_CONTENT,
     )
 
     class Builder(val context: Context) {
@@ -280,6 +283,13 @@ class MPVPlayer(
 
         var subtitleHttpClient: OkHttpClient? = null
             private set
+
+        internal var audioDelayPreview = SessionAudioDelayPreview.DISABLED
+            private set
+
+        internal fun setAudioDelayPreview(mode: SessionAudioDelayPreview) = apply {
+            audioDelayPreview = mode
+        }
 
         fun setAudioAttributes(audioAttributes: AudioAttributes, handleAudioFocus: Boolean) =
             apply {

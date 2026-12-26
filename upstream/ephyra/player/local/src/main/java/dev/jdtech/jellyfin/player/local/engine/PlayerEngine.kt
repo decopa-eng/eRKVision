@@ -14,6 +14,9 @@ import okhttp3.OkHttpClient
  */
 enum class SessionAudioProcessing { PRESERVE_OUTPUT, PCM_NIGHT, PCM_CENTRE }
 
+/** Experimental session-local request, never a persisted preference or engine switch. */
+enum class SessionAudioDelayPreview { DISABLED, LOCAL_FILE, LOCAL_FILE_AND_CONTENT }
+
 /**
  * What an engine needs from the player session that builds it (#764). The engine reads its own
  * settings from `AppPreferences`; this holds the rest.
@@ -32,7 +35,15 @@ data class PlayerEngineConfig(
     val subtitleDelayUsFor: (mediaId: String) -> Long,
     val scope: CoroutineScope,
     val audioProcessing: SessionAudioProcessing = SessionAudioProcessing.PRESERVE_OUTPUT,
-)
+    val audioDelayPreview: SessionAudioDelayPreview = SessionAudioDelayPreview.DISABLED,
+) {
+    init {
+        require(audioDelayPreview == SessionAudioDelayPreview.DISABLED ||
+            audioProcessing == SessionAudioProcessing.PRESERVE_OUTPUT) {
+            "Experimental audio delay and PCM processing are mutually exclusive"
+        }
+    }
+}
 
 /** A running engine. [player] is what the rest of the player uses. */
 interface EnginePlayer {
@@ -44,6 +55,9 @@ interface EnginePlayer {
 
     /** Shifts subtitles by [delayMs] (positive = later, negative = earlier). */
     fun setSubtitleDelayMs(delayMs: Int)
+
+    /** True means queued only. Unsupported engines reject without delivering a callback. */
+    fun requestAudioDelayPreview(mediaId: String, delayMs: Int, result: (Int?) -> Unit): Boolean = false
 
     /**
      * CE (#870): whether replacing the playlist reports a media item transition also when the

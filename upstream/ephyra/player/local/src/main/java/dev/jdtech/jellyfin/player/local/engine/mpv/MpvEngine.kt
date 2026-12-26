@@ -63,6 +63,7 @@ constructor(private val application: Application, private val appPreferences: Ap
                 .setSubtitleOptions(appPreferences.mpvSubtitleOptions())
                 // CE (#711): the subtitle files go over the API's client, as on ExoPlayer.
                 .setSubtitleHttpClient(config.httpClient)
+                .setAudioDelayPreview(config.audioDelayPreview)
                 .build()
 
         // CE (#300, #308): mpv takes a subtitle setting changed while it plays (from the settings,
@@ -79,6 +80,9 @@ constructor(private val application: Application, private val appPreferences: Ap
 private class MpvEnginePlayer(private val mpvPlayer: MPVPlayer) : EnginePlayer {
     override val player: Player
         get() = mpvPlayer
+
+    override fun requestAudioDelayPreview(mediaId: String, delayMs: Int, result: (Int?) -> Unit): Boolean =
+        mpvPlayer.requestAudioDelayPreview(mediaId, delayMs, result)
 
     // CE (#870): mpv reports a transition only when the item changes (#453, MpvItemTransitions).
     override val transitionsOnReplacedPlaylist: Boolean
