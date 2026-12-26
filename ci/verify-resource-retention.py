@@ -33,12 +33,12 @@ def mem_values(raw, pid):
                 views=one(r"\bViews:[ \t]*(\d+)\b"), activities=one(r"\bActivities:[ \t]*(\d+)\b"))
 
 
-def reconcile(read, source, digest):
+def reconcile(read, source, digest, prior_source=None):
     r = json.loads(read("resource-retention.json"))
     pack = json.loads(read("packaging.json"))
     prior = json.loads(read("previous-resource.json"))
     require(r["schema_version"] == 1 and r["platform"] == "API35 x86_64 emulator", "schema/platform")
-    require(re.fullmatch("[0-9a-f]{40}", source) and r["source"] == pack["source"] == prior["source"] == source,
+    require(re.fullmatch("[0-9a-f]{40}", source) and r["source"] == pack["source"] == source and prior["source"] == (prior_source or source),
             "source mismatch")
     require(r["prior_baseline_run"] == 51982198607 and prior["installed_file_digest_verified"] is True,
             "previous baseline")
