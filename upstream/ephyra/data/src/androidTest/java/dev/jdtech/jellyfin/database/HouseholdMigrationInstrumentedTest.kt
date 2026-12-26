@@ -10,6 +10,8 @@ import dev.jdtech.jellyfin.application.profiles.service.HouseholdProfileService
 import dev.jdtech.jellyfin.domain.profiles.model.*
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.FileTime
+import android.system.Os
 import java.io.RandomAccessFile
 import java.security.KeyStore
 import java.util.UUID
@@ -156,6 +158,78 @@ class HouseholdMigrationInstrumentedTest {
             assertTrue(runCatching{store.read()}.isFailure)
             assertTrue(runCatching{store.update{HouseholdProfiles()}}.isFailure)
             assertEquals(16L*1024*1024+1,file.length())
+        }finally{root.deleteRecursively()}
+    }
+
+    @Test fun actualUnchangedCheckpointRetainsInodeAndChangedPositionReplacesSnapshot()=runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val root=File(context.noBackupFilesDir,"ci-noop-"+UUID.randomUUID())
+        val file=File(root,"profiles.json")
+        try {
+            val store=FileHouseholdProfileStore(file)
+            val id=UUID.randomUUID().toString()
+            val media=HouseholdMediaKey("local-document","a".repeat(64))
+            val service=HouseholdProfileService(store) { id }
+            service.create("Local")
+            service.recordPlayback(id,media,1234,false,"Movie.mp4")
+            service.setFavorite(id,media,true)
+            service.setReopenAllowed(id,media,true)
+            file.appendText("\n")
+            Files.setLastModifiedTime(file.toPath(),FileTime.fromMillis(1234567890000L))
+            val stamp=Files.getLastModifiedTime(file.toPath())
+            val old=Os.stat(file.absolutePath)
+            val before=store.read()
+            val bytes=file.readBytes()
+            repeat(3) { service.recordPlayback(id,media,1234,false,"Movie.mp4") }
+            assertEquals(before,store.update { it.copy(profiles=it.profiles.toList()) })
+            val unchanged=Os.stat(file.absolutePath)
+            assertEquals(old.st_dev,unchanged.st_dev)
+            assertEquals(old.st_ino,unchanged.st_ino)
+            assertEquals(stamp,Files.getLastModifiedTime(file.toPath()))
+            assertArrayEquals(bytes,file.readBytes())
+            assertEquals(before,FileHouseholdProfileStore(file).read())
+            service.recordPlayback(id,media,2345,false,"Movie.mp4")
+            val changed=Os.stat(file.absolutePath)
+            assertEquals(old.st_dev,changed.st_dev)
+            assertNotEquals(old.st_ino,changed.st_ino)
+            assertFalse(bytes.contentEquals(file.readBytes()))
+            val reopened=FileHouseholdProfileStore(file).read().viewing.single()
+            assertEquals(2345L,reopened.positionMs)
+            assertTrue(reopened.favorite)
+            assertTrue(reopened.reopenAllowed)
+            assertEquals("Movie.mp4",reopened.displayTitle)
+            assertEquals(listOf("profiles.json"),requireNotNull(root.list()).sorted())
+        }finally{root.deleteRecursively()}
+    }
+
+    @Test fun actualEmptyFirstWriteAndInvalidNoopRemainFailClosed()=runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val root=File(context.noBackupFilesDir,"ci-noop-empty-"+UUID.randomUUID())
+        val file=File(root,"profiles.json")
+        val link=File(root,"link.json")
+        try {
+            val store=FileHouseholdProfileStore(file)
+            assertFalse(file.exists())
+            assertEquals(HouseholdProfiles(),store.update { it })
+            assertTrue(file.isFile)
+            val original=file.readBytes()
+            val inode=Os.stat(file.absolutePath).st_ino
+            assertEquals(HouseholdProfiles(),store.update { it })
+            assertEquals(inode,Os.stat(file.absolutePath).st_ino)
+            assertArrayEquals(original,file.readBytes())
+            Files.createSymbolicLink(link.toPath(),file.toPath())
+            var called=false
+            assertTrue(runCatching { FileHouseholdProfileStore(link).update { called=true;it } }.isFailure)
+            assertFalse(called)
+            assertTrue(Files.isSymbolicLink(link.toPath()))
+            assertArrayEquals(original,file.readBytes())
+            Files.delete(link.toPath())
+            val corrupt=byteArrayOf(0xc0.toByte())
+            file.writeBytes(corrupt)
+            assertTrue(runCatching { store.update { called=true;it } }.isFailure)
+            assertFalse(called)
+            assertArrayEquals(corrupt,file.readBytes())
+            assertEquals(listOf("profiles.json"),requireNotNull(root.list()).sorted())
         }finally{root.deleteRecursively()}
     }
 }
