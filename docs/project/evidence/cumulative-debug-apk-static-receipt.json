@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "source": "2f6da106cb7f4355c978bfbc2af7b698432f54ea",
+  "workflow_sha": "52035cecebe29eb9ef9f4b0df9b41e9239065bd1",
+  "run_id": 51968874259,
+  "job_id": 160678926358,
+  "regression": {
+    "run_id": 51966780342,
+    "total": 1541,
+    "counts": {
+      "player": 618,
+      "core": 302,
+      "settings": 36,
+      "application": 510,
+      "architecture": 75
+    },
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "artifact": {
+    "id": 17919659651,
+    "bytes": 52253,
+    "sha256": "bda29c7406df1511a30c5028dcd1dc3a06897a4d1df9fbe26b48c5b0d78464f5",
+    "expires_at": "2026-12-29T15:42:00Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 47,
+    "crc_verified": true
+  },
+  "debug_certificate_sha256": "589ceca1c9516043749e5753e993c9599688ae0c3fc0ce9ecd66719894deabe7",
+  "packages": [
+    {
+      "target": "phone",
+      "abi": "arm64-v8a",
+      "apk_sha256": "353b05068be3ad42226dacf8c890bf644d0dca378f62ba7ee24cf1154505448c",
+      "apk_bytes": 159186816,
+      "dex_bytes": 76901680,
+      "dex_compressed_bytes": 76901680,
+      "native_count": 17,
+      "native_bytes": 54322080,
+      "minimum_reported_elf_alignment": 16384,
+      "sentencepiece_test_library_present": true
+    },
+    {
+      "target": "phone",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "559e690b866a385d3c5bdd6113f6780167605afd50fed62c4f15db984b0e2012",
+      "apk_bytes": 147637546,
+      "dex_bytes": 76901680,
+      "dex_compressed_bytes": 76901680,
+      "native_count": 16,
+      "native_bytes": 42744188,
+      "minimum_reported_elf_alignment": 4096,
+      "sentencepiece_test_library_present": false
+    },
+    {
+      "target": "phone",
+      "abi": "x86",
+      "apk_sha256": "2ea7174e9b14bd618c59ce647fa8d478adf17e248260a62b4fd3d4f1af8c8527",
+      "apk_bytes": 165543886,
+      "dex_bytes": 76901680,
+      "dex_compressed_bytes": 76901680,
+      "native_count": 16,
+      "native_bytes": 60692412,
+      "minimum_reported_elf_alignment": 4096,
+      "sentencepiece_test_library_present": false
+    },
+    {
+      "target": "phone",
+      "abi": "x86_64",
+      "apk_sha256": "6c38be7d22ce843c6372ddb0d3b34b3f56e20eec0d83207eb7b54525d0436ac2",
+      "apk_bytes": 169766181,
+      "dex_bytes": 76901680,
+      "dex_compressed_bytes": 76901680,
+      "native_count": 17,
+      "native_bytes": 64893408,
+      "minimum_reported_elf_alignment": 16384,
+      "sentencepiece_test_library_present": true
+    },
+    {
+      "target": "tv",
+      "abi": "arm64-v8a",
+      "apk_sha256": "a32392f96e597c70bdf77afa6f0aa5e9ed505a440ade346e73237f4096829818",
+      "apk_bytes": 157196586,
+      "dex_bytes": 75020400,
+      "dex_compressed_bytes": 75020400,
+      "native_count": 17,
+      "native_bytes": 54322080,
+      "minimum_reported_elf_alignment": 16384,
+      "sentencepiece_test_library_present": true
+    },
+    {
+      "target": "tv",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "b481922ecea69ce50f79338f3b4ed91f5385128d3cc1d658f81debaee91cdbd7",
+      "apk_bytes": 145647316,
+      "dex_bytes": 75020400,
+      "dex_compressed_bytes": 75020400,
+      "native_count": 16,
+      "native_bytes": 42744188,
+      "minimum_reported_elf_alignment": 4096,
+      "sentencepiece_test_library_present": false
+    },
+    {
+      "target": "tv",
+      "abi": "x86",
+      "apk_sha256": "196e5a05be3b61bfe70e5b98f14e92cea447c434c518e62e0ca1c88a0e8cb880",
+      "apk_bytes": 163553656,
+      "dex_bytes": 75020400,
+      "dex_compressed_bytes": 75020400,
+      "native_count": 16,
+      "native_bytes": 60692412,
+      "minimum_reported_elf_alignment": 4096,
+      "sentencepiece_test_library_present": false
+    },
+    {
+      "target": "tv",
+      "abi": "x86_64",
+      "apk_sha256": "0292647497ba7327c6c6b109de63526f792655f392ea1fde99c9fd804687ec2d",
+      "apk_bytes": 167775951,
+      "dex_bytes": 75020400,
+      "dex_compressed_bytes": 75020400,
+      "native_count": 17,
+      "native_bytes": 64893408,
+      "minimum_reported_elf_alignment": 16384,
+      "sentencepiece_test_library_present": true
+    }
+  ],
+  "native_rows": {
+    "total": 132,
+    "passed": 132,
+    "failed": 0
+  },
+  "qualification": {
+    "build_and_static_packaging": true,
+    "actual_apk_bytes_independently_downloaded": false,
+    "actual_runtime": false,
+    "physical_device": false,
+    "native_security_admission": false,
+    "distribution": false,
+    "durable_upgrade": false
+  },
+  "limits": [
+    "Independently downloaded evidence archive, not APK binaries. Reconciled eight footprint and native JSON reports and eight signer reports against archive receipt.",
+    "32-bit packages do not include liberkvision_sentencepiece_test.so; tokenizer runtime parity is not established.",
+    "Debug signature is disposable and does not imply compatibility with existing installations.",
+    "Source does not include subsequent b02914b1 sidecar changes."
+  ]
+}
