@@ -83,6 +83,8 @@ internal object LocalSrtTranslation {
         val work=File(root,"translation-work")
         val output=File(root,"erkvision-translated-tr.srt")
         val pending=File(root,"erkvision-translated-tr.pending")
+        var ownsWork=false
+        var ownsPending=false
         try {
             val allowed=File(context.cacheDir,"erkvision-local-subtitles").canonicalFile
             val session=root.canonicalFile
@@ -91,7 +93,10 @@ internal object LocalSrtTranslation {
                 original!=output.canonicalFile && !work.exists() && !output.exists() && !pending.exists())
             val originalBytes=bounded(original,MAX_SRT)
             val cues=SafeSubtitleCues.parse(originalBytes.decodeToString(throwOnInvalidSequence=true))
-            require(cues.size in 1..MAX_CUES && work.mkdir())
+            require(cues.size in 1..MAX_CUES)
+            // mkdir is the exclusive admission for cooperating jobs in this session.
+            ownsWork=work.mkdir()
+            require(ownsWork)
             withTimeoutOrNull(20*60*1000L) {
                 val model=copyAsset(context,"model.tflite",work)
                 val spm=copyAsset(context,"source.spm",work)
@@ -124,14 +129,20 @@ internal object LocalSrtTranslation {
                 val bytes=SafeSubtitleCues.render(result).encodeToByteArray()
                 require(bytes.size in 1..MAX_SRT && bounded(original,MAX_SRT).contentEquals(originalBytes))
                 currentCoroutineContext().ensureActive()
+                ownsPending=pending.createNewFile()
+                require(ownsPending)
                 pending.writeBytes(bytes)
-                require(pending.renameTo(output))
+                require(!output.exists() && pending.renameTo(output))
+                ownsPending=false
                 ExternalSubtitle("Türkçe","tr",Uri.fromFile(output),MimeTypes.APPLICATION_SUBRIP)
             }
         } catch(e:CancellationException) {throw e}
         catch(_:Exception) {null}
         catch(_:LinkageError) {null}
-        finally {pending.delete();work.deleteRecursively()}
+        finally {
+            if(ownsPending)pending.delete()
+            if(ownsWork)work.deleteRecursively()
+        }
     }
 
     /** Reuse all large buffers for the entire bounded translation job. */

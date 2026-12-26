@@ -38,4 +38,38 @@ class LocalSrtTranslationInstrumentedTest {
             assertFalse(File(root,"translation-work").exists())
         } finally {root.deleteRecursively()}
     }
+
+    @Test
+    fun rejectedTranslationPreservesUnownedFiles(): Unit = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        assertTrue("test requires qualified model assets",LocalSrtTranslation.available(context))
+        val base=File(context.cacheDir,"erkvision-local-subtitles")
+        val valid=File(base,"ci-rejected-${System.nanoTime()}")
+        val invalid=File(context.cacheDir,"ci-outside-${System.nanoTime()}")
+        require(valid.mkdirs() && invalid.mkdirs())
+        try {
+            for(root in listOf(valid,invalid)) {
+                val original=File(root,"original.srt").apply{writeText("1\n00:00:01,000 --> 00:00:02,000\nHello.\n")}
+                val work=File(root,"translation-work").apply{require(mkdir())}
+                val marker=File(work,"owner-marker").apply{writeText("owned by another job")}
+                val pending=File(root,"erkvision-translated-tr.pending").apply{writeText("existing pending")}
+                val output=File(root,"erkvision-translated-tr.srt").apply{writeText("existing result")}
+                val before=original.readBytes()
+                val source=ExternalSubtitle("original","en",Uri.fromFile(original),MimeTypes.APPLICATION_SUBRIP)
+                assertNull(LocalSrtTranslation.translate(context,source,root){_,_->fail("rejected job reported progress")})
+                assertEquals("owned by another job",marker.readText())
+                assertEquals("existing pending",pending.readText())
+                assertEquals("existing result",output.readText())
+                assertArrayEquals(before,original.readBytes())
+                assertTrue(output.delete() && pending.delete())
+                // A busy work directory alone must also survive rejected admission.
+                assertNull(LocalSrtTranslation.translate(context,source,root){_,_->fail("busy job reported progress")})
+                assertEquals("owned by another job",marker.readText())
+                assertFalse(output.exists())
+                assertFalse(pending.exists())
+            }
+            android.util.Log.i("eRKVISION.Translation","PASS rejected translation preserves foreign work and pending files")
+        } finally {valid.deleteRecursively();invalid.deleteRecursively()}
+    }
+
 }
