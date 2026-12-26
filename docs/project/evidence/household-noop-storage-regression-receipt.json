@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "source": "d5d72a2d58d05fad29125229dfe144f7cf6bc93b",
+  "workflow_sha": "8da9c1ef69308f6448a9119099d0df316b583830",
+  "run_id": 51994930975,
+  "job_id": 160761475028,
+  "artifact": {
+    "id": 17931015567,
+    "bytes": 100547,
+    "sha256": "c688b8ecaff1eba160754317e26291b0fe5000930aaee71c535c052c5ee3be50",
+    "expires_at": "2026-12-29T19:17:41Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 87,
+    "crc_verified": true,
+    "xml_reports": {
+      "data": 2,
+      "application": 49,
+      "architecture": 28
+    }
+  },
+  "counts": {
+    "data_snapshot": 11,
+    "data_migration": 19,
+    "application": 510,
+    "architecture": 75
+  },
+  "total": 615,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "phone_compile": true,
+  "tv_compile": true,
+  "named_new_tests": [
+    "unchangedExistingSnapshotKeepsBytesAndModificationTime",
+    "firstEmptyUpdateStillCreatesSnapshot",
+    "identicalPlaybackCheckpointSkipsRewriteButChangedPositionPersists"
+  ],
+  "limits": [
+    "Focused storage/application/architecture acceptance, not all data tests or current installed APK acceptance.",
+    "No measured storage latency, CPU, RAM, wear or Binder improvement.",
+    "Overlapping suites are not additive to earlier regression totals."
+  ]
+}
