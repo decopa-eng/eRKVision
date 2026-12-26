@@ -32,7 +32,7 @@ class SegmentTracker(
     private var entered: Segment? = null
     private var enteredAtMs: Long = 0L
     private var lastPositionMs: Long = 0L
-    private var autoSkipped: Segment? = null
+    private var autoSkipped: SegmentDecision.AutoSkip? = null
 
     /** True when some segment type is set to skip or ask, so segments are worth loading. */
     val isActive: Boolean
@@ -63,6 +63,7 @@ class SegmentTracker(
         durationMs: Long,
         hasNextItem: Boolean,
         inPictureInPicture: Boolean,
+        isPlaying: Boolean,
     ): SegmentDecision {
         val segment = activeSegment(positionMs)
         if (segment == null) {
@@ -86,14 +87,16 @@ class SegmentTracker(
             MediaSegmentAction.SKIP ->
                 when {
                     autoSkipOnlyInPip && !inPictureInPicture -> ask(segment, target, positionMs)
-                    autoSkipped == segment -> SegmentDecision.None
-                    else -> {
-                        autoSkipped = segment
-                        SegmentDecision.AutoSkip(segment, target)
-                    }
+                    !isPlaying || autoSkipped?.segment == segment -> SegmentDecision.None
+                    else -> SegmentDecision.AutoSkip(segment, target).also { autoSkipped = it }
                 }
             MediaSegmentAction.ASK -> ask(segment, target, positionMs)
         }
+    }
+
+    /** Release only this exact unexecuted decision; a newer entry must remain reserved. */
+    fun retryAutoSkip(decision: SegmentDecision.AutoSkip) {
+        if (autoSkipped === decision) autoSkipped = null
     }
 
     private fun ask(segment: Segment, target: SkipTarget, positionMs: Long) =

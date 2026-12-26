@@ -551,6 +551,11 @@ class PlayerInvariantsTest {
         assertTrue(outro.substring(waitOutro, guard).contains("player.currentMediaItemIndex"))
         assertTrue(outro.indexOf("val epoch = endDecisionEpoch") in 0 until waitOutro)
         assertTrue(outro.substring(waitOutro, guard).contains("epoch == endDecisionEpoch"))
+        assertTrue(outro.contains("endOfItem.afterOutroWait(valid, player.isPlaying)"))
+        assertTrue(outro.contains("EndOfItemSteps.OutroWait.Ignore -> return segmentTracker.retryAutoSkip(decision)"))
+        assertTrue(outro.substring(waitOutro, guard).contains("catch (e: CancellationException)"))
+        assertTrue(outro.substring(waitOutro, guard).contains("segmentTracker.retryAutoSkip(decision)"))
+        assertTrue(viewModel.contains("inPictureInPicture = isInPictureInPictureMode,\n                    isPlaying = player.isPlaying,"))
         assertFalse(outro.contains("endOfItem.outroTarget("), "Outro must not bypass the shared advance policy")
         // The autoplay value may wait for a slow server; the item is read again after the wait.
         val callback =

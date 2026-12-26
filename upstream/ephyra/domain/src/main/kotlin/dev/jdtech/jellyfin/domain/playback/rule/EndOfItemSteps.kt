@@ -129,11 +129,11 @@ class EndOfItemSteps(
         }
 
     /** Recheck context and local controls after awaiting the autoplay preference. */
-    fun afterOutroWait(contextStillValid: Boolean, playWhenReady: Boolean): OutroWait =
+    fun afterOutroWait(contextStillValid: Boolean, isPlaying: Boolean): OutroWait =
         when {
             !contextStillValid -> OutroWait.Ignore
             sleepTimer.stopsAtEndOfItem -> OutroWait.SleepTimerStops
-            !playWhenReady -> OutroWait.Ignore
+            !isPlaying -> OutroWait.Ignore
             else -> OutroWait.UpdateCard
         }
 

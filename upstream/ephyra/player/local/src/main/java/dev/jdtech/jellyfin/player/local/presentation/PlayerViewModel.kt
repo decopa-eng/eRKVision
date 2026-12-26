@@ -1029,6 +1029,7 @@ constructor(
                     durationMs = player.duration,
                     hasNextItem = player.hasNextMediaItem(),
                     inPictureInPicture = isInPictureInPictureMode,
+                    isPlaying = player.isPlaying,
                 )
             when (decision) {
                 SegmentDecision.None -> {
@@ -1053,11 +1054,7 @@ constructor(
             }
         }
 
-    /**
-     * An automatic skip. One to the next item is where the item ends: for the sleep timer (#298),
-     * and for the "Up next" card (#272), which counts down instead or ends the item if it was
-     * cancelled.
-     */
+    /** Automatic skip: closing outros share sleep-timer and up-next policy (#298, #272). */
     private suspend fun autoSkip(decision: SegmentDecision.AutoSkip) {
         val clearSegment = {
             _uiState.update { it.copy(currentSegment = null, skipButtonInWindow = false) }
@@ -1068,16 +1065,19 @@ constructor(
                 fireSleepTimer()
             }
             OutroSkip.UpdateUpNextFirst -> {
-                val mediaId = player.currentMediaItem?.mediaId ?: return
+                val mediaId = player.currentMediaItem?.mediaId ?: return segmentTracker.retryAutoSkip(decision)
                 val index = player.currentMediaItemIndex
                 val epoch = endDecisionEpoch
-                val autoPlay = autoPlayNext.await()
+                val autoPlay = try { autoPlayNext.await() } catch (e: CancellationException) {
+                    segmentTracker.retryAutoSkip(decision)
+                    throw e
+                }
                 val valid = epoch == endDecisionEpoch && player.currentMediaItem?.mediaId == mediaId &&
                     player.currentMediaItemIndex == index && segmentTracker.activeSegment(player.currentPosition) == decision.segment &&
                     player.hasNextMediaItem() && !_uiState.value.showStillWatching &&
                     player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
-                when (endOfItem.afterOutroWait(valid, player.playWhenReady)) {
-                    EndOfItemSteps.OutroWait.Ignore -> return
+                when (endOfItem.afterOutroWait(valid, player.isPlaying)) {
+                    EndOfItemSteps.OutroWait.Ignore -> return segmentTracker.retryAutoSkip(decision)
                     EndOfItemSteps.OutroWait.SleepTimerStops -> {
                         clearSegment()
                         if (!sleepTimer.holdsAutoPlay) fireSleepTimer() else player.pause()

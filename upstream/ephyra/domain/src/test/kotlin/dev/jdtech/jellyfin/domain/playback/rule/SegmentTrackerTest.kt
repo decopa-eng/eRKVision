@@ -46,7 +46,8 @@ class SegmentTrackerTest {
         positionMs: Long,
         hasNext: Boolean = true,
         inPip: Boolean = false,
-    ) = update(positionMs, duration, hasNext, inPip)
+        isPlaying: Boolean = true,
+    ) = update(positionMs, duration, hasNext, inPip, isPlaying)
 
     // --- active segment ---------------------------------------------------------------------
 
@@ -171,6 +172,32 @@ class SegmentTrackerTest {
         val t = tracker(actions = mapOf(INTRO to SKIP), onlyInPip = true)
         assertTrue(t.at(60_000L, inPip = false) is SegmentDecision.Ask)
         assertTrue(t.at(61_000L, inPip = true) is SegmentDecision.AutoSkip)
+    }
+
+    @Test
+    fun `inactive segment does not consume automatic skip`() {
+        val t = tracker(actions = mapOf(OUTRO to SKIP))
+        repeat(3) { assertEquals(SegmentDecision.None, t.at(1_320_000L, isPlaying = false)) }
+        assertEquals(SegmentDecision.AutoSkip(outro, SkipTarget.NextItem), t.at(1_320_000L))
+        assertEquals(SegmentDecision.None, t.at(1_321_000L))
+    }
+
+    @Test
+    fun `abandoned skip can retry without releasing a newer equal decision`() {
+        val t = tracker(actions = mapOf(OUTRO to SKIP))
+        val first = t.at(1_320_000L) as SegmentDecision.AutoSkip
+        t.retryAutoSkip(first)
+        val second = t.at(1_320_000L) as SegmentDecision.AutoSkip
+        assertEquals(first, second)
+        assertFalse(first === second)
+        t.retryAutoSkip(first)
+        assertEquals(SegmentDecision.None, t.at(1_321_000L))
+        t.setSegments(listOf(outro))
+        val third = t.at(1_320_000L) as SegmentDecision.AutoSkip
+        t.retryAutoSkip(second)
+        assertEquals(SegmentDecision.None, t.at(1_321_000L))
+        t.retryAutoSkip(third)
+        assertTrue(t.at(1_321_000L) is SegmentDecision.AutoSkip)
     }
 
     // --- skip target ------------------------------------------------------------------------
