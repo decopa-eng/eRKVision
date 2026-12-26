@@ -367,6 +367,32 @@ jobs:
           grep -Fx 'PASS abrupt main process death recovers only marked ZIP root and fresh playback' evidence/zip-runtime.txt
           timeout 240 python3 preflight/ci/tmdb-product-closed-gate-smoke.py phone | tee evidence/tmdb-product-runtime.txt
           grep -Fx 'PASS actual product TMDB closed settings and healthy-file inspection preserve profile and private records' evidence/tmdb-product-runtime.txt
+      - name: Record exact successful installed phone runtime
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("evidence")
+          packaging=json.loads((root/"packaging.json").read_text())
+          assert packaging["source"]=="b02914b168dbddd972b6efbaaf64dbe8bdef8171"
+          rows=[r for r in packaging["packages"] if r["target"]=="phone" and r["abi"]=="x86_64"]
+          assert len(rows)==1
+          zip_markers=[
+              "PASS explicit second ZIP entry reaches selected native text track and cleans on close",
+              "PASS explicit ZIP skip renders video without a prepared sidecar",
+              "PASS unsafe ZIP rejected, video renders and private storage cleaned",
+              "PASS background cancels unresolved ZIP selection without publication or archive change",
+              "PASS abrupt main process death recovers only marked ZIP root and fresh playback",
+          ]
+          lines=(root/"zip-runtime.txt").read_text().splitlines()
+          assert all(lines.count(marker)==1 for marker in zip_markers)
+          tmdb="PASS actual product TMDB closed settings and healthy-file inspection preserve profile and private records"
+          assert (root/"tmdb-product-runtime.txt").read_text().splitlines().count(tmdb)==1
+          receipt={"source":packaging["source"],"apk_sha256":rows[0]["apk_sha256"],"platform":"Android API35 x86_64 phone emulator","zip_scenarios":zip_markers,"tmdb_closed_gate":tmdb,"limits":"synthetic phone scenarios only; no TV runtime, physical hardware, live TMDB, durable upgrade or release acceptance"}
+          (root/"phone-runtime.json").write_text(json.dumps(receipt,indent=2)+"\n")
+          print("PASS exact installed phone runtime receipt")
+          PY
       - name: Collect disposable emulator diagnostics
         if: always()
         run: |
