@@ -318,7 +318,7 @@ internal fun LocalDocumentPlayback(
         }
         DisposableEffect(player, lifecycle) {
             val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_STOP) {
+                if (event == Lifecycle.Event.ON_STOP && !playerReleased.isCompleted) {
                     if (selection.archiveZip && !archiveAttached) {
                         archiveCurrent.set(false)
                         archiveChoice?.answer?.complete(null)
@@ -328,6 +328,11 @@ internal fun LocalDocumentPlayback(
                     scope.launch { checkpoint() }
                 }
             }
+            lifecycle.addObserver(observer)
+            onDispose { lifecycle.removeObserver(observer) }
+        }
+        // Player ownership follows the playback session, not the observer's lifecycle owner.
+        DisposableEffect(player, selection) {
             val listener = object : Player.Listener {
                 override fun onRenderedFirstFrame() {
                     if (!closing) renderState = renderState.firstFrame()
@@ -353,21 +358,16 @@ internal fun LocalDocumentPlayback(
                 }
             }
             player.addListener(listener)
-            lifecycle.addObserver(observer)
             onDispose {
                 archiveCurrent.set(false)
                 archiveChoice?.answer?.complete(null)
-                player.removeListener(listener)
-                lifecycle.removeObserver(observer)
-                // Restore the mode before release, independent of Compose effect disposal order.
-                runCatching { displayBinding.getAndSet(null)?.close() }
-                var released = false
-                try {
-                    player.release()
-                    released = true
-                } finally {
-                    playerReleased.complete(released)
-                }
+                completeLocalPlayerRelease(
+                    playerReleased,
+                    detach = { player.removeListener(listener) },
+                    // Restore the mode before release, independent of Compose effect disposal order.
+                    restore = { runCatching { displayBinding.getAndSet(null)?.close() }; Unit },
+                    release = player::release,
+                )
             }
         }
         LaunchedEffect(player, selection) {
