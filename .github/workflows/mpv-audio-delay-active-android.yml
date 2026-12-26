@@ -87,6 +87,23 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
           ./gradlew --no-daemon --console=plain :player:local:assembleDebugAndroidTest
+      - name: Provision Android SDK with bounded archive error recovery
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          args=(--install platform-tools emulator "system-images;android-35;google_apis;x86_64")
+          if "$sdk" "${args[@]}" 2>&1 | tee evidence/sdk-provision-1.txt; then
+            echo "SDK provisioning succeeded on initial attempt"
+          else
+            grep -Fq 'Error on ZipFile unknown archive' evidence/sdk-provision-1.txt
+            echo "Observed SDK archive error; retrying package acquisition once"
+            "$sdk" "${args[@]}" 2>&1 | tee evidence/sdk-provision-2.txt
+          fi
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -s "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/source.properties"
+          "$ANDROID_HOME/emulator/emulator" -version
       - name: Boot exclusive Android 35 emulator
         run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-mpv-audio-delay-preview
       - name: Require actual adapter PCM admission, native readback and reset lifecycle
