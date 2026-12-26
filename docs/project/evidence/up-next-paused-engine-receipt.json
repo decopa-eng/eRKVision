@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "source_sha": "c5aee6e1644b9b9719c1a9e4faf8392ad5be00e5",
+  "production_parent": "3bf90f7cb607bdd493d5619b4e4e629fe4dd3198",
+  "workflow_run": 52014671272,
+  "job": 160824853601,
+  "artifact": {
+    "id": 17938706023,
+    "size_bytes": 70536,
+    "sha256": "006ffa9c1bf94a82b457bca84dadc658efca5ae2a5b931d4e77b5dae21f361ea",
+    "unique_entries": 11,
+    "crc_verified": true
+  },
+  "fixture_sha256": "0cb47c373bbfc33165c77dd7c0479d2f5b32e17ebcab72ddd564c4db664049c0",
+  "reported_test_apk_sha256": "fd133da1ebd0df4eaa9ec5712f0de5456edeb423659b8e36206c3e90234fc7c0",
+  "tests": [
+    "mpvPausedCountdownThenAdvance",
+    "exoPausedCountdownThenAdvance"
+  ],
+  "test_status_codes": [
+    1,
+    0,
+    1,
+    0
+  ],
+  "final_instrumentation_code": -1,
+  "traces": {
+    "mpv": "armed:500:15|paused:19000|paused:19000|paused:19000|advance:19000|next:500",
+    "exo": "armed:555:15|paused:19000|paused:19000|paused:19000|advance:19000|next:528"
+  },
+  "limits": "Original ZIP bytes independently read and hashed, CRC checked, all 11 unique entries and exact runtime/log/JSON trace identities reconciled. Actual engine state plus production domain countdown/policy; not actual ViewModel/UI integration or controlled delayed server response. APK bytes not independently downloaded."
+}
