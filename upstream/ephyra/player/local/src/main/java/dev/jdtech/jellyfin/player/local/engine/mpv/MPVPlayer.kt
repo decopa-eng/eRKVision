@@ -79,6 +79,7 @@ class MPVPlayer(
     subtitleOptions: Map<String, String> = emptyMap(),
     subtitleHttpClient: OkHttpClient? = null,
     enableAudioDelayPreview: Boolean = false,
+    private val enableContentAudioDelayPreview: Boolean = false,
 ) : BasePlayer(), MPVLib.EventObserver, AudioManager.OnAudioFocusChangeListener {
     private val mpvLib: MPVLib
 
@@ -2757,10 +2758,19 @@ class MPVPlayer(
         val item = internalMediaItems.singleOrNull() ?: return false
         val uri = item.localConfiguration?.uri ?: return false
         if (released || !isPlayerReady || playbackState != STATE_READY || playerError != null ||
-            currentMediaItemIndex != 0 || item.mediaId != mediaId || mediaId.isBlank() ||
-            uri.scheme != "file") return false
-        val path = uri.path?.takeIf { it.isNotBlank() } ?: return false
-        return mpv.requestAudioDelayPreview(preview, setOf(path, uri.toString()), delayMs, result)
+            currentMediaItemIndex != 0 || item.mediaId != mediaId || mediaId.isBlank()) return false
+        val paths = when (uri.scheme) {
+            "file" -> setOf(uri.path?.takeIf { it.isNotBlank() } ?: return false, uri.toString())
+            "content" -> {
+                // Separate experimental opt-in. Never reinterpret a provider URI as a file path
+                // or grant access; native playback must already own this exact URI.
+                if (!enableContentAudioDelayPreview || uri.authority.isNullOrBlank() ||
+                    uri.encodedPath.isNullOrBlank() || uri.fragment != null) return false
+                setOf(uri.toString())
+            }
+            else -> return false
+        }
+        return mpv.requestAudioDelayPreview(preview, paths, delayMs, result)
     }
 
     // Diagnostic native readback only, not a cached request or a new write.
