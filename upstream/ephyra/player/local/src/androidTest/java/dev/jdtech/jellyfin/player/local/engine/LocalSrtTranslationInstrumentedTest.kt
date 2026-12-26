@@ -36,6 +36,8 @@ class LocalSrtTranslationInstrumentedTest {
             assertEquals((0..cases.length()).map{it to cases.length()},progress)
             assertEquals("tr",result.language)
             assertFalse(File(root,"translation-work").exists())
+            assertFalse(File(root,"erkvision-translated-tr.pending").exists())
+            android.util.Log.i("eRKVISION.Translation","PASS actual reusable translation preserves original and host parity")
         } finally {root.deleteRecursively()}
     }
 
@@ -70,6 +72,40 @@ class LocalSrtTranslationInstrumentedTest {
             }
             android.util.Log.i("eRKVISION.Translation","PASS rejected translation preserves foreign work and pending files")
         } finally {valid.deleteRecursively();invalid.deleteRecursively()}
+    }
+
+
+    @Test
+    fun admittedCancellationCleansOnlyItsWorkspace(): Unit = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        assertTrue(LocalSrtTranslation.available(context))
+        val root=File(context.cacheDir,"erkvision-local-subtitles/ci-cancel-${System.nanoTime()}")
+        require(root.mkdirs())
+        try {
+            val original=File(root,"original.srt").apply{writeText("1\n00:00:01,000 --> 00:00:02,000\nHello.\n")}
+            val other=File(root,"unrelated-marker").apply{writeText("keep")}
+            val before=original.readBytes()
+            val source=ExternalSubtitle("original","en",Uri.fromFile(original),MimeTypes.APPLICATION_SUBRIP)
+            var reached=false
+            try {
+                LocalSrtTranslation.translate(context,source,root){done,total->
+                    assertEquals(0,done)
+                    assertEquals(1,total)
+                    reached=true
+                    throw kotlinx.coroutines.CancellationException("synthetic translation cancellation")
+                }
+                fail("cancellation was swallowed")
+            } catch(e:kotlinx.coroutines.CancellationException) {
+                assertEquals("synthetic translation cancellation",e.message)
+            }
+            assertTrue(reached)
+            assertFalse(File(root,"translation-work").exists())
+            assertFalse(File(root,"erkvision-translated-tr.pending").exists())
+            assertFalse(File(root,"erkvision-translated-tr.srt").exists())
+            assertArrayEquals(before,original.readBytes())
+            assertEquals("keep",other.readText())
+            android.util.Log.i("eRKVISION.Translation","PASS admitted cancellation cleans only its workspace")
+        } finally {root.deleteRecursively()}
     }
 
 }
