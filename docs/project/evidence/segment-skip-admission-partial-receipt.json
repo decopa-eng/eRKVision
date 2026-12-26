@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "source_sha": "18ef0b1ff73f89d5d5da6dc6c6300025efc47254",
+  "workflow_run": 52015691104,
+  "job": 160828092246,
+  "workflow_conclusion": "failure",
+  "artifact": {
+    "id": 17937913078,
+    "size_bytes": 185175,
+    "sha256": "a53759d2ec36e2be498faf7487b218c811ba1faab95d90c18d203da53f15506c",
+    "unique_entries": 166,
+    "crc_verified": true,
+    "xml_reports": 158
+  },
+  "suites": [
+    {
+      "name": "domain",
+      "xml_reports": 49,
+      "unique_cases": 461
+    },
+    {
+      "name": "player/local",
+      "xml_reports": 81,
+      "unique_cases": 622
+    },
+    {
+      "name": "architecture",
+      "xml_reports": 28,
+      "unique_cases": 75
+    }
+  ],
+  "total_unique_per_suite": 1158,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "new_cases": [
+    "inactive segment does not consume automatic skip()",
+    "abandoned skip can retry without releasing a newer equal decision()"
+  ],
+  "app_compile": {
+    "status": "failed",
+    "task": ":player:cast:compileLibreDebugKotlin",
+    "file": "CastSegmentSkipper.kt:134",
+    "error": "No value passed for parameter 'isPlaying'."
+  },
+  "limits": "Actual original ZIP independently downloaded, digest/CRC and unique test identities reconciled. Unit-stage success only; overall run failed, no application composition acceptance. Fix c989dd2216f7bcad5baf8f29942a1fc3d074929d pending CI. Logs also report an existing offline LGPL license-text warning, not the compile failure; licensing remains open."
+}
