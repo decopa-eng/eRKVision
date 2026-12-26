@@ -1,0 +1,90 @@
+name: Download bounded range integrity regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/download-range-integrity-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  resolution:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      SOURCE_SHA: 381beb4fe9360f2761b1106dd15aa0fbfbd40f5c
+    steps:
+      - name: Fetch exact playback candidate
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Restore existing Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-tmdb-contract-v1-${{ runner.os }}-${{ hashFiles('project/upstream/ephyra/**/build.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify exact two-path transfer integrity delta
+        working-directory: project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "371ec95824fa4f2df9b6e5f67304453458103d78"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/changed.txt"
+          cat > "$RUNNER_TEMP/expected.txt" <<'PATHS'
+          upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt
+          upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngineResumeTest.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/changed.txt"
+          git diff --exit-code HEAD^ HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+      - name: Execute downloads and architecture regressions
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          mkdir -p ../../../evidence
+          ./gradlew --no-daemon --console=plain :downloads:testDebugUnitTest :architecture:test | tee ../../../evidence/range-integrity.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for folder,minimum in (("downloads/build/test-results/testDebugUnitTest",133),("architecture/build/test-results/test",75)):
+              suite=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+              assert len(suite)>=minimum and len(suite)==len({(c.get("classname"),c.get("name")) for c in suite})
+              assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in suite)
+              if folder.startswith("downloads/"):
+                  selected=[c for c in suite if c.get("classname","").endswith(".ResumeOwnPartialTest")]
+                  names={c.get("name","").removesuffix("()") for c in selected}
+                  assert len(selected)==len(names)==11
+                  assert {"cancelled subtitle source resolution propagates and does not restart the transfer","the subtitle retry of an entry restarts its own partial's failed subtitle","stale named subtitle retry cannot fall back to another partial"}<=names,names
+                  print("PASS ResumeOwnPartialTest",len(selected))
+                  resume=[c for c in suite if c.get("classname","").endswith(".MediaDownloadEngineResumeTest")]
+                  names={c.get("name","").removesuffix("()") for c in resume}
+                  assert len(resume)==len(names)==18
+                  assert {"cleanEarlyEofWithKnownLengthKeepsPartialAndFails","shortResumedRangeNeverReportsComplete","oversizedResponseRollsBackToResumeStart","unknownLengthFullResponseStillCompletesAtEof","malformedOrUnknownPartialRangePreservesExistingBytes","unsatisfiedRangeWithoutLengthCannotCompletePartial","responseExceedingDeclaredRangeRollsBackBeforePublication","unsolicitedPartialResponseDoesNotCreateFile"}<=names,names
+                  print("PASS MediaDownloadEngineResumeTest",len(resume))
+              print("PASS",folder,len(suite))
+          PY
+          git diff --exit-code -- docs/architecture
+      - name: Compile both actual app composition and playback call sites
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --console=plain :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin | tee ../../../evidence/compile.txt
+      - name: Preserve player and architecture evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: download-range-integrity-regression-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/architecture/build/test-results/test/
+            project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
