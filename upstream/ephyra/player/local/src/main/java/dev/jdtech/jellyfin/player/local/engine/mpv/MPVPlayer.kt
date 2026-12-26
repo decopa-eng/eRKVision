@@ -1186,6 +1186,9 @@ class MPVPlayer(
      * @return true if the track is or was already selected
      */
     private fun selectTrack(trackType: MPVTrackType, id: String) {
+        // An explicit audio selection command can change the decoded/encoded output.
+        // Revoke experimental offset ownership before sending it, even for "auto".
+        if (trackType == MPVTrackType.AUDIO) resetAudioDelayPreview()
         mpv.setPropertyString(trackType.type, id)
     }
 

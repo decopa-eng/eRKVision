@@ -4,8 +4,10 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -147,6 +149,38 @@ class MpvAudioDelayPreviewInstrumentedTest {
                 check(!engine.requestAudioDelayPreview("first", 1001) { error("invalid range accepted") })
             }
             verify("invalid_requests_unchanged", -250)
+            // The fixture has two distinct AAC tracks. Change the actual selected track
+            // in the same main turn as a queued offset; that offset must not survive.
+            var targetId: String? = null
+            check(results.isEmpty())
+            main {
+                val audioGroups = engine.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                check(audioGroups.size == 2 && audioGroups.all { it.length == 1 })
+                val selected = audioGroups.single { it.isTrackSelected(0) }
+                val alternate = audioGroups.single { !it.isTrackSelected(0) }
+                val originalId = requireNotNull(selected.getTrackFormat(0).id)
+                targetId = requireNotNull(alternate.getTrackFormat(0).id)
+                check(targetId != originalId)
+                check(engine.requestAudioDelayPreview("first", 900) { results.add(Result(it)) })
+                engine.trackSelectionParameters = engine.trackSelectionParameters.buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                    .setOverrideForType(TrackSelectionOverride(alternate.mediaTrackGroup, 0)).build()
+            }
+            await("alternate audio selected") {
+                var selected = false
+                main {
+                    check(engine.playerError == null)
+                    val audio = engine.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isTrackSelected(0) }
+                    selected = audio.size == 1 && audio.single().getTrackFormat(0).id == targetId &&
+                        engine.playbackState == Player.STATE_READY
+                }
+                selected
+            }
+            verify("audio_switch_zero", 0)
+            check(results.poll(750, TimeUnit.MILLISECONDS) == null) { "Previous audio selection callback delivered" }
+            request("first", -125)
+            verify("alternate_audio_negative", -125)
+            Log.i(TAG, "PASS explicit audio switch resets offset and invalidates prior callback")
             request("first", 500)
             verify("before_new_file", 500)
             load(second, "second")
