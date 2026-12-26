@@ -13,7 +13,7 @@ jobs:
   telemetry:
     if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
     env:
-      SOURCE_SHA: 7584c68a25a5781df0cc37efbe934ad75e402472
+      SOURCE_SHA: 1af098b0c581c743774887e0128160e594c3d3f1
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           git init project
-          git -C project fetch --depth=8 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=9 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
           git init harness
@@ -40,18 +40,19 @@ jobs:
         working-directory: project
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "c689cae7f68515942809cde50e332bde2a369136"
-          test "$(git rev-parse HEAD~2)" = "0fc9013763088af3a18aab3cefe888833bc5c621"
-          test "$(git rev-parse HEAD~3)" = "a3247f6f97714b8042e0ea8ed3d08333b5b19174"
-          test "$(git rev-parse HEAD~4)" = "53cb1ca150586a7a0181df4892e977b81aad4b5d"
-          test "$(git rev-parse HEAD~5)" = "329d07c38ee405ca8a0f7a99a2eb0e3ef86fd07b"
-          test "$(git rev-parse HEAD~6)" = "1737cb03359494cbe3126f1237a3560f0ea289f7"
-          test "$(git rev-parse HEAD~7)" = "1743f1da0b5297ebbb63a0ed7684d745414c33e9"
-          git diff --exit-code HEAD~7 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
-          git diff --name-status HEAD~7 HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
+          test "$(git rev-parse HEAD^)" = "7584c68a25a5781df0cc37efbe934ad75e402472"
+          test "$(git rev-parse HEAD~2)" = "c689cae7f68515942809cde50e332bde2a369136"
+          test "$(git rev-parse HEAD~3)" = "0fc9013763088af3a18aab3cefe888833bc5c621"
+          test "$(git rev-parse HEAD~4)" = "a3247f6f97714b8042e0ea8ed3d08333b5b19174"
+          test "$(git rev-parse HEAD~5)" = "53cb1ca150586a7a0181df4892e977b81aad4b5d"
+          test "$(git rev-parse HEAD~6)" = "329d07c38ee405ca8a0f7a99a2eb0e3ef86fd07b"
+          test "$(git rev-parse HEAD~7)" = "1737cb03359494cbe3126f1237a3560f0ea289f7"
+          test "$(git rev-parse HEAD~8)" = "1743f1da0b5297ebbb63a0ed7684d745414c33e9"
+          git diff --exit-code HEAD~8 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+          git diff --name-status HEAD~8 HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
           printf 'A\t%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/DelayedEndViewModelInstrumentedTest.kt' > "$RUNNER_TEMP/expected-paths.txt"
           diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
-          test "$(git hash-object upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/DelayedEndViewModelInstrumentedTest.kt)" = 7a668db13d1bf3d0a53d79ef5241ce743e31f203
+          test "$(git hash-object upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/DelayedEndViewModelInstrumentedTest.kt)" = d99e2a24103dda09ed5f4e9b7446bd97cdec87af
       - name: Generate and verify synthetic 24s 360p AVC test asset
         working-directory: project/upstream/ephyra
         run: |
@@ -145,8 +146,14 @@ jobs:
           assert dict(traces)==expected_traces
           engines=re.findall(r"ENGINE case=(\w+) backend=(\w+)",t)
           assert Counter(engines)=={(role,"mpv"):1 for role in expected_traces},engines
+          surfaces=re.findall(r"SURFACE case=(\w+) ready-before-load=1",t)
+          videos=re.findall(r"VIDEO case=(\w+) selected=1 first-frame=1",t)
+          assert Counter(surfaces)==Counter(expected_traces.keys()),surfaces
+          assert Counter(videos)==Counter(expected_traces.keys()),videos
+          for role in expected_traces:
+              assert t.index(f"SURFACE case={role} ready-before-load=1") < t.index(f"ENGINE case={role} backend=mpv") < t.index(f"VIDEO case={role} selected=1 first-frame=1") < t.index(f"TRACE case={role} events=")
           import json
-          (p/"delayed-end-results.json").write_text(json.dumps({"cases":passes,"metadata":metadata,"outros":outros,"traces":dict(traces),"engines":dict(engines),"limits":"real ViewModel and MPVPlayer; synthetic account/media/report ports; release cancellation not delivered response; replacement is a distinct local URI of same fixture, not actual bitrate change; no delayed HTTP or physical acceptance"},indent=2)+"\n")
+          (p/"delayed-end-results.json").write_text(json.dumps({"cases":passes,"metadata":metadata,"outros":outros,"traces":dict(traces),"engines":dict(engines),"surfaces":surfaces,"video_callbacks":videos,"limits":"real ViewModel and MPVPlayer; synthetic account/media/report ports; release cancellation not delivered response; replacement is a distinct local URI of same fixture, not actual bitrate change; no delayed HTTP or physical acceptance"},indent=2)+"\n")
           print("PASS ten actual MPV ViewModel delayed preference, metadata, closing outro, replacement and release cases")
           PY
       - name: Preserve crash diagnostics and stop disposable emulator
