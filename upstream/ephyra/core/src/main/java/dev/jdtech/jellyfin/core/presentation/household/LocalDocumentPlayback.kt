@@ -1,7 +1,6 @@
 package dev.jdtech.jellyfin.core.presentation.household
 
 import android.net.Uri
-import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -51,7 +50,6 @@ import kotlin.uuid.Uuid
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -59,7 +57,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 
 internal data class LocalDocumentSelection(
@@ -437,41 +434,7 @@ internal fun LocalDocumentPlayback(
                 player.setMediaItem(item.build(), previous?.positionMs ?: 0L)
                 player.prepare()
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) player.play()
-                // Do not charge the first-frame budget while the user is away or playback
-                // is paused. Lifecycle and play-intent transitions settle the active interval.
-                val firstFrameBudget = LocalFirstFrameBudget()
-                val frameEvents = Channel<Unit>(Channel.CONFLATED)
-                fun updateBudget() {
-                    firstFrameBudget.setActive(
-                        lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && player.playWhenReady,
-                        SystemClock.elapsedRealtime(),
-                    )
-                    frameEvents.trySend(Unit)
-                }
-                val budgetObserver = LifecycleEventObserver { _, _ -> updateBudget() }
-                val budgetListener = object : Player.Listener {
-                    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = updateBudget()
-                    override fun onRenderedFirstFrame() { frameEvents.trySend(Unit) }
-                    override fun onPlayerError(error: PlaybackException) { frameEvents.trySend(Unit) }
-                }
-                player.addListener(budgetListener)
-                try {
-                    lifecycle.addObserver(budgetObserver)
-                    updateBudget()
-                    while (renderState == LocalRenderState.AWAITING && player.playerError == null) {
-                        val remaining = firstFrameBudget.remainingActiveMs(SystemClock.elapsedRealtime())
-                        if (remaining == 0L) break
-                        // No periodic wakeups while stopped/paused. The conflated channel
-                        // retains a transition arriving before the receiver suspends.
-                        if (remaining == null) frameEvents.receive()
-                        else withTimeoutOrNull(remaining) { frameEvents.receive() }
-                    }
-                } finally {
-                    lifecycle.removeObserver(budgetObserver)
-                    player.removeListener(budgetListener)
-                    frameEvents.close()
-                }
-                val rendered = renderState.canRecord && player.playerError == null
+                val rendered = awaitLocalFirstFrame(player, lifecycle) { renderState }
                 if (!rendered) {
                     val error = player.playerError
                     if (error != null) failRender(LocalRenderFailure.PLAYER_ERROR, error.errorCode)
