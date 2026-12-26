@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "source_sha": "c989dd2216f7bcad5baf8f29942a1fc3d074929d",
+  "workflow_run": 52016633507,
+  "job": 160831110206,
+  "workflow_conclusion": "success",
+  "artifact": {
+    "id": 17938024016,
+    "size_bytes": 161694,
+    "sha256": "163345e45793ff8fc713e54dece5afe336e05aa1ff7c8d7aad5399a637457f12",
+    "unique_entries": 140,
+    "crc_verified": true,
+    "xml_reports": 130
+  },
+  "suites": [
+    {
+      "name": "player/local/testDebugUnitTest",
+      "xml_reports": 81,
+      "unique_cases": 623
+    },
+    {
+      "name": "architecture/test",
+      "xml_reports": 28,
+      "unique_cases": 75
+    },
+    {
+      "name": "player/cast/testLibreDebugUnitTest",
+      "xml_reports": 4,
+      "unique_cases": 62
+    },
+    {
+      "name": "player/cast/testProprietaryDebugUnitTest",
+      "xml_reports": 17,
+      "unique_cases": 192
+    }
+  ],
+  "total_executions": 952,
+  "cast_intersection": 62,
+  "cast_union": 192,
+  "distinct_test_identities": 890,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "named_invariants": [
+    "segment responses belong to a transition generation not only an item id()",
+    "a user seek back into a skip segment while paused skips once and updates state()"
+  ],
+  "both_app_compiles": "success (actual job logs)",
+  "domain_predecessor": {
+    "source_sha": "18ef0b1ff73f89d5d5da6dc6c6300025efc47254",
+    "cases": 461,
+    "receipt": "segment-skip-admission-partial-receipt.json",
+    "unchanged_by_exact_three_path_gate": true
+  },
+  "combined_distinct_identities": 1351,
+  "limits": "Original archive independently downloaded, digest/CRC, XML test identities and outcomes reconciled; Cast flavors overlap by 62. Domain evidence is from unchanged predecessor, whose app composition failed on now-corrected Cast caller; no single 1351-case run. Both Libre app compiles succeeded. No actual Cast receiver, delayed-server UI, integrated current APK or physical acceptance."
+}
