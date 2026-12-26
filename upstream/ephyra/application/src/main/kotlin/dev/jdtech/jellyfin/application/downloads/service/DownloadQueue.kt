@@ -771,6 +771,8 @@ class DownloadQueue(
             //    pumpJob).
             val shouldExit = mutex.withLock {
                 if (!hasDownloadWork(_entries.value)) {
+                    lastSamples.clear()
+                    mediaStreamRetries.retainActive(emptySet())
                     pumpJob = null
                     _pumpActive.value = false
                     true
