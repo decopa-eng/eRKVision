@@ -12,5 +12,8 @@
         <provider android:name="dev.jdtech.jellyfin.player.local.archive.Api28ArchiveFixtureProvider"
             android:authorities="dev.jdtech.jellyfin.player.local.test.archivefixture"
             android:exported="false" />
+        <provider android:name="dev.jdtech.jellyfin.player.local.engine.MpvContentFixtureProvider"
+            android:authorities="dev.jdtech.jellyfin.player.local.test.mpvcontent"
+            android:exported="false" />
     </application>
 </manifest>
