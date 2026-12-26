@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "engine": {
+    "source": "f1eb14219e46f5d7300b97931a2b1cd48625a10b",
+    "run_id": 51972282539,
+    "job_id": 160689683026,
+    "artifact": {
+      "id": 17922001404,
+      "bytes": 143519,
+      "sha256": "520d8c07ab5ce9ef726d273ba08b6b0a8070ea1f4d38e5760df14a2549a2f245",
+      "unique_entries": 127,
+      "crc_verified": true
+    },
+    "counts": {
+      "player": 618,
+      "architecture": 75
+    },
+    "xml_reports": 108,
+    "android": {
+      "test_apk_reported_sha256": "baedc35e21bd0b12da932cdc34ad9b28fa4819c0f0138f37f462e23ddb5dfa82",
+      "status_code": -1,
+      "tests": [
+        "actualReusableEngineProducesSeparateTrackWithHostParity",
+        "rejectedTranslationPreservesUnownedFiles",
+        "admittedCancellationCleansOnlyItsWorkspace",
+        "cancellationPreservesPendingFileCreatedByAnotherActor"
+      ],
+      "four_start_end_pairs": true,
+      "markers": [
+        "PASS actual reusable translation preserves original and host parity",
+        "PASS rejected translation preserves foreign work and pending files",
+        "PASS admitted cancellation cleans only its workspace",
+        "PASS cancellation preserves pending file created after admission"
+      ]
+    }
+  },
+  "target": {
+    "source": "d484a2463ffeed0ee03d2503e819e720f89bba95",
+    "run_id": 51972982831,
+    "job_id": 160691901394,
+    "artifact": {
+      "id": 17921717216,
+      "bytes": 86285,
+      "sha256": "e5838692d2617423c785cbcf123bd7f543d5fe1f68e1a89722d0217277ac51a5",
+      "unique_entries": 87,
+      "crc_verified": true
+    },
+    "counts": {
+      "core": 306,
+      "architecture": 75
+    },
+    "xml_reports": 81,
+    "named_tests": [
+      "alreadyTranslatedOrChangedTrackConfigurationIsRejected",
+      "changedOrMissingMediaSelectionIsRejected",
+      "exactCapturedItemAndOriginalSrtAreAccepted",
+      "missingDuplicateOrChangedOriginalTrackIsRejected"
+    ]
+  },
+  "independent_archive_sha256_verified": true,
+  "per_module_unique_cases": true,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "limits": [
+    "Separate source revisions and overlapping architecture suites; do not add to combined 1670 count.",
+    "Evidence archive verification, not independent APK download, fresh device execution, translation quality, 32-bit support or physical acceptance."
+  ]
+}
