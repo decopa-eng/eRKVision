@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "production_source": "1743f1da0b5297ebbb63a0ed7684d745414c33e9",
+  "test_overlay": "329d07c38ee405ca8a0f7a99a2eb0e3ef86fd07b",
+  "run_id": 52022599350,
+  "job_id": 160850179102,
+  "artifact": {
+    "id": 17941635530,
+    "bytes": 88410,
+    "sha256": "ff432f9dea17011a2b3c5850e9e03e8b4c4d8aaa20ec678fabf38f3112c1b6ef",
+    "entries": 13,
+    "unique_entries": 13,
+    "crc_ok": true
+  },
+  "fixture_reported_sha256": "0cb47c373bbfc33165c77dd7c0479d2f5b32e17ebcab72ddd564c4db664049c0",
+  "apk_reported_sha256": "d1b547664bc586a9b6f4a0efcdd34b5915b1a2316a4192ba8771f72cca91c947",
+  "cases": [
+    {
+      "name": "delayedTrueAfterReplayDoesNotAdvance",
+      "next_transitions": 0,
+      "stops": 0,
+      "trace": "request-held|natural-end-held|same-item-replay|response-released|first-progress"
+    },
+    {
+      "name": "delayedFalseAfterReplayDoesNotClose",
+      "next_transitions": 0,
+      "stops": 0,
+      "trace": "request-held|natural-end-held|same-item-replay|response-released|first-progress"
+    },
+    {
+      "name": "delayedTrueWithoutInterventionAdvances",
+      "next_transitions": 1,
+      "stops": 1,
+      "trace": "request-held|natural-end-held|response-released|second-progress"
+    }
+  ],
+  "instrumentation_status_codes": [
+    1,
+    0,
+    1,
+    0,
+    1,
+    0
+  ],
+  "instrumentation_result_code": -1,
+  "android_crash_log_empty": true,
+  "scope": "Real production ViewModel and ExoEngine on test-only synthetic account/catalog/media/report ports; no delayed HTTP, MPV, paused replay epoch-specific oracle, outro, A-B-A or release acceptance."
+}
