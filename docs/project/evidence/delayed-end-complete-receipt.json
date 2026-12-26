@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "production_source": "1743f1da0b5297ebbb63a0ed7684d745414c33e9",
+  "test_overlay": "c689cae7f68515942809cde50e332bde2a369136",
+  "workflow_run": 52024597532,
+  "job_id": 160856555188,
+  "workflow_conclusion": "success",
+  "artifact": {
+    "id": 17941948925,
+    "bytes": 97327,
+    "sha256": "b7ecb09ae941cb2546e01c7fdef173a87671af5f42efacd937a31c0e1da5cf31",
+    "unique_entries": 13,
+    "crc_ok": true
+  },
+  "offline_verifier_blob": "a92bc1e9e72906b205cbc08050b7d48f37951ce4",
+  "duration_seconds": 61.42,
+  "reported_test_apk_sha256": "8d764077e44de6563012acd62a04b7bfa058a6f70d8108f4123b960d9811639f",
+  "reported_fixture_sha256": "0cb47c373bbfc33165c77dd7c0479d2f5b32e17ebcab72ddd564c4db664049c0",
+  "named_cases": [
+    "pausedClosingOutroRetriesOnlyAfterResume",
+    "delayedTrueAfterReplayDoesNotAdvance",
+    "releaseCancelsPendingEndDecision",
+    "delayedTrueAfterReplayThenPauseDoesNotAdvance",
+    "releaseCancelsPendingSegmentLoad",
+    "replacedStreamRejectsPendingOutroDecision",
+    "delayedFalseAfterReplayDoesNotClose",
+    "delayedFalseAfterReplayThenPauseDoesNotClose",
+    "delayedTrueWithoutInterventionAdvances",
+    "lateFirstVisitSegmentsCannotOverwriteNewVisit"
+  ],
+  "instrumentation_status_codes": [
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0
+  ],
+  "instrumentation_result_code": -1,
+  "android_crash_log_empty": true,
+  "results": {
+    "cases": [
+      [
+        "replay_true",
+        "0",
+        "0"
+      ],
+      [
+        "release",
+        "0",
+        "1"
+      ],
+      [
+        "paused_true",
+        "0",
+        "0"
+      ],
+      [
+        "replay_false",
+        "0",
+        "0"
+      ],
+      [
+        "paused_false",
+        "0",
+        "0"
+      ],
+      [
+        "control",
+        "1",
+        "1"
+      ]
+    ],
+    "metadata": [
+      [
+        "segments_release",
+        "1",
+        "0",
+        "1"
+      ],
+      [
+        "segments_aba",
+        "3",
+        "3",
+        "0"
+      ]
+    ],
+    "outros": [
+      [
+        "outro_pause",
+        "1",
+        "1",
+        "1",
+        "0"
+      ],
+      [
+        "outro_replace",
+        "1",
+        "1",
+        "1",
+        "0"
+      ]
+    ]
+  },
+  "traces": {
+    "outro_pause": "outro-entered|outro-poll-held|outro-paused|response-released|old-decision-rejected|fresh-poll-advanced",
+    "replay_true": "request-held|natural-end-held|same-item-replay|response-released|first-progress",
+    "release": "request-held|natural-end-held|release|response-offered-after-release|cancelled-no-late-effect",
+    "paused_true": "request-held|natural-end-held|same-item-replay|same-item-paused|response-released|paused-unchanged|first-progress",
+    "segments_release": "old-a-held|release|old-a-offered-after-release|cancelled-no-metadata",
+    "outro_replace": "outro-entered|outro-poll-held|replacement-ready|response-released|old-decision-rejected|fresh-poll-advanced",
+    "replay_false": "request-held|natural-end-held|same-item-replay|response-released|first-progress",
+    "paused_false": "request-held|natural-end-held|same-item-replay|same-item-paused|response-released|paused-unchanged|first-progress",
+    "control": "request-held|natural-end-held|response-released|second-progress",
+    "segments_aba": "old-a-held|b-published|new-a-published|old-a-returned|new-a-ask-retained"
+  },
+  "accepted_categories": 7,
+  "distinct_methods": 10,
+  "limits": "Original ZIP independently read, hash/CRC, named status pairs, traces, result JSON and reported fixture probe verified with offline utility. APK and fixture bytes not independently downloaded. Real ViewModel/ExoEngine, synthetic account/catalog/media/report ports; two release cases test cancellation, not delivery after destruction; replacement distinct local URI of same bytes, not encoding/bitrate change. No real delayed HTTP, MPV controlled-delay, physical or distribution acceptance."
+}
