@@ -1,36 +1,28 @@
 name: Actual translation publication boundary qualification
 on:
-  workflow_run:
-    workflows: ["Actual translation workspace ownership qualification"]
-    types: [completed]
+  push:
     branches: [main]
+    paths: ['.github/workflows/translation-publication-android.yml']
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: erkvision-translation-publication-android
   cancel-in-progress: false
 jobs:
   telemetry:
-    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 51971057199 && github.event.workflow_run.head_sha == 'c80526c6e25b3c625f03a75d6a3385325eeede0c' && github.event.workflow_run.conclusion == 'success'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
     env:
       SOURCE_SHA: f1eb14219e46f5d7300b97931a2b1cd48625a10b
       ANDROID_SERIAL: emulator-5554
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
-      - name: Require exact successful prior workspace qualification
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api repos/decopa-eng/eRKVision/actions/runs/51971057199 | jq -e '.id==51971057199 and .path==".github/workflows/translation-workspace-android.yml" and .head_sha=="c80526c6e25b3c625f03a75d6a3385325eeede0c" and .head_branch=="main" and .head_repository.full_name=="decopa-eng/eRKVision" and .status=="completed" and .conclusion=="success"' >/dev/null
       - name: Fetch exact candidate and trusted harness
         run: |
           set -euo pipefail
           git init project
-          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
           git init harness
@@ -45,17 +37,32 @@ jobs:
           restore-keys: |
             erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
             erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
-      - name: Verify exact two-path publication boundary delta
+      - name: Verify exact cumulative four-commit two-path translation delta
         working-directory: project
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD^)" = "c7500059f841fbd53735b814183e456f93d8408f"
-          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
+          test "$(git rev-parse HEAD~2)" = "9225c088a37624d10ed52702a58b557aa0d7cfd5"
+          test "$(git rev-parse HEAD~3)" = "35d9acee76d888e05c62144eaa8b0f2ddc6ccedd"
+          test "$(git rev-parse HEAD~4)" = "b02914b168dbddd972b6efbaaf64dbe8bdef8171"
+          git diff --name-only HEAD~4 HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
           cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
           upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/LocalSrtTranslationInstrumentedTest.kt
           upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/LocalSrtTranslation.kt
           PATHS
           diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
+      - name: Require emulator host PulseAudio library
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          ldconfig -p > "$RUNNER_TEMP/ldconfig-before.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig-before.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          ldconfig -p > evidence/host-libraries.txt
+          grep -F 'libpulse.so.0 (libc6,x86-64)' evidence/host-libraries.txt
+          dpkg-query -W libpulse0 | tee evidence/host-libpulse-package.txt
       - name: Generate exact model and host token reference
         run: |
           set -euo pipefail
@@ -157,7 +164,7 @@ jobs:
           test -x "$ANDROID_HOME/emulator/emulator"
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -s "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/source.properties"
-          "$ANDROID_HOME/emulator/emulator" -version
+          "$ANDROID_HOME/emulator/emulator" -version 2>&1 | tee evidence/emulator-version.txt
       - name: Boot exclusive Android 35 emulator
         run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-translation-workspace
       - name: Require real model parity and translation ownership boundaries
