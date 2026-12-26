@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "source": "d484a2463ffeed0ee03d2503e819e720f89bba95",
+  "workflow_sha": "98399bd4a244a67c99249c84c58640c4667138ec",
+  "run_id": 51974942480,
+  "job_id": 160698061502,
+  "regression_run": 51974172787,
+  "regression_total": 1670,
+  "artifact": {
+    "id": 17923246348,
+    "bytes": 1187041,
+    "sha256": "975a2c6f337a9c2064fed02df92359ea9211adcc6b3e93b02c5eb0509064f58b",
+    "expires_at": "2026-12-29T16:40:20Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 62,
+    "crc_verified": true
+  },
+  "debug_certificate_sha256": "978d65ba87c54ad6d6f88ca6c13a75b6cda3a6eb39d35024b4a406e7137707e5",
+  "packages": [
+    {
+      "target": "phone",
+      "abi": "x86_64",
+      "apk_sha256": "ff53728dbc8e5514db09da3c8e972a91e753ba3a3c6fa8b81ec05134d3e8c502",
+      "apk_bytes": 169782565,
+      "dex_bytes": 76906124,
+      "dex_compressed_bytes": 76906124,
+      "native_count": 17,
+      "native_bytes": 64893408
+    },
+    {
+      "target": "phone",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "66100b34b4e2f05a6d33534d8e30929a053d86e517925273ca9212f81d6b0704",
+      "apk_bytes": 147653930,
+      "dex_bytes": 76906124,
+      "dex_compressed_bytes": 76906124,
+      "native_count": 16,
+      "native_bytes": 42744188
+    },
+    {
+      "target": "phone",
+      "abi": "x86",
+      "apk_sha256": "4fc1b95e84a5871971aca1a5c352a057fa1eb9011c5af5cfe3ea678410371aab",
+      "apk_bytes": 165560270,
+      "dex_bytes": 76906124,
+      "dex_compressed_bytes": 76906124,
+      "native_count": 16,
+      "native_bytes": 60692412
+    },
+    {
+      "target": "phone",
+      "abi": "arm64-v8a",
+      "apk_sha256": "a5f2448d973d0b71096ed5ad825e5d47e73cf01cb5c0142de1865a2ca6a37981",
+      "apk_bytes": 159203200,
+      "dex_bytes": 76906124,
+      "dex_compressed_bytes": 76906124,
+      "native_count": 17,
+      "native_bytes": 54322080
+    },
+    {
+      "target": "tv",
+      "abi": "x86_64",
+      "apk_sha256": "3ab20b622e35ddc9b97c4104eaea9bda930c602d5c7f495ceecb7b22844452d7",
+      "apk_bytes": 167792335,
+      "dex_bytes": 75024516,
+      "dex_compressed_bytes": 75024516,
+      "native_count": 17,
+      "native_bytes": 64893408
+    },
+    {
+      "target": "tv",
+      "abi": "x86",
+      "apk_sha256": "6415233621da9ddb581afdd28952c69d888afa4559aec765627af6235180039f",
+      "apk_bytes": 163570040,
+      "dex_bytes": 75024516,
+      "dex_compressed_bytes": 75024516,
+      "native_count": 16,
+      "native_bytes": 60692412
+    },
+    {
+      "target": "tv",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "642efe4a235f4d62928aa36d74b3d02c28b9e5f375298a8b7c575daf92eeeff7",
+      "apk_bytes": 145663700,
+      "dex_bytes": 75024516,
+      "dex_compressed_bytes": 75024516,
+      "native_count": 16,
+      "native_bytes": 42744188
+    },
+    {
+      "target": "tv",
+      "abi": "arm64-v8a",
+      "apk_sha256": "e252e66481bec7b5635bf15d80580a538823b8d4733e901543c4a1ebf1bbe44b",
+      "apk_bytes": 157212970,
+      "dex_bytes": 75024516,
+      "dex_compressed_bytes": 75024516,
+      "native_count": 17,
+      "native_bytes": 54322080
+    }
+  ],
+  "phone_runtime": {
+    "platform": "Android API35 x86_64 phone emulator",
+    "apk_sha256": "ff53728dbc8e5514db09da3c8e972a91e753ba3a3c6fa8b81ec05134d3e8c502",
+    "installed_file_digest_verified": true,
+    "zip_scenarios": [
+      "PASS explicit second ZIP entry reaches selected native text track and cleans on close",
+      "PASS explicit ZIP skip renders video without a prepared sidecar",
+      "PASS unsafe ZIP rejected, video renders and private storage cleaned",
+      "PASS background cancels unresolved ZIP selection without publication or archive change",
+      "PASS abrupt main process death recovers only marked ZIP root and fresh playback"
+    ],
+    "tmdb_closed_gate": "PASS actual product TMDB closed settings and healthy-file inspection preserve profile and private records",
+    "translation_scenarios": [
+      "PASS actual local translated SRT equals independent reference; original unchanged",
+      "PASS Turkish track selected in actual native player",
+      "PASS original native subtitle remains selectable",
+      "PASS translation session cleanup preserves external original SRT"
+    ],
+    "successful": true
+  },
+  "independent_reconciliation": {
+    "footprints": 8,
+    "signers": 8,
+    "native_rows": 132,
+    "native_rows_pass": 132,
+    "changed_paths": 63,
+    "runtime_markers": 10,
+    "installed_apk_receipt_hash_matches": true,
+    "actual_apk_bytes_independently_downloaded": false
+  },
+  "limits": [
+    "Synthetic emulator scenarios, not physical device, TV runtime, live TMDB, 32-bit translation parity, durable update, native security admission or release.",
+    "Evidence archive only; no raw APK distribution. Installed-file bytes checked in CI, not independently downloaded here.",
+    "Does not include successor 8f0d3e48 audio/text selection guard."
+  ]
+}
