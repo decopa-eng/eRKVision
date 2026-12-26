@@ -1,0 +1,97 @@
+name: Household unchanged snapshot storage regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/household-noop-storage-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storage:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      SOURCE_SHA: d5d72a2d58d05fad29125229dfe144f7cf6bc93b
+    steps:
+      - name: Fetch exact storage candidate
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Restore existing Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-tmdb-contract-v1-${{ runner.os }}-${{ hashFiles('project/upstream/ephyra/**/build.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify exact isolated storage delta
+        working-directory: project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "beac360da72c3d2728e6a7fed493432ab8868ad2"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/changed.txt"
+          cat > "$RUNNER_TEMP/expected.txt" <<'PATHS'
+          upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/FileHouseholdProfileStore.kt
+          upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/FileHouseholdProfileStoreTest.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/changed.txt"
+          git diff --exit-code HEAD^ HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+      - name: Execute exact snapshot cases and database migration regression
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          mkdir -p ../../../evidence
+          ./gradlew --no-daemon --console=plain :data:testDebugUnitTest --tests '*FileHouseholdProfileStoreTest' --tests '*ServerDatabaseMigrationTest' | tee ../../../evidence/storage.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          cases = [c for p in Path("data/build/test-results/testDebugUnitTest").glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert cases and all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in cases)
+          snapshot = [c for c in cases if c.get("classname","").endswith(".FileHouseholdProfileStoreTest")]
+          expected = {"restartPreservesLocalProfilesAndState","malformedSnapshotIsNotSilentlyReset","failedTransformDoesNotOverwriteSnapshot",
+                      "invalidUtf8InsideOtherwiseValidProfileIsPreserved","oversizedExistingSnapshotIsNotReplaced",
+                      "symlinkAndDirectoryAreNotAcceptedAsEmptyOrWritableSnapshots","deepUnknownJsonIsRejectedButQuotedBracesRoundTrip",
+                      "oversizedWritePreservesPreviousBytes"}
+          expected.update({"unchangedExistingSnapshotKeepsBytesAndModificationTime","firstEmptyUpdateStillCreatesSnapshot","identicalPlaybackCheckpointSkipsRewriteButChangedPositionPersists"})
+          assert len(snapshot)==11 and {c.get("name").removesuffix("()") for c in snapshot}==expected
+          migration = [c for c in cases if c.get("classname","").endswith(".ServerDatabaseMigrationTest")]
+          assert migration and len(migration)==len({c.get("name") for c in migration})
+          print("PASS exact household snapshot cases",len(snapshot),"database migration cases",len(migration))
+          PY
+          git diff --exit-code -- data/schemas
+      - name: Execute application and architecture regressions and compile both apps
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --console=plain :application:test :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin | tee ../../../evidence/integration.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for folder,count in (("application/build/test-results/test",510),("architecture/build/test-results/test",75)):
+              cases=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+              assert len(cases)==count==len({(c.get("classname"),c.get("name")) for c in cases})
+              assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in cases)
+              print("PASS",folder,len(cases))
+          PY
+          git diff --exit-code -- docs/architecture data/schemas
+      - name: Preserve storage regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: household-noop-storage-regression-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/data/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/application/build/test-results/test/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
