@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.core.presentation.household
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -24,23 +25,24 @@ typealias TranslateLocalSubtitle = suspend (ExternalSubtitle,File,(Int,Int)->Uni
  */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun LocalTranslationControl(player:Player,source:ExternalSubtitle,root:File,
+internal fun LocalTranslationControl(player:Player,uri:Uri,source:ExternalSubtitle,root:File,
     translate:TranslateLocalSubtitle,canAccess:suspend()->Boolean) {
     if(source.mimeType!=MimeTypes.APPLICATION_SUBRIP)return
     val scope=rememberCoroutineScope()
-    var open by remember(player,source){mutableStateOf(false)}
-    var busy by remember(player,source){mutableStateOf(false)}
-    var failed by remember(player,source){mutableStateOf(false)}
-    var result by remember(player,source){mutableStateOf<ExternalSubtitle?>(null)}
-    var added by remember(player,source){mutableStateOf(false)}
-    var job by remember(player,source){mutableStateOf<Job?>(null)}
-    val done=remember(player,source){AtomicInteger(0)}
-    val total=remember(player,source){AtomicInteger(0)}
-    var progress by remember(player,source){mutableStateOf(0 to 0)}
-    LaunchedEffect(busy) {
+    var open by remember(player,uri,source,root){mutableStateOf(false)}
+    var busy by remember(player,uri,source,root){mutableStateOf(false)}
+    var failed by remember(player,uri,source,root){mutableStateOf(false)}
+    var result by remember(player,uri,source,root){mutableStateOf<ExternalSubtitle?>(null)}
+    var capturedItem by remember(player,uri,source,root){mutableStateOf<MediaItem?>(null)}
+    var added by remember(player,uri,source,root){mutableStateOf(false)}
+    var job by remember(player,uri,source,root){mutableStateOf<Job?>(null)}
+    val done=remember(player,uri,source,root){AtomicInteger(0)}
+    val total=remember(player,uri,source,root){AtomicInteger(0)}
+    var progress by remember(player,uri,source,root){mutableStateOf(0 to 0)}
+    LaunchedEffect(player,uri,source,root,busy) {
         while(busy){progress=done.get() to total.get();delay(250)}
     }
-    DisposableEffect(player,source) {
+    DisposableEffect(player,uri,source,root) {
         onDispose {job?.cancel()}
     }
     TextButton(onClick={open=true}){Text(stringResource(R.string.erk_translate_open))}
@@ -59,9 +61,8 @@ internal fun LocalTranslationControl(player:Player,source:ExternalSubtitle,root:
                     try {
                         if(canAccess()) {
                             val item=requireNotNull(player.currentMediaItem)
+                            require(localTranslationTargetMatches(capturedItem,item,uri,source))
                             val original=item.localConfiguration?.subtitleConfigurations.orEmpty()
-                            require(original.any{it.id=="erkvision-local-sidecar" && it.uri==source.uri})
-                            require(original.none{it.id=="erkvision-translated-tr"})
                             val extra=MediaItem.SubtitleConfiguration.Builder(translated.uri)
                                 .setMimeType(translated.mimeType).setId("erkvision-translated-tr")
                                 .setLanguage("tr").setLabel("Türkçe (yerel AI)").build()
@@ -81,8 +82,14 @@ internal fun LocalTranslationControl(player:Player,source:ExternalSubtitle,root:
                 busy=true;failed=false;done.set(0);total.set(0)
                 job=scope.launch {
                     try {
+                        val item=requireNotNull(player.currentMediaItem)
+                        require(canAccess() && localTranslationTargetMatches(item,player.currentMediaItem,uri,source))
                         player.pause()
-                        result=if(canAccess())translate(source,root){d,t->done.set(d);total.set(t)}else null
+                        val translated=translate(source,root){d,t->done.set(d);total.set(t)}
+                        result=translated?.takeIf {
+                            localTranslationTargetMatches(item,player.currentMediaItem,uri,source)
+                        }
+                        capturedItem=if(result!=null)item else null
                         failed=result==null
                     }catch(e:CancellationException){throw e}
                     catch(_:Exception){failed=true}
@@ -92,4 +99,16 @@ internal fun LocalTranslationControl(player:Player,source:ExternalSubtitle,root:
             if(busy)TextButton(onClick={job?.cancel()}){Text(stringResource(R.string.erk_translate_cancel))}
         }},
         confirmButton={TextButton(enabled=!busy,onClick={open=false}){Text(stringResource(R.string.erk_tracks_done))}})
+}
+
+/** A translation result belongs to the captured local item and its original SRT, not a later selection. */
+@OptIn(UnstableApi::class)
+internal fun localTranslationTargetMatches(captured:MediaItem?,current:MediaItem?,uri:Uri,
+    source:ExternalSubtitle):Boolean {
+    if(captured==null || current==null || captured!=current)return false
+    val config=current.localConfiguration?:return false
+    if(config.uri!=uri || source.mimeType!=MimeTypes.APPLICATION_SUBRIP)return false
+    val originals=config.subtitleConfigurations.filter{it.id=="erkvision-local-sidecar"}
+    return originals.singleOrNull()?.let{it.uri==source.uri && it.mimeType==source.mimeType}==true &&
+        config.subtitleConfigurations.none{it.id=="erkvision-translated-tr"}
 }

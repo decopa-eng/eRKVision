@@ -553,7 +553,7 @@ internal fun LocalDocumentPlayback(
                         }, canAccess={service.canAccess(selection.profileId)})
                 }
                 if (renderState.canRecord && !closing && sidecar != null && translateLocalSubtitle != null) {
-                    LocalTranslationControl(player,sidecar,subtitleRoot,
+                    LocalTranslationControl(player,selection.uri,sidecar,subtitleRoot,
                         translate = { source, root, progress ->
                             if (selection.archiveZip) requireNotNull(archiveLease.get()).withWriter {
                                 translateLocalSubtitle(source, root, progress)
