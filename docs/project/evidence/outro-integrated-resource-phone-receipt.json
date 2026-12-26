@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "source_sha": "9ca3f6d7f3988e4bab5020565218313200e89099",
+  "workflow_run": 52010907530,
+  "job": 160812801312,
+  "artifact": {
+    "id": 17937057777,
+    "size_bytes": 1233899,
+    "sha256": "a51dddb87a2e2edaf79bdbd7d5e0fb60fdc8dd2bd06dbdc32c5c4b9997467a08",
+    "unique_entries": 112,
+    "crc_verified": true
+  },
+  "package_records": 8,
+  "native_library_records": 132,
+  "debug_certificate_sha256": "b4a6fae110c34ecd67f6550f9df7dba217f558674dbb54395b913460071b3f0e",
+  "installed_phone_sha256": "fd596830100e125a53ce8d9c4ceca68ae13aedee5151c0321c42850bf00f5081",
+  "runtime_markers": {
+    "zip": 5,
+    "tmdb_closed": 1,
+    "translation": 4,
+    "audio": 1,
+    "profile": 6,
+    "total_unique": 17
+  },
+  "resource": {
+    "fixture_sha256": "4fe2309012570b917d77b460648b07eee9fd1ae619ee31f8423d1593231a85e4",
+    "samples": 16,
+    "raw_records": 32,
+    "cycles": 5,
+    "same_pid_start_ticks": true,
+    "prior_source": "b5030ae229b43e1a651d360fb4778ad310463543",
+    "fixture_bytes_match": true,
+    "pss_kib": {
+      "prior_idle": 136305,
+      "current_idle": 134987,
+      "prior_close": [
+        144996,
+        145728,
+        146692,
+        147168,
+        147434
+      ],
+      "current_close": [
+        146368,
+        148249,
+        148289,
+        148623,
+        149235
+      ],
+      "delta_last_minus_first": 429,
+      "delta_last_minus_idle": 3119
+    },
+    "rss_kib": {
+      "prior_idle": 273368,
+      "current_idle": 260048,
+      "prior_close": [
+        294412,
+        295868,
+        296728,
+        297668,
+        298152
+      ],
+      "current_close": [
+        284376,
+        285760,
+        285812,
+        286592,
+        287672
+      ],
+      "delta_last_minus_first": -444,
+      "delta_last_minus_idle": 2840
+    },
+    "native_alloc_delta_last_minus_first_kib": -64,
+    "dalvik_alloc_delta_last_minus_first_kib": 8,
+    "close_activities": 1,
+    "close_views": 15
+  },
+  "limits": "Independently downloaded and CRC/digest checked archive; reconciled eight footprints and signer text reports, 132 native report rows, installed digest, 17 unique original marker lines, current /proc/stat and meminfo counters and both retention summaries/deltas. Prior raw archive not re-downloaded this turn; prior summary samples included in current archive checked. Actual APK bytes not independently available. Separate hosted emulators, different source and warmup history; no causal optimization, leak-free, physical or release claim."
+}
