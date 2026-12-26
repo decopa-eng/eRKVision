@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "source_sha": "b5a27c7a5fb6ec3d486b25d46d7c12e1a9d0c019",
+  "workflow_run": 52013436547,
+  "job": 160820897970,
+  "artifact": {
+    "id": 17938280107,
+    "size_bytes": 129007,
+    "sha256": "5f31fb24da2bec40b2c915f96091939ccb4a4aaac1dfcf6ab004f4c5f4374927",
+    "unique_entries": 115,
+    "crc_verified": true,
+    "xml_reports": 109
+  },
+  "suites": [
+    {
+      "name": "player/local",
+      "xml_reports": 81,
+      "unique_cases": 622
+    },
+    {
+      "name": "architecture",
+      "xml_reports": 28,
+      "unique_cases": 75
+    }
+  ],
+  "total_unique_per_suite": 697,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "named_invariants": [
+    "the end of an item is decided by EndOfItemSteps()",
+    "stream replacement and player errors invalidate pending end decisions()"
+  ],
+  "both_app_compiles": "success (job log)",
+  "limits": "Original archive independently downloaded and SHA-256/CRC checked, all XML identities and outcomes reconciled; structural regression and compile evidence, not actual ViewModel race or physical acceptance."
+}
