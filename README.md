@@ -6,11 +6,11 @@ Formerly eRKFliX. Canonical repository: [decopa-eng/eRKVision](https://github.co
 
 Personal-use native video player for Android phones and Android TV.
 
-## Current verification — revision 303 (2026-12-26)
+## Current verification — revision 306 (2026-12-26)
 
 **Latest bounded integrated phone runtime:** source `b02914b168dbddd972b6efbaaf64dbe8bdef8171`, [CI](https://github.com/decopa-eng/eRKVision/actions/runs/51969842631), [durable independently reconciled evidence](docs/project/evidence/cumulative-successor-phone-runtime-receipt.json). Eight debug role/ABI packages passed static checks; 132 native library records passed. One API35 x86_64 phone emulator package passed five synthetic ZIP subtitle scenarios and one closed-TMDB/private-record scenario. Evidence archive independently verified (60 unique entries). **No APK binary download was published for this candidate.** The evidence archive is not an installer.
 
-Latest accepted combined five-module regression: [1,541/1,541](https://github.com/decopa-eng/eRKVision/actions/runs/51966780342) on `2f6da106`; successor [200/200](https://github.com/decopa-eng/eRKVision/actions/runs/51968545913) downloads/architecture regression on `b02914b1`. Later translation fixes are outside that runtime-tested package and remain under qualification; see the [canonical execution plan](docs/project/execution-plan.md).
+Latest accepted combined six-module regression: [1,670/1,670](https://github.com/decopa-eng/eRKVision/actions/runs/51974172787) on `d484a2463ffeed0ee03d2503e819e720f89bba95`, [independently reconciled evidence](docs/project/evidence/cumulative-translation-integration-receipt.json). Both app compiles passed. Translation ownership [four actual Android component methods](https://github.com/decopa-eng/eRKVision/actions/runs/51972282539) and [four media target contract tests](https://github.com/decopa-eng/eRKVision/actions/runs/51972982831) also passed at their exact source revisions. Current-source [integrated packaging and installed phone UI qualification](https://github.com/decopa-eng/eRKVision/actions/runs/51974942480) is not yet accepted. See the [canonical execution plan](docs/project/execution-plan.md).
 
 No current TV playback, physical AVR/HDR, native security admission, live TMDB, durable update signing or distribution acceptance. Debug certificates vary between builds; **do not uninstall or clear existing app data** to bypass signature incompatibility. Historical links below are retained solely for traceability and may expire; they do not represent current downloads or current-source acceptance.
 

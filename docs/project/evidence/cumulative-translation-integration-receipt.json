@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "source": "d484a2463ffeed0ee03d2503e819e720f89bba95",
+  "workflow_sha": "7790d3572ff75bd72e0af31a0d6faa721fd57f46",
+  "run_id": 51974172787,
+  "job_id": 160695643137,
+  "baseline": "442cf9223108801620c9f8ecf361a6a23b3a0388",
+  "changed_commits": 33,
+  "changed_paths": 33,
+  "counts": {
+    "player": 618,
+    "core": 306,
+    "settings": 36,
+    "application": 510,
+    "downloads": 125,
+    "architecture": 75
+  },
+  "total": 1670,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "phone_compile": true,
+  "tv_compile": true,
+  "artifact": {
+    "id": 17922296776,
+    "bytes": 294151,
+    "sha256": "c5f8d8411de80ce60700bb235bd21fc60a191ec004989a39cf489a73992d4ce5",
+    "expires_at": "2026-12-29T16:24:29Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 252,
+    "crc_verified": true,
+    "xml_test_reports": {
+      "player": 80,
+      "core": 53,
+      "settings": 9,
+      "application": 49,
+      "downloads": 16,
+      "architecture": 28
+    },
+    "xml_test_reports_total": 235
+  },
+  "independent_reconciliation": {
+    "unique_per_module_test_cases": true,
+    "all_xml_counts_match_receipt": true,
+    "local_translation_target_tests": 4,
+    "resume_own_partial_tests": 11
+  },
+  "limits": [
+    "Six affected module regression suites and both app compiles; not all repository suites or full product acceptance.",
+    "Evidence archive only; no current-source APK bytes, physical devices or fresh runtime verified by this receipt."
+  ]
+}
