@@ -1,0 +1,132 @@
+name: Actual paused up-next countdown on both engines
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/up-next-paused-engine-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: erkvision-up-next-paused-engine-android
+  cancel-in-progress: false
+jobs:
+  telemetry:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    env:
+      SOURCE_SHA: c5aee6e1644b9b9719c1a9e4faf8392ad5be00e5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Fetch exact candidate and trusted harness
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 9cc861110b4b85dad01bdb04239485053b665f22
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = 9cc861110b4b85dad01bdb04239485053b665f22
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml', 'project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties', 'project/upstream/ephyra/gradle.properties', 'project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
+            erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
+      - name: Verify exact one-path test-only overlay
+        working-directory: project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "3a126de680a75ecf7c34aab0a4ac82a63cf6f764"
+          test "$(git rev-parse HEAD^^)" = "3bf90f7cb607bdd493d5619b4e4e629fe4dd3198"
+          git diff --exit-code HEAD^^ HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+          git diff --name-status HEAD^^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
+          printf 'A\t%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/UpNextEngineInstrumentedTest.kt' > "$RUNNER_TEMP/expected-paths.txt"
+          diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
+      - name: Generate and verify synthetic 24s 360p AVC test asset
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          mkdir -p ../../../evidence player/local/src/androidTest/assets
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          target=player/local/src/androidTest/assets/matched-avc.mp4
+          ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24 -t 24 -an -pix_fmt yuv420p -c:v libx264 -preset ultrafast -threads 2 -g 48 -bf 0 -movflags +faststart "$target"
+          ffprobe -v error -show_streams -show_format -of json "$target" > ../../../evidence/fixture.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=json.loads(Path("../../../evidence/fixture.json").read_text())
+          s=p["streams"][0]
+          assert len(p["streams"])==1
+          assert (s["codec_name"],s["width"],s["height"],s["pix_fmt"],s["avg_frame_rate"],s["nb_frames"])==("h264",640,360,"yuv420p","24/1","576")
+          assert abs(float(p["format"]["duration"])-24)<=0.1
+          PY
+          sha256sum "$target" > ../../../evidence/fixture.sha256
+      - name: Assemble exact Android instrumentation APK
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --console=plain :player:local:assembleDebugAndroidTest
+      - name: Boot exclusive Android 35 emulator
+        run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-matched-engine
+      - name: Require actual paused countdown and next-item playback
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx x86_64
+          mapfile -d '' apks < <(find player/local/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/test-apk.sha256
+          adb install -t "${apks[0]}"
+          adb logcat -c
+          runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell pm list instrumentation | tee ../../../evidence/instrumentation.txt
+          grep -F "instrumentation:$runner" ../../../evidence/instrumentation.txt
+          timeout 480 adb shell am instrument -w -r -e class dev.jdtech.jellyfin.player.local.engine.UpNextEngineInstrumentedTest "$runner" | tr -d '\r' | tee ../../../evidence/runtime.txt
+          adb logcat -d -s eRKVISION.UpNextEngine:I '*:S' > ../../../evidence/up-next-events.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p=Path("../../../evidence")
+          s=(p/"runtime.txt").read_text()
+          from collections import Counter
+          names=re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)
+          assert Counter(names)=={"exoPausedCountdownThenAdvance":2,"mpvPausedCountdownThenAdvance":2},names
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0","1","0"]
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          t=(p/"up-next-events.txt").read_text()
+          passes=re.findall(r"PASS engine=(exo|mpv) paused_zero=3 advances=1 next_playing=true",t)
+          traces=re.findall(r"TRACE engine=(exo|mpv) events=(.*)",t)
+          assert Counter(passes)=={"exo":1,"mpv":1},passes
+          assert Counter(role for role,_ in traces)=={"exo":1,"mpv":1}
+          import json
+          (p/"countdown-results.json").write_text(json.dumps({"engines":passes,"traces":dict(traces),"limits":"real two-item local AVC playback and production domain countdown/advance, not actual PlayerViewModel integration or delayed Jellyfin server race"},indent=2)+"\n")
+          print("PASS both real engine paused countdown and single advance scenarios")
+          PY
+      - name: Preserve crash diagnostics and stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          timeout 25 adb logcat -d -t 2500 > evidence/android-logcat.txt 2>&1 || true
+          adb shell pm list instrumentation > evidence/instrumentation-runners.txt 2>&1 || true
+          cp "$RUNNER_TEMP/emulator.log" evidence/emulator.log 2>/dev/null || true
+          adb emu kill || true
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: up-next-paused-engine-android-evidence
+          path: evidence/
+          retention-days: 3
