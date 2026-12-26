@@ -1,6 +1,6 @@
 # Controlled delayed playback decision qualification
 
-Status: **partially accepted**; six named instrumented tests have passed, ten methods covering seven categories are implemented. Production baseline: `1743f1da0b5297ebbb63a0ed7684d745414c33e9`. Original design revision 349; current evidence revision 356. Current production phone and TV runtime acceptance is separately bounded to their actual playback scenarios.
+Status: **all seven categories accepted on ExoEngine**; ten named instrumented methods passed. MPV qualification is separate and in progress. Production baseline: `1743f1da0b5297ebbb63a0ed7684d745414c33e9`. Original design revision 349; current evidence revision 357. Current production phone and TV runtime acceptance is separately bounded to their actual playback scenarios.
 
 ## Exact reviewed production contracts
 
@@ -42,14 +42,15 @@ Ordinary two-episode server ON/OFF playback was accepted on earlier `3bf90f7c` a
 | Natural end, no intervention | Accepted | delayedTrueWithoutInterventionAdvances |
 | Natural end, same-item replay | Accepted | delayedTrueAfterReplayDoesNotAdvance; delayedTrueAfterReplayThenPauseDoesNotAdvance |
 | Natural end, stale false | Accepted | delayedFalseAfterReplayDoesNotClose; delayedFalseAfterReplayThenPauseDoesNotClose |
-| Closing outro, pause | Implemented; runtime pending | pausedClosingOutroRetriesOnlyAfterResume |
-| Closing outro, item replacement | Implemented; runtime pending | replacedStreamRejectsPendingOutroDecision |
-| Segment metadata A→B→A | Implemented; runtime pending | lateFirstVisitSegmentsCannotOverwriteNewVisit |
-| Release during wait | Partial acceptance | releaseCancelsPendingEndDecision accepted; releaseCancelsPendingSegmentLoad implemented, runtime pending |
+| Closing outro, pause | Accepted (ExoEngine) | pausedClosingOutroRetriesOnlyAfterResume |
+| Closing outro, item replacement | Accepted (ExoEngine) | replacedStreamRejectsPendingOutroDecision |
+| Segment metadata A→B→A | Accepted (ExoEngine) | lateFirstVisitSegmentsCannotOverwriteNewVisit |
+| Release during wait | Accepted (ExoEngine, cancellation only) | releaseCancelsPendingEndDecision; releaseCancelsPendingSegmentLoad |
 
 - [Three-case receipt](../evidence/delayed-end-viewmodel-receipt.json), overlay `329d07c3`, run [52022599350](https://github.com/decopa-eng/eRKVision/actions/runs/52022599350).
 - [Six-case receipt](../evidence/delayed-end-paused-release-receipt.json), overlay `53cb1ca1`, run [52023570899](https://github.com/decopa-eng/eRKVision/actions/runs/52023570899). Rechecked original ZIP 17941174140, 13 unique entries, CRC valid, SHA256 1e1d6c9d1dbd9c61cc2562e8fa6416d06d5d1a8a5c57d668e4143ee126a3f960, six start/success pairs, final -1, empty Android crash log. Six distinct methods, not nine: the initial three were repeated.
-- [Ten-case candidate](https://github.com/decopa-eng/eRKVision/commit/c689cae7f68515942809cde50e332bde2a369136), run [52024597532](https://github.com/decopa-eng/eRKVision/actions/runs/52024597532), not yet accepted at this checkpoint. The ten-case overlay changes only an Android instrumentation test file relative to production.
+- [Ten-case accepted receipt](../evidence/delayed-end-complete-receipt.json), overlay `c689cae7`, run [52024597532](https://github.com/decopa-eng/eRKVision/actions/runs/52024597532) SUCCESS: ten distinct named methods, 13-entry archive independently verified by the offline tool, zero Android crash entries. All seven categories accepted within the real ExoEngine/ViewModel synthetic-port scope. The ten-case overlay changes only an Android instrumentation test file relative to production.
+- [MPV candidate](https://github.com/decopa-eng/eRKVision/commit/7584c68a25a5781df0cc37efbe934ad75e402472), run [52025755482](https://github.com/decopa-eng/eRKVision/actions/runs/52025755482) in progress. Requires actual MPVPlayer type and per-case backend marker, same decision assertions, MPV-specific same-ID replacement event contract and paused seek tolerance. No MPV runtime acceptance inferred.
 - The two release tests explicitly check cancelled waiters, offering responses after cancellation, and bounded absence of late effects. They do not claim delivery after destruction. The replacement test uses a distinct file URI of the same synthetic AVC bytes and a real quality-selection call; it does not prove a change in actual encoding/bitrate. No MPV controlled-delay or delayed HTTP acceptance claimed.
 - Full category acceptance requires all applicable named methods passing on an exact overlay with original report and trace evidence. Do not count a partial release category as complete; do not sum overlapping runs or count code-only tests as accepted.
 
