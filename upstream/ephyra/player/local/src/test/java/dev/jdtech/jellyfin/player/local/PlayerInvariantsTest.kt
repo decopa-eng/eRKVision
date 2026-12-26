@@ -533,6 +533,8 @@ class PlayerInvariantsTest {
         val card = outro.indexOf("updateUpNext(autoPlay)")
         assertTrue(waitOutro in 0 until guard && guard < card, "Outro must recheck before updating the card")
         assertTrue(outro.substring(waitOutro, guard).contains("player.currentMediaItemIndex"))
+        assertTrue(outro.indexOf("val epoch = endDecisionEpoch") in 0 until waitOutro)
+        assertTrue(outro.substring(waitOutro, guard).contains("epoch == endDecisionEpoch"))
         assertFalse(outro.contains("endOfItem.outroTarget("), "Outro must not bypass the shared advance policy")
         // The autoplay value may wait for a slow server; the item is read again after the wait.
         val callback =

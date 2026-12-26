@@ -1070,9 +1070,10 @@ constructor(
             OutroSkip.UpdateUpNextFirst -> {
                 val mediaId = player.currentMediaItem?.mediaId ?: return
                 val index = player.currentMediaItemIndex
+                val epoch = endDecisionEpoch
                 val autoPlay = autoPlayNext.await()
-                val valid = player.currentMediaItem?.mediaId == mediaId && player.currentMediaItemIndex == index &&
-                    segmentTracker.activeSegment(player.currentPosition) == decision.segment &&
+                val valid = epoch == endDecisionEpoch && player.currentMediaItem?.mediaId == mediaId &&
+                    player.currentMediaItemIndex == index && segmentTracker.activeSegment(player.currentPosition) == decision.segment &&
                     player.hasNextMediaItem() && !_uiState.value.showStillWatching &&
                     player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
                 when (endOfItem.afterOutroWait(valid, player.playWhenReady)) {
