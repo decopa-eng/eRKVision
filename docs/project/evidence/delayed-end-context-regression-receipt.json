@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "source_sha": "073f8166e4ac6afae3be5a0c22d0bf52b9b1bc7a",
+  "workflow_run": 52011799379,
+  "job": 160815670081,
+  "artifact": {
+    "id": 17937406563,
+    "size_bytes": 186940,
+    "sha256": "ce752994b76a8d0d837d93bf1c107252e40a2aaaa969f6849780a0d52404bb8f",
+    "entries": 166,
+    "unique_entries": 166,
+    "crc_verified": true,
+    "xml_reports": 158
+  },
+  "suites": [
+    {
+      "name": "domain",
+      "xml_reports": 49,
+      "unique_cases": 457
+    },
+    {
+      "name": "player/local",
+      "xml_reports": 81,
+      "unique_cases": 621
+    },
+    {
+      "name": "architecture",
+      "xml_reports": 28,
+      "unique_cases": 75
+    }
+  ],
+  "total_unique_per_suite": 1153,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "end_of_item_cases": 53,
+  "verified_names": [
+    "invalidated same-item end never advances or closes after a late answer()",
+    "invalidated end cannot fire a new timer or honor cancellation()",
+    "the end of an item is decided by EndOfItemSteps()"
+  ],
+  "both_app_compiles": "success (job log)",
+  "limits": "Original ZIP independently downloaded, hashed, CRC checked and all XML testcase identities/statuses reconciled. JVM and compilation only; no physical or actual player callback acceptance."
+}
