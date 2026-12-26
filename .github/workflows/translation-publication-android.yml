@@ -1,0 +1,214 @@
+name: Actual translation publication boundary qualification
+on:
+  workflow_run:
+    workflows: ["Actual translation workspace ownership qualification"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-translation-publication-android
+  cancel-in-progress: false
+jobs:
+  telemetry:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 51971057199 && github.event.workflow_run.head_sha == 'c80526c6e25b3c625f03a75d6a3385325eeede0c' && github.event.workflow_run.conclusion == 'success'))
+    env:
+      SOURCE_SHA: f1eb14219e46f5d7300b97931a2b1cd48625a10b
+      ANDROID_SERIAL: emulator-5554
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - name: Require exact successful prior workspace qualification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/decopa-eng/eRKVision/actions/runs/51971057199 | jq -e '.id==51971057199 and .path==".github/workflows/translation-workspace-android.yml" and .head_sha=="c80526c6e25b3c625f03a75d6a3385325eeede0c" and .head_branch=="main" and .head_repository.full_name=="decopa-eng/eRKVision" and .status=="completed" and .conclusion=="success"' >/dev/null
+      - name: Fetch exact candidate and trusted harness
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git c0c9170ae7fef0f3fffec5ee4b802003a72108d4
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = c0c9170ae7fef0f3fffec5ee4b802003a72108d4
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml', 'project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties', 'project/upstream/ephyra/gradle.properties', 'project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
+            erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
+      - name: Verify exact two-path publication boundary delta
+        working-directory: project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "c7500059f841fbd53735b814183e456f93d8408f"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
+          cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/LocalSrtTranslationInstrumentedTest.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/LocalSrtTranslation.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
+      - name: Generate exact model and host token reference
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/translation-model"
+          assets=project/upstream/ephyra/player/local/src/androidTest/assets
+          mkdir -p "$root" "$assets" evidence
+          base='https://huggingface.co/Helsinki-NLP/opus-mt_tiny_eng-tur/resolve/daadff27d04f77a1f37b43ab4983ee50468ea7d7'
+          for file in model.tflite source.spm target.spm vocab.json config.json; do
+            curl --fail --silent --show-error --location --proto '=https' --max-time 120 --max-filesize 25000000 --retry 2 -o "$root/$file" "$base/$file"
+          done
+          (cd "$root" && sha256sum -c <<'HASHES'
+          6bab379f1f20f8ba927a1494603dcaca25e1882d5f83c2efecfb71060d7ac723  model.tflite
+          fe55e84b94d17b424eafba19d1e4815a90b23cd52138b9cdb1072d1b65c9795c  source.spm
+          fe55e84b94d17b424eafba19d1e4815a90b23cd52138b9cdb1072d1b65c9795c  target.spm
+          5ad08bcc77230030648df7079b1523db693030fb9a206d83effbc66f2944f268  vocab.json
+          480c811721f0a0dca0aa632ceb566570f06c46d15ad9bbdfcbec58af4734aef0  config.json
+          HASHES
+          )
+          python3 -m venv "$RUNNER_TEMP/translation-venv"
+          "$RUNNER_TEMP/translation-venv/bin/python" -m pip install --only-binary=:all: --retries 2 ai-edge-litert==2.5.0 numpy==2.2.6 sentencepiece==0.2.1
+          "$RUNNER_TEMP/translation-venv/bin/python" project/research/translation-native-fixture.py "$root" evidence/translation-fixture.json
+          model_assets=project/upstream/ephyra/player/local/src/main/assets/erkvision/translation
+          mkdir -p "$model_assets"
+          cp "$root/model.tflite" "$root/config.json" "$root/source.spm" "$root/vocab.json" "$model_assets/"
+          cp evidence/translation-fixture.json "$assets/translation-fixture.json"
+      - name: Build pinned official SentencePiece JNI for test APK
+        run: |
+          set -euo pipefail
+          spm="$RUNNER_TEMP/sentencepiece"
+          git init "$spm"
+          git -C "$spm" fetch --depth=1 --no-tags https://github.com/google/sentencepiece.git 31646a467d2051eb904e0b45de3a73e91fe1c1e3
+          git -C "$spm" checkout --detach FETCH_HEAD
+          test "$(git -C "$spm" rev-parse HEAD)" = 31646a467d2051eb904e0b45de3a73e91fe1c1e3
+          ndk="$ANDROID_HOME/ndk/27.2.12479018"
+          if [ ! -f "$ndk/build/cmake/android.toolchain.cmake" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;27.2.12479018'
+          fi
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          for abi in x86_64; do
+            cmake -S project/research/native-sentencepiece -B "$RUNNER_TEMP/spm-build-$abi" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static \
+              -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+              '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384' \
+              -DCMAKE_BUILD_TYPE=Release -DSENTENCEPIECE_SOURCE="$spm"
+            cmake --build "$RUNNER_TEMP/spm-build-$abi" --target erkvision_sentencepiece_test --parallel 2
+            # Fail before packaging if the actual generated library is not 16 KiB aligned.
+            so="$RUNNER_TEMP/spm-build-$abi/liberkvision_sentencepiece_test.so"
+            "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -lW "$so" > "evidence/sentencepiece-$abi-loads.txt"
+            python3 - "evidence/sentencepiece-$abi-loads.txt" <<'PY'
+          import pathlib, sys
+          rows = [line.split() for line in pathlib.Path(sys.argv[1]).read_text().splitlines()
+                  if line.split()[:1] == ["LOAD"]]
+          assert rows, "no PT_LOAD segments"
+          for row in rows:
+              alignment = int(row[-1], 16)
+              assert alignment >= 16384 and alignment & (alignment - 1) == 0, row
+              assert int(row[1], 16) % alignment == int(row[2], 16) % alignment, row
+          print("PASS SentencePiece PT_LOAD alignment", sys.argv[1], len(rows))
+          PY
+            target=project/upstream/ephyra/player/local/src/main/jniLibs/$abi
+            mkdir -p "$target"
+            cp "$RUNNER_TEMP/spm-build-$abi/liberkvision_sentencepiece_test.so" "$target/"
+            sha256sum "$target/liberkvision_sentencepiece_test.so" >> evidence/tokenizer-native.sha256
+          done
+          cp "$spm/LICENSE" project/upstream/ephyra/player/local/src/main/assets/erkvision/translation/sentencepiece-LICENSE
+          cp "$spm/LICENSE" evidence/sentencepiece-LICENSE
+      - name: Execute affected suites and assemble actual translation instrumentation
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --console=plain :player:local:testDebugUnitTest :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin :player:local:assembleDebugAndroidTest | tee ../../../evidence/build.txt
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          for folder,minimum in (("player/local/build/test-results/testDebugUnitTest",618),("architecture/build/test-results/test",75)):
+              suite=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+              assert len(suite)>=minimum and len(suite)==len({(c.get("classname"),c.get("name")) for c in suite})
+              assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in suite)
+              print("PASS",folder,len(suite))
+          PY
+          git diff --exit-code -- docs/architecture
+      - name: Provision Android SDK with bounded archive error recovery
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          args=(--install platform-tools emulator "system-images;android-35;google_apis;x86_64")
+          if "$sdk" "${args[@]}" 2>&1 | tee evidence/sdk-provision-1.txt; then
+            echo "SDK provisioning succeeded on initial attempt"
+          else
+            grep -Fq 'Error on ZipFile unknown archive' evidence/sdk-provision-1.txt
+            echo "Observed SDK archive error; retrying package acquisition once"
+            "$sdk" "${args[@]}" 2>&1 | tee evidence/sdk-provision-2.txt
+          fi
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -s "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/source.properties"
+          "$ANDROID_HOME/emulator/emulator" -version
+      - name: Boot exclusive Android 35 emulator
+        run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-translation-workspace
+      - name: Require real model parity and translation ownership boundaries
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx x86_64
+          mapfile -d '' apks < <(find player/local/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/test-apk.sha256
+          unzip -p "${apks[0]}" assets/erkvision/translation/model.tflite | sha256sum | grep -F '6bab379f1f20f8ba927a1494603dcaca25e1882d5f83c2efecfb71060d7ac723'
+          adb install -t "${apks[0]}"
+          adb logcat -c
+          runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell pm list instrumentation | tee ../../../evidence/instrumentation.txt
+          grep -F "instrumentation:$runner" ../../../evidence/instrumentation.txt
+          timeout 1500 adb shell am instrument -w -r -e class dev.jdtech.jellyfin.player.local.engine.LocalSrtTranslationInstrumentedTest "$runner" | tr -d '\r' | tee ../../../evidence/runtime.txt
+          adb logcat -d -s eRKVISION.Translation:I '*:S' > ../../../evidence/window.txt
+          python3 - <<'PY'
+          import re,json,collections
+          from pathlib import Path
+          p=Path("../../../evidence")
+          s=(p/"runtime.txt").read_text()
+          t=(p/"window.txt").read_text()
+          expected=["actualReusableEngineProducesSeparateTrackWithHostParity","rejectedTranslationPreservesUnownedFiles","admittedCancellationCleansOnlyItsWorkspace","cancellationPreservesPendingFileCreatedByAnotherActor"]
+          assert collections.Counter(re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s))==collections.Counter(expected*2)
+          codes=re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)
+          assert codes==["1","0"]*4,codes
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          markers=["PASS actual reusable translation preserves original and host parity","PASS rejected translation preserves foreign work and pending files","PASS admitted cancellation cleans only its workspace","PASS cancellation preserves pending file created after admission"]
+          assert all(t.count(m)==1 for m in markers),t
+          (p/"translation-workspace.json").write_text(json.dumps({"source":"f1eb14219e46f5d7300b97931a2b1cd48625a10b","tests":expected,"markers":markers,"limits":"synthetic 64-bit model fixture; no 32-bit support, production quality, UI or atomic filesystem claim against unrelated actors"},indent=2)+"\n")
+          print(t)
+          print("PASS actual translation workspace ownership and host parity")
+          PY
+      - name: Preserve crash and emulator logs
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 20 adb logcat -d -b crash > evidence/crash.txt 2>&1 || true
+          timeout 15 adb emu kill || true
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: translation-publication-android-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
