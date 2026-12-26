@@ -439,6 +439,9 @@ constructor(
                 RandomAccessFile(req.destFile, "rw").use { it.setLength(0L) }
             }
 
+            if (plan.totalBytes >= 0L && plan.startByte > plan.totalBytes) {
+                throw IOException("Download start exceeds expected length")
+            }
             state.totalBytes = plan.totalBytes
 
             val source = body.source()
@@ -455,6 +458,18 @@ constructor(
                     val n = source.read(buf)
                     if (n == -1) break
 
+                    val received = state.bytesDownloaded - plan.startByte
+                    if (
+                        (contentLength >= 0L && n.toLong() > contentLength - received) ||
+                        (plan.totalBytes >= 0L && n.toLong() > plan.totalBytes - state.bytesDownloaded) ||
+                        n.toLong() > Long.MAX_VALUE - state.bytesDownloaded
+                    ) {
+                        // Reject the offending response as a unit. In particular, do not leave
+                        // a supposedly complete prefix that a later 416 could mark successful.
+                        raf.setLength(plan.startByte)
+                        state.bytesDownloaded = plan.startByte
+                        throw IOException("Download response exceeds expected length")
+                    }
                     raf.write(buf, 0, n)
                     state.bytesDownloaded += n
                     bytesSinceLastMeteredCheck += n
@@ -467,7 +482,15 @@ constructor(
                         }
                     }
                 }
-                // EOF reached -- success; caller sets SUCCESSFUL.
+                // A clean EOF is not sufficient for a known-length download. A server may
+                // return a shorter range, or a body may end early without an exception.
+                // Keep its partial bytes for a later retry, but never report completion.
+                if (
+                    (contentLength >= 0L && state.bytesDownloaded - plan.startByte != contentLength) ||
+                    (plan.totalBytes >= 0L && state.bytesDownloaded != plan.totalBytes)
+                ) {
+                    throw IOException("Download ended before expected length")
+                }
             } finally {
                 raf.close()
             }

@@ -177,6 +177,50 @@ class MediaDownloadEngineResumeTest {
         assertNull(store.get(dest))
     }
 
+    @Test
+    fun cleanEarlyEofWithKnownLengthKeepsPartialAndFails() {
+        server.cleanEofAfter = CUT
+        assertEquals(EngineStatus.FAILED, engine().run())
+        assertContentEquals(OLD.copyOf(CUT), dest.readBytes())
+        server.cleanEofAfter = null
+        finish()
+        assertContentEquals(OLD, dest.readBytes())
+    }
+
+    @Test
+    fun shortResumedRangeNeverReportsComplete() {
+        dest.writeBytes(OLD.copyOf(CUT))
+        store.put(dest, ResumeValidator(LAST_MODIFIED, OLD.size.toLong()))
+        server.cleanEofAfter = CUT
+        server.advertisedLength = CUT.toLong()
+        assertEquals(EngineStatus.FAILED, engine().run())
+        assertEquals(206, server.codes.last())
+        assertContentEquals(OLD.copyOf(CUT * 2), dest.readBytes())
+        server.cleanEofAfter = null
+        server.advertisedLength = null
+        finish()
+        assertContentEquals(OLD, dest.readBytes())
+    }
+
+    @Test
+    fun oversizedResponseRollsBackToResumeStart() {
+        dest.writeBytes(OLD.copyOf(CUT))
+        store.put(dest, ResumeValidator(LAST_MODIFIED, OLD.size.toLong()))
+        server.advertisedLength = 100L
+        assertEquals(EngineStatus.FAILED, engine().run())
+        assertContentEquals(OLD.copyOf(CUT), dest.readBytes())
+        server.advertisedLength = null
+        finish()
+        assertContentEquals(OLD, dest.readBytes())
+    }
+
+    @Test
+    fun unknownLengthFullResponseStillCompletesAtEof() {
+        server.advertisedLength = -1L
+        finish()
+        assertContentEquals(OLD, dest.readBytes())
+    }
+
     /** A first attempt that loses the connection after [CUT] bytes, then the app is killed. */
     private fun interruptedDownload() {
         server.cutAfter = CUT
@@ -226,6 +270,8 @@ class MediaDownloadEngineResumeTest {
         @Volatile var honoursIfRange = true
         /** Loses the connection after this many bytes of the body. */
         @Volatile var cutAfter: Int? = null
+        @Volatile var cleanEofAfter: Int? = null
+        @Volatile var advertisedLength: Long? = null
         val requests = CopyOnWriteArrayList<Seen>()
         val codes = CopyOnWriteArrayList<Int>()
 
@@ -276,6 +322,15 @@ class MediaDownloadEngineResumeTest {
                 .build()
 
         private fun body(bytes: ByteArray): ResponseBody {
+            if (cleanEofAfter != null || advertisedLength != null) {
+                val data = Buffer().write(bytes, 0, cleanEofAfter ?: bytes.size)
+                val length = advertisedLength ?: bytes.size.toLong()
+                return object : ResponseBody() {
+                    override fun contentType(): MediaType? = null
+                    override fun contentLength(): Long = length
+                    override fun source(): BufferedSource = data
+                }
+            }
             val cut = cutAfter ?: return bytes.toResponseBody()
             return object : ResponseBody() {
                 override fun contentType(): MediaType? = null
