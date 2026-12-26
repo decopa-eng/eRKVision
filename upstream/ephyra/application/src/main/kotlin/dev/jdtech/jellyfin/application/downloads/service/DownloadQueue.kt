@@ -34,9 +34,7 @@ import dev.jdtech.jellyfin.domain.downloads.rule.on
 import dev.jdtech.jellyfin.domain.downloads.rule.retryBackoffMs
 import dev.jdtech.jellyfin.domain.downloads.rule.withFacts
 import java.util.IdentityHashMap
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -185,12 +183,7 @@ class DownloadQueue(
      */
     @Volatile private var lastServerConfirmedAt = 0L
 
-    // Refreshed at most every MEDIA_STREAM_RETRY_INTERVAL_MS (monotonic), keyed by downloadId, by a
-    // fire-and-forget check so the tight progress-polling loop below is never blocked on
-    // a network call.
-    private val lastMediaStreamRetryCheck = ConcurrentHashMap<Long, Long>()
-    // Retain ownership until the dispatched coroutine actually completes, even across polls.
-    private val mediaStreamRetriesInFlight = ConcurrentHashMap.newKeySet<Long>()
+    private val mediaStreamRetries = MediaStreamRetryScheduler(scope, io, downloader, log)
     private var pumpJob: Job? = null
     private val nextStartAttemptId = AtomicLong(0L)
 
@@ -567,11 +560,9 @@ class DownloadQueue(
                 }
             // Prune speed samples for download ids no longer active (removed,
             // completed, or failed).
-            if (lastSamples.isNotEmpty() || lastMediaStreamRetryCheck.isNotEmpty()) {
-                val activeDlIds = active.mapNotNull { it.downloadId }.toSet()
-                lastSamples.keys.retainAll(activeDlIds)
-                lastMediaStreamRetryCheck.keys.retainAll(activeDlIds)
-            }
+            val activeDlIds = active.mapNotNull { it.downloadId }.toSet()
+            lastSamples.keys.retainAll(activeDlIds)
+            mediaStreamRetries.retainActive(activeDlIds)
             if (active.isNotEmpty()) {
                 val now = wallClock()
                 val dlIds = active.mapNotNull { it.downloadId }
@@ -606,32 +597,11 @@ class DownloadQueue(
                             estimatedSize > 0L &&
                             snapshot.bytesDownloaded in 0 until estimatedSize
                     val effectiveTotal = if (estimating) estimatedSize else snapshot.totalBytes
-                    // External subtitle/media-stream downloads have no retry/backoff of
-                    // their own (unlike this entry's video downloadId, tracked above) — a
-                    // transient failure otherwise permanently drops that subtitle track
-                    // with no recovery. Throttled and fire-and-forget so this network call
-                    // never blocks the poll loop; only while genuinely downloading, not
-                    // paused/offline.
                     if (entry.stage is DownloadStage.Running && snapshot.status == EngineStatus.RUNNING) {
-                        val lastCheck = lastMediaStreamRetryCheck[dlId]
-                        if ((lastCheck == null || sampleAtMs - lastCheck >= MEDIA_STREAM_RETRY_INTERVAL_MS) &&
-                            mediaStreamRetriesInFlight.add(dlId)
-                        ) {
-                            lastMediaStreamRetryCheck[dlId] = sampleAtMs
-                            val item = entry.item
-                            scope.launch(io) {
-                                // A removal or stage transition may have occurred since the poll.
-                                if (_entries.value.none {
-                                        it.id == entry.id && it.downloadId == dlId && it.stage is DownloadStage.Running
-                                    }) return@launch
-                                try {
-                                    downloader.retryFailedMediaStreams(item, dlId)
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    log.warn(e, "Failed to retry media streams for ${item.name}")
-                                }
-                            }.invokeOnCompletion { mediaStreamRetriesInFlight.remove(dlId) }
+                        mediaStreamRetries.schedule(entry.item, dlId, sampleAtMs) {
+                            _entries.value.any {
+                                it.id == entry.id && it.downloadId == dlId && it.stage is DownloadStage.Running
+                            }
                         }
                     }
                     val newProgress =
@@ -1029,9 +999,6 @@ class DownloadQueue(
     }
 
     companion object {
-        /** Minimum gap between checks for failed external subtitle/media-stream downloads. */
-        private const val MEDIA_STREAM_RETRY_INTERVAL_MS = 30_000L
-
         /** What the engine reports for a download it has no task for (row 15). */
         private val NO_TASK = Downloader.Progress(EngineStatus.FAILED, 0, -1L, -1L)
 
