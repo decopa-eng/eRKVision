@@ -1,6 +1,6 @@
 # Controlled delayed playback decision qualification
 
-Status: designed, **not executed**. Source baseline: `1743f1da0b5297ebbb63a0ed7684d745414c33e9`. Revision 349. Current integrated phone and TV runs must be reconciled separately before attributing any runtime acceptance to this baseline.
+Status: **partially accepted**; six named instrumented tests have passed, ten methods covering seven categories are implemented. Production baseline: `1743f1da0b5297ebbb63a0ed7684d745414c33e9`. Original design revision 349; current evidence revision 356. Current production phone and TV runtime acceptance is separately bounded to their actual playback scenarios.
 
 ## Exact reviewed production contracts
 
@@ -33,4 +33,24 @@ For the natural-end and outro cases require explicit event evidence of both susp
 
 ## Current boundary
 
-Ordinary two-episode server ON/OFF playback succeeded on earlier `3bf90f7c`; actual ExoPlayer/MPV countdown tests succeeded on an earlier test-only overlay; neither proves a pending server response survived an intervening action. The currently running phone and TV jobs do not claim this race coverage. No new production source change, timeout default change, duplicate APK build, or release claim is warranted merely to run a timing test.
+Ordinary two-episode server ON/OFF playback was accepted on earlier `3bf90f7c` and current production `1743f1da`; current bounded phone [8/8](../evidence/current-phone-playback-integration-receipt.json) and TV [2/2](../evidence/current-tv-jellyfin-playback-receipt.json) results are separate from controlled delay. Actual ExoPlayer/MPV countdown tests on an earlier test-only overlay do not establish controlled delay acceptance. The accepted delayed decision tests use genuine production ViewModel, ExoEngine, MediaSession, queue and reporting logic with synthetic account/media/catalog/report ports, not actual delayed network responses. No production source or network timeout change is needed for these tests.
+
+## Current evidence and remaining acceptance
+
+| Category | Status | Named test / evidence |
+| --- | --- | --- |
+| Natural end, no intervention | Accepted | delayedTrueWithoutInterventionAdvances |
+| Natural end, same-item replay | Accepted | delayedTrueAfterReplayDoesNotAdvance; delayedTrueAfterReplayThenPauseDoesNotAdvance |
+| Natural end, stale false | Accepted | delayedFalseAfterReplayDoesNotClose; delayedFalseAfterReplayThenPauseDoesNotClose |
+| Closing outro, pause | Implemented; runtime pending | pausedClosingOutroRetriesOnlyAfterResume |
+| Closing outro, item replacement | Implemented; runtime pending | replacedStreamRejectsPendingOutroDecision |
+| Segment metadata A→B→A | Implemented; runtime pending | lateFirstVisitSegmentsCannotOverwriteNewVisit |
+| Release during wait | Partial acceptance | releaseCancelsPendingEndDecision accepted; releaseCancelsPendingSegmentLoad implemented, runtime pending |
+
+- [Three-case receipt](../evidence/delayed-end-viewmodel-receipt.json), overlay `329d07c3`, run [52022599350](https://github.com/decopa-eng/eRKVision/actions/runs/52022599350).
+- [Six-case receipt](../evidence/delayed-end-paused-release-receipt.json), overlay `53cb1ca1`, run [52023570899](https://github.com/decopa-eng/eRKVision/actions/runs/52023570899). Rechecked original ZIP 17941174140, 13 unique entries, CRC valid, SHA256 1e1d6c9d1dbd9c61cc2562e8fa6416d06d5d1a8a5c57d668e4143ee126a3f960, six start/success pairs, final -1, empty Android crash log. Six distinct methods, not nine: the initial three were repeated.
+- [Ten-case candidate](https://github.com/decopa-eng/eRKVision/commit/c689cae7f68515942809cde50e332bde2a369136), run [52024597532](https://github.com/decopa-eng/eRKVision/actions/runs/52024597532), not yet accepted at this checkpoint. The ten-case overlay changes only an Android instrumentation test file relative to production.
+- The two release tests explicitly check cancelled waiters, offering responses after cancellation, and bounded absence of late effects. They do not claim delivery after destruction. The replacement test uses a distinct file URI of the same synthetic AVC bytes and a real quality-selection call; it does not prove a change in actual encoding/bitrate. No MPV controlled-delay or delayed HTTP acceptance claimed.
+- Full category acceptance requires all applicable named methods passing on an exact overlay with original report and trace evidence. Do not count a partial release category as complete; do not sum overlapping runs or count code-only tests as accepted.
+
+The acceptance matrix and original execution design above are retained. A passing test-only synthetic suite does not waive real-device, actual HTTP or release acceptance.
