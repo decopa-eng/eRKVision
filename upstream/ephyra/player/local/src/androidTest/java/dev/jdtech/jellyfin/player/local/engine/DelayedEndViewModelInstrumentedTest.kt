@@ -1,0 +1,325 @@
+package dev.jdtech.jellyfin.player.local.engine
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
+import android.view.SurfaceView
+import androidx.annotation.OptIn
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
+import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
+import dev.jdtech.jellyfin.application.device.port.NetworkSignals
+import dev.jdtech.jellyfin.application.log.port.AppLog
+import dev.jdtech.jellyfin.application.log.service.PlaybackLog
+import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
+import dev.jdtech.jellyfin.application.playback.port.PlaybackReports
+import dev.jdtech.jellyfin.application.playback.port.SeriesTrackPreferences
+import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
+import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
+import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
+import dev.jdtech.jellyfin.application.server.port.CurrentAccount
+import dev.jdtech.jellyfin.application.settings.port.MediaSegmentSettings
+import dev.jdtech.jellyfin.application.settings.port.PlayerSettings
+import dev.jdtech.jellyfin.application.settings.port.StillWatchingSettings
+import dev.jdtech.jellyfin.domain.catalog.model.*
+import dev.jdtech.jellyfin.domain.common.model.*
+import dev.jdtech.jellyfin.domain.playback.model.*
+import dev.jdtech.jellyfin.domain.playback.port.DeviceCodecs
+import dev.jdtech.jellyfin.player.local.*
+import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
+import dev.jdtech.jellyfin.player.local.engine.exo.ExoEngine
+import dev.jdtech.jellyfin.player.local.presentation.AndroidPlayerMediaSessions
+import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
+import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
+import dev.jdtech.jellyfin.http.MediaHttpClient
+import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.emptyFlow
+import okhttp3.OkHttpClient
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Real ViewModel, ExoEngine and MediaSession; only catalog/account/report ports are synthetic.
+ * No injected player callbacks, private state mutation, or HTTP timeout assumption. */
+@OptIn(UnstableApi::class)
+@RunWith(AndroidJUnit4::class)
+class DelayedEndViewModelInstrumentedTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private fun main(action: () -> Unit) = inst.runOnMainSync { action() }
+    private fun await(label: String, timeoutMs: Long = 30_000, predicate: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            var ok = false
+            main { ok = predicate() }
+            if (ok) return
+            Thread.sleep(50)
+        }
+        error("Timeout: $label")
+    }
+
+    @Test fun delayedTrueWithoutInterventionAdvances() = scenario("control", true, false)
+    @Test fun delayedTrueAfterReplayDoesNotAdvance() = scenario("replay_true", true, true)
+    @Test fun delayedFalseAfterReplayDoesNotClose() = scenario("replay_false", false, true)
+
+    private fun scenario(label: String, preference: Boolean, replay: Boolean) {
+        val app = inst.targetContext.applicationContext as Application
+        val file = File.createTempFile("delayed-end-", ".mp4", app.cacheDir)
+        val requestEntered = CompletableDeferred<Unit>()
+        val response = CompletableDeferred<Boolean>()
+        val responseReturned = CompletableDeferred<Unit>()
+        val events = CopyOnWriteArrayList<PlayerEvents>()
+        val stops = CopyOnWriteArrayList<ItemId>()
+        val transitions = mutableListOf<String>()
+        val trace = mutableListOf<String>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val prefsName = "ci-delayed-end-" + UUID.randomUUID()
+        val prefs = app.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val account = object : CurrentAccount {
+            override suspend fun getServerInfo() = error("unexpected server info")
+            override fun getUserId() = "00000000-0000-0000-0000-000000000009".toUserId()
+            override suspend fun refreshCurrentUserImage() = error("unexpected image")
+            override suspend fun autoPlayNextEpisode(): Boolean {
+                check(requestEntered.complete(Unit))
+                val answer = response.await()
+                check(responseReturned.complete(Unit))
+                return answer
+            }
+        }
+        val settings = object : PlayerSettings {
+            override val backend = "exoplayer"
+            override val backgroundAudio = false
+            override val autoPlayNext = AutoPlayNextSetting.SERVER
+            override val upNextCard = false
+            override val trickplay = false
+            override val matchRefreshRate = false
+            override val directPlayDolbyVision = false
+            override val preferredAudioLanguage: String? = null
+            override val preferOriginalAudioLanguage = false
+            override fun maxBitrate(network: QualityNetwork) = 0
+            override fun setMaxBitrate(network: QualityNetwork, bitrate: Int) = error("unexpected quality change")
+        }
+        val connectivity = object : NetworkConnectivity {
+            override fun isOnline() = true
+            override fun isMetered() = false
+            override fun isRoaming() = false
+        }
+        val source = ItemSource(
+            id = "00000000-0000-0000-0000-000000000008".toMediaSourceId(),
+            name = "synthetic AVC", type = ItemSourceType.REMOTE,
+            path = Uri.fromFile(file).toString(), size = 0, mediaStreams = emptyList(),
+            runtimeTicks = 240_000_000L,
+        )
+        val series = "00000000-0000-0000-0000-000000000003".toItemId()
+        val season = "00000000-0000-0000-0000-000000000004".toItemId()
+        val episodes = (1..2).map { index ->
+            Episode(id = ("00000000-0000-0000-0000-00000000000" + index).toItemId(),
+                name = "Episode $index", originalTitle = null, overview = "",
+                indexNumber = index, indexNumberEnd = null, parentIndexNumber = 1,
+                sources = listOf(source), played = false, favorite = false, canPlay = true,
+                canDownload = false, runtimeTicks = 240_000_000L, playbackPositionTicks = 0,
+                premiereDate = null, seriesId = series, seriesName = "Synthetic series",
+                seasonId = season, seasonName = "Season 1", communityRating = null,
+                people = emptyList(), images = ItemImages(), chapters = emptyList(), trickplayInfo = null)
+        }
+        val first = episodes.first().id.asString()
+        val second = episodes.last().id.asString()
+        val catalog = object : ItemCatalog {
+            override suspend fun getItem(itemId: ItemId) = episodes.singleOrNull { it.id == itemId }
+            override suspend fun getEpisode(itemId: ItemId) = episodes.single { it.id == itemId }
+            override suspend fun getMovie(itemId: ItemId): Movie = error("unexpected movie")
+            override suspend fun getShow(itemId: ItemId): Show = error("unexpected show")
+            override suspend fun getSeason(itemId: ItemId): Season = error("unexpected season")
+            override suspend fun getSeasons(seriesId: ItemId, offline: Boolean): List<Season> = emptyList()
+            override suspend fun getEpisodes(seriesId: ItemId, seasonId: ItemId?,
+                fields: Set<EpisodeField>?, startItemId: ItemId?, limit: Int?, offline: Boolean): List<Episode> {
+                check(seriesId == series && seasonId == season)
+                return episodes
+            }
+            override suspend fun getNextUp(seriesId: ItemId?) = episodes.take(1)
+            override suspend fun getPerson(personId: ItemId): Person = error("unexpected person")
+            override suspend fun getPersonItems(personIds: List<ItemId>, includeTypes: List<ItemKind>?,
+                recursive: Boolean, limit: Int?): List<Item> = error("unexpected person items")
+            override fun seasonBackdropUrl(seasonId: ItemId): String? = null
+        }
+        val media = object : PlaybackMedia {
+            override suspend fun getMediaSources(itemId: ItemId, includePath: Boolean,
+                transcodeDolbyVision: Boolean, maxBitrate: Int?): List<ItemSource> = error("unexpected download")
+            override suspend fun getPlaybackSources(itemId: ItemId, target: PlaybackTarget,
+                mediaSourceId: MediaSourceId?, audioStreamIndex: Int?, maxBitrate: Int?): List<ItemSource> {
+                check(episodes.any { it.id == itemId })
+                return listOf(source)
+            }
+            override suspend fun getSegments(itemId: ItemId): List<Segment> = emptyList()
+            override suspend fun getTrickplayData(itemId: ItemId, width: Int, index: Int,
+                mediaSourceId: MediaSourceId?): ByteArray? = error("unexpected trickplay")
+            override fun chapterImageUrl(itemId: ItemId, chapterIndex: Int, tag: String): String? = null
+        }
+        val tracks = object : SeriesTrackPreferences {
+            override suspend fun getSeriesTrackPreferences(seriesId: ItemId): List<SeriesTrackPreference> = emptyList()
+            override suspend fun saveSeriesTrackPreference(preference: SeriesTrackPreference) = Unit
+        }
+        val reports = object : PlaybackReports {
+            override suspend fun postPlaybackStart(itemId: ItemId, positionTicks: Long?, transcoded: Boolean) = Unit
+            override suspend fun postPlaybackStop(itemId: ItemId, positionTicks: Long, playedPercentage: Int?) {
+                stops.add(itemId)
+            }
+            override suspend fun postPlaybackProgress(itemId: ItemId, positionTicks: Long,
+                isPaused: Boolean, transcoded: Boolean) = Unit
+        }
+        val playbackEvents = PlaybackEvents()
+        val resolve = ResolvePlayback(media, settings, connectivity, false)
+        var activity: DisplayFixtureActivity? = null
+        var store: PlaybackSessionStore? = null
+        try {
+            inst.context.assets.open("matched-avc.mp4").use { input ->
+                file.outputStream().use { input.copyTo(it) }
+            }
+            val window = inst.startActivitySync(Intent(inst.targetContext, DisplayFixtureActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DisplayFixtureActivity
+            activity = window
+            lateinit var vm: PlayerViewModel
+            lateinit var surface: SurfaceView
+            var naturalEnds = 0
+            main {
+                val sessionStore = PlaybackSessionStore().also { store = it }
+                val factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                        check(modelClass == PlayerViewModel::class.java)
+                        return PlayerViewModel(
+                            device = AndroidPlayerDevice(app), texts = AndroidPlayerTexts(app),
+                            mediaSessions = AndroidPlayerMediaSessions(app),
+                            playlistManager = PlaylistManager(catalog, tracks, resolve),
+                            media = media, savedTrackPreferences = tracks, account = account,
+                            playerSettings = settings,
+                            stillWatchingSettings = object : StillWatchingSettings {
+                                override val enabled = false
+                                override val afterEpisodes = 0
+                                override val afterMinutes = 0
+                                override val promptTimeoutSeconds = 30
+                            },
+                            segmentSettings = object : MediaSegmentSettings {
+                                override val actions = emptyMap<String, String>()
+                                override val skipButtonDurationSeconds = 0L
+                                override val nextEpisodeThresholdMs = 0L
+                                override val autoSkipMode = "always"
+                                override val onSeekBar = false
+                            },
+                            savedStateHandle = SavedStateHandle(), playbackEvents = playbackEvents,
+                            sessionStore = sessionStore, mediaHttpClient = MediaHttpClient { OkHttpClient() },
+                            appVariant = AppVariant.PHONE,
+                            engines = mapOf(PlayerEngineId.EXOPLAYER to ExoEngine(app, AppPreferences(prefs), DeviceCodecs.NONE)),
+                            playbackReporter = PlaybackReporter(reports, playbackEvents, scope, Dispatchers.IO, AppLog.NONE),
+                            resolvePlayback = resolve,
+                            networkSignals = object : NetworkSignals {
+                                override fun hasNetwork() = true
+                                override fun defaultNetworkChanges() = emptyFlow<Unit>()
+                                override fun internetNetworkAvailable() = emptyFlow<Unit>()
+                            },
+                            connectivity = connectivity, playbackLog = PlaybackLog(),
+                            deviceSubtitleFiles = AndroidDeviceSubtitleFiles(app, Dispatchers.IO, scope),
+                        ) as T
+                    }
+                }
+                vm = ViewModelProvider(sessionStore, factory)[PlayerViewModel::class.java]
+                sessionStore.onUiAttached()
+                scope.launch { vm.eventsChannelFlow.collect { events.add(it) } }
+                surface = SurfaceView(window)
+                window.setContentView(surface)
+                vm.player.setVideoSurfaceView(surface)
+                vm.player.addListener(object : Player.Listener {
+                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        mediaItem?.mediaId?.let { transitions.add(it) }
+                    }
+                    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                        if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                            naturalEnds++
+                        }
+                    }
+                })
+                vm.initializePlayer(episodes.first().id, ItemKind.EPISODE.serialName, true)
+            }
+            val player = vm.player
+            await("request held and actual first episode ready with queued next") {
+                check(player.playerError == null)
+                requestEntered.isCompleted && !response.isCompleted &&
+                    player.currentMediaItem?.mediaId == first && player.isPlaying &&
+                    player.hasNextMediaItem() && player.currentPosition >= 500
+            }
+            main { trace.add("request-held"); player.seekTo(player.duration - 2500) }
+            await("real natural end while preference pending") {
+                check(player.playerError == null)
+                naturalEnds == 1 && !player.playWhenReady && player.playbackState == Player.STATE_READY &&
+                    player.currentMediaItem?.mediaId == first && player.hasNextMediaItem() &&
+                    !response.isCompleted && !responseReturned.isCompleted
+            }
+            // The actual end callback was dispatched while the account Deferred is held.
+            // Drain main work and require the unchanged paused item before intervention.
+            inst.waitForIdleSync()
+            main {
+                check(naturalEnds == 1 && player.currentMediaItem?.mediaId == first && !player.playWhenReady)
+                check(events.none { it is PlayerEvents.NavigateBack || it is PlayerEvents.PlayerError })
+                check(stops.isEmpty() && transitions.count { it == second } == 0)
+                trace.add("natural-end-held")
+                if (replay) { player.seekTo(1000); player.play() }
+            }
+            if (replay) {
+                await("actual same-item replay before response") {
+                    check(player.playerError == null)
+                    player.currentMediaItem?.mediaId == first && player.isPlaying &&
+                        player.currentPosition in 1500L..8000L && !response.isCompleted
+                }
+                main { trace.add("same-item-replay") }
+            }
+            main { check(response.complete(preference)); trace.add("response-released") }
+            await("account response returned") { responseReturned.isCompleted }
+            if (replay) {
+                var position = 0L
+                main { position = player.currentPosition }
+                await("same item continues after actual response") {
+                    check(player.playerError == null)
+                    check(events.none { it is PlayerEvents.NavigateBack || it is PlayerEvents.PlayerError })
+                    check(transitions.count { it == second } == 0 && stops.isEmpty())
+                    player.currentMediaItem?.mediaId == first && player.isPlaying &&
+                        player.currentPosition >= position + 2500
+                }
+            } else {
+                await("real next item advances once") {
+                    check(player.playerError == null)
+                    player.currentMediaItem?.mediaId == second && player.isPlaying &&
+                        player.currentPosition >= 2500 && transitions.count { it == second } == 1 &&
+                        stops.count { it == episodes.first().id } == 1
+                }
+            }
+            main {
+                check(naturalEnds == 1)
+                check(events.none { it is PlayerEvents.NavigateBack || it is PlayerEvents.PlayerError })
+                trace.add(if (replay) "first-progress" else "second-progress")
+                Log.i(TAG, "TRACE case=$label events=" + trace.joinToString("|"))
+                Log.i(TAG, "PASS case=$label natural_end=1 next_transitions=" +
+                    transitions.count { it == second } + " stops=" + stops.size + " navigate_back=0")
+            }
+        } finally {
+            main { store?.clear(); activity?.finish() }
+            scope.cancel()
+            file.delete()
+            prefs.edit().clear().commit()
+        }
+    }
+
+    private companion object { const val TAG = "eRKVISION.DelayedEndVM" }
+}
