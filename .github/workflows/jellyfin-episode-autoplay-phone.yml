@@ -19,7 +19,7 @@ jobs:
       SOURCE_SHA: 3bf90f7cb607bdd493d5619b4e4e629fe4dd3198
       EPHYRA_TEST_SERVER_NAME: erkvision-episode-jellyfin
       EPHYRA_TEST_SERVER_PORT: '8096'
-      EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin:12.4
+      EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
       ANDROID_SERIAL: emulator-5554
     steps:
       - name: Verify exact accepted software and fetch source
@@ -177,6 +177,8 @@ jobs:
           assert rows[0]["second_observed_position_ticks"]>=30000000
           assert rows[1]["second_observed_position_ticks"] is None
           lines=(p/"episode-autoplay.txt").read_text().splitlines()
+          assert lines.count("UI action: exact series poster")==2
+          assert lines.count("PASS exact series poster selector self-test")==1
           for marker in ("PASS first synthetic episode playing; autoplay=true","PASS first synthetic episode playing; autoplay=false","PASS server autoplay on advances real phone to second episode","PASS server autoplay off stops without second episode for 20 seconds"):
               assert lines.count(marker)==1,marker
           PY
