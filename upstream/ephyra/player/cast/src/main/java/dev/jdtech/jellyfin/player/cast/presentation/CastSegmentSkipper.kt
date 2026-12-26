@@ -35,6 +35,8 @@ import dev.jdtech.jellyfin.player.cast.CastPositions
  * Differences from the local player, on purpose:
  * - The button shows for the whole segment of an "ask" type: the local player shows it after its
  *   time only while the controls are visible, and the Cast controls are always on screen.
+ * - Receiver skips also apply to explicit seeks while paused (the existing Cast contract).
+ *   The local player's active-playback gate is therefore not applied to receiver positions.
  * - No picture-in-picture: with auto-skip set to "only in picture-in-picture", Cast shows the
  *   button.
  * - A skip seeks to the segment's end, also for an outro that closes the item; one that runs to the
@@ -136,6 +138,7 @@ class CastSegmentSkipper(
                 durationMs = durationMs,
                 hasNextItem = false,
                 inPictureInPicture = false,
+                isPlaying = true, // Preserve Cast's explicit paused-seek skip contract.
             )
         return when (decision) {
             SegmentDecision.None -> CastSegmentStep.None
