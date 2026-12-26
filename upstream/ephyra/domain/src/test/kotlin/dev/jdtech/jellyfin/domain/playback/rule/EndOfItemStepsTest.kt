@@ -421,8 +421,7 @@ class EndOfItemStepsTest {
                 wallStart,
             )
 
-        assertEquals(AfterOutroUpNext.NeedsAutoPlay, steps.afterOutroUpNext(card, "a"))
-        assertEquals(SkipTarget.NextItem, steps.outroTarget(autoPlay = true))
+        assertEquals(AfterOutroUpNext.AdvanceThroughPolicy, steps.afterOutroUpNext(card, "a", true))
     }
 
     // The outro skip: updateCurrentSegment's AutoSkip.
@@ -459,7 +458,7 @@ class EndOfItemStepsTest {
         val card =
             steps.upNext(facts(outroStartMs = 60_000L, positionMs = 60_000L), true, wallStart)
 
-        assertEquals(AfterOutroUpNext.CountdownTakesOver, steps.afterOutroUpNext(card, "a"))
+        assertEquals(AfterOutroUpNext.CountdownTakesOver, steps.afterOutroUpNext(card, "a", true))
     }
 
     @Test
@@ -468,8 +467,7 @@ class EndOfItemStepsTest {
         val card =
             steps.upNext(facts(outroStartMs = 60_000L, positionMs = 60_000L), false, wallStart)
 
-        assertEquals(AfterOutroUpNext.NeedsAutoPlay, steps.afterOutroUpNext(card, "a"))
-        assertEquals(SkipTarget.EndItem, steps.outroTarget(autoPlay = false))
+        assertEquals(AfterOutroUpNext.Skip(SkipTarget.EndItem), steps.afterOutroUpNext(card, "a", false))
     }
 
     @Test
@@ -482,31 +480,33 @@ class EndOfItemStepsTest {
         assertEquals(UpNextDecision.Hidden, card)
         assertEquals(
             AfterOutroUpNext.Skip(SkipTarget.EndItem),
-            steps.afterOutroUpNext(card, itemId = "a"),
+            steps.afterOutroUpNext(card, itemId = "a", autoPlay = true),
         )
     }
 
     @Test
-    fun `O7 looks wrong - a prompt due at the next advance lets the outro skip go on unasked`() {
+    fun `O7 automatic outro routes through the still watching policy`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1)
         val card =
             steps.upNext(facts(outroStartMs = 60_000L, positionMs = 60_000L), true, wallStart)
 
         assertEquals(UpNextDecision.Hidden, card)
-        assertEquals(AfterOutroUpNext.NeedsAutoPlay, steps.afterOutroUpNext(card, "a"))
-        assertEquals(SkipTarget.NextItem, steps.outroTarget(autoPlay = true))
+        assertEquals(AfterOutroUpNext.AdvanceThroughPolicy, steps.afterOutroUpNext(card, "a", true))
         assertEquals(0, tracker.currentAutoAdvanceCount)
+        assertEquals(Advance.AskStillWatching(monotonicNow + PROMPT_SECONDS * 1000L),
+            steps.advance(true, wallStart, monotonicNow))
+        assertEquals(1, tracker.currentAutoAdvanceCount)
     }
 
     @Test
-    fun `O8 looks wrong - a countdown that ran out at the outro skip's tick skips again`() {
-        val (steps, _) = steps()
-
-        assertEquals(
-            AfterOutroUpNext.NeedsAutoPlay,
-            steps.afterOutroUpNext(UpNextDecision.Advance, "a"),
-        )
-        assertEquals(SkipTarget.NextItem, steps.outroTarget(autoPlay = true))
+    fun `O8 a countdown advance must not be handled twice`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 3)
+        assertEquals(Advance.Next, steps.advance(true, wallStart, monotonicNow))
+        for (autoPlay in listOf(true, false)) {
+            assertEquals(AfterOutroUpNext.AdvanceHandled,
+                steps.afterOutroUpNext(UpNextDecision.Advance, "a", autoPlay))
+        }
+        assertEquals(1, tracker.currentAutoAdvanceCount)
     }
 
     @Test

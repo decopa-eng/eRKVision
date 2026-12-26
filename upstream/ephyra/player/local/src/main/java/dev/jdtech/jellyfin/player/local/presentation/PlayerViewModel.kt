@@ -723,7 +723,7 @@ constructor(
         // countdown ends the same way whether or not a screen shows it.
         viewModelScope.launch {
             while (true) {
-                updateUpNext()
+                updateUpNext(autoPlayNext.await())
                 delay(UP_NEXT_TICK_MS)
             }
         }
@@ -1067,15 +1067,25 @@ constructor(
                 fireSleepTimer()
             }
             OutroSkip.UpdateUpNextFirst -> {
-                val card = updateUpNext()
-                when (
-                    val next = endOfItem.afterOutroUpNext(card, player.currentMediaItem?.mediaId)
-                ) {
+                val mediaId = player.currentMediaItem?.mediaId ?: return
+                val autoPlay = autoPlayNext.await()
+                if (player.currentMediaItem?.mediaId != mediaId ||
+                    segmentTracker.activeSegment(player.currentPosition) != decision.segment ||
+                    !player.hasNextMediaItem() || _uiState.value.showStillWatching) return
+                if (sleepTimer.stopsAtEndOfItem) {
+                    clearSegment()
+                    if (!sleepTimer.holdsAutoPlay) fireSleepTimer()
+                    else player.pause()
+                    return
+                }
+                if (!player.playWhenReady) return
+                when (val next = endOfItem.afterOutroUpNext(updateUpNext(autoPlay), mediaId, autoPlay)) {
                     AfterOutroUpNext.CountdownTakesOver -> clearSegment()
+                    AfterOutroUpNext.AdvanceHandled -> Unit
                     is AfterOutroUpNext.Skip -> skipTo(next.target)
-                    AfterOutroUpNext.NeedsAutoPlay -> {
-                        Timber.tag("SegmentInfo").d("Skipping %s", decision.segment)
-                        skipTo(endOfItem.outroTarget(autoPlayNext.await()))
+                    AfterOutroUpNext.AdvanceThroughPolicy -> {
+                        clearSegment()
+                        advanceOrAskStillWatching()
                     }
                 }
             }
@@ -1308,13 +1318,11 @@ constructor(
      * episode with a next item, and never when the end of the item belongs to the sleep timer or to
      * the still-watching prompt (which wins over the countdown).
      */
-    private suspend fun updateUpNext(): UpNextDecision {
+    private fun updateUpNext(autoPlay: Boolean): UpNextDecision {
         val mediaId = player.currentMediaItem?.mediaId
         val current = currentPlayerItem()
         val next = current?.let { items.getOrNull(items.indexOf(it) + 1) }
         val duration = player.duration.takeIf { it != C.TIME_UNSET }
-        // Normally resolved long ago; this only waits if the server is slow to answer.
-        val autoPlay = autoPlayNext.await()
         val state = player.playbackState
         val facts =
             UpNextFacts(

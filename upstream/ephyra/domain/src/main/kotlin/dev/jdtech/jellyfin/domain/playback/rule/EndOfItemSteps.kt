@@ -112,20 +112,21 @@ class EndOfItemSteps(
         }
 
     /**
-     * After [upNext] ran for an outro skip ([OutroSkip.UpdateUpNextFirst]), with its result
-     * [upNext] and [itemId] the item that plays now.
+     * After [upNext] ran for an outro skip, using the already resolved autoplay preference.
+     * Advance means the caller has already handled the countdown's advance; never do it twice.
      */
-    fun afterOutroUpNext(upNext: UpNextDecision, itemId: String?): AfterOutroUpNext =
+    fun afterOutroUpNext(upNext: UpNextDecision, itemId: String?, autoPlay: Boolean): AfterOutroUpNext =
         when {
+            upNext == UpNextDecision.Advance -> AfterOutroUpNext.AdvanceHandled
             upNext is UpNextDecision.Show && upNext.secondsLeft != null ->
                 AfterOutroUpNext.CountdownTakesOver
-            upNextCountdown.isCancelled(itemId) -> AfterOutroUpNext.Skip(SkipTarget.EndItem)
-            else -> AfterOutroUpNext.NeedsAutoPlay
+            upNextCountdown.isCancelled(itemId) || !autoPlay -> AfterOutroUpNext.Skip(SkipTarget.EndItem)
+            else -> AfterOutroUpNext.AdvanceThroughPolicy
         }
 
     /**
-     * The last step of an outro skip, once the autoplay setting came in: the next item, or the end
-     * of this one. No item is checked after the wait, and the still-watching tracker is not asked.
+     * Target mapping for the resolved autoplay preference. The caller must apply the regular
+     * advance policy before a next-item transition.
      */
     fun outroTarget(autoPlay: Boolean): SkipTarget =
         SegmentTracker.autoSkipTarget(SkipTarget.NextItem, autoPlay)
@@ -243,8 +244,11 @@ class EndOfItemSteps(
         /** Skip to [target] now. */
         data class Skip(val target: SkipTarget) : AfterOutroUpNext
 
-        /** Await the autoplay setting, then skip to [outroTarget]. */
-        data object NeedsAutoPlay : AfterOutroUpNext
+        /** The countdown advance has already been handled by the caller. */
+        data object AdvanceHandled : AfterOutroUpNext
+
+        /** Apply the normal still-watching/advance policy exactly once. */
+        data object AdvanceThroughPolicy : AfterOutroUpNext
     }
 
     companion object {
