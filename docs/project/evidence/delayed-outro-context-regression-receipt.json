@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "source_sha": "74cb7dab7edc18a1ce5f620874ea36bdffbcf451",
+  "workflow_run": 52012507491,
+  "job": 160817953431,
+  "artifact": {
+    "id": 17937458052,
+    "size_bytes": 129556,
+    "sha256": "e7012228682fa2ff98da32c499a26d0f1e15028badb696efaa4868eda5b8a11d",
+    "entries": 115,
+    "unique_entries": 115,
+    "crc_verified": true,
+    "xml_reports": 109
+  },
+  "suites": [
+    {
+      "name": "player/local",
+      "xml_reports": 81,
+      "unique_cases": 621
+    },
+    {
+      "name": "architecture",
+      "xml_reports": 28,
+      "unique_cases": 75
+    }
+  ],
+  "total_unique_per_suite": 696,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "named_invariant": "the end of an item is decided by EndOfItemSteps()",
+  "both_app_compiles": "success (job log)",
+  "limits": "Original archive downloaded, digest and CRC checked, XML per-suite case identities/status reconciled. No new Domain test run (unchanged source), no actual ViewModel race or physical output acceptance."
+}
