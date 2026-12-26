@@ -355,6 +355,30 @@ class DownloadQueueCharacterisationTest {
     }
 
     @Test
+    fun `paused and pending downloads clear rate and resumed transfer starts a new sample`() = runTest {
+        val queue = queue(maxConcurrent = 1)
+        queue.enqueue(first)
+        val id = awaitEntry(queue, first) { it.downloadId != null }.downloadId!!
+        fun report(status: EngineStatus, bytes: Long) {
+            downloader.progressOf[id] = Downloader.Progress(status, 10, bytes, 1_000_000L)
+        }
+        report(EngineStatus.RUNNING, 100L)
+        awaitEntry(queue, first) { it.bytesDownloaded == 100L }
+        report(EngineStatus.RUNNING, 2100L)
+        assertEquals(2000L, awaitEntry(queue, first) { it.bytesDownloaded == 2100L }.bytesPerSecond)
+        report(EngineStatus.PAUSED, 2100L)
+        assertEquals(0L, awaitEntry(queue, first) { it.stage is DownloadStage.Paused }.bytesPerSecond)
+        letQueueRun(65_000L)
+        report(EngineStatus.PENDING, 2200L)
+        assertEquals(0L, awaitEntry(queue, first) { it.bytesDownloaded == 2200L }.bytesPerSecond)
+        letQueueRun(10_000L)
+        report(EngineStatus.RUNNING, 2500L)
+        assertEquals(0L, awaitEntry(queue, first) { it.bytesDownloaded == 2500L }.bytesPerSecond)
+        report(EngineStatus.RUNNING, 3500L)
+        assertEquals(1000L, awaitEntry(queue, first) { it.bytesDownloaded == 3500L }.bytesPerSecond)
+    }
+
+    @Test
     fun `download speed ignores wall clock jumps and recovers from a reset counter`() = runTest {
         var offset = 0L
         val queue = queueInVirtualTime(

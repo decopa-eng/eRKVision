@@ -612,16 +612,19 @@ class DownloadQueue(
                         } else {
                             snapshot.progress.coerceAtLeast(0).coerceAtMost(100)
                         }
-                    val speedSample =
-                        nextDownloadSpeed(
+                    val speed = if (snapshot.status == EngineStatus.RUNNING) {
+                        val sample = nextDownloadSpeed(
                             prevSample = lastSamples[dlId],
                             currentBytes = snapshot.bytesDownloaded,
                             nowMs = sampleAtMs,
                             previousSpeed = entry.bytesPerSecond,
                         )
-                    val speed = speedSample.bytesPerSecond
-                    if (speedSample.advanced) {
-                        lastSamples[dlId] = snapshot.bytesDownloaded to sampleAtMs
+                        if (sample.advanced) lastSamples[dlId] = snapshot.bytesDownloaded to sampleAtMs
+                        sample.bytesPerSecond
+                    } else {
+                        // Paused, pending and terminal snapshots cannot carry an active rate.
+                        lastSamples.remove(dlId)
+                        0L
                     }
                     // Rows 12 to 16 and 19 to 21: what the engine reported.
                     val stage = entry.stage
