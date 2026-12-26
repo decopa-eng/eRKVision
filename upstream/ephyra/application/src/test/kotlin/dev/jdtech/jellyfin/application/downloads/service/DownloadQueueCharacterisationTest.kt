@@ -54,6 +54,7 @@ import org.junit.jupiter.api.Test
 class DownloadQueueCharacterisationTest {
     private val first = episode(1)
     private val second = episode(2)
+    private var mediaRetryGate: CompletableDeferred<Unit>? = null
     /**
      * Every start succeeds with [START_ID] unless the test says otherwise; the engine has a task
      * only for the ids a start returned. Its batched poll leaves out an id it has no task for, so
@@ -64,6 +65,11 @@ class DownloadQueueCharacterisationTest {
         object : FakeDownloader() {
                 override suspend fun getProgress(downloadIds: List<Long>) =
                     super.getProgress(downloadIds).filterKeys { it in startedIds }
+
+                override suspend fun retryFailedMediaStreams(item: Item, downloadId: Long?) {
+                    super.retryFailedMediaStreams(item, downloadId)
+                    mediaRetryGate?.await()
+                }
             }
             .apply {
                 startResult = DownloadStart.Started(START_ID)
@@ -292,6 +298,27 @@ class DownloadQueueCharacterisationTest {
         assertEquals(400L, entry.bytesDownloaded)
         assertEquals(1_000L, entry.totalBytes)
         assertFalse(entry.totalBytesEstimated)
+    }
+
+    @Test
+    fun `slow media stream retry is not duplicated and completion permits another retry`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        mediaRetryGate = gate
+        val queue = queue(maxConcurrent = 1)
+        queue.enqueue(first)
+        val id = awaitEntry(queue, first) { it.downloadId != null }.downloadId!!
+        downloader.progressOf[id] = Downloader.Progress(EngineStatus.RUNNING, 10, 100L, 1000L)
+        awaitCondition("initial media stream retry missing") { downloader.mediaStreamRetries.size == 1 }
+        letQueueRun(65_000L)
+        assertEquals(1, downloader.mediaStreamRetries.size)
+        downloader.progressOf[id] = Downloader.Progress(EngineStatus.RUNNING, 20, 200L, 1000L)
+        awaitEntry(queue, first) { it.bytesDownloaded == 200L }
+        assertEquals(1, downloader.mediaStreamRetries.size)
+        mediaRetryGate = null
+        gate.complete(Unit)
+        awaitCondition("retry did not resume after completion") { downloader.mediaStreamRetries.size == 2 }
+        letQueueRun(10_000L)
+        assertEquals(listOf(first.id, first.id), downloader.mediaStreamRetries.toList())
     }
 
     @Test

@@ -36,6 +36,7 @@ import dev.jdtech.jellyfin.domain.downloads.rule.withFacts
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -188,6 +189,8 @@ class DownloadQueue(
     // fire-and-forget check so the tight progress-polling loop below is never blocked on
     // a network call.
     private val lastMediaStreamRetryCheck = ConcurrentHashMap<Long, Long>()
+    // Retain ownership until the dispatched coroutine actually completes, even across polls.
+    private val mediaStreamRetriesInFlight = ConcurrentHashMap.newKeySet<Long>()
     private var pumpJob: Job? = null
     private val nextStartAttemptId = AtomicLong(0L)
 
@@ -611,16 +614,24 @@ class DownloadQueue(
                     // paused/offline.
                     if (entry.stage is DownloadStage.Running && snapshot.status == EngineStatus.RUNNING) {
                         val lastCheck = lastMediaStreamRetryCheck[dlId]
-                        if (lastCheck == null || sampleAtMs - lastCheck >= MEDIA_STREAM_RETRY_INTERVAL_MS) {
+                        if ((lastCheck == null || sampleAtMs - lastCheck >= MEDIA_STREAM_RETRY_INTERVAL_MS) &&
+                            mediaStreamRetriesInFlight.add(dlId)
+                        ) {
                             lastMediaStreamRetryCheck[dlId] = sampleAtMs
                             val item = entry.item
                             scope.launch(io) {
+                                // A removal or stage transition may have occurred since the poll.
+                                if (_entries.value.none {
+                                        it.id == entry.id && it.downloadId == dlId && it.stage is DownloadStage.Running
+                                    }) return@launch
                                 try {
                                     downloader.retryFailedMediaStreams(item, dlId)
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     log.warn(e, "Failed to retry media streams for ${item.name}")
                                 }
-                            }
+                            }.invokeOnCompletion { mediaStreamRetriesInFlight.remove(dlId) }
                         }
                     }
                     val newProgress =
