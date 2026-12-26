@@ -1,0 +1,159 @@
+name: Actual MPVPlayer content URI feasibility probe
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mpv-content-uri-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: erkvision-mpv-content-uri-probe
+  cancel-in-progress: false
+jobs:
+  telemetry:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    env:
+      SOURCE_SHA: ca4d71d1ecbf829ac774785a6ab1e666f4de2273
+      ANDROID_SERIAL: emulator-5554
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Fetch exact candidate and trusted harness
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git c0c9170ae7fef0f3fffec5ee4b802003a72108d4
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = c0c9170ae7fef0f3fffec5ee4b802003a72108d4
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml', 'project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties', 'project/upstream/ephyra/gradle.properties', 'project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
+            erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
+      - name: Verify exact three-path test-only delta
+        working-directory: project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "4e16bf0aa7238fc730745bd1cc19a9d8b0c26f8a"
+          git diff --name-status HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
+          printf 'M\t%s\n' 'upstream/ephyra/player/local/src/androidTest/AndroidManifest.xml' > "$RUNNER_TEMP/expected-unsorted.txt"
+          printf 'A\t%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvContentFixtureProvider.kt' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvContentUriInstrumentedTest.kt' >> "$RUNNER_TEMP/expected-unsorted.txt"
+          LC_ALL=C sort "$RUNNER_TEMP/expected-unsorted.txt" > "$RUNNER_TEMP/expected-paths.txt"
+          diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
+      - name: Generate and independently verify synthetic AVC and two distinct AAC tracks
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          mkdir -p ../../../evidence player/local/src/androidTest/assets
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          file=player/local/src/androidTest/assets/mpv-delay.mp4
+          ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24 -f lavfi -i sine=frequency=997:sample_rate=48000 -f lavfi -i sine=frequency=503:sample_rate=48000 -map 0:v -map 1:a -map 2:a -t 20 -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -ac 2 -metadata:s:a:0 language=eng -metadata:s:a:1 language=tur -movflags +faststart "$file"
+          ffprobe -v error -show_streams -show_format -of json "$file" > ../../../evidence/fixture.json
+          sha256sum "$file" > ../../../evidence/fixture.sha256
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          j=json.loads(Path("../../../evidence/fixture.json").read_text())
+          assert len(j["streams"])==3
+          v,a,b=j["streams"]
+          assert (v["codec_name"],v["width"],v["height"],v["pix_fmt"])==("h264",640,360,"yuv420p")
+          assert all((track["codec_name"],track["channels"],track["sample_rate"])==("aac",2,"48000") for track in (a,b))
+          assert (a["tags"]["language"],b["tags"]["language"])==("eng","tur")
+          assert float(j["format"]["duration"])>=19
+          PY
+      - name: Assemble exact corrected Android instrumentation APK
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --console=plain :player:local:assembleDebugAndroidTest
+      - name: Provision Android SDK with bounded archive error recovery
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          args=(--install platform-tools emulator "system-images;android-35;google_apis;x86_64")
+          if "$sdk" "${args[@]}" 2>&1 | tee evidence/sdk-provision-1.txt; then
+            echo "SDK provisioning succeeded on initial attempt"
+          else
+            grep -Fq 'Error on ZipFile unknown archive' evidence/sdk-provision-1.txt
+            echo "Observed SDK archive error; retrying package acquisition once"
+            "$sdk" "${args[@]}" 2>&1 | tee evidence/sdk-provision-2.txt
+          fi
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -s "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/source.properties"
+          "$ANDROID_HOME/emulator/emulator" -version
+      - name: Boot exclusive Android 35 emulator
+        run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-mpv-content-probe
+      - name: Classify actual content protocol and enforce existing offset rejection
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx x86_64
+          mapfile -d '' apks < <(find player/local/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/test-apk.sha256
+          adb install -t "${apks[0]}"
+          adb logcat -c
+          runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell pm list instrumentation | tee ../../../evidence/instrumentation.txt
+          grep -F "instrumentation:$runner" ../../../evidence/instrumentation.txt
+          timeout 600 adb shell am instrument -w -r -e class dev.jdtech.jellyfin.player.local.engine.MpvContentUriInstrumentedTest#actualContentProtocolFeasibilityAndFailClosedOffset "$runner" | tr -d '\r' | tee ../../../evidence/runtime.txt
+          adb logcat -d -s eRKVISION.MpvContent:I '*:S' > ../../../evidence/window.txt
+          python3 - <<'PY'
+          import re,json
+          from pathlib import Path
+          p=Path("../../../evidence")
+          s=(p/"runtime.txt").read_text()
+          t=(p/"window.txt").read_text()
+          print(t)
+          hashes=re.findall(r"PASS provider control sha256=([0-9a-f]{64})",t)
+          assert hashes==[(p/"fixture.sha256").read_text().split()[0]],hashes
+          assert t.count("PASS file control advancing")==1
+          assert t.count("PASS content offset rejected")==1
+          matches=re.findall(r"CONTENT_PROBE outcome=(ADVANCING|PLAYER_ERROR|TIMEOUT) opens=(\d+) position=(\d+) error=(\d+)",t)
+          assert len(matches)==1,matches
+          outcome,opens,position,error=matches[0]
+          opens,position,error=map(int,(opens,position,error))
+          assert (outcome=="PLAYER_ERROR") == (error!=0)
+          assert outcome!="ADVANCING" or position>=1000
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)==["actualContentProtocolFeasibilityAndFailClosedOffset"]*2
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          classification=("SAME_UID_CONTENT_ADVANCEMENT_WITH_PROVIDER_OPEN" if outcome=="ADVANCING" and opens>0 else "ADVANCEMENT_WITHOUT_PROVIDER_OPEN_UNRESOLVED" if outcome=="ADVANCING" else outcome)
+          receipt={"outcome":outcome,"provider_opens":opens,"reported_position_ms":position,"error_code":error,"classification":classification,"offset_request_rejected":True,"limits":"same-UID non-exported test provider; no external grant, picker, rendered video or timing qualification"}
+          (p/"content-probe.json").write_text(json.dumps(receipt,indent=2)+"\n")
+          print("CONTENT_PROTOCOL_RECEIPT",json.dumps(receipt,sort_keys=True))
+          PY
+      - name: Preserve crash diagnostics and stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          timeout 25 adb logcat -d -t 2500 > evidence/android-logcat.txt 2>&1 || true
+          adb shell pm list instrumentation > evidence/instrumentation-runners.txt 2>&1 || true
+          cp "$RUNNER_TEMP/emulator.log" evidence/emulator.log 2>/dev/null || true
+          adb emu kill || true
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mpv-content-uri-probe-evidence
+          path: evidence/
+          retention-days: 3
