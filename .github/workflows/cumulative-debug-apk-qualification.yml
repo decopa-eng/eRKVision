@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   qualification:
-    if: github.repository == 'decopa-eng/eRKVision' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 51966780342 && github.event.workflow_run.conclusion == 'success'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 51966780342 && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -30,6 +30,7 @@ jobs:
           mkdir -p evidence
           gh api "repos/decopa-eng/eRKVision/actions/runs/$REGRESSION_RUN/artifacts" > "$RUNNER_TEMP/artifacts.json"
           row="$(jq -cer '[.artifacts[] | select(.name=="cumulative-playback-download-regression-evidence" and .expired==false)] | if length==1 then .[0] else error("missing or ambiguous regression artifact") end' "$RUNNER_TEMP/artifacts.json")"
+          jq -e '.size_in_bytes>0 and .size_in_bytes<=10000000 and .workflow_run.id==51966780342 and .workflow_run.head_sha=="8e23dc059e629f99c93043ccd7ab7622ddb61aa4"' <<< "$row" >/dev/null
           id="$(jq -er '.id' <<< "$row")"
           digest="$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$")) | sub("^sha256:";"")' <<< "$row")"
           gh api "repos/decopa-eng/eRKVision/actions/artifacts/$id/zip" > "$RUNNER_TEMP/regression.zip"
