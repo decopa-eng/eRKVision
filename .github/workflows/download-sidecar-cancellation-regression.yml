@@ -12,13 +12,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
-      SOURCE_SHA: 979630d77f57f7a29dbe4a9e93395f4d9d127af0
+      SOURCE_SHA: b02914b168dbddd972b6efbaaf64dbe8bdef8171
     steps:
       - name: Fetch exact playback candidate
         run: |
           set -euo pipefail
           git init project
-          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
       - name: Restore existing Gradle dependency cache
@@ -32,8 +32,9 @@ jobs:
         working-directory: project
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "2f6da106cb7f4355c978bfbc2af7b698432f54ea"
-          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/changed.txt"
+          test "$(git rev-parse HEAD^)" = "979630d77f57f7a29dbe4a9e93395f4d9d127af0"
+          test "$(git rev-parse HEAD~2)" = "2f6da106cb7f4355c978bfbc2af7b698432f54ea"
+          git diff --name-only HEAD~2 HEAD | LC_ALL=C sort > "$RUNNER_TEMP/changed.txt"
           cat > "$RUNNER_TEMP/expected.txt" <<'PATHS'
           upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
           upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/ResumeOwnPartialTest.kt
@@ -59,8 +60,8 @@ jobs:
               if folder.startswith("downloads/"):
                   selected=[c for c in suite if c.get("classname","").endswith(".ResumeOwnPartialTest")]
                   names={c.get("name","").removesuffix("()") for c in selected}
-                  assert len(selected)==len(names)==10
-                  assert {"cancelled subtitle source resolution propagates and does not restart the transfer","the subtitle retry of an entry restarts its own partial's failed subtitle"}<=names,names
+                  assert len(selected)==len(names)==11
+                  assert {"cancelled subtitle source resolution propagates and does not restart the transfer","the subtitle retry of an entry restarts its own partial's failed subtitle","stale named subtitle retry cannot fall back to another partial"}<=names,names
                   print("PASS ResumeOwnPartialTest",len(selected))
               print("PASS",folder,len(suite))
           PY
