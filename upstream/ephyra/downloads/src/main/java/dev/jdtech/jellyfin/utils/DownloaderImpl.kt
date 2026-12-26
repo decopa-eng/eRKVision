@@ -655,12 +655,12 @@ class DownloaderImpl(
      * legitimately downloading/paused, or it would restart an in-flight transfer from zero for
      * nothing.
      *
-     * Finds the source as the resume branch of [downloadItem] does: [downloadId]'s partial (#1118).
+     * A named [downloadId] must still own the partial; never fall back to another transfer.
      */
     override suspend fun retryFailedMediaStreams(item: Item, downloadId: Long?) {
         val dbSourceDto =
             try {
-                partialSourceOfServer(item, currentServerId.get(), downloadId)
+                partialSourceOfServer(item, currentServerId.get(), downloadId).takeIf { downloadId == null || it?.downloadId == downloadId }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Timber.w(e, "Failed to load source for media-stream retry check on ${item.name}")

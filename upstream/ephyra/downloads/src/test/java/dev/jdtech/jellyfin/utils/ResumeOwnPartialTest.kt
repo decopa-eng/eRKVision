@@ -344,39 +344,54 @@ class ResumeOwnPartialTest {
         }
     }
 
+    private suspend fun storeSubtitlePartials() {
+        storeTwoPartials()
+        // A subtitle of each partial whose transfer the engine no longer knows: failed.
+        for ((source, downloadId) in
+            listOf(firstSource to FIRST_SUBTITLE_ID, secondSource to SECOND_SUBTITLE_ID)) {
+            database.insertMediaStream(
+                MediaStreamEntity(
+                    id = MediaStreamId.random(),
+                    sourceId = source,
+                    title = "Deutsch",
+                    displayTitle = null,
+                    language = "deu",
+                    type = MediaStreamType.SUBTITLE,
+                    codec = "subrip",
+                    isExternal = true,
+                    path = File(dir, "${source.asString()}.deu.srt.download").absolutePath,
+                    channelLayout = null,
+                    videoRangeType = null,
+                    height = null,
+                    width = null,
+                    videoDoViTitle = null,
+                    downloadId = downloadId,
+                ),
+            )
+        }
+    }
+
     @Test
     fun `the subtitle retry of an entry restarts its own partial's failed subtitle`(): Unit =
         runBlocking {
-            storeTwoPartials()
-            // A subtitle of each partial whose transfer the engine no longer knows: failed.
-            for ((source, downloadId) in
-                listOf(firstSource to FIRST_SUBTITLE_ID, secondSource to SECOND_SUBTITLE_ID)) {
-                database.insertMediaStream(
-                    MediaStreamEntity(
-                        id = MediaStreamId.random(),
-                        sourceId = source,
-                        title = "Deutsch",
-                        displayTitle = null,
-                        language = "deu",
-                        type = MediaStreamType.SUBTITLE,
-                        codec = "subrip",
-                        isExternal = true,
-                        path = File(dir, "${source.asString()}.deu.srt.download").absolutePath,
-                        channelLayout = null,
-                        videoRangeType = null,
-                        height = null,
-                        width = null,
-                        videoDoViTitle = null,
-                        downloadId = downloadId,
-                    ),
-                )
-            }
+            storeSubtitlePartials()
             val item = downloader.getActiveDownloads().first().item
-
             downloader.retryFailedMediaStreams(item, SECOND_ID)
-
             assertNotNull(engine.snapshot(SECOND_SUBTITLE_ID))
             assertNull(engine.snapshot(FIRST_SUBTITLE_ID))
+        }
+
+    @Test
+    fun `stale named subtitle retry cannot fall back to another partial`(): Unit =
+        runBlocking {
+            storeSubtitlePartials()
+            val item = downloader.getActiveDownloads().first().item
+            downloader.retryFailedMediaStreams(item, 999L)
+            assertNull(engine.snapshot(FIRST_SUBTITLE_ID))
+            assertNull(engine.snapshot(SECOND_SUBTITLE_ID))
+            downloader.retryFailedMediaStreams(item, FIRST_ID)
+            assertNotNull(engine.snapshot(FIRST_SUBTITLE_ID))
+            assertNull(engine.snapshot(SECOND_SUBTITLE_ID))
         }
 
     @Test
