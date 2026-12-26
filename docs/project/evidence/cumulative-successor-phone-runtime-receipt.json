@@ -9,7 +9,9 @@
     "bytes": 1133491,
     "sha256": "69472badef14f24df015e634da448acae88bb7f64524a95ce516f97afb9aee1e",
     "expires_at": "2026-12-29T15:56:40Z",
-    "independent_archive_digest_verified": false
+    "independent_archive_digest_verified": true,
+    "unique_entries": 60,
+    "crc_verified": true
   },
   "debug_certificate_sha256": "f3f33900daf370505e46d6d6a2a4c36d8d24cfc0862ade1ef5ac6a96a2f2ac3f",
   "packages": [
@@ -108,8 +110,18 @@
     "successful": true
   },
   "limits": [
-    "Actual job logs and artifact metadata inspected; archive and APK bytes not independently downloaded.",
+    "Actual job logs and artifact metadata inspected; evidence ZIP independently downloaded, SHA256 and CRC verified, eight footprint and signer reports, 132 native rows and six runtime markers reconciled. APK bytes not independently downloaded.",
     "No physical device, TV runtime, live TMDB, durable upgrade or distribution acceptance.",
     "Does not include later translation ownership and publication fixes."
-  ]
+  ],
+  "independent_reconciliation": {
+    "footprints": 8,
+    "signers": 8,
+    "native_rows": 132,
+    "native_rows_pass": 132,
+    "runtime_markers": 6,
+    "changed_paths": 59,
+    "installed_apk_receipt_hash_matches": true,
+    "actual_apk_bytes_independently_downloaded": false
+  }
 }
