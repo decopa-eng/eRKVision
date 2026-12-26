@@ -28,7 +28,9 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def verify(path, expected_sha256, count):
+def verify(path, expected_sha256, count, engine="exoplayer"):
+    require(engine in ("exoplayer", "mpv"), "unsupported engine")
+    require(engine != "mpv" or count == 10, "MPV requires ten-case suite")
     require(count in (3, 6, 10), "unsupported case count")
     digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
     require(digest == expected_sha256, "archive digest mismatch")
@@ -67,6 +69,14 @@ def verify(path, expected_sha256, count):
         if count == 10:
             require(results["metadata"] == [list(row) for row in metadata], "result JSON metadata mismatch")
             require(results["outros"] == [list(row) for row in outros], "result JSON outro mismatch")
+        engines = re.findall(r"ENGINE case=(\w+) backend=(\w+)", events)
+        require(len(re.findall(r"ENGINE case=", events)) == len(engines), "malformed engine marker")
+        if engine == "mpv" or engines or "engines" in results:
+            require(Counter(engines) == Counter((label, engine) for label in labels), "engine markers mismatch")
+            require(results.get("engines") == dict(engines), "result JSON engine mismatch")
+            engine_evidence = "per-case markers and JSON"
+        else:
+            engine_evidence = "legacy format; engine identity requires separately pinned source/run"
         for name in ("fixture.sha256", "test-apk.sha256"):
             require(re.fullmatch(r"[0-9a-f]{64}\s+[^\r\n]+\n?", read(name)) is not None, "malformed reported digest: " + name)
         fixture = json.loads(read("fixture.json"))
@@ -75,7 +85,7 @@ def verify(path, expected_sha256, count):
         s = streams[0]
         require((s["codec_name"], s["width"], s["height"], s["pix_fmt"], s["avg_frame_rate"], s["nb_frames"]) == ("h264", 640, 360, "yuv420p", "24/1", "576"), "wrong reported fixture geometry/format")
         require(abs(float(fixture["format"]["duration"]) - 24) <= 0.1, "wrong reported fixture duration")
-        return {"archive_sha256": digest, "unique_entries": len(names), "named_cases": started, "reported_fixture_sha256": read("fixture.sha256").split()[0], "reported_test_apk_sha256": read("test-apk.sha256").split()[0], "limits": "Archive and records verified, not APK or fixture bytes; synthetic port scope only."}
+        return {"expected_engine": engine, "engine_evidence": engine_evidence, "archive_sha256": digest, "unique_entries": len(names), "named_cases": started, "reported_fixture_sha256": read("fixture.sha256").split()[0], "reported_test_apk_sha256": read("test-apk.sha256").split()[0], "limits": "Archive and records verified, not APK or fixture bytes; synthetic port scope only."}
 
 
 if __name__ == "__main__":
@@ -83,5 +93,6 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=Path)
     parser.add_argument("sha256")
     parser.add_argument("count", type=int, choices=(3, 6, 10))
+    parser.add_argument("--engine", choices=("exoplayer", "mpv"), default="exoplayer")
     args = parser.parse_args()
-    print(json.dumps(verify(args.archive, args.sha256, args.count), indent=2))
+    print(json.dumps(verify(args.archive, args.sha256, args.count, args.engine), indent=2))
