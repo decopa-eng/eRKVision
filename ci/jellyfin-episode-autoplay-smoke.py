@@ -34,6 +34,25 @@ def active_session(sessions, uid):
             state.get("IsPaused", True))
 
 
+def series_poster_target(root, series_name, center):
+    """Select one app-owned poster action, never the identically named search field."""
+    if root is None:
+        return None
+    parents = {child: parent for parent in root.iter() for child in parent}
+    posters = [n for n in root.iter("node") if n.get("package") == PACKAGE
+               and n.get("content-desc") == series_name + " poster"]
+    if len(posters) != 1:
+        return None
+    node = posters[0]
+    while node is not None and node.get("package") == PACKAGE:
+        if node.get("enabled") != "true" or node.get("class") == "android.widget.EditText":
+            return None
+        if node.get("clickable") == "true":
+            return center(node.get("bounds", ""))
+        node = parents.get(node)
+    return None
+
+
 def self_test():
     sample = [{"Id": str(i), "ParentIndexNumber": 1, "IndexNumber": i,
                "RunTimeTicks": 45 * TICKS} for i in (2, 1)]
@@ -56,6 +75,26 @@ def self_test():
     else:
         raise AssertionError("ambiguous sessions admitted")
     print("PASS episode fixture and session admission self-test")
+    # Reproduce the observed collision between an editable query and a result card.
+    import xml.etree.ElementTree as ET
+    xml = f'''<hierarchy>
+      <node package="{PACKAGE}" class="android.widget.EditText" text="{TITLE}"
+            clickable="true" enabled="true" bounds="[156,48][1044,132]"/>
+      <node package="{PACKAGE}" clickable="true" enabled="true" bounds="[156,182][428,660]">
+        <node package="{PACKAGE}" content-desc="{TITLE} poster" enabled="true"
+              clickable="false" bounds="[156,182][428,594]"/>
+        <node package="{PACKAGE}" text="{TITLE}" enabled="true"/>
+      </node>
+    </hierarchy>'''
+    center = lambda bounds: bounds
+    assert series_poster_target(ET.fromstring(xml), TITLE, center) == "[156,182][428,660]"
+    for bad in (xml.replace(TITLE + " poster", "other poster"),
+                xml.replace('content-desc="' + TITLE + ' poster" enabled="true"',
+                            'content-desc="' + TITLE + ' poster" enabled="false"'),
+                xml.replace(PACKAGE, "foreign.app"),
+                xml.replace("</hierarchy>", f'<node package="{PACKAGE}" content-desc="{TITLE} poster" enabled="true" clickable="true" bounds="[1,1][2,2]"/></hierarchy>')):
+        assert series_poster_target(ET.fromstring(bad), TITLE, center) is None
+    print("PASS exact series poster selector self-test")
 
 
 def run():
@@ -87,7 +126,10 @@ def run():
     def own_series_visible(series_name):
         root = tree()
         return root is not None and any(n.get("package") == PACKAGE and
-            n.get("text") == series_name for n in root.iter("node"))
+            n.get("text") == series_name and n.get("class") != "android.widget.EditText"
+            for n in root.iter("node")) and not any(
+                n.get("package") == PACKAGE and n.get("class") == "android.widget.EditText"
+                and n.get("text") == TITLE for n in root.iter("node"))
 
     def login_and_play(name, series_name):
         # Fresh disposable app data only, after emulator identity and isolated server checks.
@@ -110,7 +152,11 @@ def run():
         tap(("Login", "Giriş yap"))
         tap(("Search movies and TV shows", "Film ve Dizileri ara", "Search", "Ara"), seconds=90)
         edit(0, TITLE)
-        tap((series_name,), seconds=90)
+        hide()
+        x, y = until(lambda: series_poster_target(tree(), series_name, helpers["center"]),
+                     "unique app-owned series poster", 90)
+        adb("shell", "input", "tap", str(x), str(y))
+        print("UI action: exact series poster", flush=True)
         tap(("Play", "Oynat", "Play the media", "Medyayı oynat"), seconds=90)
         until(player_foreground, "actual episode PlayerActivity", 60)
         # Handle only the already-reviewed external Android immersive education.
