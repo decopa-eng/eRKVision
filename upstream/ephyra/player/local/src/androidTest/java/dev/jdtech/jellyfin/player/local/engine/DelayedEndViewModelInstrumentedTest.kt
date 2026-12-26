@@ -88,17 +88,30 @@ class DelayedEndViewModelInstrumentedTest {
     @Test fun releaseCancelsPendingSegmentLoad() =
         scenario("segments_release", false, false, metadataMode = true, releaseMetadata = true)
 
+    @Test fun pausedClosingOutroRetriesOnlyAfterResume() =
+        scenario("outro_pause", true, false, outroMode = true)
+    @Test fun replacedStreamRejectsPendingOutroDecision() =
+        scenario("outro_replace", true, false, outroMode = true, replaceStream = true)
+
     private fun scenario(
         label: String, preference: Boolean, replay: Boolean,
         pauseReplay: Boolean = false, releaseDuringWait: Boolean = false,
         metadataMode: Boolean = false, releaseMetadata: Boolean = false,
+        outroMode: Boolean = false, replaceStream: Boolean = false,
     ) {
+        check(!replaceStream || outroMode)
+        check(!outroMode || (!metadataMode && !replay && !releaseDuringWait && preference))
         check(!releaseMetadata || metadataMode)
         check(!metadataMode || (!replay && !releaseDuringWait))
         check(!pauseReplay || replay)
         check(!releaseDuringWait || !replay)
         val app = inst.targetContext.applicationContext as Application
         val file = File.createTempFile("delayed-end-", ".mp4", app.cacheDir)
+        val replacement = File(app.cacheDir, file.nameWithoutExtension + "-replacement.mp4")
+        val outro = Segment(SegmentType.OUTRO, 4000L, 24000L)
+        val outroLoads = mutableListOf<ItemId>()
+        val replacementRequests = CopyOnWriteArrayList<ItemId>()
+        var cap = 0
         val requestEntered = CompletableDeferred<Unit>()
         val response = CompletableDeferred<Boolean>()
         val responseReturned = CompletableDeferred<Unit>()
@@ -142,8 +155,12 @@ class DelayedEndViewModelInstrumentedTest {
             override val directPlayDolbyVision = false
             override val preferredAudioLanguage: String? = null
             override val preferOriginalAudioLanguage = false
-            override fun maxBitrate(network: QualityNetwork) = 0
-            override fun setMaxBitrate(network: QualityNetwork, bitrate: Int) = error("unexpected quality change")
+            override fun maxBitrate(network: QualityNetwork) = cap
+            override fun setMaxBitrate(network: QualityNetwork, bitrate: Int) {
+                check(replaceStream)
+                check(bitrate == 0 || bitrate == 1_000_000)
+                cap = bitrate
+            }
         }
         val connectivity = object : NetworkConnectivity {
             override fun isOnline() = true
@@ -195,9 +212,17 @@ class DelayedEndViewModelInstrumentedTest {
             override suspend fun getPlaybackSources(itemId: ItemId, target: PlaybackTarget,
                 mediaSourceId: MediaSourceId?, audioStreamIndex: Int?, maxBitrate: Int?): List<ItemSource> {
                 check(episodes.any { it.id == itemId })
+                if (replaceStream && maxBitrate == 1_000_000) {
+                    replacementRequests.add(itemId)
+                    return listOf(source.copy(path = Uri.fromFile(replacement).toString()))
+                }
                 return listOf(source)
             }
             override suspend fun getSegments(itemId: ItemId): List<Segment> {
+                if (outroMode) {
+                    outroLoads.add(itemId)
+                    return if (itemId == episodes.first().id) listOf(outro) else emptyList()
+                }
                 if (!metadataMode) return emptyList()
                 val index = segmentRequests.size
                 segmentRequests.add(itemId)
@@ -234,6 +259,7 @@ class DelayedEndViewModelInstrumentedTest {
             inst.context.assets.open("matched-avc.mp4").use { input ->
                 file.outputStream().use { input.copyTo(it) }
             }
+            if (replaceStream) file.copyTo(replacement)
             val window = inst.startActivitySync(Intent(inst.targetContext, DisplayFixtureActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DisplayFixtureActivity
             activity = window
@@ -259,13 +285,15 @@ class DelayedEndViewModelInstrumentedTest {
                                 override val promptTimeoutSeconds = 30
                             },
                             segmentSettings = object : MediaSegmentSettings {
-                                override val actions = if (metadataMode) {
-                                    mapOf("INTRO" to "ASK", "RECAP" to "ASK", "PREVIEW" to "ASK")
-                                } else emptyMap()
+                                override val actions = when {
+                                    outroMode -> mapOf("OUTRO" to "SKIP")
+                                    metadataMode -> mapOf("INTRO" to "ASK", "RECAP" to "ASK", "PREVIEW" to "ASK")
+                                    else -> emptyMap()
+                                }
                                 override val skipButtonDurationSeconds = if (metadataMode) 10L else 0L
-                                override val nextEpisodeThresholdMs = 0L
+                                override val nextEpisodeThresholdMs = if (outroMode) 1000L else 0L
                                 override val autoSkipMode = "always"
-                                override val onSeekBar = metadataMode
+                                override val onSeekBar = metadataMode || outroMode
                             },
                             savedStateHandle = SavedStateHandle(), playbackEvents = playbackEvents,
                             sessionStore = sessionStore, mediaHttpClient = MediaHttpClient { http },
@@ -302,6 +330,110 @@ class DelayedEndViewModelInstrumentedTest {
                 vm.initializePlayer(episodes.first().id, ItemKind.EPISODE.serialName, true)
             }
             val player = vm.player
+            if (outroMode) {
+                await("first item and closing outro metadata ready with held preference") {
+                    check(player.playerError == null)
+                    requestEntered.isCompleted && !response.isCompleted &&
+                        vm.uiState.value.currentSegments == listOf(outro) &&
+                        player.currentMediaItem?.mediaId == first && player.isPlaying &&
+                        player.hasNextMediaItem() && player.currentPosition >= 500L
+                }
+                main {
+                    check(player.duration in 23_900L..24_100L)
+                    player.seekTo(5000L)
+                }
+                await("playing inside closing outro") {
+                    check(player.playerError == null)
+                    player.currentMediaItem?.mediaId == first && player.isPlaying &&
+                        player.currentPosition in 5000L..9000L && !response.isCompleted
+                }
+                lateinit var pending: Deferred<Unit>
+                main {
+                    check(vm.shouldPollSegments())
+                    trace.add("outro-entered")
+                    // Main.immediate + undispatched start reaches the public poll's actual await
+                    // before returning. A synchronously ignored or skipped poll fails this gate.
+                    pending = scope.async(start = CoroutineStart.UNDISPATCHED) {
+                        vm.updateCurrentSegment()
+                        Unit
+                    }
+                    check(pending.isActive && !pending.isCompleted && !response.isCompleted)
+                    check(transitions.count { it == second } == 0 && stops.isEmpty())
+                    trace.add("outro-poll-held")
+                    if (replaceStream) vm.selectMaxBitrate(1_000_000) else player.pause()
+                }
+                var pausedPosition = 0L
+                if (replaceStream) {
+                    await("same item new stream ready before old decision completes") {
+                        check(player.playerError == null)
+                        player.currentMediaItem?.mediaId == first && player.isPlaying &&
+                            player.currentMediaItem?.localConfiguration?.uri == Uri.fromFile(replacement) &&
+                            player.hasNextMediaItem() && player.currentPosition in 4000L..16000L &&
+                            outroLoads.count { it == episodes.first().id } >= 2 &&
+                            vm.uiState.value.currentSegments == listOf(outro) &&
+                            replacementRequests.containsAll(episodes.map { it.id }) &&
+                            cap == 1_000_000 && pending.isActive && !response.isCompleted
+                    }
+                    main { trace.add("replacement-ready") }
+                } else {
+                    await("paused inside same outro with held decision") {
+                        check(player.playerError == null)
+                        player.currentMediaItem?.mediaId == first && !player.playWhenReady &&
+                            !player.isPlaying && player.playbackState == Player.STATE_READY &&
+                            player.currentPosition in 4000L..12000L &&
+                            pending.isActive && !response.isCompleted
+                    }
+                    main {
+                        pausedPosition = player.currentPosition
+                        trace.add("outro-paused")
+                    }
+                }
+                main {
+                    check(naturalEnds == 0 && stops.isEmpty() && transitions.count { it == second } == 0)
+                    check(response.complete(true))
+                    trace.add("response-released")
+                }
+                runBlocking { withTimeout(5000L) { pending.await() } }
+                inst.waitForIdleSync()
+                main {
+                    check(responseReturned.isCompleted && !pending.isCancelled)
+                    check(player.currentMediaItem?.mediaId == first && player.hasNextMediaItem())
+                    check(transitions.count { it == second } == 0 && stops.isEmpty())
+                    check(events.none { it is PlayerEvents.NavigateBack || it is PlayerEvents.PlayerError })
+                    if (replaceStream) {
+                        check(player.currentMediaItem?.localConfiguration?.uri == Uri.fromFile(replacement))
+                        check(player.isPlaying)
+                    } else {
+                        check(!player.playWhenReady && !player.isPlaying)
+                        check(kotlin.math.abs(player.currentPosition - pausedPosition) <= 250L)
+                        player.play()
+                    }
+                    trace.add("old-decision-rejected")
+                }
+                await("actual playback active in current outro before new poll") {
+                    check(player.playerError == null)
+                    player.currentMediaItem?.mediaId == first && player.isPlaying &&
+                        player.currentPosition in 4000L..20000L && naturalEnds == 0
+                }
+                // No intervening segment poll or re-entry on resume: the abandoned reservation
+                // must permit the next poll to perform the skip.
+                runBlocking { withTimeout(5000L) { vm.updateCurrentSegment() } }
+                await("fresh poll advances exactly once") {
+                    check(player.playerError == null)
+                    player.currentMediaItem?.mediaId == second && player.isPlaying &&
+                        player.currentPosition >= 2500L &&
+                        transitions.count { it == second } == 1 &&
+                        stops.count { it == episodes.first().id } == 1
+                }
+                main {
+                    check(naturalEnds == 0 && stops.size == 1)
+                    check(events.none { it is PlayerEvents.NavigateBack || it is PlayerEvents.PlayerError })
+                    trace.add("fresh-poll-advanced")
+                    Log.i(TAG, "TRACE case=$label events=" + trace.joinToString("|"))
+                    Log.i(TAG, "PASS outro=$label rejected=1 next_transitions=1 stops=1 natural_end=0")
+                }
+                return
+            }
             if (metadataMode) {
                 // Resolve the unrelated autoplay preference; only metadata calls are held.
                 main { check(response.complete(false)) }
@@ -548,6 +680,7 @@ class DelayedEndViewModelInstrumentedTest {
             main { store?.clear(); activity?.finish() }
             scope.cancel()
             file.delete()
+            replacement.delete()
             http.connectionPool.evictAll()
             http.dispatcher.executorService.shutdown()
             app.deleteSharedPreferences(prefsName)
