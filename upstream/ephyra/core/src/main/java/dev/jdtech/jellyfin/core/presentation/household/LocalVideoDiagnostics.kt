@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
+import android.view.View
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -15,7 +16,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Player
@@ -31,6 +35,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import dev.jdtech.jellyfin.core.R
+import kotlinx.coroutines.awaitCancellation
 
 internal data class LocalVideoTrackInfo(
     val mime: String?,
@@ -74,7 +79,7 @@ internal fun selectedVideo(tracks: Tracks): LocalVideoTrackInfo? {
         if (group.type != C.TRACK_TYPE_VIDEO) continue
         for (i in 0 until group.length) {
             if (!group.isTrackSelected(i)) continue
-            if (selected != null) return null
+            if (selected != null || !group.isTrackSupported(i)) return null
             selected = group.getTrackFormat(i)
         }
     }
@@ -118,19 +123,44 @@ private fun rememberLocalDisplayInfo(): LocalDisplayInfo {
     val manager = remember(view) {
         view.context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
     }
-    var info by remember(view) { mutableStateOf(localDisplayInfo(view.display)) }
-    DisposableEffect(view, manager) {
-        val listener = object : DisplayManager.DisplayListener {
-            override fun onDisplayAdded(displayId: Int) { info = localDisplayInfo(view.display) }
-            override fun onDisplayRemoved(displayId: Int) { info = localDisplayInfo(view.display) }
-            override fun onDisplayChanged(displayId: Int) { info = localDisplayInfo(view.display) }
-        }
-        val registered = manager != null && runCatching {
-            manager.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
-        }.isSuccess
-        info = localDisplayInfo(view.display)
-        onDispose {
-            if (registered) runCatching { manager?.unregisterDisplayListener(listener) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var info by remember(view, manager, lifecycle) { mutableStateOf(LocalDisplayInfo(null, null)) }
+    LaunchedEffect(view, manager, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var active = true
+            var registered = false
+            var attachedListener = false
+            fun refresh() {
+                if (active) info = localDisplayInfo(if (view.isAttachedToWindow) view.display else null)
+            }
+            val listener = object : DisplayManager.DisplayListener {
+                override fun onDisplayAdded(displayId: Int) = refresh()
+                override fun onDisplayRemoved(displayId: Int) = refresh()
+                override fun onDisplayChanged(displayId: Int) = refresh()
+            }
+            val attachment = object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = refresh()
+                override fun onViewDetachedFromWindow(v: View) {
+                    if (active) info = LocalDisplayInfo(null, null)
+                }
+            }
+            try {
+                view.addOnAttachStateChangeListener(attachment)
+                attachedListener = true
+                registered = manager != null && runCatching {
+                    manager.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
+                }.isSuccess
+                refresh()
+                awaitCancellation()
+            } finally {
+                active = false
+                info = LocalDisplayInfo(null, null)
+                try {
+                    if (attachedListener) view.removeOnAttachStateChangeListener(attachment)
+                } finally {
+                    if (registered) runCatching { manager?.unregisterDisplayListener(listener) }
+                }
+            }
         }
     }
     return info
@@ -144,17 +174,34 @@ internal fun LocalVideoDiagnostics(player: Player) {
     TextButton(onClick = { open = true }) { Text(stringResource(R.string.erk_video_show)) }
     if (!open) return
 
-    var selected by remember(player) { mutableStateOf(selectedVideo(player.currentTracks)) }
-    var size by remember(player) { mutableStateOf(player.videoSize) }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onTracksChanged(tracks: Tracks) { selected = selectedVideo(tracks) }
-            override fun onVideoSizeChanged(videoSize: VideoSize) { size = videoSize }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var selected by remember(player, lifecycle) { mutableStateOf<LocalVideoTrackInfo?>(null) }
+    var size by remember(player, lifecycle) { mutableStateOf(VideoSize.UNKNOWN) }
+    LaunchedEffect(player, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var active = true
+            var listening = false
+            val listener = object : Player.Listener {
+                override fun onTracksChanged(tracks: Tracks) {
+                    if (active) selected = selectedVideo(tracks)
+                }
+                override fun onVideoSizeChanged(videoSize: VideoSize) {
+                    if (active) size = videoSize
+                }
+            }
+            try {
+                player.addListener(listener)
+                listening = true
+                selected = selectedVideo(player.currentTracks)
+                size = player.videoSize
+                awaitCancellation()
+            } finally {
+                active = false
+                selected = null
+                size = VideoSize.UNKNOWN
+                if (listening) player.removeListener(listener)
+            }
         }
-        player.addListener(listener)
-        selected = selectedVideo(player.currentTracks)
-        size = player.videoSize
-        onDispose { player.removeListener(listener) }
     }
     val unknown = stringResource(R.string.erk_audio_unknown)
     val displayInfo = rememberLocalDisplayInfo()

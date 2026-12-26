@@ -80,13 +80,14 @@ class LocalVideoDiagnosticsTest {
         assertNull(unset.transfer)
     }
 
-    private fun videoGroup(id: String, selected: BooleanArray): Tracks.Group {
+    private fun videoGroup(id: String, selected: BooleanArray,
+        support: IntArray = IntArray(selected.size) { C.FORMAT_HANDLED }): Tracks.Group {
         val formats = Array(selected.size) { i ->
             Format.Builder().setId("$id-$i").setSampleMimeType("video/hevc")
                 .setWidth(1920 + i * 1920).setHeight(1080 + i * 1080).build()
         }
         return Tracks.Group(TrackGroup(id, *formats), selected.size > 1,
-            IntArray(selected.size) { C.FORMAT_HANDLED }, selected)
+            support, selected)
     }
 
     @Test
@@ -102,4 +103,17 @@ class LocalVideoDiagnosticsTest {
         assertNull(selectedVideo(Tracks(listOf(videoGroup("a", booleanArrayOf(true)),
             videoGroup("b", booleanArrayOf(true))))))
     }
+
+    @Test
+    fun unsupportedSelectedVideoDoesNotClaimCurrentRepresentation() {
+        val unsupported = videoGroup("unsupported", booleanArrayOf(true),
+            intArrayOf(C.FORMAT_UNSUPPORTED_SUBTYPE))
+        assertNull(selectedVideo(Tracks(listOf(unsupported))))
+        val supported = videoGroup("supported", booleanArrayOf(true))
+        assertNull(selectedVideo(Tracks(listOf(supported, unsupported))))
+        val unselected = videoGroup("unselected", booleanArrayOf(false),
+            intArrayOf(C.FORMAT_UNSUPPORTED_SUBTYPE))
+        assertEquals(1920, selectedVideo(Tracks(listOf(unselected, supported)))?.width)
+    }
+
 }
