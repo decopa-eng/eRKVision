@@ -245,8 +245,10 @@ class MpvContentUriInstrumentedTest {
 
         fun changeGrant(action: String) {
             check(action == "GRANT" || action == "REVOKE")
-            val result = shell("am start -W -n dev.jdtech.jellyfin.fixture.external/.GrantActivity -a dev.jdtech.jellyfin.fixture.external.$action")
-            check(result.contains("Status: ok")) { "Fixture activity failed: $result" }
+            val result = shell("am broadcast --user 0 -n dev.jdtech.jellyfin.fixture.external/.GrantReceiver -a dev.jdtech.jellyfin.fixture.external.$action")
+            check(result.contains("Broadcast completed: result=200") &&
+                result.contains("ACK_$action")) { "Fixture grant transaction failed: $result" }
+            Log.i(TAG, "PASS external fixture acknowledged action=$action")
         }
 
         fun hasReadGrant(): Boolean =
