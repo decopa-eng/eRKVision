@@ -306,6 +306,7 @@ jobs:
           set -euo pipefail
           python3 preflight/ci/integrated-zip-phone-smoke.py --self-test
           python3 preflight/ci/tmdb-product-closed-gate-smoke.py --self-test
+          python3 preflight/ci/translation-player-runtime.py --self-test
           if ! command -v ffmpeg >/dev/null; then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends ffmpeg
@@ -361,6 +362,7 @@ jobs:
           grep -Fx 'PASS actual local translated SRT equals independent reference; original unchanged' evidence/translation-runtime.txt
           grep -Fx 'PASS Turkish track selected in actual native player' evidence/translation-runtime.txt
           grep -Fx 'PASS original native subtitle remains selectable' evidence/translation-runtime.txt
+          grep -Fx 'PASS translation session cleanup preserves external original SRT' evidence/translation-runtime.txt
       - name: Record exact successful installed phone runtime
         run: |
           set -euo pipefail
@@ -383,7 +385,7 @@ jobs:
           assert all(lines.count(marker)==1 for marker in zip_markers)
           tmdb="PASS actual product TMDB closed settings and healthy-file inspection preserve profile and private records"
           assert (root/"tmdb-product-runtime.txt").read_text().splitlines().count(tmdb)==1
-          translation_markers=["PASS actual local translated SRT equals independent reference; original unchanged","PASS Turkish track selected in actual native player","PASS original native subtitle remains selectable"]
+          translation_markers=["PASS actual local translated SRT equals independent reference; original unchanged","PASS Turkish track selected in actual native player","PASS original native subtitle remains selectable","PASS translation session cleanup preserves external original SRT"]
           translation_lines=(root/"translation-runtime.txt").read_text().splitlines()
           assert all(translation_lines.count(marker)==1 for marker in translation_markers)
           assert (root/"installed-apk.sha256").read_text().split()[0]==rows[0]["apk_sha256"]
