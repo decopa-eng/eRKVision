@@ -211,5 +211,83 @@ class MpvAudioDelayPreviewInstrumentedTest {
         }
     }
 
+    @Test fun actualEndOfFileResetsAudioDelayAndAllowsNewRequest() {
+        val context = inst.targetContext
+        val file = File.createTempFile("preview-delay-eof-", ".mp4", context.cacheDir)
+        val results = LinkedBlockingQueue<Result>()
+        var player: MPVPlayer? = null
+        try {
+            context.assets.open("mpv-delay.mp4").use { source ->
+                file.outputStream().use { target -> source.copyTo(target) }
+            }
+            main {
+                player = MPVPlayer(context, handleAudioFocus = false, videoOutput = "null",
+                    audioOutput = "audiotrack", hwDec = "no", enableAudioDelayPreview = true)
+            }
+            val engine = requireNotNull(player)
+            main {
+                engine.setMediaItem(MediaItem.Builder().setUri(Uri.fromFile(file)).setMediaId("eof").build())
+                engine.playWhenReady = true
+                engine.prepare()
+            }
+            fun waitReady(position: (Long) -> Boolean) {
+                await("ready playback") {
+                    var ready = false
+                    main {
+                        check(engine.playerError == null)
+                        ready = engine.playbackState == Player.STATE_READY &&
+                            engine.currentMediaItem?.mediaId == "eof" && position(engine.currentPosition)
+                    }
+                    ready
+                }
+            }
+            waitReady { it in 1000L..10000L }
+            main { engine.pause() }
+            fun request(ms: Int) {
+                check(results.isEmpty())
+                main { check(engine.requestAudioDelayPreview("eof", ms) { results.add(Result(it)) }) }
+                check(requireNotNull(results.poll(15, TimeUnit.SECONDS)).value == ms)
+                await("native delay $ms") {
+                    var readback: Double? = null
+                    main { readback = engine.readAudioDelayPreviewMs() }
+                    readback?.let { abs(it - ms) < 0.5 } == true
+                }
+            }
+            request(350)
+            Log.i(TAG, "PASS eof preview before end=350")
+            var target = 0L
+            main {
+                check(engine.duration in 19_000L..21_000L)
+                target = engine.duration - 2_000L
+                engine.seekTo(target)
+            }
+            waitReady { abs(it - target) <= 700L }
+            main { engine.play() }
+            await("natural end of file") {
+                var ended = false
+                main {
+                    check(engine.playerError == null)
+                    ended = engine.playbackState == Player.STATE_ENDED && !engine.playWhenReady
+                }
+                ended
+            }
+            await("end of file offset zero") {
+                var zero = false
+                main { zero = engine.readAudioDelayPreviewMs()?.let { abs(it) < 0.5 } == true }
+                zero
+            }
+            main { check(!engine.requestAudioDelayPreview("eof", 100) { results.add(Result(it)) }) }
+            check(results.poll(750, TimeUnit.MILLISECONDS) == null)
+            Log.i(TAG, "PASS eof preview reset=0 and ended request rejected")
+            main { engine.seekTo(2000L) }
+            waitReady { abs(it - 2000L) <= 700L }
+            request(-125)
+            Log.i(TAG, "PASS eof same-file seek new offset=-125")
+        } finally {
+            main { player?.release() }
+            file.delete()
+        }
+    }
+
     private companion object { const val TAG = "eRKVISION.MpvDelayPreview" }
 }

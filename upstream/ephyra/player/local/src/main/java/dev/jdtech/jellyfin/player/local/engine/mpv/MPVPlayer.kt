@@ -793,6 +793,8 @@ class MPVPlayer(
                 play()
             }
         } else {
+            // End the experimental offset ownership without resetting the player timeline.
+            resetAudioDelayPreview()
             setPlayerStateAndNotifyIfChanged(
                 playWhenReady = false,
                 playWhenReadyChangeReason = PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM,
@@ -1116,6 +1118,7 @@ class MPVPlayer(
      * then IDLE.
      */
     private fun failPlayback(error: PlaybackException, stop: Boolean = true) {
+        resetAudioDelayPreview()
         clearSeekCompletion()
         playerError = error
         itemLeftPosition.clear()
