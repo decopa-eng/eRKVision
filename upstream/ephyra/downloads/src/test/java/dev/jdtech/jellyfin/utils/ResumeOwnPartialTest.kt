@@ -36,11 +36,13 @@ import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
 import javax.inject.Provider
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -93,6 +95,7 @@ class ResumeOwnPartialTest {
 
     /** The versions the server has of the movie. */
     private var offered = listOf(firstSource, secondSource)
+    private var cancelResolution = false
 
     private val downloader: DownloaderImpl by lazy {
         val repository =
@@ -103,13 +106,15 @@ class ResumeOwnPartialTest {
                 when (method.kotlinName) {
                     // As the repository answers: the server's versions, then the downloads on
                     // the device, the partial among them.
-                    "getMediaSources" ->
+                    "getMediaSources" -> {
+                        if (cancelResolution) throw CancellationException("synthetic sidecar resolution cancellation")
                         offered.map { serverSource(it) } +
                             runBlocking { database.getSources(movieId) }
                                 .map {
                                     serverSource(it.id)
                                         .copy(type = ItemSourceType.LOCAL, path = it.path)
                                 }
+                    }
                     "getUserId" -> userId
                     else -> throw IllegalStateException(method.kotlinName)
                 }
@@ -372,6 +377,43 @@ class ResumeOwnPartialTest {
 
             assertNotNull(engine.snapshot(SECOND_SUBTITLE_ID))
             assertNull(engine.snapshot(FIRST_SUBTITLE_ID))
+        }
+
+    @Test
+    fun `cancelled subtitle source resolution propagates and does not restart the transfer`(): Unit =
+        runBlocking {
+            val item = onePartial()
+            val partial = File(dir, "cancelled.deu.srt.download").apply { writeText("partial") }
+            val streamId = MediaStreamId.random()
+            database.insertMediaStream(
+                MediaStreamEntity(
+                    id = streamId,
+                    sourceId = firstSource,
+                    title = "Deutsch",
+                    displayTitle = null,
+                    language = "deu",
+                    type = MediaStreamType.SUBTITLE,
+                    codec = "subrip",
+                    isExternal = true,
+                    path = partial.absolutePath,
+                    channelLayout = null,
+                    videoRangeType = null,
+                    height = null,
+                    width = null,
+                    videoDoViTitle = null,
+                    downloadId = FIRST_SUBTITLE_ID,
+                ),
+            )
+            cancelResolution = true
+            val error = assertFailsWith<CancellationException> {
+                downloader.retryFailedMediaStreams(item, FIRST_ID)
+            }
+            assertEquals("synthetic sidecar resolution cancellation", error.message)
+            assertNull(engine.snapshot(FIRST_SUBTITLE_ID))
+            assertEquals("partial", partial.readText())
+            cancelResolution = false
+            downloader.retryFailedMediaStreams(item, FIRST_ID)
+            assertNotNull(engine.snapshot(FIRST_SUBTITLE_ID))
         }
 
     private object Online : NetworkConnectivity {

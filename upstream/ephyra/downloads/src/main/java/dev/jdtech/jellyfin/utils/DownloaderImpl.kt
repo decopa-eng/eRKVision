@@ -662,6 +662,7 @@ class DownloaderImpl(
             try {
                 partialSourceOfServer(item, currentServerId.get(), downloadId)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 Timber.w(e, "Failed to load source for media-stream retry check on ${item.name}")
                 return
             } ?: return
@@ -669,6 +670,7 @@ class DownloaderImpl(
             try {
                     downloadStreams.mediaStreamsOfSource(dbSourceDto.id)
                 } catch (e: Exception) {
+                    if (e is CancellationException) throw e
                     Timber.w(e, "Failed to load media streams for retry check on ${item.name}")
                     return
                 }
@@ -690,6 +692,7 @@ class DownloaderImpl(
                     .getMediaSources(item.id, true, settings.downloadTranscodeDolbyVision)
                     .firstOrNull { it.id == dbSourceDto.id }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 Timber.w(e, "Failed to re-resolve source for media-stream retry on ${item.name}")
                 return
             } ?: return
