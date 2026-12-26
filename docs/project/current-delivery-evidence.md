@@ -1,4 +1,10 @@
-# Current delivery evidence register — revision 101
+# Current delivery evidence register — revision 303 checkpoint
+
+Date: 2026-12-26. **Latest bounded integrated phone runtime source:** `b02914b168dbddd972b6efbaaf64dbe8bdef8171`. [Exact CI](https://github.com/decopa-eng/eRKVision/actions/runs/51969842631), [independently reconciled receipt](evidence/cumulative-successor-phone-runtime-receipt.json): eight static debug packages, 132 native inventory records, one API35 x86_64 phone APK with six actual synthetic runtime scenarios (five ZIP and one closed TMDB). Evidence archive only; not APK binaries, release or durable upgrade. No current TV runtime or physical acceptance.
+
+**Current source qualification:** [1,541 combined cases](https://github.com/decopa-eng/eRKVision/actions/runs/51966780342) on `2f6da106`, [200 downloads/architecture cases](https://github.com/decopa-eng/eRKVision/actions/runs/51968545913) on `b02914b1`; subsequent translation engine and UI tests remain in progress on `f1eb1421` and `d484a246`. See [execution plan](execution-plan.md) for exact later receipts. The 91-row register below is preserved as a **historical revision-101 baseline with later historical addenda**, not a recomputed current class distribution. Its R labels and dated artifact refer to that baseline, not the latest source. Do not promote a historical/component result to current integrated acceptance; no completion percentage or changed feature priorities asserted. A02/A03 and native security, physical AVR/HDR, TV acquisition, live TMDB, signing and distribution boundaries remain controlling.
+
+## Historical delivery evidence register — revision 101
 
 Date: 2026-12-25. Exact integrated debug candidate: `dcc5af3d2b069e1cd3938d39f0c17163d676b927`. This is a conservative traceability checkpoint, not a new feature acceptance run or a completion percentage. Canonical requirements remain [feature-scope-v1.2.md](feature-scope-v1.2.md), with A02 and A03 controlling. Earlier planning assessment is historical. All 91 original IDs preserved, no priority change.
 
