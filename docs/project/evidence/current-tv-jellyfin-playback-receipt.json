@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "source_sha": "1743f1da0b5297ebbb63a0ed7684d745414c33e9",
+  "workflow_run": 52019834194,
+  "job": 160841365083,
+  "workflow_conclusion": "success",
+  "artifact": {
+    "id": 17941070466,
+    "size_bytes": 149023,
+    "sha256": "c3d82a1a601acc513f4b4ceb80d53f2adde5ef24d2115192d5286affb058fb7d",
+    "unique_entries": 20,
+    "crc_verified": true
+  },
+  "reported_built_and_installed_apk_sha256": "03b32fa74ef1a47748254ea31f4f3c071d3f047ae5acb6ff7818ed35d3d56161",
+  "reported_debug_cert_sha256": "1af3cef91697cf6148b9bf18008d36fc43e1a26add250077b091ff058cbd115f",
+  "tv_image": "system-images;android-36;google-tv;x86_64",
+  "server_image": "jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771",
+  "cases": [
+    {
+      "selected": "1280x720",
+      "decoder": "c2.goldfish.h264.decoder",
+      "decoder_input": "1280x720",
+      "reported_video_size": "1280x720",
+      "first_frame_observed": true,
+      "play_method": "DirectPlay",
+      "same_session_advance_at_least_seconds": 3
+    },
+    {
+      "selected": "640x360",
+      "decoder": "c2.goldfish.h264.decoder",
+      "decoder_input": "640x360",
+      "reported_video_size": "640x360",
+      "first_frame_observed": true,
+      "play_method": "DirectPlay",
+      "same_session_advance_at_least_seconds": 3
+    }
+  ],
+  "apk_license": {
+    "entry": "res/raw/aboutlibraries.json",
+    "metadata_sha256": "007b359145bda81e72e3cbf7da83b17102cbc87235ba44ef7920117db68a8897",
+    "text_sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+    "references": 8
+  },
+  "android_crash_log_empty": true,
+  "limits": "Original ZIP independently downloaded, hash/CRC and raw exact decoder records, runtime markers and built/installed reported digests reconciled. Actual remote UI and two source DirectPlay sessions in emulator; no physical display/HDMI, hardware decoder, local TV acquisition, controlled delayed response, full APK matrix, durable signing or distribution. APK and fixture binaries not independently downloaded."
+}
