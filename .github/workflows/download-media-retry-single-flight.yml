@@ -12,13 +12,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
-      SOURCE_SHA: 6d20348c2f62c8714d4d5f2fdd5989a4261708d7
+      SOURCE_SHA: 453fa70fbc0029a04c8e5d07b1d05c5b622d5ac5
     steps:
       - name: Fetch exact playback candidate
         run: |
           set -euo pipefail
           git init project
-          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
       - name: Restore existing Gradle dependency cache
@@ -28,17 +28,21 @@ jobs:
           key: erkvision-tmdb-contract-v1-${{ runner.os }}-${{ hashFiles('project/upstream/ephyra/**/build.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml') }}
           restore-keys: |
             erkvision-gradle-modules-v1-Linux-X64-
-      - name: Verify exact two-path retry ownership delta
+      - name: Verify exact four-path cumulative retry ownership delta and size ceiling
         working-directory: project
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "f02c2e7b7b6247a9a2a9dacff0d08d7a8e4d35d7"
-          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/changed.txt"
+          test "$(git rev-parse HEAD^)" = "6d20348c2f62c8714d4d5f2fdd5989a4261708d7"
+          test "$(git rev-parse HEAD~2)" = "f02c2e7b7b6247a9a2a9dacff0d08d7a8e4d35d7"
+          git diff --name-only HEAD~2 HEAD | LC_ALL=C sort > "$RUNNER_TEMP/changed.txt"
           cat > "$RUNNER_TEMP/expected.txt" <<'PATHS'
           upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/MediaStreamRetryScheduler.kt
           upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCharacterisationTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/MediaStreamRetrySchedulerTest.kt
           PATHS
           diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/changed.txt"
+          test "$(wc -l < upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt)" -le 1066
       - name: Execute application and architecture regressions
         working-directory: project/upstream/ephyra
         run: |
@@ -51,7 +55,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
-          for folder,minimum in (("application/build/test-results/test",503),("architecture/build/test-results/test",75)):
+          for folder,minimum in (("application/build/test-results/test",506),("architecture/build/test-results/test",75)):
               suite=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
               assert len(suite)>=minimum and len(suite)==len({(c.get("classname"),c.get("name")) for c in suite})
               assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in suite)
@@ -61,6 +65,10 @@ jobs:
                       assert required in {c.get("name","").removesuffix("()") for c in selected}
                       if cls=="DownloadSpeedTest": assert len(selected)==8
                       print("PASS",cls,len(selected),required)
+                  selected=[c for c in suite if c.get("classname","").endswith(".MediaStreamRetrySchedulerTest")]
+                  names={c.get("name","").removesuffix("()") for c in selected}
+                  assert names=={"cooldownAndOwnershipAreIndependent","pruningDoesNotReleaseAnExecutingRequest","inactiveCompletedTransferDoesNotKeepCooldown"},names
+                  print("PASS MediaStreamRetrySchedulerTest",len(selected))
               print("PASS",folder,len(suite))
           PY
           git diff --exit-code -- docs/architecture
