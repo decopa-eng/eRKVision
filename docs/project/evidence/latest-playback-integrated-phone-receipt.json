@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "source": "673b07a4f97d5bb0546317fabc69b4afb53e123c",
+  "run_id": 52007007980,
+  "job_id": 160800217323,
+  "artifact": {
+    "id": 17936555381,
+    "bytes": 1124901,
+    "sha256": "81457e229ba9e11822ed637693aa837bf5c6b43f9fa558301d87e7cd521edac9",
+    "expires_at": "2026-12-29T21:14:55Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 74,
+    "crc_verified": true
+  },
+  "packages": [
+    {
+      "target": "phone",
+      "abi": "arm64-v8a",
+      "apk_sha256": "e78f357aaf91849511133255afcef8ffbd14399323464a26736d2f980493e39c",
+      "apk_bytes": 159219584,
+      "native_count": 17,
+      "native_bytes": 54322080,
+      "dex_bytes": 76933004,
+      "dex_compressed_bytes": 76933004
+    },
+    {
+      "target": "phone",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "4d1ff55972ec528503daee70285c5e29596344e7ce01cd21ecedc2c30544edc0",
+      "apk_bytes": 147670314,
+      "native_count": 16,
+      "native_bytes": 42744188,
+      "dex_bytes": 76933004,
+      "dex_compressed_bytes": 76933004
+    },
+    {
+      "target": "phone",
+      "abi": "x86",
+      "apk_sha256": "29bf72b93c6b971d36a1ea313b2d0ec4600cff569118ea98d212b42537cd9246",
+      "apk_bytes": 165576654,
+      "native_count": 16,
+      "native_bytes": 60692412,
+      "dex_bytes": 76933004,
+      "dex_compressed_bytes": 76933004
+    },
+    {
+      "target": "phone",
+      "abi": "x86_64",
+      "apk_sha256": "7bc12ecc85c29c2e39212936c09cbc6d96c3d6377de62fa68f7393b49c8f4abf",
+      "apk_bytes": 169798949,
+      "native_count": 17,
+      "native_bytes": 64893408,
+      "dex_bytes": 76933004,
+      "dex_compressed_bytes": 76933004
+    },
+    {
+      "target": "tv",
+      "abi": "arm64-v8a",
+      "apk_sha256": "9bc23b23845ee7875a43e642f6b562fcd6013a29183838df97c710b2d3d248a2",
+      "apk_bytes": 157229354,
+      "native_count": 17,
+      "native_bytes": 54322080,
+      "dex_bytes": 75047404,
+      "dex_compressed_bytes": 75047404
+    },
+    {
+      "target": "tv",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "15fa537b876743718651d0aa70966e4e2ddc9b41dd98cb61ac17e6d81bba88d1",
+      "apk_bytes": 145680084,
+      "native_count": 16,
+      "native_bytes": 42744188,
+      "dex_bytes": 75047404,
+      "dex_compressed_bytes": 75047404
+    },
+    {
+      "target": "tv",
+      "abi": "x86",
+      "apk_sha256": "74cec77cdacf283b0abe0df5ff8f157fd8586bc551a9629fba9dbd433b3cff93",
+      "apk_bytes": 163586424,
+      "native_count": 16,
+      "native_bytes": 60692412,
+      "dex_bytes": 75047404,
+      "dex_compressed_bytes": 75047404
+    },
+    {
+      "target": "tv",
+      "abi": "x86_64",
+      "apk_sha256": "a50fe39ab759307bbe20de187018293aaf2b53314a65de64dc56331b0691bea9",
+      "apk_bytes": 167808719,
+      "native_count": 17,
+      "native_bytes": 64893408,
+      "dex_bytes": 75047404,
+      "dex_compressed_bytes": 75047404
+    }
+  ],
+  "debug_certificate_sha256": "ccfad9fd7441b79bc7d8e92799d448c934fc72ead2747409e4089ceb12d71d13",
+  "installed_apk_sha256": "7bc12ecc85c29c2e39212936c09cbc6d96c3d6377de62fa68f7393b49c8f4abf",
+  "installed_file_digest_verified": true,
+  "platform": "Android API35 x86_64 phone emulator",
+  "scenarios": {
+    "zip": 5,
+    "tmdb_closed": 1,
+    "translation": 4,
+    "audio_switch": 1,
+    "profile_playback": 6,
+    "total": 17
+  },
+  "historical_paths": 80,
+  "successor_paths": 19,
+  "independent_checks": {
+    "footprints": 8,
+    "signer_records": 8,
+    "native_rows": 132,
+    "marker_lines": 17,
+    "zip_data_alignment_bytes": 16384,
+    "minimum_elf_alignment_64bit": 16384,
+    "minimum_elf_alignment_32bit": 4096
+  },
+  "limits": [
+    "Independent verification of evidence records, not independently downloaded APK bytes.",
+    "No APK binary published; evidence is not an installer.",
+    "Synthetic phone runtime only, no TV runtime, physical output, live TMDB, durable upgrade, resource comparison or native security admission.",
+    "Newer outro source 9ca3f6d7 not included."
+  ]
+}
