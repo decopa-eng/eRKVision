@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "source_sha": "1743f1da0b5297ebbb63a0ed7684d745414c33e9",
+  "workflow_run": 52018269827,
+  "job": 160836364566,
+  "workflow_conclusion": "success",
+  "artifact": {
+    "id": 17939607086,
+    "size_bytes": 98033,
+    "sha256": "792205fd0ffa6cd0b52800399a16f76f8e1acfaef0d5031baeb4703f974d2a04",
+    "unique_entries": 4,
+    "crc_verified": true
+  },
+  "license_key": "e0deb79316377348046c5a35d1eba645",
+  "text_sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+  "spdx_source_blob": "513d1c01fe5b5b9724e999d8eb041ff17d444eaa",
+  "generated": [
+    {
+      "app": "phone",
+      "sha256": "c0b7f969ca86d4479bcba3b829c76e08a28ed82d031b08537e0e5ca3aab0c472",
+      "libraries": 207,
+      "licenses": 5
+    },
+    {
+      "app": "tv",
+      "sha256": "007b359145bda81e72e3cbf7da83b17102cbc87235ba44ef7920117db68a8897",
+      "libraries": 197,
+      "licenses": 5
+    }
+  ],
+  "same_references": [
+    {
+      "uniqueId": "org.jellyfin.sdk:jellyfin-api",
+      "artifactVersion": "1.9.4"
+    },
+    {
+      "uniqueId": "org.jellyfin.sdk:jellyfin-api-jvm",
+      "artifactVersion": "1.9.4"
+    },
+    {
+      "uniqueId": "org.jellyfin.sdk:jellyfin-api-okhttp",
+      "artifactVersion": "1.9.4"
+    },
+    {
+      "uniqueId": "org.jellyfin.sdk:jellyfin-api-okhttp-jvm",
+      "artifactVersion": "1.9.4"
+    },
+    {
+      "uniqueId": "org.jellyfin.sdk:jellyfin-core",
+      "artifactVersion": "1.9.4"
+    },
+    {
+      "uniqueId": "org.jellyfin.sdk:jellyfin-core-android",
+      "artifactVersion": "1.9.4"
+    },
+    {
+      "uniqueId": "org.jellyfin.sdk:jellyfin-model",
+      "artifactVersion": "1.9.4"
+    },
+    {
+      "uniqueId": "org.jellyfin.sdk:jellyfin-model-jvm",
+      "artifactVersion": "1.9.4"
+    }
+  ],
+  "offline_missing_text_warning_absent": true,
+  "limits": "Original ZIP and raw generated phone/TV JSON digests, text SHA256 and reconstructed SPDX Git blob, exact dependency links independently verified. Generated metadata only, not installed APK, complete third-party inventory, corresponding source/relink or distribution compliance."
+}
