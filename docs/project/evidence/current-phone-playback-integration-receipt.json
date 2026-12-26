@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "source_sha": "1743f1da0b5297ebbb63a0ed7684d745414c33e9",
+  "workflow_run": 52018987604,
+  "job": 160838623491,
+  "workflow_conclusion": "success",
+  "artifact": {
+    "id": 17939254146,
+    "size_bytes": 13403,
+    "sha256": "5d84f391ac1b48fb3ab19f8f67024c8a5368f4b57c6e32cd20d77cd69775d6a7",
+    "unique_entries": 18,
+    "crc_verified": true
+  },
+  "reported_built_and_installed_apk_sha256": "a26f80e9790fe278aae73d7e7841bf43a484ecd56bd01aaab84d33ff8f781bcc",
+  "reported_debug_cert_sha256": "212b8f71fc2a2c4c739192162a024700c78833b48de096915e5098e9c83ad9d7",
+  "server_image": "jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771",
+  "fixture_reported_sha256": [
+    "0b6a483d7c6d8add73f8fe28f50a6050b1d57757f8172b1b1af0e75304bb8993",
+    "f07edabd0f24992c05be3ee57faec1c2dfb8f21c8ec16634f645028256c54890"
+  ],
+  "local_fixture_reported_sha256": "4fe2309012570b917d77b460648b07eee9fd1ae619ee31f8423d1593231a85e4",
+  "cases": [
+    {
+      "autoplay": true,
+      "first_last_position_ticks": 447390000,
+      "first_duration_ticks": 450230000,
+      "second_observed_position_ticks": 34120000
+    },
+    {
+      "autoplay": false,
+      "first_last_position_ticks": 441650000,
+      "first_duration_ticks": 450230000,
+      "second_observed_position_ticks": null
+    }
+  ],
+  "local_markers": [
+    "PASS reported first rendered frame and 640x360 video size",
+    "PASS profile favorite preserves checkpoint",
+    "PASS local video playback checkpoint persisted for selected profile",
+    "PASS favorite removal preserves resumed checkpoint",
+    "PASS local video resume and profile-scoped history",
+    "PASS viewing records display selected document name"
+  ],
+  "apk_license": {
+    "entry": "res/raw/aboutlibraries.json",
+    "metadata_sha256": "c0b7f969ca86d4479bcba3b829c76e08a28ed82d031b08537e0e5ca3aab0c472",
+    "text_sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+    "references": 8
+  },
+  "android_crash_log_empty": true,
+  "limits": "Original 18-entry ZIP downloaded and locally hashed, CRC and raw result/log identities independently reconciled. APK and fixtures not downloaded; their hashes are reported evidence. Actual ordinary episode behavior and six local profile markers on same installed debug package with disposable data reset; no controlled delay, TV, current ZIP/translation/audio or five-session resource rerun, physical output, release or durable signing."
+}
