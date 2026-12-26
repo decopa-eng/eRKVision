@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "source": "506dbc1bff370ee2229917440663cff1edbddeb1",
+  "production_parent": "d5d72a2d58d05fad29125229dfe144f7cf6bc93b",
+  "workflow_sha": "c9cc35a5966becfe3523ababed54b81ddc9b0f37",
+  "run_id": 51997511684,
+  "job_id": 160769710517,
+  "artifact": {
+    "id": 17931482969,
+    "bytes": 75047,
+    "sha256": "ec66f3366aa37299f57b7ed4c69ab3ad0c4e0babb9faa992135574dd1a077d27",
+    "expires_at": "2026-12-29T19:35:58Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 5,
+    "crc_verified": true
+  },
+  "platform": "Android API35 x86_64 emulator",
+  "assembled_instrumentation_apk_sha256": "796dce83c5b27c52a9eb15c01c1b22640b410ad1eac5f4cd82fd0c95af1d1076",
+  "tests": [
+    "actualLegacySnapshotRejectsMalformedBytesAndOversizedFile",
+    "actualEmptyFirstWriteAndInvalidNoopRemainFailClosed",
+    "invalidMarkerCannotSelectLegacyOrForeignArchive",
+    "explicitMigrationPreservesLegacyAndRevocationKeepsCurrentLocalState",
+    "actualUnchangedCheckpointRetainsInodeAndChangedPositionReplacesSnapshot"
+  ],
+  "paired_start_end_codes_verified": true,
+  "final_instrumentation_code": -1,
+  "ok_tests": 5,
+  "crash_log_empty": true,
+  "limits": [
+    "Android instrumentation component acceptance on disposable emulator, not installed product APK or physical device acceptance.",
+    "Assembled test APK hash reported, not independently downloaded or pulled from device.",
+    "No measured latency, RAM, CPU, storage wear, or Binder improvement."
+  ]
+}
