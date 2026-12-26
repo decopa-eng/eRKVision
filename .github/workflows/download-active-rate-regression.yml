@@ -1,0 +1,89 @@
+name: Download active transfer rate regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/download-active-rate-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  resolution:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      SOURCE_SHA: 2f6da106cb7f4355c978bfbc2af7b698432f54ea
+    steps:
+      - name: Fetch exact playback candidate
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Restore existing Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-tmdb-contract-v1-${{ runner.os }}-${{ hashFiles('project/upstream/ephyra/**/build.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify exact two-path active rate delta and size ceiling
+        working-directory: project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "6a166b029f87e4ea1207015883e08fa4eb96d573"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/changed.txt"
+          cat > "$RUNNER_TEMP/expected.txt" <<'PATHS'
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCharacterisationTest.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/changed.txt"
+          test "$(wc -l < upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt)" -le 1066
+      - name: Execute application and architecture regressions
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          mkdir -p ../../../evidence
+          ./gradlew --no-daemon --console=plain :application:test :architecture:test | tee ../../../evidence/download-clock.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for folder,minimum in (("application/build/test-results/test",510),("architecture/build/test-results/test",75)):
+              suite=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+              assert len(suite)>=minimum and len(suite)==len({(c.get("classname"),c.get("name")) for c in suite})
+              assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in suite)
+              if folder.startswith("application/"):
+                  for cls,required in (("DownloadSpeedTest","a restarted byte counter resets speed and accepts a new baseline"),("DownloadQueueCharacterisationTest","download speed ignores wall clock jumps and recovers from a reset counter"),("DownloadQueueCharacterisationTest","media stream retry throttle ignores wall clock jumps and paused or pending snapshots"),("DownloadQueueCharacterisationTest","slow media stream retry is not duplicated and completion permits another retry"),("DownloadQueueCharacterisationTest","paused and pending downloads clear rate and resumed transfer starts a new sample")):
+                      selected=[c for c in suite if c.get("classname","").endswith("."+cls)]
+                      assert required in {c.get("name","").removesuffix("()") for c in selected}
+                      if cls=="DownloadSpeedTest": assert len(selected)==8
+                      print("PASS",cls,len(selected),required)
+                  selected=[c for c in suite if c.get("classname","").endswith(".MediaStreamRetrySchedulerTest")]
+                  names={c.get("name","").removesuffix("()") for c in selected}
+                  assert names=={"cooldownAndOwnershipAreIndependent","pruningDoesNotReleaseAnExecutingRequest","inactiveCompletedTransferDoesNotKeepCooldown","concurrentAdmissionHasExactlyOneWinner","staleEligibilitySkipsPortAndLaterRetryCanRun","failureAndCancellationReleaseOwnershipWithoutLoggingCancellation"},names
+                  print("PASS MediaStreamRetrySchedulerTest",len(selected))
+              print("PASS",folder,len(suite))
+          PY
+          git diff --exit-code -- docs/architecture
+      - name: Compile both actual app composition and playback call sites
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --console=plain :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin | tee ../../../evidence/compile.txt
+      - name: Preserve player and architecture evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: download-active-rate-regression-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/architecture/build/test-results/test/
+            project/upstream/ephyra/application/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
