@@ -13,7 +13,7 @@ jobs:
   telemetry:
     if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
     env:
-      SOURCE_SHA: 53cb1ca150586a7a0181df4892e977b81aad4b5d
+      SOURCE_SHA: c689cae7f68515942809cde50e332bde2a369136
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           git init project
-          git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=7 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
           git init harness
@@ -40,14 +40,17 @@ jobs:
         working-directory: project
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "329d07c38ee405ca8a0f7a99a2eb0e3ef86fd07b"
-          test "$(git rev-parse HEAD^^)" = "1737cb03359494cbe3126f1237a3560f0ea289f7"
-          test "$(git rev-parse HEAD^^^)" = "1743f1da0b5297ebbb63a0ed7684d745414c33e9"
-          git diff --exit-code HEAD^^^ HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
-          git diff --name-status HEAD^^^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
+          test "$(git rev-parse HEAD^)" = "0fc9013763088af3a18aab3cefe888833bc5c621"
+          test "$(git rev-parse HEAD~2)" = "a3247f6f97714b8042e0ea8ed3d08333b5b19174"
+          test "$(git rev-parse HEAD~3)" = "53cb1ca150586a7a0181df4892e977b81aad4b5d"
+          test "$(git rev-parse HEAD~4)" = "329d07c38ee405ca8a0f7a99a2eb0e3ef86fd07b"
+          test "$(git rev-parse HEAD~5)" = "1737cb03359494cbe3126f1237a3560f0ea289f7"
+          test "$(git rev-parse HEAD~6)" = "1743f1da0b5297ebbb63a0ed7684d745414c33e9"
+          git diff --exit-code HEAD~6 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+          git diff --name-status HEAD~6 HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
           printf 'A\t%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/DelayedEndViewModelInstrumentedTest.kt' > "$RUNNER_TEMP/expected-paths.txt"
           diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
-          test "$(git hash-object upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/DelayedEndViewModelInstrumentedTest.kt)" = 270083381493aa719f862d1bdfae3ac3e85dec01
+          test "$(git hash-object upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/DelayedEndViewModelInstrumentedTest.kt)" = 18aa193bf492ab54ce6c80b1b0e1797fba0eda80
       - name: Generate and verify synthetic 24s 360p AVC test asset
         working-directory: project/upstream/ephyra
         run: |
@@ -97,7 +100,7 @@ jobs:
           ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:assembleDebugAndroidTest | tee ../../../evidence/assembly.txt
       - name: Boot exclusive Android 35 emulator
         run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-matched-engine
-      - name: Require six causal real ViewModel delayed response cases
+      - name: Require ten causal real ViewModel delayed response cases
         working-directory: project/upstream/ephyra
         run: |
           set -euo pipefail
@@ -121,22 +124,27 @@ jobs:
           s=(p/"runtime.txt").read_text()
           from collections import Counter
           names=re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)
-          expected_names={"delayedTrueWithoutInterventionAdvances","delayedTrueAfterReplayDoesNotAdvance","delayedFalseAfterReplayDoesNotClose","delayedTrueAfterReplayThenPauseDoesNotAdvance","delayedFalseAfterReplayThenPauseDoesNotClose","releaseCancelsPendingEndDecision"}
+          expected_names={"delayedTrueWithoutInterventionAdvances","delayedTrueAfterReplayDoesNotAdvance","delayedFalseAfterReplayDoesNotClose","delayedTrueAfterReplayThenPauseDoesNotAdvance","delayedFalseAfterReplayThenPauseDoesNotClose","releaseCancelsPendingEndDecision","lateFirstVisitSegmentsCannotOverwriteNewVisit","releaseCancelsPendingSegmentLoad","pausedClosingOutroRetriesOnlyAfterResume","replacedStreamRejectsPendingOutroDecision"}
           assert Counter(names)=={name:2 for name in expected_names},names
-          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]*6
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]*10
           assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
-          assert "OK (6 tests)" in s
+          assert "OK (10 tests)" in s
           t=(p/"delayed-end-events.txt").read_text()
           passes=re.findall(r"PASS case=(\w+) natural_end=1 next_transitions=(\d+) stops=(\d+) navigate_back=0",t)
           expected_passes={("control","1","1"):1,("replay_true","0","0"):1,("replay_false","0","0"):1,("paused_true","0","0"):1,("paused_false","0","0"):1,("release","0","1"):1}
           assert Counter(passes)==expected_passes,passes
+          metadata=re.findall(r"PASS metadata=(\w+) requests=(\d+) returned=(\d+) cancelled=(\d+)",t)
+          assert Counter(metadata)=={("segments_aba","3","3","0"):1,("segments_release","1","0","1"):1},metadata
+          outros=re.findall(r"PASS outro=(\w+) rejected=(\d+) next_transitions=(\d+) stops=(\d+) natural_end=(\d+)",t)
+          assert Counter(outros)=={("outro_pause","1","1","1","0"):1,("outro_replace","1","1","1","0"):1},outros
+          assert len(re.findall(r"PASS (?:case|metadata|outro)=",t))==10
           traces=re.findall(r"TRACE case=(\w+) events=([^\r\n]+)",t)
-          expected_traces={"control":"request-held|natural-end-held|response-released|second-progress","replay_true":"request-held|natural-end-held|same-item-replay|response-released|first-progress","replay_false":"request-held|natural-end-held|same-item-replay|response-released|first-progress","paused_true":"request-held|natural-end-held|same-item-replay|same-item-paused|response-released|paused-unchanged|first-progress","paused_false":"request-held|natural-end-held|same-item-replay|same-item-paused|response-released|paused-unchanged|first-progress","release":"request-held|natural-end-held|release|response-offered-after-release|cancelled-no-late-effect"}
+          expected_traces={"control":"request-held|natural-end-held|response-released|second-progress","replay_true":"request-held|natural-end-held|same-item-replay|response-released|first-progress","replay_false":"request-held|natural-end-held|same-item-replay|response-released|first-progress","paused_true":"request-held|natural-end-held|same-item-replay|same-item-paused|response-released|paused-unchanged|first-progress","paused_false":"request-held|natural-end-held|same-item-replay|same-item-paused|response-released|paused-unchanged|first-progress","release":"request-held|natural-end-held|release|response-offered-after-release|cancelled-no-late-effect","segments_aba":"old-a-held|b-published|new-a-published|old-a-returned|new-a-ask-retained","segments_release":"old-a-held|release|old-a-offered-after-release|cancelled-no-metadata","outro_pause":"outro-entered|outro-poll-held|outro-paused|response-released|old-decision-rejected|fresh-poll-advanced","outro_replace":"outro-entered|outro-poll-held|replacement-ready|response-released|old-decision-rejected|fresh-poll-advanced"}
           assert Counter(role for role,_ in traces)=={role:1 for role in expected_traces}
           assert dict(traces)==expected_traces
           import json
-          (p/"delayed-end-results.json").write_text(json.dumps({"cases":passes,"traces":dict(traces),"limits":"real ViewModel and ExoEngine; synthetic account/media/report ports; release cancellation not delivered response; no delayed HTTP, MPV, closing outro or A-B-A metadata"},indent=2)+"\n")
-          print("PASS six actual ViewModel delayed preference, paused replay and release cases")
+          (p/"delayed-end-results.json").write_text(json.dumps({"cases":passes,"metadata":metadata,"outros":outros,"traces":dict(traces),"limits":"real ViewModel and ExoEngine; synthetic account/media/report ports; release cancellation not delivered response; replacement is a distinct local URI of same fixture, not actual bitrate change; no delayed HTTP, MPV or physical acceptance"},indent=2)+"\n")
+          print("PASS ten actual ViewModel delayed preference, metadata, closing outro, replacement and release cases")
           PY
       - name: Preserve crash diagnostics and stop disposable emulator
         if: always()
