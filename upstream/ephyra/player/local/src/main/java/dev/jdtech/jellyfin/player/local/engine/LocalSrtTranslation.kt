@@ -97,6 +97,9 @@ internal object LocalSrtTranslation {
             // mkdir is the exclusive admission for cooperating jobs in this session.
             ownsWork=work.mkdir()
             require(ownsWork)
+            // A previous owner may have published between our first check and mkdir.
+            require(!output.exists() && !pending.exists())
+            currentCoroutineContext().ensureActive()
             withTimeoutOrNull(20*60*1000L) {
                 val model=copyAsset(context,"model.tflite",work)
                 val spm=copyAsset(context,"source.spm",work)
@@ -132,6 +135,7 @@ internal object LocalSrtTranslation {
                 ownsPending=pending.createNewFile()
                 require(ownsPending)
                 pending.writeBytes(bytes)
+                currentCoroutineContext().ensureActive()
                 require(!output.exists() && pending.renameTo(output))
                 ownsPending=false
                 ExternalSubtitle("Türkçe","tr",Uri.fromFile(output),MimeTypes.APPLICATION_SUBRIP)

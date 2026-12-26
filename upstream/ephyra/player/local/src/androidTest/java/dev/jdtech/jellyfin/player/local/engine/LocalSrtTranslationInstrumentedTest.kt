@@ -108,4 +108,39 @@ class LocalSrtTranslationInstrumentedTest {
         } finally {root.deleteRecursively()}
     }
 
+
+    @Test
+    fun cancellationPreservesPendingFileCreatedByAnotherActor(): Unit = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        assertTrue(LocalSrtTranslation.available(context))
+        val root=File(context.cacheDir,"erkvision-local-subtitles/ci-foreign-pending-${System.nanoTime()}")
+        require(root.mkdirs())
+        try {
+            val original=File(root,"original.srt").apply{writeText("1\n00:00:01,000 --> 00:00:02,000\nHello.\n")}
+            val before=original.readBytes()
+            val pending=File(root,"erkvision-translated-tr.pending")
+            val source=ExternalSubtitle("original","en",Uri.fromFile(original),MimeTypes.APPLICATION_SUBRIP)
+            var reached=false
+            try {
+                LocalSrtTranslation.translate(context,source,root){done,total->
+                    assertEquals(0,done)
+                    assertEquals(1,total)
+                    require(pending.createNewFile())
+                    pending.writeText("foreign pending")
+                    reached=true
+                    throw kotlinx.coroutines.CancellationException("synthetic pending collision cancellation")
+                }
+                fail("cancellation was swallowed")
+            } catch(e:kotlinx.coroutines.CancellationException) {
+                assertEquals("synthetic pending collision cancellation",e.message)
+            }
+            assertTrue(reached)
+            assertEquals("foreign pending",pending.readText())
+            assertFalse(File(root,"translation-work").exists())
+            assertFalse(File(root,"erkvision-translated-tr.srt").exists())
+            assertArrayEquals(before,original.readBytes())
+            android.util.Log.i("eRKVISION.Translation","PASS cancellation preserves pending file created after admission")
+        } finally {root.deleteRecursively()}
+    }
+
 }
