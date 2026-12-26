@@ -13,7 +13,7 @@ jobs:
   telemetry:
     if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
     env:
-      SOURCE_SHA: 9672fca3123f09b31d8c8550cd53b6f1298a0e8d
+      SOURCE_SHA: e55228d479463f8e079e224a3399b6d22290977c
       ANDROID_SERIAL: emulator-5554
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -37,13 +37,13 @@ jobs:
           restore-keys: |
             erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
             erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
-      - name: Verify exact one-path test-only delta
+      - name: Verify exact two-path test-only visibility correction
         working-directory: project
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "cbf3b9bab6ef0cb11d85f7fcb1fa6530b374049a"
+          test "$(git rev-parse HEAD^)" = "5a908c44922befdc0b08719bd57cdd8fb95b5afb"
           git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
-          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvContentUriInstrumentedTest.kt' > "$RUNNER_TEMP/expected-paths.txt"
+          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/AndroidManifest.xml' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvContentUriInstrumentedTest.kt' > "$RUNNER_TEMP/expected-paths.txt"
           diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
       - name: Generate and independently verify synthetic AVC and two distinct AAC tracks
         working-directory: project/upstream/ephyra
@@ -231,16 +231,20 @@ jobs:
           assert re.findall(r"PASS external grant bytes sha256=([0-9a-f]{64})",t)==[expected_hash]
           assert t.count("PASS external provider denies ungranted read")==1
           assert t.count("PASS external stop reset")==1
+          assert t.count("PASS external regrant restores native reopen")==1
+          denials=re.findall(r"PASS external denial stage=(\w+) reason=(SECURITY_EXCEPTION|INACCESSIBLE_PROVIDER)",t)
+          assert [stage for stage,_ in denials]==["before_grant","after_revoke"],denials
           assert len(re.findall(r"PASS external revoked grant denies native reopen error=[1-9]\d*",t))==1
           rows=[(int(e),float(v)) for e,v in re.findall(r"PASS external_stage expected=(-?\d+) readback=(-?\d+(?:\.\d+)?)",t)]
-          assert rows==[(300,300.0),(-200,-200.0)],rows
+          assert rows==[(300,300.0),(-200,-200.0),(125,125.0)],rows
           uids=dict(re.findall(r"package:(\S+) uid:(\d+)",(p/"uids.txt").read_text()))
           opened=re.findall(r"OPEN caller=(\d+) provider=(\d+)",t)
-          assert len(opened)>=2 and all(c==uids["dev.jdtech.jellyfin.player.local.test"] and v==uids["dev.jdtech.jellyfin.fixture.external"] for c,v in opened),opened
+          assert len(opened)>=4 and all(c==uids["dev.jdtech.jellyfin.player.local.test"] and v==uids["dev.jdtech.jellyfin.fixture.external"] for c,v in opened),opened
           assert re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)==["actualExternalGrantAndReopenDenial"]*2
           assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
           assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
-          print("PASS cross-UID read grant, native signed offsets, stop reset and denied reopen")
+          (p/"external-grant.json").write_text(json.dumps({"denials":denials,"readbacks":rows,"provider_opens":opened,"uids":uids,"regrant_recovered":True},indent=2)+"\n")
+          print("PASS cross-UID read grant, native signed offsets, stop reset, denied reopen and regrant recovery")
           PY
       - name: Preserve crash diagnostics and stop disposable emulator
         if: always()
