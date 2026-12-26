@@ -85,7 +85,11 @@ class DownloadFinalizeFailureTest {
                     val builder =
                         Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                     if (from >= VIDEO.size) {
-                        builder.code(416).message("Range Not Satisfiable").body("".toResponseBody())
+                        builder
+                            .code(416)
+                            .message("Range Not Satisfiable")
+                            .header("Content-Range", "bytes */${VIDEO.size}")
+                            .body("".toResponseBody())
                     } else {
                         builder.code(200).message("OK").body(VIDEO.toResponseBody())
                     }
