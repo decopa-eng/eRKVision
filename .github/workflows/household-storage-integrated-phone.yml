@@ -128,9 +128,10 @@ jobs:
                   counts[module]=len(cases)
           with zipfile.ZipFile(sys.argv[2]) as z:
               assert len(z.namelist())==len(set(z.namelist())) and z.testzip() is None
-              matches=[n for n in z.namelist() if n.endswith("instrumentation.txt")]
-              assert len(matches)==1,matches
-              raw=z.read(matches[0]).decode()
+              assert "storage.txt" in z.namelist() and "android-crash.txt" in z.namelist()
+              assert not z.read("android-crash.txt").strip()
+              assert z.read("instrumentation-apk.sha256").decode().split()[0]=="796dce83c5b27c52a9eb15c01c1b22640b410ad1eac5f4cd82fd0c95af1d1076"
+              raw=z.read("storage.txt").decode()
               names=re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",raw)
               expected={"actualLegacySnapshotRejectsMalformedBytesAndOversizedFile","actualEmptyFirstWriteAndInvalidNoopRemainFailClosed","invalidMarkerCannotSelectLegacyOrForeignArchive","explicitMigrationPreservesLegacyAndRevocationKeepsCurrentLocalState","actualUnchangedCheckpointRetainsInodeAndChangedPositionReplacesSnapshot"}
               assert set(names)==expected and len(names)==10 and all(names[i]==names[i+1] for i in range(0,10,2))
