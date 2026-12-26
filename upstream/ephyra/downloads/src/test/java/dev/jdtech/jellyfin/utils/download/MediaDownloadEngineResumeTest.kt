@@ -221,6 +221,55 @@ class MediaDownloadEngineResumeTest {
         assertContentEquals(OLD, dest.readBytes())
     }
 
+    @Test
+    fun malformedOrUnknownPartialRangePreservesExistingBytes() {
+        val prefix = OLD.copyOf(CUT)
+        dest.writeBytes(prefix)
+        store.put(dest, ResumeValidator(LAST_MODIFIED, OLD.size.toLong()))
+        for (header in listOf("", "bytes $CUT-9999/*", "bytes $CUT-10000/10000", "items $CUT-9999/10000")) {
+            server.rangeOverride = header
+            assertEquals(EngineStatus.FAILED, engine().run(), header)
+            assertContentEquals(prefix, dest.readBytes())
+        }
+        server.rangeOverride = null
+        finish()
+        assertContentEquals(OLD, dest.readBytes())
+    }
+
+    @Test
+    fun unsatisfiedRangeWithoutLengthCannotCompletePartial() {
+        engine().run()
+        val bytes = dest.readBytes()
+        for (header in listOf("", "bytes */*", "bytes 0-9999/10000")) {
+            server.rangeOverride = header
+            assertEquals(EngineStatus.FAILED, engine().run(), header)
+            assertContentEquals(bytes, dest.readBytes())
+        }
+        server.rangeOverride = null
+        finish()
+    }
+
+    @Test
+    fun responseExceedingDeclaredRangeRollsBackBeforePublication() {
+        dest.writeBytes(OLD.copyOf(CUT))
+        store.put(dest, ResumeValidator(LAST_MODIFIED, OLD.size.toLong()))
+        server.rangeOverride = "bytes $CUT-${CUT + 99}/${OLD.size}"
+        assertEquals(EngineStatus.FAILED, engine().run())
+        assertContentEquals(OLD.copyOf(CUT), dest.readBytes())
+        server.rangeOverride = null
+        finish()
+        assertContentEquals(OLD, dest.readBytes())
+    }
+
+    @Test
+    fun unsolicitedPartialResponseDoesNotCreateFile() {
+        server.forcePartial = true
+        assertEquals(EngineStatus.FAILED, engine().run())
+        assertEquals(false, dest.exists())
+        server.forcePartial = false
+        finish()
+    }
+
     /** A first attempt that loses the connection after [CUT] bytes, then the app is killed. */
     private fun interruptedDownload() {
         server.cutAfter = CUT
@@ -272,6 +321,8 @@ class MediaDownloadEngineResumeTest {
         @Volatile var cutAfter: Int? = null
         @Volatile var cleanEofAfter: Int? = null
         @Volatile var advertisedLength: Long? = null
+        @Volatile var rangeOverride: String? = null
+        @Volatile var forcePartial = false
         val requests = CopyOnWriteArrayList<Seen>()
         val codes = CopyOnWriteArrayList<Int>()
 
@@ -296,6 +347,7 @@ class MediaDownloadEngineResumeTest {
                     lastModified?.let { builder.header("Last-Modified", it) }
                     val code =
                         when {
+                            forcePartial -> 206
                             !rangeApplies -> 200
                             from!! >= file.size -> 416
                             else -> 206
@@ -308,14 +360,18 @@ class MediaDownloadEngineResumeTest {
                                 .message("Partial Content")
                                 .header(
                                     "Content-Range",
-                                    "bytes $from-${file.size - 1}/${file.size}",
+                                    "bytes ${from ?: 0}-${file.size - 1}/${file.size}",
                                 )
-                                .body(body(file.copyOfRange(from!!, file.size)))
+                                .body(body(file.copyOfRange(from ?: 0, file.size)))
                         else ->
                             builder
                                 .message("Range Not Satisfiable")
                                 .header("Content-Range", "bytes */${file.size}")
                                 .body("".toResponseBody())
+                    }
+                    rangeOverride?.let {
+                        if (it.isEmpty()) builder.removeHeader("Content-Range")
+                        else builder.header("Content-Range", it)
                     }
                     builder.code(code).build()
                 }

@@ -87,6 +87,23 @@ internal fun parseContentRangeTotal(header: String?): Long {
 internal class HttpStatusException(val code: Int, id: Long) :
     IOException("HTTP $code for download id=$id")
 
+// A resume must describe a single, bounded byte range. Unknown totals cannot prove completion.
+private data class DeclaredRange(val start: Long, val length: Long, val total: Long)
+
+private fun declaredRange(header: String?): DeclaredRange? {
+    val match = Regex("bytes ([0-9]+)-([0-9]+)/([0-9]+)", RegexOption.IGNORE_CASE)
+        .matchEntire(header?.trim().orEmpty()) ?: return null
+    val start = match.groupValues[1].toLongOrNull() ?: return null
+    val end = match.groupValues[2].toLongOrNull() ?: return null
+    val total = match.groupValues[3].toLongOrNull() ?: return null
+    if (start > end || end >= total) return null
+    return DeclaredRange(start, end - start + 1, total)
+}
+
+private fun unsatisfiedTotal(header: String?): Long? =
+    Regex("bytes \\*/([0-9]+)", RegexOption.IGNORE_CASE)
+        .matchEntire(header?.trim().orEmpty())?.groupValues?.get(1)?.toLongOrNull()
+
 // Private exception used for mid-transfer pause ---------------------------------
 
 private class PausedMidTransfer : Exception()
@@ -372,7 +389,7 @@ constructor(
         val response = call.execute()
         try {
             val code = response.code
-            val contentRangeTotal = parseContentRangeTotal(response.header("Content-Range"))
+            val rangeHeader = response.header("Content-Range")
             val body = response.body
             val contentLength = body.contentLength()
 
@@ -383,6 +400,18 @@ constructor(
                 else -> throw HttpStatusException(code, req.id)
             }
 
+            val range = if (code == 206) {
+                if (!resuming) throw IOException("Unsolicited partial download response")
+                declaredRange(rangeHeader) ?: throw IOException("Invalid partial download range")
+            } else null
+            val contentRangeTotal = when (code) {
+                206 -> requireNotNull(range).total
+                416 -> {
+                    if (!resuming) throw IOException("Unsolicited unsatisfied download range")
+                    unsatisfiedTotal(rangeHeader) ?: throw IOException("Missing unsatisfied range length")
+                }
+                else -> -1L
+            }
             val responseValidator = ifRangeValidatorOf(response)
             if (code == 206 || code == 416) {
                 val matches =
@@ -391,11 +420,10 @@ constructor(
                         existingLength = existingLen,
                         stored = stored,
                         responseValidator = responseValidator,
-                        contentRangeStart =
-                            parseContentRangeStart(response.header("Content-Range")),
+                        contentRangeStart = range?.start ?: -1L,
                         contentRangeTotal = contentRangeTotal,
                     )
-                if (!matches) {
+                if (!matches || (code == 416 && contentRangeTotal != existingLen)) {
                     // A server or proxy that ignores If-Range, or a file that changed in a way
                     // only the length shows: these bytes do not continue the partial file.
                     RandomAccessFile(req.destFile, "rw").use { it.setLength(0L) }
@@ -409,7 +437,9 @@ constructor(
                         ifRange = stored?.ifRange ?: responseValidator,
                         totalBytes = stored?.totalBytes?.takeIf { it > 0 } ?: contentRangeTotal,
                     )
-                if (req.resumable && known != stored) validators.put(req.destFile, known)
+                if (req.resumable && known != stored && !validators.put(req.destFile, known)) {
+                    throw IOException("Could not store resumed download validator")
+                }
             }
 
             val plan = resolveResumePlan(code, existingLen, contentLength, contentRangeTotal)
@@ -461,6 +491,7 @@ constructor(
                     val received = state.bytesDownloaded - plan.startByte
                     if (
                         (contentLength >= 0L && n.toLong() > contentLength - received) ||
+                        (range != null && n.toLong() > range.length - received) ||
                         (plan.totalBytes >= 0L && n.toLong() > plan.totalBytes - state.bytesDownloaded) ||
                         n.toLong() > Long.MAX_VALUE - state.bytesDownloaded
                     ) {
@@ -487,6 +518,7 @@ constructor(
                 // Keep its partial bytes for a later retry, but never report completion.
                 if (
                     (contentLength >= 0L && state.bytesDownloaded - plan.startByte != contentLength) ||
+                    (range != null && state.bytesDownloaded - plan.startByte != range.length) ||
                     (plan.totalBytes >= 0L && state.bytesDownloaded != plan.totalBytes)
                 ) {
                     throw IOException("Download ended before expected length")
