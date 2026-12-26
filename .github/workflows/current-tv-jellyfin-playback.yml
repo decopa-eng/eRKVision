@@ -1,0 +1,227 @@
+name: Current-source TV Jellyfin playback and decoder qualification
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/current-tv-jellyfin-playback.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-current-tv-jellyfin-playback
+  cancel-in-progress: false
+jobs:
+  tv:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SOURCE_SHA: 1743f1da0b5297ebbb63a0ed7684d745414c33e9
+      EPHYRA_TEST_SERVER_NAME: erkvision-tv-jellyfin
+      EPHYRA_TEST_SERVER_PORT: '8096'
+      EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+      ANDROID_SERIAL: emulator-5554
+      TV_IMAGE: system-images;android-36;google-tv;x86_64
+      TV_ABI: x86_64
+      ERKVISION_REQUIRE_DECODER_EVIDENCE: '1'
+    steps:
+      - name: Verify exact accepted software and fetch source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          for gate in 52016633507:d9cf1c6cbb4f2ed80899fd2b0c96738301b18180 52017026708:0bf66869df6d827e5a52f770731f9d91509d1cc0 52018269827:7d1739a5ec79b7e09315e6eb50811ca30ef45c04; do
+            id="${gate%%:*}"
+            sha="${gate#*:}"
+            gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e --arg sha "$sha" '.head_sha==$sha and .head_branch=="main" and .head_repository.full_name=="decopa-eng/eRKVision" and .status=="completed" and .conclusion=="success"' > "evidence/prerequisite-$id.json"
+          done
+          for dir in harness project; do git init "$dir"; done
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C project fetch --depth=10 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD~9)" = 9ca3f6d7f3988e4bab5020565218313200e89099
+          git -C project diff --name-only HEAD~9 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
+          upstream/ephyra/config/aboutlibraries/licenses/e0deb79316377348046c5a35d1eba645.json
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemSteps.kt
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTracker.kt
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/UpNextCountdown.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemStepsTest.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTrackerTest.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/UpNextCountdownTest.kt
+          upstream/ephyra/player/cast/src/main/java/dev/jdtech/jellyfin/player/cast/presentation/CastSegmentSkipper.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/PlayerInvariantsTest.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected-paths.txt" evidence/source-delta.txt
+          git -C project diff --exit-code HEAD~9 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+          test "$(git -C harness hash-object ci/jellyfin-version-tv-smoke.py)" = b667c8d763ae77810f9c0f936c827b554fc439e9
+          test "$(git -C harness hash-object ci/jellyfin-tv-smoke.py)" = d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10
+          test "$(git -C harness hash-object ci/jellyfin-phone-smoke.py)" = 0254a452a41fbd49e038554a332b3eabdc09c56e
+          test "$(git -C harness hash-object ci/tv-profile-smoke.py)" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
+          test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object ci/jellyfin-decoder-evidence.py)" = 0d0228935a5202a5e54da3e981e8da9200e62ab9
+          test "$(git -C harness hash-object ci/test-jellyfin-decoder-evidence.py)" = fe909f624ebfff91a485ce64c1f36802f8f71d31
+          test "$(git -C harness hash-object ci/prepare-jellyfin-contract-fixture.py)" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object ci/prepare-tv-emulator.sh)" = 1317e7313f75ebdd482caa155a58216a46f28702
+          test "$(git -C harness hash-object ci/jellyfin-cross-device-smoke.py)" = 9399c207d729d4327977e86cf2e0086a5fb06777
+          test "$(git -C harness hash-object ci/check-zip-native-apk.py)" = 2fd54746226539e36e264a026c4a3c58c73b6200
+          python3 -m py_compile harness/ci/jellyfin-version-tv-smoke.py harness/ci/jellyfin-decoder-evidence.py
+          python3 harness/ci/test-jellyfin-decoder-evidence.py
+          echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-tv-server" >> "$GITHUB_ENV"
+      - name: Require emulator host PulseAudio library
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml', 'project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties', 'project/upstream/ephyra/gradle.properties', 'project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
+            erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
+      - name: Assemble bounded TV-only debug test APKs
+        timeout-minutes: 35
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:assembleLibreDebug | tee ../../../evidence/assembly.txt
+      - name: Identify exact branded x86_64 APK
+        run: |
+          set -euo pipefail
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          matches=()
+          while IFS= read -r -d '' apk; do
+            report="$("$aapt" dump badging "$apk")"
+            if grep -q "^package: name='com.decopa.erkvision.debug'" <<< "$report" &&
+               grep -q "^native-code: 'x86_64'" <<< "$report"; then
+              matches+=("$apk")
+            fi
+          done < <(find project/upstream/ephyra/app/tv/build/outputs/apk -type f -name '*.apk' -print0)
+          test "${#matches[@]}" -eq 1
+          printf '%s\n' "${matches[0]}" > "$RUNNER_TEMP/erkvision-apk"
+          "$aapt" dump badging "${matches[0]}" > evidence/tv-badging.txt
+          grep -F "application-label:'eRKVISION Debug'" evidence/tv-badging.txt
+          "$bt/apksigner" verify --print-certs "${matches[0]}" > evidence/tv-signer.txt
+          python3 harness/ci/check-zip-native-apk.py "${matches[0]}" --library liberkvision_archive_fd.so --abi x86_64
+          sha256sum "${matches[0]}" > evidence/tv-apk.sha256
+      - name: Verify exact license metadata inside the audited APK
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,zipfile
+          from pathlib import Path
+          key="e0deb79316377348046c5a35d1eba645"
+          apk=Path(os.environ["RUNNER_TEMP"],"erkvision-apk").read_text().strip()
+          with zipfile.ZipFile(apk) as z:
+              entries=[n for n in z.namelist() if n.endswith("/aboutlibraries.json")]
+              assert len(entries)==1,entries
+              raw=z.read(entries[0])
+              d=json.loads(raw)
+              text=d["licenses"][key]["content"].encode()
+              assert hashlib.sha256(text).hexdigest()=="996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1"
+              refs=sorted({lib["uniqueId"] for lib in d["libraries"] if key in lib.get("licenses",[])})
+              assert refs==["org.jellyfin.sdk:"+n for n in ("jellyfin-api","jellyfin-api-jvm","jellyfin-api-okhttp","jellyfin-api-okhttp-jvm","jellyfin-core","jellyfin-core-android","jellyfin-model","jellyfin-model-jvm")]
+              Path("evidence/apk-lgpl-notice.json").write_text(json.dumps({"entry":entries[0],"metadata_sha256":hashlib.sha256(raw).hexdigest(),"text_sha256":hashlib.sha256(text).hexdigest(),"references":refs},indent=2)+"\n")
+          PY
+      - name: Prepare and start isolated synthetic Jellyfin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a project/upstream/ephyra/tools/test-server fixture
+          python3 harness/ci/prepare-jellyfin-contract-fixture.py fixture
+          bash -n fixture/setup.sh
+          python3 -m py_compile fixture/configure.py
+          docker pull "$EPHYRA_TEST_SERVER_IMAGE"
+          digest="$(docker image inspect "$EPHYRA_TEST_SERVER_IMAGE" --format '{{index .RepoDigests 0}}')"
+          [[ "$digest" =~ ^jellyfin/jellyfin@sha256:[0-9a-f]{64}$ ]]
+          export EPHYRA_TEST_SERVER_IMAGE="$digest"
+          printf '%s\n' "$digest" > evidence/server-image.txt
+          echo "Resolved server image: $digest" >> "$GITHUB_STEP_SUMMARY"
+          bash fixture/setup.sh up
+          test "$(docker inspect -f '{{range (index .HostConfig.PortBindings "8096/tcp")}}{{.HostIp}}:{{.HostPort}}{{end}}' "$EPHYRA_TEST_SERVER_NAME")" = '127.0.0.1:8096'
+          python3 fixture/user.py add contract --no-password
+          find "$EPHYRA_TEST_SERVER_DIR/media" -type f -name '*.mkv' -print0 | sort -z | xargs -0 sha256sum > evidence/synthetic-fixtures.sha256
+          python3 - <<'PY'
+          import json, os, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=10) as response:
+              info = json.load(response)
+          assert info["StartupWizardCompleted"] is True
+          assert info["ProductName"] == "Jellyfin Server"
+          version = info["Version"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Jellyfin version: {version}\n")
+          PY
+      - name: Boot an actual Android TV system image
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash harness/ci/boot-android-emulator.sh "$TV_IMAGE" erkvision-tv-smoke
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash -n harness/ci/prepare-tv-emulator.sh
+          bash harness/ci/prepare-tv-emulator.sh
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 36
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = "$TV_ABI"
+          printf '%s\n' "$TV_IMAGE" > evidence/tv-image.txt
+      - name: Install actual debug APK
+        id: install
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb install "$(cat "$RUNNER_TEMP/erkvision-apk")"
+      - name: Verify exact installed APK and real TV version UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          adb shell pm list features | grep -q 'android.software.leanback'
+          apk="$(cat "$RUNNER_TEMP/erkvision-apk")"
+          installed="$(adb shell pm path com.decopa.erkvision.debug | tr -d '\r' | sed -n 's/^package://p')"
+          test "$(printf '%s\n' "$installed" | wc -l)" -eq 1
+          test -n "$installed"
+          adb pull "$installed" "$RUNNER_TEMP/installed.apk"
+          sha256sum "$RUNNER_TEMP/installed.apk" > evidence/installed-apk.sha256
+          test "$(cut -d ' ' -f1 evidence/installed-apk.sha256)" = "$(cut -d ' ' -f1 evidence/tv-apk.sha256)"
+          mkdir -p evidence
+          trap 'code=$?; timeout 15 adb exec-out screencap -p > evidence/jellyfin-screen.png 2>/dev/null || true; exit "$code"' EXIT
+          timeout 900 python3 harness/ci/jellyfin-version-tv-smoke.py | tee evidence/jellyfin-versions.txt
+          grep -Fxq 'PASS five owned remote focus guard cases' evidence/jellyfin-versions.txt
+          grep -Fxq 'PASS remote key callable is not shadowed in scenario' evidence/jellyfin-versions.txt
+          grep -Fxq 'PASS TV remote reached server action from household' evidence/jellyfin-versions.txt
+          grep -Fxq 'PASS actual TV version UI and both exact Jellyfin source sessions' evidence/jellyfin-versions.txt
+          for size in 1280x720 640x360; do
+            grep -Eq "^PASS tv independent decoder input and reported size $size; first frame; decoder=[A-Za-z0-9._-]{1,128}$" evidence/jellyfin-versions.txt
+            test -s "evidence/tv-$size-decoder.txt"
+          done
+      - name: Stop disposable emulator and server
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          adb emu kill || true
+          if docker container inspect "$EPHYRA_TEST_SERVER_NAME" >/dev/null 2>&1; then
+            docker rm -f "$EPHYRA_TEST_SERVER_NAME"
+          fi
+          test -z "$(docker ps -a --filter "name=^/$EPHYRA_TEST_SERVER_NAME$" --format '{{.Names}}')"
+      - name: Preserve synthetic evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: current-tv-jellyfin-playback-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
