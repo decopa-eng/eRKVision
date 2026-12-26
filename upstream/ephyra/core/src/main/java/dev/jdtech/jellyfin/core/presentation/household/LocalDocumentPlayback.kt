@@ -291,8 +291,7 @@ internal fun LocalDocumentPlayback(
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
                 while (true) {
-                    audioObservation = localAudioObservation(selection.audioChoice,
-                        session?.processedSinceFlush?.invoke())
+                    audioObservation = readLocalAudioObservation(selection.audioChoice, session?.processedSinceFlush)
                     delay(500)
                 }
             } finally {

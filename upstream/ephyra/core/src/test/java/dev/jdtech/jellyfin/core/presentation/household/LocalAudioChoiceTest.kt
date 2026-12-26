@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.core.presentation.household
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import kotlinx.coroutines.CancellationException
 import org.junit.Test
 
 class LocalAudioChoiceTest {
@@ -67,4 +68,37 @@ class LocalAudioChoiceTest {
             assertEquals(LocalAudioObservation.NOT_OBSERVED, localAudioObservation(choice,false))
         }
     }
+
+    @Test fun diagnosticDoesNotInvokeUnrequestedObservation() {
+        assertEquals(LocalAudioObservation.NOT_REQUESTED,
+            readLocalAudioObservation(null) { error("Unrequested diagnostic called") })
+        for (choice in LocalAudioChoice.entries) {
+            assertEquals(LocalAudioObservation.UNAVAILABLE, readLocalAudioObservation(choice, null))
+            assertEquals(LocalAudioObservation.NOT_OBSERVED, readLocalAudioObservation(choice) { false })
+            assertEquals(LocalAudioObservation.OBSERVED, readLocalAudioObservation(choice) { true })
+        }
+    }
+
+    @Test fun failedDiagnosticIsUnavailableAndRecoveryIsNotSuppressed() {
+        for (choice in LocalAudioChoice.entries) {
+            assertEquals(LocalAudioObservation.UNAVAILABLE,
+                readLocalAudioObservation(choice) { throw IllegalStateException("Released session") })
+            assertEquals(LocalAudioObservation.OBSERVED, readLocalAudioObservation(choice) { true })
+            assertEquals(LocalAudioObservation.UNAVAILABLE,
+                readLocalAudioObservation(choice) { throw UnsupportedOperationException() })
+            assertEquals(LocalAudioObservation.NOT_OBSERVED, readLocalAudioObservation(choice) { false })
+        }
+    }
+
+    @Test fun diagnosticPreservesCancellationAndFatalErrors() {
+        val cancelled = CancellationException("Cancelled")
+        val fatal = AssertionError("Fatal")
+        org.junit.Assert.assertSame(cancelled, assertThrows(CancellationException::class.java) {
+            readLocalAudioObservation(LocalAudioChoice.NIGHT) { throw cancelled }
+        })
+        org.junit.Assert.assertSame(fatal, assertThrows(AssertionError::class.java) {
+            readLocalAudioObservation(LocalAudioChoice.NIGHT) { throw fatal }
+        })
+    }
+
 }

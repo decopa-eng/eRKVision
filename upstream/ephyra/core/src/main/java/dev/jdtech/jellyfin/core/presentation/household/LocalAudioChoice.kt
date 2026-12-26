@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.core.presentation.household
 
 import androidx.media3.common.Player
+import kotlinx.coroutines.CancellationException
 
 /** Explicit, non-persisted local playback preview choice. Null preserves existing output. */
 enum class LocalAudioChoice { NIGHT, CENTRE }
@@ -46,3 +47,18 @@ internal fun localAudioObservation(choice: LocalAudioChoice?, processed: Boolean
         processed -> LocalAudioObservation.OBSERVED
         else -> LocalAudioObservation.NOT_OBSERVED
     }
+
+/** Read-only diagnostic: an unavailable/released observation must not crash playback.
+ * Cancellation is control flow, not a negative audio observation.
+ */
+internal fun readLocalAudioObservation(choice: LocalAudioChoice?, read: (() -> Boolean)?): LocalAudioObservation {
+    if (choice == null) return LocalAudioObservation.NOT_REQUESTED
+    val processed = try {
+        read?.invoke()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+    return localAudioObservation(choice, processed)
+}
