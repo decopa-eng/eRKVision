@@ -1,5 +1,7 @@
 package dev.jdtech.jellyfin.player.local.engine
 
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
@@ -11,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.jdtech.jellyfin.player.local.engine.mpv.MPVPlayer
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
@@ -246,17 +249,41 @@ class MpvContentUriInstrumentedTest {
             check(result.contains("Status: ok")) { "Fixture activity failed: $result" }
         }
 
-        fun denied(): Boolean = try {
-            context.contentResolver.openFileDescriptor(uri, "r")?.use { }
-            false
-        } catch (_: SecurityException) {
-            true
+        fun hasReadGrant(): Boolean =
+            context.checkUriPermission(uri, android.os.Process.myPid(), android.os.Process.myUid(),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+        fun assertProviderIdentity() {
+            val info = requireNotNull(context.packageManager.resolveContentProvider(requireNotNull(uri.authority), 0)) {
+                "External fixture provider is not visible"
+            }
+            check(info.packageName == "dev.jdtech.jellyfin.fixture.external")
+            check(!info.exported && info.grantUriPermissions)
+            check(info.applicationInfo.uid != android.os.Process.myUid())
+        }
+
+        fun requireDeniedRead(stage: String) {
+            assertProviderIdentity()
+            check(!hasReadGrant())
+            val denial = try {
+                requireNotNull(context.contentResolver.openFileDescriptor(uri, "r")).use { }
+                error("Ungranted fixture read succeeded")
+            } catch (_: SecurityException) {
+                "SECURITY_EXCEPTION"
+            } catch (missing: FileNotFoundException) {
+                // Android may hide an inaccessible provider even when its package is visible.
+                // No generic missing-file error is accepted as a permission denial.
+                check(missing.message?.startsWith("No content provider:") == true)
+                check(!hasReadGrant())
+                "INACCESSIBLE_PROVIDER"
+            }
+            Log.i(TAG, "PASS external denial stage=$stage reason=$denial")
         }
 
         fun awaitGrant(granted: Boolean) {
             val deadline = SystemClock.elapsedRealtime() + 10_000
             while (SystemClock.elapsedRealtime() < deadline) {
-                if (denied() != granted) return
+                if (hasReadGrant() == granted) return
                 Thread.sleep(100)
             }
             error("Grant state did not change")
@@ -265,10 +292,11 @@ class MpvContentUriInstrumentedTest {
         try {
             changeGrant("REVOKE")
             awaitGrant(false)
-            check(denied())
+            requireDeniedRead("before_grant")
             Log.i(TAG, "PASS external provider denies ungranted read")
             changeGrant("GRANT")
             awaitGrant(true)
+            assertProviderIdentity()
             check(digest(requireNotNull(context.contentResolver.openInputStream(uri))) == expected)
             Log.i(TAG, "PASS external grant bytes sha256=$expected")
             main {
@@ -310,7 +338,7 @@ class MpvContentUriInstrumentedTest {
             Log.i(TAG, "PASS external stop reset")
             changeGrant("REVOKE")
             awaitGrant(false)
-            check(denied())
+            requireDeniedRead("after_revoke")
             load()
             val deniedLoad = observe(engine, "external-offset")
             check(deniedLoad.outcome == "PLAYER_ERROR") { "Expected denied reopen error, got ${deniedLoad.outcome}" }
@@ -318,6 +346,17 @@ class MpvContentUriInstrumentedTest {
                 check(!engine.requestAudioDelayPreview("external-offset", 100) { error("Denied load accepted") })
             }
             Log.i(TAG, "PASS external revoked grant denies native reopen error=${deniedLoad.error}")
+            // Positive recovery distinguishes a missing/broken fixture from actual permission denial.
+            main { engine.stop() }
+            changeGrant("GRANT")
+            awaitGrant(true)
+            assertProviderIdentity()
+            check(digest(requireNotNull(context.contentResolver.openInputStream(uri))) == expected)
+            load()
+            check(observe(engine, "external-offset").outcome == "ADVANCING")
+            main { engine.pause() }
+            request(125)
+            Log.i(TAG, "PASS external regrant restores native reopen")
         } finally {
             try {
                 main { player?.release() }

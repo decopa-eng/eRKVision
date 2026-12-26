@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Visibility only, not a read grant. Synthetic external CI provider. -->
+    <queries>
+        <provider android:authorities="dev.jdtech.jellyfin.fixture.external" />
+    </queries>
     <application android:networkSecurityConfig="@xml/segmented_fixture_network_security">
         <activity android:name="dev.jdtech.jellyfin.player.local.engine.DisplayFixtureActivity"
             android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
