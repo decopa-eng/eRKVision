@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LocalSrtTranslationInstrumentedTest {
     @Test
-    fun actualReusableEngineProducesSeparateTrackWithHostParity()=runBlocking {
+    fun actualReusableEngineProducesSeparateTrackWithHostParity(): Unit = runBlocking {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val context=instrumentation.targetContext
         val cases=JSONObject(instrumentation.context.assets.open("translation-fixture.json").bufferedReader().use{it.readText()}).getJSONArray("cases")
