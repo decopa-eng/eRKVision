@@ -1341,10 +1341,10 @@ constructor(
                 stillWatchingShown = _uiState.value.showStillWatching,
                 positionMs = player.currentPosition,
                 durationMs = duration,
-                outroStartMs =
-                    segmentTracker.closingOutroStartMs(duration ?: 0L, hasNextItem = true),
+                outroStartMs = segmentTracker.closingOutroStartMs(duration ?: 0L, hasNextItem = true),
                 speed = playbackSpeed,
                 cardTurnedOn = playerSettings.upNextCard,
+                isPlaying = player.isPlaying,
             )
         val decision = endOfItem.upNext(facts, autoPlay, System.currentTimeMillis())
         when (decision) {

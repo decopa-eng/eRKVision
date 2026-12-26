@@ -16,7 +16,8 @@ class UpNextCountdownTest {
         eligible: Boolean = true,
         autoPlay: Boolean = true,
         speed: Float = 1f,
-    ) = update(itemId, positionMs, duration, outroStartMs, eligible, autoPlay, speed)
+        isPlaying: Boolean = true,
+    ) = update(itemId, positionMs, duration, outroStartMs, eligible, autoPlay, speed, isPlaying)
 
     @Test
     fun `hidden before the last 15 seconds`() {
@@ -46,6 +47,19 @@ class UpNextCountdownTest {
         assertEquals(UpNextDecision.Advance, countdown.at(outro + 15_000L, outroStartMs = outro))
         // Once only.
         assertEquals(UpNextDecision.Hidden, countdown.at(outro + 16_000L, outroStartMs = outro))
+    }
+
+    @Test
+    fun `paused seek past countdown does not advance until playing resumes`() {
+        val countdown = UpNextCountdown()
+        val outro = duration - 90_000L
+        assertEquals(UpNextDecision.Show(15, 1f), countdown.at(outro, outroStartMs = outro))
+        repeat(2) {
+            assertEquals(UpNextDecision.Show(0, 0f),
+                countdown.at(outro + 20_000L, outroStartMs = outro, isPlaying = false))
+        }
+        assertEquals(UpNextDecision.Advance, countdown.at(outro + 20_000L, outroStartMs = outro))
+        assertEquals(UpNextDecision.Hidden, countdown.at(outro + 21_000L, outroStartMs = outro))
     }
 
     @Test
@@ -90,7 +104,7 @@ class UpNextCountdownTest {
         assertEquals(UpNextDecision.Hidden, countdown.at(duration - 5_000L, eligible = false))
         assertEquals(
             UpNextDecision.Hidden,
-            countdown.update("a", 0L, durationMs = 0L, null, eligible = true, autoPlay = true),
+            countdown.update("a", 0L, durationMs = 0L, null, eligible = true, autoPlay = true, isPlaying = true),
         )
     }
 

@@ -100,6 +100,7 @@ class EndOfItemSteps(
             eligible = eligible,
             autoPlay = autoPlay,
             speed = facts.speed,
+            isPlaying = facts.isPlaying,
         )
     }
 
@@ -167,6 +168,7 @@ class EndOfItemSteps(
      * @param durationMs the item's duration, or null when it is not known yet.
      * @param outroStartMs where an outro that runs to the end starts, or null.
      * @param speed the playback speed.
+     * @param isPlaying whether playback is active (not paused, buffering or suppressed).
      * @param cardTurnedOn the user's setting for the "Up next" card (#1222): false hides it.
      */
     data class UpNextFacts(
@@ -180,6 +182,7 @@ class EndOfItemSteps(
         val durationMs: Long?,
         val outroStartMs: Long?,
         val speed: Float = 1f,
+        val isPlaying: Boolean,
         val cardTurnedOn: Boolean = true,
     )
 

@@ -44,6 +44,7 @@ class EndOfItemStepsTest {
         positionMs: Long = 90_000L,
         durationMs: Long? = 100_000L,
         outroStartMs: Long? = null,
+        isPlaying: Boolean = true,
     ) =
         UpNextFacts(
             itemId = itemId,
@@ -55,7 +56,22 @@ class EndOfItemStepsTest {
             positionMs = positionMs,
             durationMs = durationMs,
             outroStartMs = outroStartMs,
+            isPlaying = isPlaying,
         )
+
+    @Test
+    fun `paused up next does not consume the automatic advance`() {
+        val (steps, tracker) = steps()
+        val outro = facts(outroStartMs = 60_000L, positionMs = 60_000L)
+        assertEquals(UpNextDecision.Show(15, 1f), steps.upNext(outro, true, wallStart))
+        val paused = outro.copy(positionMs = 80_000L, isPlaying = false)
+        repeat(2) {
+            assertEquals(UpNextDecision.Show(0, 0f), steps.upNext(paused, true, wallStart))
+        }
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+        assertEquals(UpNextDecision.Advance, steps.upNext(paused.copy(isPlaying = true), true, wallStart))
+        assertEquals(UpNextDecision.Hidden, steps.upNext(paused.copy(isPlaying = true), true, wallStart))
+    }
 
     // The end of an item: onPlayWhenReadyChanged, then advanceOrAskStillWatching.
 

@@ -49,6 +49,7 @@ class UpNextCountdown(private val countdownMs: Long = DEFAULT_COUNTDOWN_MS) {
         eligible: Boolean,
         autoPlay: Boolean,
         speed: Float = 1f,
+        isPlaying: Boolean,
     ): UpNextDecision {
         forItem(itemId)
         if (!eligible || itemId == null || durationMs <= 0 || cancelled || advanced) {
@@ -65,7 +66,7 @@ class UpNextCountdown(private val countdownMs: Long = DEFAULT_COUNTDOWN_MS) {
 
         val rate = speed.coerceAtLeast(MIN_SPEED)
         val endMs = minOf(shownAt + (countdownMs * rate).toLong(), durationMs)
-        if (positionMs >= endMs && endMs < durationMs - END_TOLERANCE_MS) {
+        if (isPlaying && positionMs >= endMs && endMs < durationMs - END_TOLERANCE_MS) {
             advanced = true
             return UpNextDecision.Advance
         }
