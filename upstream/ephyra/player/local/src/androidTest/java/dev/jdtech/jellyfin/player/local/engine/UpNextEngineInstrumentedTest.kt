@@ -115,7 +115,7 @@ class UpNextEngineInstrumentedTest {
             }
             main {
                 val initial = decision() as UpNextDecision.Show
-                check(initial.secondsLeft in 14..15)
+                check(requireNotNull(initial.secondsLeft) in 14..15)
                 events.add("armed:${engine.currentPosition}:${initial.secondsLeft}")
                 engine.pause()
                 engine.seekTo(19_000L)
