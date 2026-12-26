@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "source_sha": "3bf90f7cb607bdd493d5619b4e4e629fe4dd3198",
+  "workflow_run": 52013908890,
+  "job": 160822403688,
+  "artifact": {
+    "id": 17938250490,
+    "size_bytes": 187204,
+    "sha256": "f38979d387f11bbcbbb11199d71d426ceb0a315f622e949b2936b3c84a8be8e2",
+    "unique_entries": 166,
+    "crc_verified": true,
+    "xml_reports": 158
+  },
+  "suites": [
+    {
+      "name": "domain",
+      "xml_reports": 49,
+      "unique_cases": 459
+    },
+    {
+      "name": "player/local",
+      "xml_reports": 81,
+      "unique_cases": 622
+    },
+    {
+      "name": "architecture",
+      "xml_reports": 28,
+      "unique_cases": 75
+    }
+  ],
+  "total_unique_per_suite": 1156,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "new_cases": [
+    "paused up next does not consume the automatic advance()",
+    "paused seek past countdown does not advance until playing resumes()"
+  ],
+  "both_app_compiles": "success (job log)",
+  "limits": "Downloaded ZIP bytes independently hashed and CRC checked, all XML identities and case outcomes reconciled with CI logs. JVM and compilation evidence, not actual ViewModel/UI or physical device acceptance."
+}
