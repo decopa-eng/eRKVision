@@ -351,9 +351,10 @@ class DelayedEndViewModelInstrumentedTest {
                 main {
                     check(vm.shouldPollSegments())
                     trace.add("outro-entered")
-                    // Main.immediate + undispatched start reaches the public poll's actual await
-                    // before returning. A synchronously ignored or skipped poll fails this gate.
-                    pending = scope.async(start = CoroutineStart.UNDISPATCHED) {
+                    // Match updateCurrentSegment's Dispatchers.Main exactly: withContext then
+                    // enters inline. Undispatched launch must suspend at the held decision,
+                    // not merely queue a dispatcher switch. A synchronous return fails the gate.
+                    pending = scope.async(Dispatchers.Main, start = CoroutineStart.UNDISPATCHED) {
                         vm.updateCurrentSegment()
                         Unit
                     }
