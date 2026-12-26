@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.core.presentation.household
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertSame
 import kotlinx.coroutines.CancellationException
 import org.junit.Test
 
@@ -70,8 +71,10 @@ class LocalAudioChoiceTest {
     }
 
     @Test fun diagnosticDoesNotInvokeUnrequestedObservation() {
+        var calls = 0
         assertEquals(LocalAudioObservation.NOT_REQUESTED,
-            readLocalAudioObservation(null) { error("Unrequested diagnostic called") })
+            readLocalAudioObservation(null) { calls++; true })
+        assertEquals(0, calls)
         for (choice in LocalAudioChoice.entries) {
             assertEquals(LocalAudioObservation.UNAVAILABLE, readLocalAudioObservation(choice, null))
             assertEquals(LocalAudioObservation.NOT_OBSERVED, readLocalAudioObservation(choice) { false })
@@ -93,12 +96,11 @@ class LocalAudioChoiceTest {
     @Test fun diagnosticPreservesCancellationAndFatalErrors() {
         val cancelled = CancellationException("Cancelled")
         val fatal = AssertionError("Fatal")
-        org.junit.Assert.assertSame(cancelled, assertThrows(CancellationException::class.java) {
+        assertSame(cancelled, assertThrows(CancellationException::class.java) {
             readLocalAudioObservation(LocalAudioChoice.NIGHT) { throw cancelled }
         })
-        org.junit.Assert.assertSame(fatal, assertThrows(AssertionError::class.java) {
+        assertSame(fatal, assertThrows(AssertionError::class.java) {
             readLocalAudioObservation(LocalAudioChoice.NIGHT) { throw fatal }
         })
     }
-
 }
