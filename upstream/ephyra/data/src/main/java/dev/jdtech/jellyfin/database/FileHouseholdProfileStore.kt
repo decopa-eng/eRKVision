@@ -33,18 +33,23 @@ class FileHouseholdProfileStore(
     override suspend fun update(transform: (HouseholdProfiles) -> HouseholdProfiles): HouseholdProfiles =
         withContext(io) {
             synchronized(lock) {
-                val next = transform(load())
-                persist(next)
+                val before = loadExisting()
+                val next = transform(before ?: HouseholdProfiles())
+                // Keep first-write semantics, but avoid serialization, fsync and atomic replacement
+                // for a validated existing snapshot whose persisted value did not change.
+                if (before == null || next != before) persist(next)
                 next
             }
         }
 
-    private fun load(): HouseholdProfiles {
+    private fun load(): HouseholdProfiles = loadExisting() ?: HouseholdProfiles()
+
+    private fun loadExisting(): HouseholdProfiles? {
         val path = file.toPath()
         val attrs = try {
             Files.readAttributes(path, BasicFileAttributes::class.java, NOFOLLOW_LINKS)
         } catch (_: NoSuchFileException) {
-            return HouseholdProfiles()
+            return null
         }
         check(attrs.isRegularFile) { "Invalid household snapshot file type" }
         check(attrs.size() <= MAX_BYTES) { "Household snapshot exceeds inspection limit" }

@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.domain.profiles.model.HouseholdMediaKey
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
+import java.nio.file.attribute.FileTime
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdProfile
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdProfiles
 import org.junit.Assert.assertArrayEquals
@@ -114,5 +115,58 @@ class FileHouseholdProfileStoreTest {
         assertTrue(runCatching { store.update { oversized } }.isFailure)
         assertArrayEquals(old, file.readBytes())
         assertEquals("One", store.read().profiles.single().name)
+    }
+
+    @Test
+    fun unchangedExistingSnapshotKeepsBytesAndModificationTime() = runBlocking {
+        val file = File(directory.root, "profiles.json")
+        val store = FileHouseholdProfileStore(file)
+        HouseholdProfileService(store) { "one" }.create("One")
+        val before = store.read()
+        // Noncanonical whitespace is valid and must survive an unchanged update.
+        file.appendText("\n")
+        val bytes = file.readBytes()
+        Files.setLastModifiedTime(file.toPath(), FileTime.fromMillis(1234567890000L))
+        val stamp = Files.getLastModifiedTime(file.toPath())
+        assertEquals(before, store.update { it.copy(profiles = it.profiles.toList()) })
+        assertArrayEquals(bytes, file.readBytes())
+        assertEquals(stamp, Files.getLastModifiedTime(file.toPath()))
+    }
+
+    @Test
+    fun firstEmptyUpdateStillCreatesSnapshot() = runBlocking {
+        val file = File(directory.root, "profiles.json")
+        val store = FileHouseholdProfileStore(file)
+        assertTrue(!file.exists())
+        assertEquals(HouseholdProfiles(), store.update { it })
+        assertTrue(file.isFile)
+        assertEquals(HouseholdProfiles(), store.read())
+    }
+
+    @Test
+    fun identicalPlaybackCheckpointSkipsRewriteButChangedPositionPersists() = runBlocking {
+        val file = File(directory.root, "profiles.json")
+        val store = FileHouseholdProfileStore(file)
+        val service = HouseholdProfileService(store) { "one" }
+        val media = HouseholdMediaKey("local-document", "hash")
+        service.create("One")
+        service.recordPlayback("one", media, 1234, false, "Movie.mp4")
+        service.setFavorite("one", media, true)
+        service.setReopenAllowed("one", media, true)
+        val before = store.read()
+        val bytes = file.readBytes()
+        Files.setLastModifiedTime(file.toPath(), FileTime.fromMillis(1234567890000L))
+        val stamp = Files.getLastModifiedTime(file.toPath())
+        repeat(3) { service.recordPlayback("one", media, 1234, false, "Movie.mp4") }
+        assertArrayEquals(bytes, file.readBytes())
+        assertEquals(stamp, Files.getLastModifiedTime(file.toPath()))
+        assertEquals(before, store.read())
+        service.recordPlayback("one", media, 2345, false, "Movie.mp4")
+        val reopened = FileHouseholdProfileStore(file).read().viewing.single()
+        assertEquals(2345L, reopened.positionMs)
+        assertTrue(reopened.favorite)
+        assertTrue(reopened.reopenAllowed)
+        assertEquals("Movie.mp4", reopened.displayTitle)
+        assertTrue(!bytes.contentEquals(file.readBytes()))
     }
 }
