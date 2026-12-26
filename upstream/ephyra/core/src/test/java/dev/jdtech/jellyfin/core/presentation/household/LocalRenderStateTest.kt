@@ -99,4 +99,18 @@ class LocalRenderStateTest {
         assertTrue(next.expired(2000))
     }
 
+    @Test fun remainingActiveTimeDistinguishesSuspendedFromExhausted() {
+        val budget = LocalFirstFrameBudget(1000)
+        assertNull(budget.remainingActiveMs(0))
+        budget.setActive(true, 100)
+        assertEquals(750L, budget.remainingActiveMs(350))
+        budget.setActive(false, 350)
+        assertNull(budget.remainingActiveMs(90_000))
+        budget.setActive(true, 90_000)
+        assertEquals(750L, budget.remainingActiveMs(90_000))
+        assertEquals(0L, budget.remainingActiveMs(90_750))
+        budget.setActive(false, 90_750)
+        assertEquals(0L, budget.remainingActiveMs(120_000))
+    }
+
 }

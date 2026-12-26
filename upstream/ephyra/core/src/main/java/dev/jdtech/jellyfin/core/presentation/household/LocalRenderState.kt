@@ -28,8 +28,13 @@ internal class LocalFirstFrameBudget(timeoutMs: Long = 30_000L) {
         activeSince = if (active) nowMs else null
     }
 
-    fun expired(nowMs: Long): Boolean = remainingMs == 0L ||
-        activeSince?.let { elapsed(it, nowMs) >= remainingMs } == true
+    /** Null means suspended, zero means exhausted, positive means remaining active time. */
+    fun remainingActiveMs(nowMs: Long): Long? {
+        if (remainingMs == 0L) return 0L
+        return activeSince?.let { (remainingMs - elapsed(it, nowMs)).coerceAtLeast(0) }
+    }
+
+    fun expired(nowMs: Long): Boolean = remainingActiveMs(nowMs) == 0L
 
     private fun elapsed(start: Long, now: Long): Long = (now - start).coerceAtLeast(0)
 }
