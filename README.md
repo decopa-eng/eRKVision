@@ -6,11 +6,13 @@ Formerly eRKFliX. Canonical repository: [decopa-eng/eRKVision](https://github.co
 
 Personal-use native video player for Android phones and Android TV.
 
-## Current verification — revision 315 (2026-12-26)
+## Current verification — revision 318 (2026-12-26)
 
 **Latest bounded integrated phone runtime:** source `b5030ae229b43e1a651d360fb4778ad310463543`, [CI](https://github.com/decopa-eng/eRKVision/actions/runs/51982198607), [independently reconciled evidence](docs/project/evidence/player-release-resource-phone-runtime-receipt.json). Eight debug packages and 132 native records passed static checks; installed APK SHA-256 matched audited build in CI. API35 x86_64 phone emulator passed eleven synthetic scenarios and the initial resource measurement. Median playing PSS 151402 KiB, RSS 301226 KiB, process CPU 9.37% of one core, UI open/picker-to-first-frame label 16946 ms. This is a single synthetic debug baseline, not physical performance, measured improvement or a leak diagnosis. **No APK binary download was published.** Evidence archive is not an installer.
 
 Latest combined six-module regression: [1,670/1,670](https://github.com/decopa-eng/eRKVision/actions/runs/51974172787) on `d484a246`; latest installed source `b5030ae2` has [393/393 focused cases](https://github.com/decopa-eng/eRKVision/actions/runs/51980744329), both app compiles and [independent receipt](docs/project/evidence/local-player-release-receipt.json). Overlapping suites are not additive. See [execution plan](docs/project/execution-plan.md).
+
+Same-source [five-session retention measurement](https://github.com/decopa-eng/eRKVision/actions/runs/51987304104), [independent receipt](docs/project/evidence/local-resource-retention-receipt.json): 16 samples, 32 raw records, late-close PSS +2438 KiB first to fifth and +11129 KiB over idle; Views and Activities stable, local Binder count grew. No leak diagnosis or measured improvement. New source `beac360d` reuses dedicated HTTP-denying local media client; [focused regression](https://github.com/decopa-eng/eRKVision/actions/runs/51990642434) pending. It is outside accepted runtime packages.
 
 No current TV playback, physical AVR/HDR, native security admission, live TMDB, durable update signing or distribution acceptance. Debug certificates vary between builds; **do not uninstall or clear existing app data** to bypass signature incompatibility. Historical links below are retained solely for traceability and may expire; they do not represent current downloads or current-source acceptance.
 

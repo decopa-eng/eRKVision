@@ -1,0 +1,280 @@
+{
+  "schema_version": 1,
+  "source": "b5030ae229b43e1a651d360fb4778ad310463543",
+  "workflow_sha": "fb76f7d0a10899aa09625a00b551b556c513c17d",
+  "run_id": 51987304104,
+  "job_id": 160737223677,
+  "artifact": {
+    "id": 17927489937,
+    "bytes": 263631,
+    "sha256": "dc2d95e562190a1af8f24db154be40a5218355f4df794fb61dabf9438f9c9ce5",
+    "expires_at": "2026-12-29T18:20:38Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 89,
+    "crc_verified": true
+  },
+  "apk_sha256": "be8f440e5c1e1871b58019f0e040ab68dc4af9957c374cd8b8bad3e61d413742",
+  "debug_certificate_sha256": "fb4ee245c4d4b10d6e46fa343ed649f216d00cc22fa30393b032e24efa7b6c0d",
+  "packages": [
+    {
+      "target": "phone",
+      "abi": "x86_64",
+      "apk_sha256": "be8f440e5c1e1871b58019f0e040ab68dc4af9957c374cd8b8bad3e61d413742",
+      "apk_bytes": 169798949,
+      "dex_bytes": 76926804,
+      "dex_compressed_bytes": 76926804,
+      "native_count": 17,
+      "native_bytes": 64893408
+    },
+    {
+      "target": "phone",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "5f3b585a2cbbed15a2e4424b7fa927491bd5ffdfd7b0f82848b26773f576c7bf",
+      "apk_bytes": 147670314,
+      "dex_bytes": 76926804,
+      "dex_compressed_bytes": 76926804,
+      "native_count": 16,
+      "native_bytes": 42744188
+    },
+    {
+      "target": "phone",
+      "abi": "x86",
+      "apk_sha256": "611069c70a515afb3db6142118da0243cb603dca8a88cc1f22aa9a4af27b7b64",
+      "apk_bytes": 165576654,
+      "dex_bytes": 76926804,
+      "dex_compressed_bytes": 76926804,
+      "native_count": 16,
+      "native_bytes": 60692412
+    },
+    {
+      "target": "phone",
+      "abi": "arm64-v8a",
+      "apk_sha256": "16915b8c593019b363686a8beb79dcce2f6ccb92682e01775e9acf3515864889",
+      "apk_bytes": 159219584,
+      "dex_bytes": 76926804,
+      "dex_compressed_bytes": 76926804,
+      "native_count": 17,
+      "native_bytes": 54322080
+    },
+    {
+      "target": "tv",
+      "abi": "x86_64",
+      "apk_sha256": "8a783a05a29a2f39b36011eec60b208d246ae5de68ab2ed80d3c6c4962afc552",
+      "apk_bytes": 167808719,
+      "dex_bytes": 75045160,
+      "dex_compressed_bytes": 75045160,
+      "native_count": 17,
+      "native_bytes": 64893408
+    },
+    {
+      "target": "tv",
+      "abi": "x86",
+      "apk_sha256": "762e046057d52fab5f525472386bfe576de549dd8ed69b340f689e635f894ec9",
+      "apk_bytes": 163586424,
+      "dex_bytes": 75045160,
+      "dex_compressed_bytes": 75045160,
+      "native_count": 16,
+      "native_bytes": 60692412
+    },
+    {
+      "target": "tv",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "0a0a780c31249abe2627f96217d80842de1e172dec5267fca71af14e64d7056f",
+      "apk_bytes": 145680084,
+      "dex_bytes": 75045160,
+      "dex_compressed_bytes": 75045160,
+      "native_count": 16,
+      "native_bytes": 42744188
+    },
+    {
+      "target": "tv",
+      "abi": "arm64-v8a",
+      "apk_sha256": "37ad0a75c023b6849ee4e680dab687961ee4867f188c94d250e026f4e5f6a761",
+      "apk_bytes": 157229354,
+      "dex_bytes": 75045160,
+      "dex_compressed_bytes": 75045160,
+      "native_count": 17,
+      "native_bytes": 54322080
+    }
+  ],
+  "installed_file_digest_verified": true,
+  "prior_baseline_run": 51982198607,
+  "fixture_sha256": "4fe2309012570b917d77b460648b07eee9fd1ae619ee31f8423d1593231a85e4",
+  "platform": "API35 x86_64 emulator",
+  "sample_count": 16,
+  "raw_records": 32,
+  "pid": 2851,
+  "start_ticks": 4779,
+  "clock_ticks_per_second": 100,
+  "page_size": 4096,
+  "closed_positions_ms": [
+    12072,
+    24588,
+    37214,
+    49631,
+    61989
+  ],
+  "playing_positions_ms": [
+    9189,
+    21917,
+    34599,
+    47118,
+    59603
+  ],
+  "playing_pss_median_kib": 154506,
+  "retention": {
+    "pss_kib": {
+      "idle": 136305,
+      "after_close_15s": [
+        144996,
+        145728,
+        146692,
+        147168,
+        147434
+      ],
+      "last_minus_first_close": 2438,
+      "last_minus_idle": 11129
+    },
+    "rss_kib": {
+      "idle": 273368,
+      "after_close_15s": [
+        294412,
+        295868,
+        296728,
+        297668,
+        298152
+      ],
+      "last_minus_first_close": 3740,
+      "last_minus_idle": 24784
+    },
+    "native_alloc_kib": {
+      "idle": 21497,
+      "after_close_15s": [
+        22158,
+        22204,
+        22303,
+        22273,
+        22369
+      ],
+      "last_minus_first_close": 211,
+      "last_minus_idle": 872
+    },
+    "dalvik_alloc_kib": {
+      "idle": 7266,
+      "after_close_15s": [
+        8686,
+        8706,
+        8734,
+        8742,
+        8746
+      ],
+      "last_minus_first_close": 60,
+      "last_minus_idle": 1480
+    },
+    "views": {
+      "idle": 14,
+      "after_close_15s": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "last_minus_first_close": 0,
+      "last_minus_idle": 1
+    },
+    "activities": {
+      "idle": 1,
+      "after_close_15s": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "last_minus_first_close": 0,
+      "last_minus_idle": 0
+    }
+  },
+  "additional_raw_object_counts": {
+    "order": [
+      "idle",
+      "close1_15s",
+      "close2_15s",
+      "close3_15s",
+      "close4_15s",
+      "close5_15s"
+    ],
+    "local_binders": [
+      23,
+      25,
+      42,
+      38,
+      54,
+      70
+    ],
+    "proxy_binders": [
+      62,
+      68,
+      70,
+      70,
+      70,
+      70
+    ],
+    "app_contexts": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "view_root_impl": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "parcel_count": [
+      42,
+      52,
+      52,
+      52,
+      52,
+      52
+    ],
+    "death_recipients": [
+      0,
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "pss_drop_close_3s_to_15s_kib": [
+    8216,
+    8268,
+    7917,
+    8996,
+    8852
+  ],
+  "independent_reconciliation": {
+    "verifier_blob": "404249ba49e166a8322fde761b7634b9afd6c04b",
+    "verifier_self_tests": 3,
+    "raw_records": 32,
+    "cycle_logs": 5,
+    "footprints": 8,
+    "native_rows": 132,
+    "signers": 8,
+    "historical_paths": 69,
+    "successor_paths": 7
+  },
+  "limits": [
+    "Same-source rebuild with different debug APK/signature; not identical prior binary, not a new run of the previous eleven scenarios.",
+    "Five sessions, one synthetic process; no proof of a leak or plateau. Local Binder growth requires attribution; no causal relationship to HTTP client established.",
+    "No physical performance, measured optimization, release, TV runtime or binary distribution."
+  ]
+}
