@@ -1,0 +1,99 @@
+name: Household actual Android unchanged snapshot qualification
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/household-noop-android-storage.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  keystore:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    env:
+      SOURCE_SHA: 506dbc1bff370ee2229917440663cff1edbddeb1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Fetch exact candidate and trusted harness
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 9cc861110b4b85dad01bdb04239485053b665f22
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = 9cc861110b4b85dad01bdb04239485053b665f22
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml', 'project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties', 'project/upstream/ephyra/gradle.properties', 'project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
+            erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
+      - name: Verify exact Android test-only delta
+        working-directory: project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "d5d72a2d58d05fad29125229dfe144f7cf6bc93b"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/changed.txt"
+          cat > "$RUNNER_TEMP/expected.txt" <<'PATHS'
+          upstream/ephyra/data/src/androidTest/java/dev/jdtech/jellyfin/database/HouseholdMigrationInstrumentedTest.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/changed.txt"
+          git diff --exit-code HEAD^ HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+      - name: Assemble Android instrumentation APK
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --console=plain :data:assembleDebugAndroidTest
+      - name: Boot Android 35 emulator
+        run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-household-storage
+      - name: Verify real Android migration and fail-closed storage
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          mkdir -p ../../../evidence
+          mapfile -d '' apks < <(find data/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/instrumentation-apk.sha256
+          adb install -t "${apks[0]}"
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          runner=dev.jdtech.jellyfin.data.test/androidx.test.runner.AndroidJUnitRunner
+          timeout 180 adb shell am instrument -w -r -e class dev.jdtech.jellyfin.database.HouseholdMigrationInstrumentedTest "$runner" | tr -d '\r' | tee ../../../evidence/storage.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          s=Path("../../../evidence/storage.txt").read_text()
+          expected={"explicitMigrationPreservesLegacyAndRevocationKeepsCurrentLocalState",
+                    "invalidMarkerCannotSelectLegacyOrForeignArchive",
+                    "actualLegacySnapshotRejectsMalformedBytesAndOversizedFile",
+                    "actualUnchangedCheckpointRetainsInodeAndChangedPositionReplacesSnapshot",
+                    "actualEmptyFirstWriteAndInvalidNoopRemainFailClosed"}
+          names=re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)
+          assert set(names)==expected and all(names.count(n)==2 for n in expected)
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]*5
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          assert re.search(r"(?m)^OK \(5 tests\)\s*$",s)
+          print("PASS five actual Android household storage and migration cases")
+          PY
+      - name: Preserve crash diagnostics and stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          timeout 25 adb logcat -d -t 2500 > evidence/android-logcat.txt 2>&1 || true
+          adb shell pm list instrumentation > evidence/instrumentation-runners.txt 2>&1 || true
+          adb emu kill || true
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: household-noop-android-storage-evidence
+          path: evidence/
+          retention-days: 3
