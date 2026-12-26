@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "source": "beac360da72c3d2728e6a7fed493432ab8868ad2",
+  "workflow_sha": "395016ea072fda0b8100f5af1414367267cae0fc",
+  "run_id": 51991591901,
+  "job_id": 160750857607,
+  "conclusion": "cancelled",
+  "last_build_log_at": "2026-12-26T18:50:26.1008103Z",
+  "cancelled_at": "2026-12-26T20:42:33.4514563Z",
+  "last_logged_task": ":app:tv:stripLibreDebugDebugSymbols",
+  "configured_job_timeout_minutes": 120,
+  "artifact": {
+    "id": 17934865341,
+    "bytes": 19240,
+    "sha256": "5786e4d30d99a19b48382debf53d9206882c5e2be2447286826de9f6e09e2e2e",
+    "independent_archive_digest_verified": false
+  },
+  "static_gate": "skipped",
+  "emulator_boot": "skipped",
+  "measurement": "skipped",
+  "comparison": "skipped",
+  "limits": [
+    "Logs and metadata inspected, not downloaded archive; actual underlying cause of stalled build unknown.",
+    "No new APK identity, memory sample, Binder comparison or performance conclusion."
+  ]
+}

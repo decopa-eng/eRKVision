@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "source": "adf3e044b434eca53410310b33384d0d38f51d5d",
+  "production_parent": "381beb4fe9360f2761b1106dd15aa0fbfbd40f5c",
+  "workflow_sha": "b9a5daf1fecfa27ec1e0df32b91a86d266d18bd1",
+  "run_id": 52003381743,
+  "job_id": 160788630398,
+  "artifact": {
+    "id": 17932828945,
+    "bytes": 72866,
+    "sha256": "645c067371cd884a364b1b23f7cae73e1b1058636465ca65007deb62cfacc8d3",
+    "expires_at": "2026-12-29T20:28:01Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 50,
+    "crc_verified": true,
+    "xml_reports": {
+      "downloads": 16,
+      "architecture": 28
+    }
+  },
+  "counts": {
+    "downloads": 133,
+    "architecture": 75
+  },
+  "total": 208,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "phone_compile": true,
+  "tv_compile": true,
+  "retained_resume_cases": 18,
+  "retained_own_partial_cases": 11,
+  "previous_failures_now_passed": [
+    "a failed rename keeps the finished file and its row, and retry finalizes it()",
+    "finalizing succeeds without trickplay when the server is unreachable()"
+  ],
+  "limits": [
+    "Synthetic HTTP fixture qualification, not a live server or integrated Android runtime.",
+    "Prior failure receipt remains preserved; no additive test counts."
+  ]
+}
