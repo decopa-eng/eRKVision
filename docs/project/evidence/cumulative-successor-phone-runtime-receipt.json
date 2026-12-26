@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "source": "b02914b168dbddd972b6efbaaf64dbe8bdef8171",
+  "workflow_sha": "47072ea7d24d4aa5ab2e1bbb7ba52a0e5f4caa2b",
+  "run_id": 51969842631,
+  "job_id": 160681986588,
+  "artifact": {
+    "id": 17920833978,
+    "bytes": 1133491,
+    "sha256": "69472badef14f24df015e634da448acae88bb7f64524a95ce516f97afb9aee1e",
+    "expires_at": "2026-12-29T15:56:40Z",
+    "independent_archive_digest_verified": false
+  },
+  "debug_certificate_sha256": "f3f33900daf370505e46d6d6a2a4c36d8d24cfc0862ade1ef5ac6a96a2f2ac3f",
+  "packages": [
+    {
+      "target": "phone",
+      "abi": "x86_64",
+      "apk_sha256": "8d06669ff56f1fb57e9f48ef9601dcee3b218513132594957a6435751c7517df",
+      "apk_bytes": 169766181,
+      "dex_bytes": 76902008,
+      "dex_compressed_bytes": 76902008,
+      "native_count": 17,
+      "native_bytes": 64893408
+    },
+    {
+      "target": "phone",
+      "abi": "x86",
+      "apk_sha256": "2e57a5805ad1a9848f7fa60675b793f0c28066d26176d47e1dff2e4caa954db0",
+      "apk_bytes": 165543886,
+      "dex_bytes": 76902008,
+      "dex_compressed_bytes": 76902008,
+      "native_count": 16,
+      "native_bytes": 60692412
+    },
+    {
+      "target": "phone",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "9b18f6ef7c7d892c4e6cd1ba014924547d44979cb71099f2d58ba2f4f0b396c2",
+      "apk_bytes": 147637546,
+      "dex_bytes": 76902008,
+      "dex_compressed_bytes": 76902008,
+      "native_count": 16,
+      "native_bytes": 42744188
+    },
+    {
+      "target": "phone",
+      "abi": "arm64-v8a",
+      "apk_sha256": "6c32946ffb45280dbd3e956ccfe869c484d213209aede7cdfa909f6aa1e5492c",
+      "apk_bytes": 159186816,
+      "dex_bytes": 76902008,
+      "dex_compressed_bytes": 76902008,
+      "native_count": 17,
+      "native_bytes": 54322080
+    },
+    {
+      "target": "tv",
+      "abi": "armeabi-v7a",
+      "apk_sha256": "c076249f7c962bac2cc0d111794f593dc386b2ed277419152be1f92d7a000d9f",
+      "apk_bytes": 145647316,
+      "dex_bytes": 75020400,
+      "dex_compressed_bytes": 75020400,
+      "native_count": 16,
+      "native_bytes": 42744188
+    },
+    {
+      "target": "tv",
+      "abi": "x86",
+      "apk_sha256": "8876c54d4f7d5d09a207360351ce0db5ea611b65f283aad4e774f65f4e2753d4",
+      "apk_bytes": 163553656,
+      "dex_bytes": 75020400,
+      "dex_compressed_bytes": 75020400,
+      "native_count": 16,
+      "native_bytes": 60692412
+    },
+    {
+      "target": "tv",
+      "abi": "x86_64",
+      "apk_sha256": "174678803bb2e91f2a44f1c0d1ce5cb3dfd18b4bf63de55297624c3b498605b4",
+      "apk_bytes": 167775951,
+      "dex_bytes": 75020400,
+      "dex_compressed_bytes": 75020400,
+      "native_count": 17,
+      "native_bytes": 64893408
+    },
+    {
+      "target": "tv",
+      "abi": "arm64-v8a",
+      "apk_sha256": "4ff5dcee801ccbe94e4a591591b3be5c3ccfe32a9a2d75dafe19c76deaee56b5",
+      "apk_bytes": 157196586,
+      "dex_bytes": 75020400,
+      "dex_compressed_bytes": 75020400,
+      "native_count": 17,
+      "native_bytes": 54322080
+    }
+  ],
+  "phone_runtime": {
+    "platform": "API35 x86_64 disposable emulator",
+    "apk_sha256": "8d06669ff56f1fb57e9f48ef9601dcee3b218513132594957a6435751c7517df",
+    "zip_scenarios": [
+      "explicit second ZIP entry selected native text track and cleanup",
+      "explicit ZIP skip renders video",
+      "unsafe ZIP rejected with video rendering and private cleanup",
+      "background cancellation of unresolved ZIP selection",
+      "abrupt main process death marked-root recovery and fresh playback"
+    ],
+    "tmdb_closed_gate": "healthy-file inspection and closed settings preserve profile and private records",
+    "successful": true
+  },
+  "limits": [
+    "Actual job logs and artifact metadata inspected; archive and APK bytes not independently downloaded.",
+    "No physical device, TV runtime, live TMDB, durable upgrade or distribution acceptance.",
+    "Does not include later translation ownership and publication fixes."
+  ]
+}
