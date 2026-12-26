@@ -76,12 +76,25 @@ class DelayedEndViewModelInstrumentedTest {
     @Test fun delayedTrueAfterReplayDoesNotAdvance() = scenario("replay_true", true, true)
     @Test fun delayedFalseAfterReplayDoesNotClose() = scenario("replay_false", false, true)
 
-    private fun scenario(label: String, preference: Boolean, replay: Boolean) {
+    @Test fun delayedTrueAfterReplayThenPauseDoesNotAdvance() =
+        scenario("paused_true", true, true, pauseReplay = true)
+    @Test fun delayedFalseAfterReplayThenPauseDoesNotClose() =
+        scenario("paused_false", false, true, pauseReplay = true)
+    @Test fun releaseCancelsPendingEndDecision() =
+        scenario("release", true, false, releaseDuringWait = true)
+
+    private fun scenario(
+        label: String, preference: Boolean, replay: Boolean,
+        pauseReplay: Boolean = false, releaseDuringWait: Boolean = false,
+    ) {
+        check(!pauseReplay || replay)
+        check(!releaseDuringWait || !replay)
         val app = inst.targetContext.applicationContext as Application
         val file = File.createTempFile("delayed-end-", ".mp4", app.cacheDir)
         val requestEntered = CompletableDeferred<Unit>()
         val response = CompletableDeferred<Boolean>()
         val responseReturned = CompletableDeferred<Unit>()
+        val requestCancelled = CompletableDeferred<Unit>()
         val events = CopyOnWriteArrayList<PlayerEvents>()
         val stops = CopyOnWriteArrayList<ItemId>()
         val transitions = mutableListOf<String>()
@@ -95,7 +108,10 @@ class DelayedEndViewModelInstrumentedTest {
             override suspend fun refreshCurrentUserImage() = error("unexpected image")
             override suspend fun autoPlayNextEpisode(): Boolean {
                 check(requestEntered.complete(Unit))
-                val answer = response.await()
+                val answer = try { response.await() } catch (e: CancellationException) {
+                    check(requestCancelled.complete(Unit))
+                    throw e
+                }
                 check(responseReturned.complete(Unit))
                 return answer
             }
@@ -283,6 +299,43 @@ class DelayedEndViewModelInstrumentedTest {
                 trace.add("natural-end-held")
                 if (replay) { player.seekTo(1000); player.play() }
             }
+            if (releaseDuringWait) {
+                main {
+                    trace.add("release")
+                    requireNotNull(store).clear()
+                    check(!requireNotNull(store).hasSession)
+                    store = null
+                }
+                await("account cancelled and single release stop") {
+                    requestCancelled.isCompleted && stops.size == 1
+                }
+                main {
+                    check(!responseReturned.isCompleted)
+                    check(stops.single() == episodes.first().id)
+                    check(response.complete(preference))
+                    trace.add("response-offered-after-release")
+                }
+                inst.waitForIdleSync()
+                // Hold the reporting scope open while observing late effects; cancellation is
+                // explicitly observed, not passed off as a delivered delayed response.
+                val until = SystemClock.elapsedRealtime() + 1000
+                while (SystemClock.elapsedRealtime() < until) {
+                    main {
+                        check(requestCancelled.isCompleted && !responseReturned.isCompleted)
+                        check(stops.size == 1 && transitions.count { it == second } == 0)
+                        check(events.none { it is PlayerEvents.NavigateBack || it is PlayerEvents.PlayerError })
+                        check(playbackEvents.playingItemId.value == null)
+                    }
+                    Thread.sleep(50)
+                }
+                main {
+                    trace.add("cancelled-no-late-effect")
+                    Log.i(TAG, "TRACE case=$label events=" + trace.joinToString("|"))
+                    Log.i(TAG, "PASS case=$label natural_end=1 next_transitions=0 stops=1 navigate_back=0")
+                }
+                return
+            }
+            var pausedPosition = 0L
             if (replay) {
                 await("actual same-item replay before response") {
                     check(player.playerError == null)
@@ -290,9 +343,38 @@ class DelayedEndViewModelInstrumentedTest {
                         player.currentPosition in 1500L..8000L && !response.isCompleted
                 }
                 main { trace.add("same-item-replay") }
+                if (pauseReplay) {
+                    main { player.pause() }
+                    await("same ID and paused intent before response") {
+                        player.currentMediaItem?.mediaId == first && !player.playWhenReady &&
+                            !player.isPlaying && player.playbackState == Player.STATE_READY &&
+                            player.hasNextMediaItem() && !response.isCompleted
+                    }
+                    main {
+                        pausedPosition = player.currentPosition
+                        check(pausedPosition in 1500L..9000L)
+                        trace.add("same-item-paused")
+                    }
+                }
             }
             main { check(response.complete(preference)); trace.add("response-released") }
             await("account response returned") { responseReturned.isCompleted }
+            if (pauseReplay) {
+                inst.waitForIdleSync()
+                val until = SystemClock.elapsedRealtime() + 1000
+                while (SystemClock.elapsedRealtime() < until) {
+                    main {
+                        check(player.playerError == null)
+                        check(player.currentMediaItem?.mediaId == first && !player.playWhenReady &&
+                            !player.isPlaying && player.hasNextMediaItem())
+                        check(kotlin.math.abs(player.currentPosition - pausedPosition) <= 250)
+                        check(stops.isEmpty() && transitions.count { it == second } == 0)
+                        check(events.none { it is PlayerEvents.NavigateBack || it is PlayerEvents.PlayerError })
+                    }
+                    Thread.sleep(50)
+                }
+                main { trace.add("paused-unchanged"); player.play() }
+            }
             if (replay) {
                 var position = 0L
                 main { position = player.currentPosition }
