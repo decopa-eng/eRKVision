@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "source": "381beb4fe9360f2761b1106dd15aa0fbfbd40f5c",
+  "run_id": 52002392898,
+  "job_id": 160785459933,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17933361295,
+    "bytes": 58652,
+    "sha256": "3e4fc91418ada2b5e8c4d5cdd8af977de2f21d2e3e35c47f67ae64aa0679214c",
+    "expires_at": "2026-12-29T20:18:04Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 49,
+    "crc_verified": true,
+    "xml_reports": {
+      "downloads": 16,
+      "architecture": 28
+    }
+  },
+  "counts": {
+    "downloads": 133,
+    "architecture": 75,
+    "passed": 206,
+    "failed": 2
+  },
+  "failures": [
+    {
+      "class": "DownloadFinalizeFailureTest",
+      "test": "a failed rename keeps the finished file and its row, and retry finalizes it()",
+      "message": "java.lang.IllegalStateException: timed out"
+    },
+    {
+      "class": "DownloadTrickplayRestartTest",
+      "test": "finalizing succeeds without trickplay when the server is unreachable()",
+      "message": "java.lang.AssertionError: Expected value to be true."
+    }
+  ],
+  "resume_cases_passed": 18,
+  "app_compiles": "not run after regression failure",
+  "correction_source": "adf3e044b434eca53410310b33384d0d38f51d5d",
+  "correction": "Two test-only HTTP 416 fixtures now declare actual full length in Content-Range. Production strict range guard unchanged; malformed/missing 416 rejection tests unchanged.",
+  "limits": [
+    "Failed run is not acceptance. Corrected successor must pass the full focused suite and both app compiles.",
+    "Synthetic fixtures, not live Jellyfin or integrated Android runtime."
+  ]
+}
