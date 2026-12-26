@@ -48,6 +48,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emptyFlow
 import okhttp3.OkHttpClient
 import org.junit.Test
@@ -117,6 +118,7 @@ class DelayedEndViewModelInstrumentedTest {
             override fun isMetered() = false
             override fun isRoaming() = false
         }
+        val http = OkHttpClient()
         val source = ItemSource(
             id = "00000000-0000-0000-0000-000000000008".toMediaSourceId(),
             name = "synthetic AVC", type = ItemSourceType.REMOTE,
@@ -220,7 +222,7 @@ class DelayedEndViewModelInstrumentedTest {
                                 override val onSeekBar = false
                             },
                             savedStateHandle = SavedStateHandle(), playbackEvents = playbackEvents,
-                            sessionStore = sessionStore, mediaHttpClient = MediaHttpClient { OkHttpClient() },
+                            sessionStore = sessionStore, mediaHttpClient = MediaHttpClient { http },
                             appVariant = AppVariant.PHONE,
                             engines = mapOf(PlayerEngineId.EXOPLAYER to ExoEngine(app, AppPreferences(prefs), DeviceCodecs.NONE)),
                             playbackReporter = PlaybackReporter(reports, playbackEvents, scope, Dispatchers.IO, AppLog.NONE),
@@ -260,7 +262,11 @@ class DelayedEndViewModelInstrumentedTest {
                     player.currentMediaItem?.mediaId == first && player.isPlaying &&
                     player.hasNextMediaItem() && player.currentPosition >= 500
             }
-            main { trace.add("request-held"); player.seekTo(player.duration - 2500) }
+            main {
+                check(player.duration in 23_900L..24_100L)
+                trace.add("request-held")
+                player.seekTo(player.duration - 2500)
+            }
             await("real natural end while preference pending") {
                 check(player.playerError == null)
                 naturalEnds == 1 && !player.playWhenReady && player.playbackState == Player.STATE_READY &&
@@ -306,7 +312,7 @@ class DelayedEndViewModelInstrumentedTest {
                 }
             }
             main {
-                check(naturalEnds == 1)
+                check(naturalEnds == 1 && stops.size == if (replay) 0 else 1)
                 check(events.none { it is PlayerEvents.NavigateBack || it is PlayerEvents.PlayerError })
                 trace.add(if (replay) "first-progress" else "second-progress")
                 Log.i(TAG, "TRACE case=$label events=" + trace.joinToString("|"))
@@ -317,7 +323,9 @@ class DelayedEndViewModelInstrumentedTest {
             main { store?.clear(); activity?.finish() }
             scope.cancel()
             file.delete()
-            prefs.edit().clear().commit()
+            http.connectionPool.evictAll()
+            http.dispatcher.executorService.shutdown()
+            app.deleteSharedPreferences(prefsName)
         }
     }
 
