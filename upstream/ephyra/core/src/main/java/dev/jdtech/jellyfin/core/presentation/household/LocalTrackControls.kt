@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
@@ -101,6 +102,29 @@ internal fun localVideoSelection(
     return builder.build()
 }
 
+/** Revalidate an explicit audio/text choice; a missing or ambiguous group must not change policy. */
+@OptIn(UnstableApi::class)
+internal fun localAudioTextSelection(
+    parameters: TrackSelectionParameters,
+    tracks: Tracks,
+    type: Int,
+    group: TrackGroup? = null,
+    index: Int = 0,
+    disabled: Boolean = false,
+): TrackSelectionParameters? {
+    if (type != C.TRACK_TYPE_AUDIO && type != C.TRACK_TYPE_TEXT) return null
+    val builder = parameters.buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type, disabled)
+    if (group != null) {
+        if (disabled) return null
+        val current = tracks.groups.singleOrNull {
+            it.type == type && it.mediaTrackGroup == group
+        } ?: return null
+        if (index !in 0 until current.length || !current.isTrackSupported(index)) return null
+        builder.setOverrideForType(TrackSelectionOverride(current.mediaTrackGroup, index))
+    }
+    return builder.build()
+}
+
 /** Actual Media3 selection only: no external subtitle fetching or receiver-output claims. */
 @OptIn(UnstableApi::class)
 @Composable
@@ -122,17 +146,10 @@ internal fun LocalTrackControls(player: Player, subtitleDelayMs: Long, onDelayCh
         failure = false
         try {
             check(player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS))
-            val builder = player.trackSelectionParameters.buildUpon()
-                .clearOverridesOfType(type).setTrackTypeDisabled(type, disabled)
-            if (choice != null) {
-                val current = player.currentTracks.groups.firstOrNull {
-                    it.type == type && it.mediaTrackGroup == choice.group.mediaTrackGroup
-                }
-                check(current != null && choice.index in 0 until current.length &&
-                    current.isTrackSupported(choice.index))
-                builder.setOverrideForType(TrackSelectionOverride(current.mediaTrackGroup, choice.index))
-            }
-            player.trackSelectionParameters = builder.build()
+            val updated = localAudioTextSelection(player.trackSelectionParameters, player.currentTracks,
+                type, choice?.group?.mediaTrackGroup, choice?.index ?: 0, disabled)
+            check(updated != null)
+            player.trackSelectionParameters = updated
         } catch (_: Exception) {
             failure = true
         }
