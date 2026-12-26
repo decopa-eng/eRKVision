@@ -1250,11 +1250,7 @@ constructor(
                     // CE (#298): stay paused on the last frame with the player open; play goes on
                     // from here. Already paused by the end of the item, so the pause in
                     // fireSleepTimer changes nothing and is not reported by itself (#674).
-                    is AtEnd.SleepTimerStops -> {
-                        sleepTimerEndedItemId = step.endedItemId
-                        fireSleepTimer()
-                        updatePlaybackProgress()
-                    }
+                    is AtEnd.SleepTimerStops -> stopAtSleepTimerEnd(step.endedItemId)
                     // CE (#272): "Cancel" on the "Up next" card: stop here, as with autoplay off.
                     AtEnd.EndWithoutAdvancing -> endItemWithoutAdvancing()
                     // Autoplay off: stop and close the player instead of advancing. The await
@@ -1264,6 +1260,7 @@ constructor(
                         val itemId = player.currentMediaItem?.mediaId
                         when (endOfItem.afterAutoPlay(step.endedItemId, itemId, autoPlay)) {
                             AfterAutoPlay.ItemLeft -> Unit
+                            AfterAutoPlay.SleepTimerStops -> stopAtSleepTimerEnd(step.endedItemId)
                             AfterAutoPlay.EndWithoutAdvancing -> endItemWithoutAdvancing()
                             AfterAutoPlay.GoOn -> advanceOrAskStillWatching()
                         }
@@ -1504,6 +1501,13 @@ constructor(
         player.pause()
         updateSleepTimerState()
         eventsChannel.trySend(PlayerEvents.SleepTimerFired)
+    }
+
+    private fun stopAtSleepTimerEnd(endedItemId: String?) {
+        sleepTimerEndedItemId = endedItemId
+        if (!sleepTimer.holdsAutoPlay) fireSleepTimer()
+        else player.pause()
+        updatePlaybackProgress()
     }
 
     /**

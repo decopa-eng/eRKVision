@@ -163,16 +163,48 @@ class EndOfItemStepsTest {
     }
 
     @Test
-    fun `E12 looks wrong - a sleep timer set during a slow answer does not stop the advance`() {
-        val (steps, _) = steps()
+    fun `E12 a sleep timer set during a slow answer takes priority`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
         val ended = steps.atEnd("a", hasNextItem = true) as AtEnd.NeedsAutoPlay
         sleepTimer.set(SleepTimerOption.EndOfItem, nowMs = 0L, itemId = "a")
+        upNext.cancel("a")
 
-        assertEquals(
-            AfterAutoPlay.GoOn,
-            steps.afterAutoPlay(ended.endedItemId, itemId = "a", autoPlay = true),
-        )
-        assertEquals(Advance.Next, steps.advance(true, wallStart, monotonicNow))
+        for (autoPlay in listOf(true, false)) {
+            assertEquals(
+                AfterAutoPlay.SleepTimerStops,
+                steps.afterAutoPlay(ended.endedItemId, itemId = "a", autoPlay = autoPlay),
+            )
+        }
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+    }
+
+    @Test
+    fun `a timer fired during the autoplay wait keeps the item paused`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
+        sleepTimer.set(SleepTimerOption.Duration(15), nowMs = 0L, itemId = "a")
+        sleepTimer.fire()
+        assertEquals(AfterAutoPlay.SleepTimerStops, steps.afterAutoPlay(ended.endedItemId, "a", true))
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+    }
+
+    @Test
+    fun `cancelling up next during the autoplay wait stops advancement`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
+        upNext.cancel("a")
+        assertEquals(AfterAutoPlay.EndWithoutAdvancing, steps.afterAutoPlay(ended.endedItemId, "a", true))
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+    }
+
+    @Test
+    fun `a late answer cannot stop a different item even with new local controls`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
+        sleepTimer.set(SleepTimerOption.EndOfItem, nowMs = 0L, itemId = "b")
+        upNext.cancel("b")
+        assertEquals(AfterAutoPlay.ItemLeft, steps.afterAutoPlay(ended.endedItemId, "b", true))
+        assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
     @Test

@@ -10,9 +10,9 @@ package dev.jdtech.jellyfin.domain.playback.rule
  * where a step asks for it, then calls the next step. So a slow server never holds up the sleep
  * timer, and an advance that is not reached is not counted.
  *
- * The steps keep the player's order of today, row by row, as the table under P7 in ADR 0003 lists
- * it. That includes what looks wrong there ("What PR 11 found"); the tests name those rows. The
- * local player's view model calls the steps and carries their results out (step 12 of the ADR).
+ * The steps follow the order under P7 in ADR 0003, with a fresh sleep/cancel decision after
+ * awaiting autoplay. Other historical rows remain covered by the named tests. The local player's
+ * view model carries their results out (step 12 of the ADR).
  *
  * Two clocks come in as parameters: wall time for the still-watching tracker, and a monotonic clock
  * for the prompt's deadline.
@@ -39,13 +39,14 @@ class EndOfItemSteps(
 
     /**
      * After the autoplay setting came in for the item [AtEnd.NeedsAutoPlay] named. [itemId] is the
-     * item that plays now: the user may have moved on during the wait. The sleep timer is not read
-     * again here.
+     * item that plays now: the user may have moved on during the wait. Recheck the sleep timer
+     * and cancellation before advancing; an old answer must not override a new local decision.
      */
     fun afterAutoPlay(endedItemId: String?, itemId: String?, autoPlay: Boolean): AfterAutoPlay =
         when {
             itemId != endedItemId -> AfterAutoPlay.ItemLeft
-            !autoPlay -> AfterAutoPlay.EndWithoutAdvancing
+            sleepTimer.stopsAtEndOfItem -> AfterAutoPlay.SleepTimerStops
+            upNextCountdown.isCancelled(itemId) || !autoPlay -> AfterAutoPlay.EndWithoutAdvancing
             else -> AfterAutoPlay.GoOn
         }
 
@@ -197,7 +198,10 @@ class EndOfItemSteps(
         /** Another item plays now: nothing left to do. */
         data object ItemLeft : AfterAutoPlay
 
-        /** Autoplay is off: report the stop and close the player. */
+        /** A sleep timer now owns this item end; remain paused and keep the player open. */
+        data object SleepTimerStops : AfterAutoPlay
+
+        /** Autoplay is off or the card was cancelled: report the stop and close the player. */
         data object EndWithoutAdvancing : AfterAutoPlay
 
         /** Call [advance]. */
