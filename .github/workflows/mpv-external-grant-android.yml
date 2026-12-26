@@ -13,7 +13,7 @@ jobs:
   telemetry:
     if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
     env:
-      SOURCE_SHA: 68421316dd82aab7ce9f6bd164965410ddfb0cb4
+      SOURCE_SHA: d45c89ba955392c75a00b89de805c4224bef9ea0
       ANDROID_SERIAL: emulator-5554
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -37,11 +37,11 @@ jobs:
           restore-keys: |
             erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
             erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
-      - name: Verify exact one-path test-only provider evidence correction
+      - name: Verify exact one-path acknowledged grant correction
         working-directory: project
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "edf50261b9276d0d2351756bb3881408efa9c1c5"
+          test "$(git rev-parse HEAD^)" = "617d397be2f731e1f1b4a2822d2ca5e2ded80c98"
           git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
           printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvContentUriInstrumentedTest.kt' > "$RUNNER_TEMP/expected-paths.txt"
           diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
@@ -91,9 +91,10 @@ jobs:
           cat > "$dir/AndroidManifest.xml" <<'XML'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.jdtech.jellyfin.fixture.external">
             <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+            <queries><package android:name="dev.jdtech.jellyfin.player.local.test"/></queries>
             <application android:label="Synthetic CI fixture" android:allowBackup="false">
               <provider android:name=".FixtureProvider" android:authorities="dev.jdtech.jellyfin.fixture.external" android:exported="false" android:grantUriPermissions="true"/>
-              <activity android:name=".GrantActivity" android:exported="true" android:permission="android.permission.DUMP"/>
+              <receiver android:name=".GrantReceiver" android:exported="true" android:permission="android.permission.DUMP"/>
             </application>
           </manifest>
           XML
@@ -149,21 +150,39 @@ jobs:
               public int delete(Uri u,String s,String[] a) { throw new UnsupportedOperationException(); }
           }
           JAVA
-          cat > "$dir/src/dev/jdtech/jellyfin/fixture/external/GrantActivity.java" <<'JAVA'
+          cat > "$dir/src/dev/jdtech/jellyfin/fixture/external/GrantReceiver.java" <<'JAVA'
           package dev.jdtech.jellyfin.fixture.external;
-          import android.app.Activity;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
           import android.content.Intent;
-          import android.os.Bundle;
-          public final class GrantActivity extends Activity {
-              @Override public void onCreate(Bundle state) {
-                  super.onCreate(state);
-                  String action=getIntent().getAction();
-                  if ("dev.jdtech.jellyfin.fixture.external.GRANT".equals(action)) {
-                      grantUriPermission("dev.jdtech.jellyfin.player.local.test", FixtureProvider.URI, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                  } else if ("dev.jdtech.jellyfin.fixture.external.REVOKE".equals(action)) {
-                      revokeUriPermission(FixtureProvider.URI, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+          import android.content.pm.PackageManager;
+          import android.util.Log;
+          public final class GrantReceiver extends BroadcastReceiver {
+              @Override public void onReceive(Context context, Intent intent) {
+                  String action = intent.getAction();
+                  String target = "dev.jdtech.jellyfin.player.local.test";
+                  boolean grant = "dev.jdtech.jellyfin.fixture.external.GRANT".equals(action);
+                  if (!grant && !"dev.jdtech.jellyfin.fixture.external.REVOKE".equals(action)) {
+                      setResultCode(400);
+                      return;
                   }
-                  finish();
+                  String verb = grant ? "GRANT" : "REVOKE";
+                  try {
+                      int uid = context.getPackageManager().getApplicationInfo(target, 0).uid;
+                      if (uid == android.os.Process.myUid()) throw new IllegalStateException("same UID");
+                      if (grant) context.grantUriPermission(target, FixtureProvider.URI, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                      else context.revokeUriPermission(target, FixtureProvider.URI, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                      boolean actual = context.checkUriPermission(FixtureProvider.URI, -1, uid,
+                          Intent.FLAG_GRANT_READ_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED;
+                      Log.i("eRKVISION.ExternalFixture", "GRANT_TRANSACTION action=" + verb + " target_uid=" + uid + " granted=" + actual);
+                      if (actual != grant) throw new IllegalStateException("grant state mismatch");
+                      setResultCode(200);
+                      setResultData("ACK_" + verb);
+                  } catch (Exception ex) {
+                      Log.e("eRKVISION.ExternalFixture", "Fixture transaction failed", ex);
+                      setResultCode(500);
+                      setResultData(ex.getClass().getSimpleName());
+                  }
               }
           }
           JAVA
@@ -247,11 +266,15 @@ jobs:
           assert rows==[(300,300.0),(-200,-200.0),(125,125.0)],rows
           uids=dict(re.findall(r"package:(\S+) uid:(\d+)",(p/"uids.txt").read_text()))
           opened=re.findall(r"OPEN caller=(\d+) provider=(\d+)",t)
+          transactions=re.findall(r"GRANT_TRANSACTION action=(GRANT|REVOKE) target_uid=(\d+) granted=(true|false)",t)
+          assert [(a,g) for a,_,g in transactions]==[("REVOKE","false"),("GRANT","true"),("REVOKE","false"),("GRANT","true"),("REVOKE","false")],transactions
+          assert all(uid==uids["dev.jdtech.jellyfin.player.local.test"] for _,uid,_ in transactions),transactions
+          assert re.findall(r"PASS external fixture acknowledged action=(GRANT|REVOKE)",t)==["REVOKE","GRANT","REVOKE","GRANT","REVOKE"]
           assert len(opened)>=4 and all(c==uids["dev.jdtech.jellyfin.player.local.test"] and v==uids["dev.jdtech.jellyfin.fixture.external"] for c,v in opened),opened
           assert re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)==["actualExternalGrantAndReopenDenial"]*2
           assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
           assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
-          (p/"external-grant.json").write_text(json.dumps({"denials":denials,"visibility":visibility,"readbacks":rows,"provider_opens":opened,"uids":uids,"regrant_recovered":True},indent=2)+"\n")
+          (p/"external-grant.json").write_text(json.dumps({"denials":denials,"visibility":visibility,"transactions":transactions,"readbacks":rows,"provider_opens":opened,"uids":uids,"regrant_recovered":True},indent=2)+"\n")
           print("PASS cross-UID read grant, native signed offsets, stop reset, denied reopen and regrant recovery")
           PY
       - name: Preserve crash diagnostics and stop disposable emulator
