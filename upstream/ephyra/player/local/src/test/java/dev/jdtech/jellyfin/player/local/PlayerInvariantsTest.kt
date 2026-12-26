@@ -542,6 +542,15 @@ class PlayerInvariantsTest {
         val wait = body.indexOf("autoPlayNext.await()")
         val after = body.indexOf("endOfItem.afterAutoPlay(")
         assertTrue(wait in 0 until after, message = "afterAutoPlay must follow the autoplay wait")
+        assertTrue(body.indexOf("val epoch = endDecisionEpoch") in 0 until body.indexOf("viewModelScope.launch"))
+        assertTrue(body.indexOf("if (epoch != endDecisionEpoch || player.playWhenReady) return@launch") in 0 until wait)
+        assertTrue(body.substring(wait, after).contains("epoch == endDecisionEpoch && !player.playWhenReady"))
+        for (callbackName in listOf("onMediaItemTransition", "onPositionDiscontinuity", "releasePlayer")) {
+            val invalidator = Regex("""fun $callbackName\([\s\S]*?\n    }""").find(viewModel)!!.value
+            assertTrue(invalidator.contains("endDecisionEpoch++"), message = "$callbackName must invalidate stale end")
+        }
+        assertTrue(body.contains("if (wasPlayWhenReady != playWhenReady) endDecisionEpoch++"))
+        assertTrue(viewModel.contains("ExoPlayer.STATE_IDLE -> {\n                endDecisionEpoch++"))
         assertTrue(
             body.substring(wait, after).contains("player.currentMediaItem?.mediaId"),
             message = "the item must be read again after the autoplay wait",

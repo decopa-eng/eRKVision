@@ -914,6 +914,7 @@ constructor(
     }
 
     private fun releasePlayer() {
+        endDecisionEpoch++
         // CE (#450): nothing loads again once the player is closing.
         endNetworkWait()
         displayRefreshRateManager.reset()
@@ -1107,6 +1108,7 @@ constructor(
     fun shouldPollSegments(): Boolean = segmentTracker.isActive
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        endDecisionEpoch++
         Timber.d("Playing MediaItem: ${mediaItem?.mediaId}")
         updateItemDuration()
         // CE (#619): the delay is the item's. A reload of the same item (quality or transcode
@@ -1248,31 +1250,30 @@ constructor(
      * first end of a session always counts.
      */
     private var lastPlayWhenReady = true
+    private var endDecisionEpoch = 0L
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         val wasPlayWhenReady = lastPlayWhenReady
         lastPlayWhenReady = playWhenReady
-        // End of the current item: transition to the next one, or close the player if autoplay is
-        // off. On an advance, the stop for the finished item is reported by onMediaItemTransition.
+        if (wasPlayWhenReady != playWhenReady) endDecisionEpoch++
         if (isNewEndOfItemReport(wasPlayWhenReady, playWhenReady, reason, player.playbackState)) {
-            // Dispatched (not immediate) so the advance runs after this listener callback returns,
-            // as it did when a network call came first.
+            val epoch = endDecisionEpoch
+            val mediaId = player.currentMediaItem?.mediaId
             viewModelScope.launch(Dispatchers.Main) {
+                if (epoch != endDecisionEpoch || player.playWhenReady) return@launch
                 refreshPlayingSnapshot()
-                val mediaId = player.currentMediaItem?.mediaId
                 when (val step = endOfItem.atEnd(mediaId, player.hasNextMediaItem())) {
                     // CE (#298): stay paused on the last frame with the player open; play goes on
                     // from here. Already paused by the end of the item, so the pause in
                     // fireSleepTimer changes nothing and is not reported by itself (#674).
                     is AtEnd.SleepTimerStops -> stopAtSleepTimerEnd(step.endedItemId)
-                    // CE (#272): "Cancel" on the "Up next" card: stop here, as with autoplay off.
                     AtEnd.EndWithoutAdvancing -> endItemWithoutAdvancing()
-                    // Autoplay off: stop and close the player instead of advancing. The await
-                    // waits only if the server is slow to answer; the user may move on meanwhile.
+                    // A late preference cannot act on a seeked, replayed or replaced item.
                     is AtEnd.NeedsAutoPlay -> {
                         val autoPlay = autoPlayNext.await()
                         val itemId = player.currentMediaItem?.mediaId
-                        when (endOfItem.afterAutoPlay(step.endedItemId, itemId, autoPlay)) {
+                        val valid = epoch == endDecisionEpoch && !player.playWhenReady
+                        when (endOfItem.afterAutoPlay(step.endedItemId, itemId, autoPlay, valid)) {
                             AfterAutoPlay.ItemLeft -> Unit
                             AfterAutoPlay.SleepTimerStops -> stopAtSleepTimerEnd(step.endedItemId)
                             AfterAutoPlay.EndWithoutAdvancing -> endItemWithoutAdvancing()
@@ -1670,6 +1671,7 @@ constructor(
         var stateString = "UNKNOWN_STATE             -"
         when (state) {
             ExoPlayer.STATE_IDLE -> {
+                endDecisionEpoch++
                 stateString = "ExoPlayer.STATE_IDLE      -"
                 displayRefreshRateManager.reset()
                 clearDisplayRateLog()
@@ -2383,6 +2385,7 @@ constructor(
         newPosition: Player.PositionInfo,
         reason: Int,
     ) {
+        endDecisionEpoch++
         super.onPositionDiscontinuity(oldPosition, newPosition, reason)
         // Player.DISCONTINUITY_REASON_SEEK fires for user-driven seeks (controls + gestures both
         // end up here). It ALSO fires for our own auto-advance: with pauseAtEndOfMediaItems the

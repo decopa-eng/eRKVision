@@ -40,11 +40,14 @@ class EndOfItemSteps(
     /**
      * After the autoplay setting came in for the item [AtEnd.NeedsAutoPlay] named. [itemId] is the
      * item that plays now: the user may have moved on during the wait. Recheck the sleep timer
-     * and cancellation before advancing; an old answer must not override a new local decision.
+     * and cancellation before advancing. The caller supplies fresh playback-context validity;
+     * a seek, replay, item change or release invalidates an earlier end even for the same ID.
      */
-    fun afterAutoPlay(endedItemId: String?, itemId: String?, autoPlay: Boolean): AfterAutoPlay =
+    fun afterAutoPlay(
+        endedItemId: String?, itemId: String?, autoPlay: Boolean, contextStillValid: Boolean,
+    ): AfterAutoPlay =
         when {
-            itemId != endedItemId -> AfterAutoPlay.ItemLeft
+            !contextStillValid || itemId != endedItemId -> AfterAutoPlay.ItemLeft
             sleepTimer.stopsAtEndOfItem -> AfterAutoPlay.SleepTimerStops
             upNextCountdown.isCancelled(itemId) || !autoPlay -> AfterAutoPlay.EndWithoutAdvancing
             else -> AfterAutoPlay.GoOn

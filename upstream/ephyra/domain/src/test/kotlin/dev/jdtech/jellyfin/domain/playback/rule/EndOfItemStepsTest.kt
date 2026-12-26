@@ -134,7 +134,7 @@ class EndOfItemStepsTest {
 
         assertEquals(
             AfterAutoPlay.EndWithoutAdvancing,
-            steps.afterAutoPlay(endedItemId = "a", itemId = "a", autoPlay = false),
+            steps.afterAutoPlay(endedItemId = "a", itemId = "a", autoPlay = false, contextStillValid = true),
         )
     }
 
@@ -144,7 +144,7 @@ class EndOfItemStepsTest {
 
         assertEquals(
             AfterAutoPlay.GoOn,
-            steps.afterAutoPlay(endedItemId = "a", itemId = "a", autoPlay = true),
+            steps.afterAutoPlay(endedItemId = "a", itemId = "a", autoPlay = true, contextStillValid = true),
         )
     }
 
@@ -157,7 +157,7 @@ class EndOfItemStepsTest {
         for (autoPlay in listOf(true, false)) {
             assertEquals(
                 AfterAutoPlay.ItemLeft,
-                steps.afterAutoPlay(ended.endedItemId, itemId = "b", autoPlay = autoPlay),
+                steps.afterAutoPlay(ended.endedItemId, itemId = "b", autoPlay = autoPlay, contextStillValid = true),
             )
         }
     }
@@ -172,7 +172,7 @@ class EndOfItemStepsTest {
         for (autoPlay in listOf(true, false)) {
             assertEquals(
                 AfterAutoPlay.SleepTimerStops,
-                steps.afterAutoPlay(ended.endedItemId, itemId = "a", autoPlay = autoPlay),
+                steps.afterAutoPlay(ended.endedItemId, itemId = "a", autoPlay = autoPlay, contextStillValid = true),
             )
         }
         assertEquals(0, tracker.currentAutoAdvanceCount)
@@ -184,7 +184,7 @@ class EndOfItemStepsTest {
         val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
         sleepTimer.set(SleepTimerOption.Duration(15), nowMs = 0L, itemId = "a")
         sleepTimer.fire()
-        assertEquals(AfterAutoPlay.SleepTimerStops, steps.afterAutoPlay(ended.endedItemId, "a", true))
+        assertEquals(AfterAutoPlay.SleepTimerStops, steps.afterAutoPlay(ended.endedItemId, "a", true, contextStillValid = true))
         assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
@@ -193,7 +193,29 @@ class EndOfItemStepsTest {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1)
         val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
         upNext.cancel("a")
-        assertEquals(AfterAutoPlay.EndWithoutAdvancing, steps.afterAutoPlay(ended.endedItemId, "a", true))
+        assertEquals(AfterAutoPlay.EndWithoutAdvancing, steps.afterAutoPlay(ended.endedItemId, "a", true, contextStillValid = true))
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+    }
+
+    @Test
+    fun `invalidated same-item end never advances or closes after a late answer`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
+        for (autoPlay in listOf(true, false)) {
+            assertEquals(AfterAutoPlay.ItemLeft,
+                steps.afterAutoPlay(ended.endedItemId, "a", autoPlay, contextStillValid = false))
+        }
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+    }
+
+    @Test
+    fun `invalidated end cannot fire a new timer or honor cancellation`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
+        sleepTimer.set(SleepTimerOption.EndOfItem, 0L, "a")
+        upNext.cancel("a")
+        assertEquals(AfterAutoPlay.ItemLeft,
+            steps.afterAutoPlay(ended.endedItemId, "a", true, contextStillValid = false))
         assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
@@ -203,7 +225,7 @@ class EndOfItemStepsTest {
         val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
         sleepTimer.set(SleepTimerOption.EndOfItem, nowMs = 0L, itemId = "b")
         upNext.cancel("b")
-        assertEquals(AfterAutoPlay.ItemLeft, steps.afterAutoPlay(ended.endedItemId, "b", true))
+        assertEquals(AfterAutoPlay.ItemLeft, steps.afterAutoPlay(ended.endedItemId, "b", true, contextStillValid = true))
         assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
