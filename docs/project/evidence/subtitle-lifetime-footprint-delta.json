@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "previous": {
+    "source": "d484a2463ffeed0ee03d2503e819e720f89bba95",
+    "run": 51974942480,
+    "artifact": 17923246348
+  },
+  "current": {
+    "source": "3d0fd440dc134dca0009e9a937c9a23df54b06c1",
+    "run": 51980030693,
+    "artifact": 17924359030
+  },
+  "packages": [
+    {
+      "target": "phone",
+      "abi": "x86_64",
+      "previous_apk_bytes": 169782565,
+      "current_apk_bytes": 169782565,
+      "apk_delta_bytes": 0,
+      "dex_delta_bytes": 14512,
+      "native_delta_bytes": 0
+    },
+    {
+      "target": "phone",
+      "abi": "x86",
+      "previous_apk_bytes": 165560270,
+      "current_apk_bytes": 165560270,
+      "apk_delta_bytes": 0,
+      "dex_delta_bytes": 14512,
+      "native_delta_bytes": 0
+    },
+    {
+      "target": "phone",
+      "abi": "armeabi-v7a",
+      "previous_apk_bytes": 147653930,
+      "current_apk_bytes": 147653930,
+      "apk_delta_bytes": 0,
+      "dex_delta_bytes": 14512,
+      "native_delta_bytes": 0
+    },
+    {
+      "target": "phone",
+      "abi": "arm64-v8a",
+      "previous_apk_bytes": 159203200,
+      "current_apk_bytes": 159203200,
+      "apk_delta_bytes": 0,
+      "dex_delta_bytes": 14512,
+      "native_delta_bytes": 0
+    },
+    {
+      "target": "tv",
+      "abi": "armeabi-v7a",
+      "previous_apk_bytes": 145663700,
+      "current_apk_bytes": 145680084,
+      "apk_delta_bytes": 16384,
+      "dex_delta_bytes": 14504,
+      "native_delta_bytes": 0
+    },
+    {
+      "target": "tv",
+      "abi": "x86",
+      "previous_apk_bytes": 163570040,
+      "current_apk_bytes": 163586424,
+      "apk_delta_bytes": 16384,
+      "dex_delta_bytes": 14504,
+      "native_delta_bytes": 0
+    },
+    {
+      "target": "tv",
+      "abi": "x86_64",
+      "previous_apk_bytes": 167792335,
+      "current_apk_bytes": 167808719,
+      "apk_delta_bytes": 16384,
+      "dex_delta_bytes": 14504,
+      "native_delta_bytes": 0
+    },
+    {
+      "target": "tv",
+      "abi": "arm64-v8a",
+      "previous_apk_bytes": 157212970,
+      "current_apk_bytes": 157229354,
+      "apk_delta_bytes": 16384,
+      "dex_delta_bytes": 14504,
+      "native_delta_bytes": 0
+    }
+  ],
+  "largest_current_x86_64_phone_native_entries": [
+    {
+      "name": "libonnxruntime.so",
+      "bytes": 21880016
+    },
+    {
+      "name": "libavcodec.so",
+      "bytes": 16342408
+    },
+    {
+      "name": "libmpv.so",
+      "bytes": 8897440
+    },
+    {
+      "name": "libtensorflowlite_jni.so",
+      "bytes": 6272840
+    },
+    {
+      "name": "libavformat.so",
+      "bytes": 3130792
+    }
+  ],
+  "limits": "Measured static debug APK footprint from independently inspected evidence archives; ZIP layout, signatures and padding affect APK bytes. Native byte sums are not resident memory or CPU use; no pruning or performance gain inferred."
+}
