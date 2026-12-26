@@ -915,6 +915,8 @@ constructor(
 
     private fun releasePlayer() {
         endDecisionEpoch++
+        segmentLoadEpoch++
+        segmentTracker.setSegments(emptyList())
         endNetworkWait()
         displayRefreshRateManager.reset()
         clearDisplayRateLog()
