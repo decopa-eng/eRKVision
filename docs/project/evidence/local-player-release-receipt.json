@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "source": "b5030ae229b43e1a651d360fb4778ad310463543",
+  "run_id": 51980744329,
+  "job_id": 160716382032,
+  "artifact": {
+    "id": 17924747668,
+    "bytes": 89020,
+    "sha256": "c660bd1e1981c0af1e4ac2dd6d65e35dd161cc128f8eb9ae498c08fd0bc920e5",
+    "expires_at": "2026-12-29T17:18:21Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 90,
+    "crc_verified": true,
+    "xml_reports": {
+      "core": 56,
+      "architecture": 28
+    }
+  },
+  "counts": {
+    "core": 318,
+    "architecture": 75
+  },
+  "total": 393,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "phone_compile": true,
+  "tv_compile": true,
+  "named_suites": {
+    "PlainSubtitleWorkspaceTest": 4,
+    "ZipPlaybackRootLeaseTest": 4,
+    "LocalAudioTextSelectionTest": 4,
+    "LocalTranslationControlTest": 4,
+    "LocalPlayerReleaseTest": 4
+  },
+  "release_cases": [
+    "completionFollowsDetachRestoreAndActualRelease",
+    "failedDetachStillRestoresAndReleases",
+    "failedReleaseCompletesFalseAndRetainsWorkspace",
+    "failedRestoreStillReleases"
+  ],
+  "limits": [
+    "Focused independent regression evidence; no actual Compose lifecycle-owner replacement test, installed successor APK or physical acceptance.",
+    "Overlapping suites not additive to 1670 prior combined regression."
+  ]
+}
