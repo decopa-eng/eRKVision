@@ -24,7 +24,7 @@
     "sha256": "bda29c7406df1511a30c5028dcd1dc3a06897a4d1df9fbe26b48c5b0d78464f5",
     "expires_at": "2026-12-29T15:42:00Z",
     "independent_archive_digest_verified": true,
-    "unique_entries": 47,
+    "unique_entries": 48,
     "crc_verified": true
   },
   "debug_certificate_sha256": "589ceca1c9516043749e5753e993c9599688ae0c3fc0ce9ecd66719894deabe7",
