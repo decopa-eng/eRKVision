@@ -1,0 +1,102 @@
+name: Active playback and abandoned segment skip regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/segment-skip-admission-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  resolution:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      SOURCE_SHA: 18ef0b1ff73f89d5d5da6dc6c6300025efc47254
+      BASE_SHA: 3bf90f7cb607bdd493d5619b4e4e629fe4dd3198
+    steps:
+      - name: Fetch exact playback candidate
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Restore existing Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-tmdb-contract-v1-${{ runner.os }}-${{ hashFiles('project/upstream/ephyra/**/build.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify exact five-path segment admission successor
+        working-directory: project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$BASE_SHA"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/changed.txt"
+          cat > "$RUNNER_TEMP/expected.txt" <<'PATHS'
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemSteps.kt
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTracker.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTrackerTest.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/PlayerInvariantsTest.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/changed.txt"
+          git diff --exit-code HEAD^ HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+      - name: Execute domain player and architecture regressions
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          mkdir -p ../../../evidence
+          ./gradlew --no-daemon --console=plain :domain:test :player:local:testDebugUnitTest :architecture:test | tee ../../../evidence/segment-skip-admission.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for folder,minimum in (("domain/build/test-results/test",461),("player/local/build/test-results/testDebugUnitTest",622),("architecture/build/test-results/test",75)):
+              suite=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+              assert len(suite)>=minimum and len(suite)==len({(c.get("classname"),c.get("name")) for c in suite})
+              assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in suite)
+              if folder.startswith("domain/"):
+                  for cls, count, expected in (("EndOfItemStepsTest",54,"paused up next does not consume the automatic advance"),("UpNextCountdownTest",11,"paused seek past countdown does not advance until playing resumes")):
+                      cases=[c for c in suite if c.get("classname","").endswith("."+cls)]
+                      assert len(cases)==count and expected in {c.get("name","").removesuffix("()") for c in cases},cls
+                      print("PASS",cls,len(cases))
+                  segments=[c for c in suite if c.get("classname","").endswith(".SegmentTrackerTest")]
+                  assert {"inactive segment does not consume automatic skip","abandoned skip can retry without releasing a newer equal decision"}.issubset({c.get("name","").removesuffix("()") for c in segments})
+                  print("PASS SegmentTrackerTest",len(segments))
+              if folder.startswith("player/"):
+                  selected=[c for c in suite if c.get("classname","").endswith(".LocalDocumentNetworkClientTest")]
+                  assert len(selected)==3 and {c.get("name","").removesuffix("()") for c in selected}=={"localSessionsReuseDedicatedClientAndTransportResources","originalClientRejectsHttpAndHttps","derivedMediaClientRejectsBeforeDns"}
+                  print("PASS LocalDocumentNetworkClientTest",len(selected))
+                  invariant=[c for c in suite if c.get("classname","").endswith(".PlayerInvariantsTest") and c.get("name","").removesuffix("()")=="the end of an item is decided by EndOfItemSteps"]
+                  assert len(invariant)==1
+                  reload=[c for c in suite if c.get("classname","").endswith(".PlayerInvariantsTest") and c.get("name","").removesuffix("()")=="stream replacement and player errors invalidate pending end decisions"]
+                  assert len(reload)==1
+                  print("PASS reload and player error context invariant")
+                  print("PASS EndOfItemSteps architecture invariant")
+              print("PASS",folder,len(suite))
+          PY
+          git diff --exit-code -- docs/architecture
+      - name: Compile both actual app composition and playback call sites
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --console=plain :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin | tee ../../../evidence/compile.txt
+      - name: Preserve player and architecture evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: segment-skip-admission-regression-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/domain/build/test-results/test/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
