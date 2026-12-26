@@ -18,6 +18,7 @@ internal data class SpeedSample(
  * the exact same byte count. A naive delta/elapsed then yields 0 on those polls, which makes the
  * speed + ETA flash in the UI. This keeps the last known speed across flat polls and only advances
  * the sample clock on real progress, so the next delta is measured over the true interval.
+ * A nonnegative counter that moves backwards starts a new baseline (e.g. restarted transfer).
  */
 internal fun nextDownloadSpeed(
     prevSample: Pair<Long, Long>?,
@@ -28,6 +29,7 @@ internal fun nextDownloadSpeed(
     if (currentBytes < 0) return SpeedSample(previousSpeed, advanced = false)
     if (prevSample == null) return SpeedSample(previousSpeed, advanced = true)
     val (prevBytes, prevAt) = prevSample
+    if (currentBytes < prevBytes) return SpeedSample(0L, advanced = true)
     val deltaBytes = currentBytes - prevBytes
     val elapsedMs = nowMs - prevAt
     return if (deltaBytes > 0 && elapsedMs > 0) {

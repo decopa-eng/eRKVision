@@ -191,7 +191,7 @@ class DownloadQueue(
     private var pumpJob: Job? = null
     private val nextStartAttemptId = AtomicLong(0L)
 
-    /** Previous bytes + wall-clock (ms) sample per downloadId, for speed calc. */
+    /** Previous bytes + monotonic (ms) sample per downloadId, for speed calc. */
     private val lastSamples = mutableMapOf<Long, Pair<Long, Long>>()
 
     override suspend fun enqueue(
@@ -573,6 +573,7 @@ class DownloadQueue(
                 val now = wallClock()
                 val dlIds = active.mapNotNull { it.downloadId }
                 val polledAt = monotonicClock()
+                val sampleAtMs = polledAt / 1_000_000L
                 val snapshots = downloader.getProgress(dlIds)
                 // By download, not by item: a restore can leave two entries of one item (#1106).
                 val polled = linkedMapOf<Long, Polled>()
@@ -634,12 +635,12 @@ class DownloadQueue(
                         nextDownloadSpeed(
                             prevSample = lastSamples[dlId],
                             currentBytes = snapshot.bytesDownloaded,
-                            nowMs = now,
+                            nowMs = sampleAtMs,
                             previousSpeed = entry.bytesPerSecond,
                         )
                     val speed = speedSample.bytesPerSecond
                     if (speedSample.advanced) {
-                        lastSamples[dlId] = snapshot.bytesDownloaded to now
+                        lastSamples[dlId] = snapshot.bytesDownloaded to sampleAtMs
                     }
                     // Rows 12 to 16 and 19 to 21: what the engine reported.
                     val stage = entry.stage

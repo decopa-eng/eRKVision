@@ -295,6 +295,35 @@ class DownloadQueueCharacterisationTest {
     }
 
     @Test
+    fun `download speed ignores wall clock jumps and recovers from a reset counter`() = runTest {
+        var offset = 0L
+        val queue = queueInVirtualTime(
+            downloader = downloader,
+            settings = TestDownloadSettings(maxConcurrentDownloads = 1),
+            downloadSources = database.sources,
+            connectivity = connectivity,
+            wallClockOffsetMs = { offset },
+        )
+        queue.enqueue(first)
+        val id = awaitEntry(queue, first) { it.downloadId != null }.downloadId!!
+        fun report(bytes: Long) {
+            downloader.progressOf[id] = Downloader.Progress(EngineStatus.RUNNING, 10, bytes, 1_000_000L)
+        }
+        report(100L)
+        awaitEntry(queue, first) { it.bytesDownloaded == 100L }
+        offset = 3_600_000L
+        report(2100L)
+        assertEquals(2000L, awaitEntry(queue, first) { it.bytesDownloaded == 2100L }.bytesPerSecond)
+        offset = -3_600_000L
+        report(4100L)
+        assertEquals(2000L, awaitEntry(queue, first) { it.bytesDownloaded == 4100L }.bytesPerSecond)
+        report(50L)
+        assertEquals(0L, awaitEntry(queue, first) { it.bytesDownloaded == 50L }.bytesPerSecond)
+        report(1050L)
+        assertEquals(1000L, awaitEntry(queue, first) { it.bytesDownloaded == 1050L }.bytesPerSecond)
+    }
+
+    @Test
     fun `row 14, a transcode of unknown length is estimated from its quality cap`() = runTest {
         // Ten minutes at 8 Mbit/s: 600 MB.
         val capped = episode(3, runtimeTicks = 600L * 10_000_000L)

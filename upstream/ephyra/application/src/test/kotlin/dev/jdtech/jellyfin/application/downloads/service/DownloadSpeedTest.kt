@@ -82,4 +82,15 @@ class DownloadSpeedTest {
         assertEquals(1_000L, pollIntervalMs(1))
         assertEquals(2_000L, pollIntervalMs(2))
     }
+
+    @Test
+    fun `a restarted byte counter resets speed and accepts a new baseline`() {
+        val restarted = nextDownloadSpeed(8_000L to 1000L, 100L, 2000L, 4000L)
+        assertEquals(0L, restarted.bytesPerSecond)
+        assertTrue(restarted.advanced)
+        val resumed = nextDownloadSpeed(100L to 2000L, 2100L, 3000L, restarted.bytesPerSecond)
+        assertEquals(2000L, resumed.bytesPerSecond)
+        assertTrue(resumed.advanced)
+    }
+
 }

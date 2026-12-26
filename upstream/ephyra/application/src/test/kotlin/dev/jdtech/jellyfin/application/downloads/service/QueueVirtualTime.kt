@@ -58,6 +58,7 @@ internal fun TestScope.queueInVirtualTime(
     connectivity: NetworkConnectivity? = null,
     serverAvailability: ServerAvailability = ServerAvailability.NONE,
     failureNotice: DownloadFailureNotice = DownloadFailureNotice {},
+    wallClockOffsetMs: () -> Long = { 0L },
 ): DownloadQueue {
     val test = this
     return DownloadQueue(
@@ -70,7 +71,7 @@ internal fun TestScope.queueInVirtualTime(
         dataChanges = DataChangeEvents(),
         connectivity = connectivity ?: AlwaysOnline,
         serverAvailability = serverAvailability,
-        wallClock = { test.wallClock() },
+        wallClock = { test.wallClock() + wallClockOffsetMs() },
         monotonicClock = { test.monotonicClock() },
         io = StandardTestDispatcher(testScheduler),
         scope = backgroundScope,
