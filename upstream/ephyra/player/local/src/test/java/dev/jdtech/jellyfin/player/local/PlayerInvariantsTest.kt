@@ -494,6 +494,22 @@ class PlayerInvariantsTest {
     }
 
     @Test
+    fun `stream replacement and player errors invalidate pending end decisions`() {
+        val viewModel = source("presentation/PlayerViewModel.kt")
+        val swap = Regex("""private fun swapInQueue\([\s\S]*?\n    }""").find(viewModel)!!.value
+        val noOp = swap.indexOf("if (sameStreams && !subtitlesChanged) return")
+        val invalidate = swap.indexOf("endDecisionEpoch++")
+        val replace = swap.indexOf("playlistSwap.replace(")
+        assertTrue(noOp >= 0 && noOp < invalidate && invalidate < replace,
+            "Actual same-item reload must invalidate before replacement; no-op must not invalidate")
+        val error = Regex("""override fun onPlayerError\([\s\S]*?\n    }""").find(viewModel)!!.value
+        val errorInvalidate = error.indexOf("endDecisionEpoch++")
+        val recover = error.indexOf("enginePlayer.onPlayerError(")
+        assertTrue(errorInvalidate >= 0 && errorInvalidate < recover,
+            "Failure must invalidate before possible same-item recovery")
+    }
+
+    @Test
     fun `the end of an item is decided by EndOfItemSteps`() {
         // ADR 0003, P7: the order of the end of an item is EndOfItemSteps' (EndOfItemStepsTest has
         // a row per case). The view model carries the steps out and must not decide again by

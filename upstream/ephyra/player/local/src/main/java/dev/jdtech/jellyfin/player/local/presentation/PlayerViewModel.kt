@@ -1560,12 +1560,12 @@ constructor(
     fun setZoomMode(enabled: Boolean): Boolean = enginePlayer.setZoomMode(enabled)
 
     override fun onPlayerError(error: PlaybackException) {
+        endDecisionEpoch++
         displayRefreshRateManager.reset()
         clearDisplayRateLog()
         Timber.e(error, "Player error: ${error.errorCodeName}")
         if (enginePlayer.onPlayerError(error)) {
-            // Stays on the same item and position, and keeps playing if it was. The engine logs
-            // what it changed (a failed audio decoder ruled out, tunneling off, #924).
+            // Keep item, position and play intent; the engine logs the recovery change (#924).
             Timber.w("The engine can recover from the error, preparing again")
             player.prepare()
             return
@@ -1995,11 +1995,11 @@ constructor(
      * counts (#721).
      */
     private fun swapInQueue(rebuilt: List<PlayerItem>, subtitlesChanged: Boolean = false) {
-        // Same URLs for the whole queue (local file, or every source already below the cap):
-        // nothing to reload, keep playing untouched.
+        // Identical streams without subtitle changes need no reload.
         val sameStreams = rebuilt.map { it.mediaSourceUri } == items.map { it.mediaSourceUri }
         items = rebuilt
         if (sameStreams && !subtitlesChanged) return
+        endDecisionEpoch++ // mpv may reload the same ID without a media transition.
         val playWhenReady = player.playWhenReady
         trackPreferences.tracksReplaced()
         playlistSwap.replace(player, rebuilt.map { it.toMediaItem() }, sameStreams)
