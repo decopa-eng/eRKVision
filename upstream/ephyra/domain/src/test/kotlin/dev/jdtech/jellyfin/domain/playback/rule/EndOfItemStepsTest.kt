@@ -510,11 +510,34 @@ class EndOfItemStepsTest {
     }
 
     @Test
-    fun `O9 the outro target is the next item with autoplay and the end of the item without`() {
+    fun `O9 the outro decision respects the resolved autoplay preference`() {
         val (steps, _) = steps()
+        assertEquals(AfterOutroUpNext.AdvanceThroughPolicy, steps.afterOutroUpNext(UpNextDecision.Hidden, "a", true))
+        assertEquals(AfterOutroUpNext.Skip(SkipTarget.EndItem), steps.afterOutroUpNext(UpNextDecision.Hidden, "a", false))
+    }
 
-        assertEquals(SkipTarget.NextItem, steps.outroTarget(autoPlay = true))
-        assertEquals(SkipTarget.EndItem, steps.outroTarget(autoPlay = false))
+    @Test
+    fun `late outro wait rejects stale context even with sleep timer`() {
+        val (steps, _) = steps()
+        sleepTimer.set(SleepTimerOption.EndOfItem, 0L, "b")
+        assertEquals(EndOfItemSteps.OutroWait.Ignore, steps.afterOutroWait(false, true))
+    }
+
+    @Test
+    fun `late outro wait gives timer precedence over paused intent`() {
+        val (steps, _) = steps()
+        assertEquals(OutroSkip.UpdateUpNextFirst, steps.atOutroSkip(SkipTarget.NextItem))
+        sleepTimer.set(SleepTimerOption.EndOfItem, 0L, "a")
+        assertEquals(EndOfItemSteps.OutroWait.SleepTimerStops, steps.afterOutroWait(true, false))
+        sleepTimer.fire()
+        assertEquals(EndOfItemSteps.OutroWait.SleepTimerStops, steps.afterOutroWait(true, true))
+    }
+
+    @Test
+    fun `late outro wait only updates card with current playing intent`() {
+        val (steps, _) = steps()
+        assertEquals(EndOfItemSteps.OutroWait.Ignore, steps.afterOutroWait(true, false))
+        assertEquals(EndOfItemSteps.OutroWait.UpdateCard, steps.afterOutroWait(true, true))
     }
 
     // Play after the sleep timer stopped at the end: continueAfterSleepTimerEnd.

@@ -508,7 +508,7 @@ class PlayerInvariantsTest {
                 "endOfItem.upNext(",
                 "endOfItem.atOutroSkip(",
                 "endOfItem.afterOutroUpNext(",
-                "endOfItem.outroTarget(",
+                "endOfItem.afterOutroWait(",
                 "endOfItem.resumeAfterSleepTimer(",
             )) {
             assertTrue(viewModel.contains(step), message = "PlayerViewModel must call $step")
@@ -527,6 +527,13 @@ class PlayerInvariantsTest {
                 message = "PlayerViewModel decides the end of an item itself: $decision",
             )
         }
+        val outro = Regex("""private suspend fun autoSkip\([\s\S]*?\n    }""").find(viewModel)!!.value
+        val waitOutro = outro.indexOf("autoPlayNext.await()")
+        val guard = outro.indexOf("endOfItem.afterOutroWait(")
+        val card = outro.indexOf("updateUpNext(autoPlay)")
+        assertTrue(waitOutro in 0 until guard && guard < card, "Outro must recheck before updating the card")
+        assertTrue(outro.substring(waitOutro, guard).contains("player.currentMediaItemIndex"))
+        assertFalse(outro.contains("endOfItem.outroTarget("), "Outro must not bypass the shared advance policy")
         // The autoplay value may wait for a slow server; the item is read again after the wait.
         val callback =
             Regex("""override fun onPlayWhenReadyChanged\([\s\S]*?\n    }""").find(viewModel)

@@ -1068,17 +1068,21 @@ constructor(
             }
             OutroSkip.UpdateUpNextFirst -> {
                 val mediaId = player.currentMediaItem?.mediaId ?: return
+                val index = player.currentMediaItemIndex
                 val autoPlay = autoPlayNext.await()
-                if (player.currentMediaItem?.mediaId != mediaId ||
-                    segmentTracker.activeSegment(player.currentPosition) != decision.segment ||
-                    !player.hasNextMediaItem() || _uiState.value.showStillWatching) return
-                if (sleepTimer.stopsAtEndOfItem) {
-                    clearSegment()
-                    if (!sleepTimer.holdsAutoPlay) fireSleepTimer()
-                    else player.pause()
-                    return
+                val valid = player.currentMediaItem?.mediaId == mediaId && player.currentMediaItemIndex == index &&
+                    segmentTracker.activeSegment(player.currentPosition) == decision.segment &&
+                    player.hasNextMediaItem() && !_uiState.value.showStillWatching &&
+                    player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
+                when (endOfItem.afterOutroWait(valid, player.playWhenReady)) {
+                    EndOfItemSteps.OutroWait.Ignore -> return
+                    EndOfItemSteps.OutroWait.SleepTimerStops -> {
+                        clearSegment()
+                        if (!sleepTimer.holdsAutoPlay) fireSleepTimer() else player.pause()
+                        return
+                    }
+                    EndOfItemSteps.OutroWait.UpdateCard -> Unit
                 }
-                if (!player.playWhenReady) return
                 when (val next = endOfItem.afterOutroUpNext(updateUpNext(autoPlay), mediaId, autoPlay)) {
                     AfterOutroUpNext.CountdownTakesOver -> clearSegment()
                     AfterOutroUpNext.AdvanceHandled -> Unit

@@ -124,12 +124,16 @@ class EndOfItemSteps(
             else -> AfterOutroUpNext.AdvanceThroughPolicy
         }
 
-    /**
-     * Target mapping for the resolved autoplay preference. The caller must apply the regular
-     * advance policy before a next-item transition.
-     */
-    fun outroTarget(autoPlay: Boolean): SkipTarget =
-        SegmentTracker.autoSkipTarget(SkipTarget.NextItem, autoPlay)
+    /** Recheck context and local controls after awaiting the autoplay preference. */
+    fun afterOutroWait(contextStillValid: Boolean, playWhenReady: Boolean): OutroWait =
+        when {
+            !contextStillValid -> OutroWait.Ignore
+            sleepTimer.stopsAtEndOfItem -> OutroWait.SleepTimerStops
+            !playWhenReady -> OutroWait.Ignore
+            else -> OutroWait.UpdateCard
+        }
+
+    enum class OutroWait { Ignore, SleepTimerStops, UpdateCard }
 
     /**
      * Play was pressed after the sleep timer stopped at the end of [endedItemId]: go on to the next
