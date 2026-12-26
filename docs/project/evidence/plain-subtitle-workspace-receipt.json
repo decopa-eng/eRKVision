@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "source": "3d0fd440dc134dca0009e9a937c9a23df54b06c1",
+  "run_id": 51978130390,
+  "job_id": 160708118385,
+  "artifact": {
+    "id": 17924082816,
+    "bytes": 88118,
+    "sha256": "ccdd6166f8371ff6344d8d33b65ab3862322091d0753b4fdfccb61feb15588df",
+    "expires_at": "2026-12-29T16:58:31Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 89,
+    "crc_verified": true,
+    "xml_reports": {
+      "core": 55,
+      "architecture": 28
+    }
+  },
+  "counts": {
+    "core": 314,
+    "architecture": 75
+  },
+  "total": 389,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "phone_compile": true,
+  "tv_compile": true,
+  "named_suites": {
+    "PlainSubtitleWorkspaceTest": 4,
+    "ZipPlaybackRootLeaseTest": 4,
+    "LocalAudioTextSelectionTest": 4,
+    "LocalTranslationControlTest": 4
+  },
+  "limits": [
+    "Focused independent regression evidence, not current installed APK or full UI lifecycle acceptance.",
+    "Do not add overlapping cases to previous 1670 combined regression."
+  ]
+}
