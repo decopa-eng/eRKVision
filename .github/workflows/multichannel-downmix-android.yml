@@ -1,0 +1,168 @@
+name: Actual six-channel PCM to stereo feasibility
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/multichannel-downmix-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: erkvision-multichannel-downmix-android
+  cancel-in-progress: false
+jobs:
+  telemetry:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    env:
+      SOURCE_SHA: 617d397be2f731e1f1b4a2822d2ca5e2ded80c98
+      ANDROID_SERIAL: emulator-5554
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Fetch exact candidate and trusted harness
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git c0c9170ae7fef0f3fffec5ee4b802003a72108d4
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = c0c9170ae7fef0f3fffec5ee4b802003a72108d4
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml', 'project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties', 'project/upstream/ephyra/gradle.properties', 'project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
+            erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
+      - name: Verify exact one-path test-only delta
+        working-directory: project
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "68421316dd82aab7ce9f6bd164965410ddfb0cb4"
+          git diff --name-status HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual-paths.txt"
+          printf 'A\t%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/exo/MultichannelDownmixInstrumentedTest.kt' > "$RUNNER_TEMP/expected-paths.txt"
+          diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
+      - name: Generate and verify distinct six-channel WAV fixture
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          mkdir -p ../../../evidence player/local/src/androidTest/assets
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          file=player/local/src/androidTest/assets/six-channel-pcm.wav
+          ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i 'aevalsrc=0.25*sin(2*PI*300*t)|0.25*sin(2*PI*500*t)|0.25*sin(2*PI*700*t)|0.25*sin(2*PI*900*t)|0.25*sin(2*PI*1100*t)|0.25*sin(2*PI*1300*t):s=48000:c=5.1:d=8' -c:a pcm_s16le "$file"
+          ffprobe -v error -show_streams -show_format -of json "$file" > ../../../evidence/fixture.json
+          sha256sum "$file" > ../../../evidence/fixture.sha256
+          python3 - <<'PY'
+          import json,struct,math
+          from pathlib import Path
+          j=json.loads(Path("../../../evidence/fixture.json").read_text())
+          assert len(j["streams"])==1
+          a=j["streams"][0]
+          assert (a["codec_name"],a["channels"],a["sample_rate"],a["channel_layout"])==("pcm_s16le",6,"48000","5.1")
+          assert abs(float(j["format"]["duration"])-8)<0.01
+          raw=Path("player/local/src/androidTest/assets/six-channel-pcm.wav").read_bytes()
+          assert raw[:4]==b"RIFF" and raw[8:12]==b"WAVE"
+          chunks={}
+          offset=12
+          while offset+8<=len(raw):
+              tag,n=struct.unpack_from("<4sI",raw,offset)
+              chunks[tag]=raw[offset+8:offset+8+n]
+              offset+=8+n+(n&1)
+          fmt=chunks[b"fmt "]
+          assert struct.unpack_from("<H",fmt)[0]==0xfffe
+          assert struct.unpack_from("<I",fmt,20)[0]==0x3f
+          samples=struct.unpack_from("<"+"h"*(4800*6),chunks[b"data"])
+          tones=[300,500,700,900,1100,1300]
+          for c,f in enumerate(tones):
+              for k,t in enumerate(tones):
+                  re=sum(samples[i*6+c]*math.cos(2*math.pi*t*i/48000) for i in range(4800))
+                  im=sum(samples[i*6+c]*math.sin(2*math.pi*t*i/48000) for i in range(4800))
+                  amp=2*math.hypot(re,im)/4800
+                  assert (7800<=amp<=8600 if c==k else amp<100),(c,k,amp)
+          print("PASS independent WAV channel mask and six input tones")
+          PY
+      - name: Assemble exact Android instrumentation APK
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --console=plain :player:local:assembleDebugAndroidTest
+      - name: Provision Android SDK with bounded archive error recovery
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          args=(--install platform-tools emulator "system-images;android-35;google_apis;x86_64")
+          if "$sdk" "${args[@]}" 2>&1 | tee evidence/sdk-provision-1.txt; then
+            echo "SDK provisioning succeeded on initial attempt"
+          else
+            grep -Fq 'Error on ZipFile unknown archive' evidence/sdk-provision-1.txt
+            echo "Observed SDK archive error; retrying package acquisition once"
+            "$sdk" "${args[@]}" 2>&1 | tee evidence/sdk-provision-2.txt
+          fi
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -s "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/source.properties"
+          "$ANDROID_HOME/emulator/emulator" -version
+      - name: Boot exclusive Android 35 emulator
+        run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-multichannel-downmix
+      - name: Require actual input channel identity and stereo matrix
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx x86_64
+          mapfile -d '' apks < <(find player/local/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/test-apk.sha256
+          adb install -t "${apks[0]}"
+          adb logcat -c
+          runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell pm list instrumentation | tee ../../../evidence/instrumentation.txt
+          grep -F "instrumentation:$runner" ../../../evidence/instrumentation.txt
+          timeout 600 adb shell am instrument -w -r -e class dev.jdtech.jellyfin.player.local.engine.exo.MultichannelDownmixInstrumentedTest "$runner" | tr -d '\r' | tee ../../../evidence/runtime.txt
+          adb logcat -d -s eRKVISION.Downmix:I '*:S' > ../../../evidence/window.txt
+          python3 - <<'PY'
+          import re,json
+          from pathlib import Path
+          p=Path("../../../evidence")
+          s=(p/"runtime.txt").read_text()
+          t=(p/"window.txt").read_text()
+          print(t)
+          assert t.count("PASS six distinct PCM input channel tones")==1
+          rows=re.findall(r"PASS actual stereo matrix frames=(\d+) max_error=(\d+) peak=(\d+)",t)
+          assert len(rows)==1,rows
+          frames,error,peak=map(int,rows[0])
+          assert frames>=48000 and error<=2 and 1<=peak<=32766
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)==["actualSixChannelPcmToStereoMatrix"]*2
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          (p/"downmix.json").write_text(json.dumps({"frames":frames,"maximum_sample_error":error,"peak":peak,"input_layout":"FL FR FC LFE BL BR","limits":"synthetic 5.1 PCM16, explicit test-only matrix and pre/post sink samples; no physical output, encoded codec or production policy"},indent=2)+"\n")
+          print("PASS actual six-channel PCM to stereo sample comparison")
+          PY
+      - name: Preserve crash diagnostics and stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          timeout 25 adb logcat -d -t 2500 > evidence/android-logcat.txt 2>&1 || true
+          adb shell pm list instrumentation > evidence/instrumentation-runners.txt 2>&1 || true
+          cp "$RUNNER_TEMP/emulator.log" evidence/emulator.log 2>/dev/null || true
+          adb emu kill || true
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: multichannel-downmix-android-evidence
+          path: evidence/
+          retention-days: 3
