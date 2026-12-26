@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "source": "8f0d3e48f0e81d70aef9cd7180d900ce9a97fc1e",
+  "run_id": 51976264892,
+  "job_id": 160702213281,
+  "artifact": {
+    "id": 17922509743,
+    "bytes": 87212,
+    "sha256": "858f02f0f203fc07a7d523a12aec35a83d32ac901179793a96baf600d6669367",
+    "expires_at": "2026-12-29T16:43:12Z",
+    "independent_archive_digest_verified": true,
+    "unique_entries": 88,
+    "crc_verified": true,
+    "xml_reports": {
+      "core": 54,
+      "architecture": 28
+    }
+  },
+  "counts": {
+    "core": 310,
+    "architecture": 75
+  },
+  "total": 385,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "phone_compile": true,
+  "tv_compile": true,
+  "named_suites": {
+    "LocalAudioTextSelectionTest": 4,
+    "LocalTranslationControlTest": 4
+  },
+  "limits": [
+    "Independent test archive verification; not a new installed APK, actual track selection on this source, or physical AVR acceptance.",
+    "Overlapping tests must not be added to the 1670 combined regression."
+  ]
+}
