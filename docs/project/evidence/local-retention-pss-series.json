@@ -1,0 +1,222 @@
+{
+  "source": "b5030ae229b43e1a651d360fb4778ad310463543",
+  "apk_sha256": "be8f440e5c1e1871b58019f0e040ab68dc4af9957c374cd8b8bad3e61d413742",
+  "archive_sha256": "dc2d95e562190a1af8f24db154be40a5218355f4df794fb61dabf9438f9c9ce5",
+  "sample_count": 16,
+  "units": "KiB",
+  "series": {
+    "Java Heap": {
+      "idle": 17212,
+      "playing": [
+        23296,
+        22996,
+        22680,
+        23924,
+        23892
+      ],
+      "close_3s": [
+        23304,
+        23340,
+        23164,
+        24232,
+        24124
+      ],
+      "close_15s": [
+        15704,
+        15724,
+        15760,
+        15756,
+        15764
+      ],
+      "last_minus_first_close": 60,
+      "last_minus_idle": -1448
+    },
+    "Native Heap": {
+      "idle": 13672,
+      "playing": [
+        16116,
+        16284,
+        16256,
+        16316,
+        16344
+      ],
+      "close_3s": [
+        15976,
+        16180,
+        16136,
+        16236,
+        16220
+      ],
+      "close_15s": [
+        15344,
+        15552,
+        15652,
+        15744,
+        15752
+      ],
+      "last_minus_first_close": 408,
+      "last_minus_idle": 2080
+    },
+    "Code": {
+      "idle": 75888,
+      "playing": [
+        77228,
+        77108,
+        77184,
+        77200,
+        77208
+      ],
+      "close_3s": [
+        77196,
+        77180,
+        77224,
+        77200,
+        77212
+      ],
+      "close_15s": [
+        77096,
+        77132,
+        77200,
+        77200,
+        77204
+      ],
+      "last_minus_first_close": 108,
+      "last_minus_idle": 1316
+    },
+    "Stack": {
+      "idle": 1692,
+      "playing": [
+        2212,
+        2276,
+        2292,
+        2324,
+        2316
+      ],
+      "close_3s": [
+        1980,
+        2024,
+        2044,
+        2080,
+        2076
+      ],
+      "close_15s": [
+        1964,
+        2004,
+        2024,
+        2056,
+        2056
+      ],
+      "last_minus_first_close": 92,
+      "last_minus_idle": 364
+    },
+    "Graphics": {
+      "idle": 0,
+      "playing": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "close_3s": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "close_15s": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "last_minus_first_close": 0,
+      "last_minus_idle": 0
+    },
+    "Private Other": {
+      "idle": 8996,
+      "playing": [
+        10156,
+        10160,
+        10188,
+        10196,
+        10200
+      ],
+      "close_3s": [
+        10144,
+        10160,
+        10176,
+        10180,
+        10176
+      ],
+      "close_15s": [
+        10224,
+        10156,
+        10168,
+        10176,
+        10172
+      ],
+      "last_minus_first_close": -52,
+      "last_minus_idle": 1176
+    },
+    "System": {
+      "idle": 18845,
+      "playing": [
+        24280,
+        25129,
+        25906,
+        26215,
+        26519
+      ],
+      "close_3s": [
+        24612,
+        25112,
+        25865,
+        26236,
+        26478
+      ],
+      "close_15s": [
+        24664,
+        25160,
+        25888,
+        26236,
+        26486
+      ],
+      "last_minus_first_close": 1822,
+      "last_minus_idle": 7641
+    },
+    "TOTAL PSS": {
+      "idle": 136305,
+      "playing": [
+        153288,
+        153953,
+        154506,
+        156175,
+        156479
+      ],
+      "close_3s": [
+        153212,
+        153996,
+        154609,
+        156164,
+        156286
+      ],
+      "close_15s": [
+        144996,
+        145728,
+        146692,
+        147168,
+        147434
+      ],
+      "last_minus_first_close": 2438,
+      "last_minus_idle": 11129
+    }
+  },
+  "limits": "Android accounting categories, not object ownership, allocation provenance or leak diagnosis.",
+  "run_id": 51987304104,
+  "artifact_id": 17927489937,
+  "verifier_blob": "e83d857a1119b096c072e080cf538d4e70fc975b",
+  "system_share_of_first_to_last_close_net_growth": 0.7473338802296965
+}
