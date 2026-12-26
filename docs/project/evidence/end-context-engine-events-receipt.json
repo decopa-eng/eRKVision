@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "source_sha": "8c674fa76bf038689cfec5d7387caf25b6ef0419",
+  "production_parent": "74cb7dab7edc18a1ce5f620874ea36bdffbcf451",
+  "workflow_run": 52013066969,
+  "job": 160819719297,
+  "artifact": {
+    "id": 17937472232,
+    "size_bytes": 74065,
+    "sha256": "b1536c235bebd9a6b8acc75b882c8e2d3d0c052e39f599e8c4516fe94f016101",
+    "unique_entries": 11,
+    "crc_verified": true
+  },
+  "fixture_sha256": "0cb47c373bbfc33165c77dd7c0479d2f5b32e17ebcab72ddd564c4db664049c0",
+  "reported_test_apk_sha256": "8eb97498861283ffa08210ad6fcfa5ec9060a6483bea075a08d1214fc3787d81",
+  "tests": [
+    "mpvNaturalEndAndSameItemReplay",
+    "exoNaturalEndAndSameItemReplay"
+  ],
+  "test_status_codes": [
+    1,
+    0,
+    1,
+    0
+  ],
+  "final_instrumentation_code": -1,
+  "trace_each": "transition:3:first|state:2|state:3|intent:true:1:3:false|intent:false:5:3:true|discontinuity:1:0:0|state:2|state:3|intent:true:1:3:false|intent:false:1:3:false",
+  "limits": "Original archive independently downloaded, SHA-256 and CRC checked, raw instrumentation and exact engine trace/marker reconciliation. Real two-item AVC engine callbacks only; no ViewModel coroutine execution, delayed server or physical acceptance. Test APK bytes not independently downloaded."
+}
