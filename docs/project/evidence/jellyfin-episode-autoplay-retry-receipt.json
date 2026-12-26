@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "source_sha": "3bf90f7cb607bdd493d5619b4e4e629fe4dd3198",
+  "workflow_run": 52017026708,
+  "job": 160832351532,
+  "workflow_conclusion": "success",
+  "artifact": {
+    "id": 17939246893,
+    "size_bytes": 11127,
+    "sha256": "508dc5f4d6053bf5291f8407c71c096a3e09f171a60e2f1d394d1b013c496193",
+    "unique_entries": 11,
+    "crc_verified": true
+  },
+  "reported_built_and_installed_apk_sha256": "d1f1736afcaffdf223be9870daccdf19dbf8bba67fb051e430acc3593ab47884",
+  "reported_debug_cert_sha256": "7e26d5b6246e78e695958725b367570be164992f18b322b465cc54c480c76b31",
+  "server_image": "jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771",
+  "fixture_reported_sha256": [
+    "4f299c4623876b8206fba30cc51d815d0f04b06df4ca0508a8013ff3b90dd63c",
+    "fd215ceb6d2a6de4784f3750d6e158bab23fd98d9b84ced3b84d943d6e1f9740"
+  ],
+  "cases": [
+    {
+      "autoplay": true,
+      "first_last_position_ticks": 446120000,
+      "first_duration_ticks": 450230000,
+      "second_observed_position_ticks": 32810000
+    },
+    {
+      "autoplay": false,
+      "first_last_position_ticks": 436490000,
+      "first_duration_ticks": 450230000,
+      "second_observed_position_ticks": null
+    }
+  ],
+  "selector_actions": 2,
+  "exact_runtime_markers": 4,
+  "android_crash_log_empty": true,
+  "limits": "Original ZIP digest, CRC, 11 entries and raw result/log identities checked locally. Actual UI and server session observation on older 3bf90f7c, not current candidate, controlled delay, TV or physical output. APK/fixture digests are reports, not independently downloaded binaries. Debug cert is not durable release signing."
+}
