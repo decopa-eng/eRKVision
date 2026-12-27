@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "revision": 435,
+  "source_sha": "1336e5496f78f9bc15ede4c6b43284722af804f8",
+  "tree_sha": "ed125ddec99119b8f2675ef9033ead6145dc4ea1",
+  "parent_sha": "a3d2b7f1fa70b821be5b89015f10b0268c88d0b7",
+  "workflow_run": 52113373199,
+  "job_id": 161141272576,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17977413094,
+    "bytes": 6950,
+    "sha256": "6468e929b3a921d6fa74caaa26788d47a7167ec01193061c0ae9e71797791556",
+    "unique_entries": 11,
+    "crc_ok": true
+  },
+  "regressions": {
+    "artwork_cache": 6,
+    "artwork_loader": 8,
+    "catalog": 16,
+    "raw_xml_files": 3,
+    "distinct": 30,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "named_tests": [
+    "ambiguousFreshnessHeadersNeverPersistArtwork",
+    "rejectedDetailIdentityDoesNotPoisonRetryOrFetchArtwork",
+    "rejectedSeasonIdentityDoesNotPoisonRetry"
+  ],
+  "limits": "Original ZIP independently parsed; source and four-path delta, SHA256/CRC, three raw XML reports and named tests verified. Synthetic transport, no live service, installed app or release acceptance. Counts overlap earlier module runs."
+}
