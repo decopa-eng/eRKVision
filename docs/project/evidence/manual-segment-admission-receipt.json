@@ -1,0 +1,28 @@
+{
+  "feature": "F-066",
+  "source": "5ead77e8d425ee36df8b903e5d509d52c60e2eea",
+  "tree": "5426df7bcd0f152fc6c3a081a28cb66596791bd9",
+  "parent": "30c60495fb8aa77035df67af3af782ccf8052f62",
+  "run": 52138010008,
+  "job": 161220076214,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 27,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_cases": 3,
+    "overlap": 24
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 17987288219,
+    "bytes": 4685,
+    "runner_reported_sha256": "e646399d1f83c188e5c11d996e89abbfc2229ce27d099f6221a1256bbd9feb74",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "component and shared-player compile only",
+    "no installed stale callback or physical qualification"
+  ]
+}
