@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "revision": 407,
+  "source_sha": "71a3794ada11909eec49efbd1ba8c811f61e87ad",
+  "tree_sha": "713f403c6e4541aa3b4ece026fba07c67e0f381e",
+  "base_sha": "fb485c04d441361df261c2fa869c977846126cf4",
+  "workflow_run": 52092523707,
+  "job_id": 161074418022,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17970060265,
+    "bytes": 214664,
+    "sha256": "117566c6290cf83e190eaf7c891410770143a55cb460f86f0a50ff058083c030",
+    "unique_entries": 196,
+    "crc_ok": true
+  },
+  "suites": {
+    "domain": {
+      "xml_files": 49,
+      "passed": 467
+    },
+    "application": {
+      "xml_files": 51,
+      "passed": 522
+    },
+    "core": {
+      "xml_files": 56,
+      "passed": 321
+    },
+    "architecture": {
+      "xml_files": 28,
+      "passed": 75
+    }
+  },
+  "total": 1385,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "compiled": [
+    "phone LibreDebug",
+    "TV LibreDebug"
+  ],
+  "limits": "Original ZIP independently opened, exact source/tree/base and all nine delta paths, XML and named launch tests verified. Component and compilation scope only; no runtime UI, actual hardware, mixed-version or release qualification."
+}
