@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "source_sha": "7620baac124fe3b59e7df1d4f411c5e3ec5097e4",
+  "workflow_run": 52038589002,
+  "job_id": 160901757844,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17947687455,
+    "bytes": 31256,
+    "sha256": "556445009fddc12acf266ca38ca05260f2b6234acbdaf810a4a3ae92789dca58",
+    "unique_entries": 37,
+    "crc_ok": true
+  },
+  "results": {
+    "parser": 6,
+    "activity": 7,
+    "drift": 5,
+    "architecture": 75,
+    "distinct_cases": 93,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "required_cases": [
+      "rejectsOverflowingAndMalformedClockTimesWithoutDroppingValidCue",
+      "ttmlRejectsInvalidExplicitEndsAndOverflowButKeepsExactDecimalAndMissingEnd"
+    ]
+  },
+  "limits": "Original ZIP hash, CRC, raw XML and results.json independently checked in container. Exact source includes empty explicit TTML end case. Focused software qualification, not full subtitle format coverage or installed app runtime."
+}
