@@ -183,4 +183,10 @@
     <string name="erk_household_theme" translatable="false">Profil teması</string>
     <string name="erk_theme_champagne" translatable="false">Şampanya</string>
     <string name="erk_theme_platinum" translatable="false">Platin</string>
+    <string name="erk_launch_screen" translatable="false">Açılış ekranı</string>
+    <string name="erk_launch_hub" translatable="false">Ana merkez</string>
+    <string name="erk_launch_favorites" translatable="false">Favoriler</string>
+    <string name="erk_launch_continue" translatable="false">Kaldığın yerden devam</string>
+    <string name="erk_launch_return" translatable="false">Ana merkeze dön</string>
+    <string name="erk_launch_notice" translatable="false">Tercih bu profile yeniden girildiğinde uygulanır. Otomatik video veya sunucu açılmaz.</string>
 </resources>

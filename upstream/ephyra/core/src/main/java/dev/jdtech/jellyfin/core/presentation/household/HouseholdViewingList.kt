@@ -42,13 +42,16 @@ internal fun HouseholdViewingList(
     onReopen: (HouseholdViewingState) -> Unit,
     onForget: (HouseholdViewingState) -> Unit,
     onMetadata: ((HouseholdViewingState) -> Unit)? = null,
+    initialFilter: HouseholdLibraryFilter? = null,
 ) {
-    var expanded by remember(profileId) { mutableStateOf(false) }
-    var filter by remember(profileId) { mutableStateOf(HouseholdLibraryFilter.ALL) }
-    var query by remember(profileId) { mutableStateOf("") }
-    var limit by remember(profileId) { mutableStateOf(20) }
-    TextButton(onClick = { expanded = !expanded }) {
-        Text(stringResource(if (expanded) R.string.erk_records_hide else R.string.erk_records_show))
+    var expanded by remember(profileId, initialFilter) { mutableStateOf(initialFilter != null) }
+    var filter by remember(profileId, initialFilter) { mutableStateOf(initialFilter ?: HouseholdLibraryFilter.ALL) }
+    var query by remember(profileId, initialFilter) { mutableStateOf("") }
+    var limit by remember(profileId, initialFilter) { mutableStateOf(20) }
+    if (initialFilter == null) {
+        TextButton(onClick = { expanded = !expanded }) {
+            Text(stringResource(if (expanded) R.string.erk_records_hide else R.string.erk_records_show))
+        }
     }
     if (!expanded) return
 

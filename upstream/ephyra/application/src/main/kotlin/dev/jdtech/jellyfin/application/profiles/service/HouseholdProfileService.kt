@@ -9,6 +9,7 @@ import dev.jdtech.jellyfin.domain.profiles.model.HouseholdProfile
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdPin
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdPresentation
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdTheme
+import dev.jdtech.jellyfin.domain.profiles.model.HouseholdLaunchScreen
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdProfiles
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdViewingState
 import kotlin.uuid.Uuid
@@ -217,11 +218,21 @@ class HouseholdProfileService(
             })
         }
 
+    /** Explicit profile-local landing preference; never opens a server or starts playback. */
+    suspend fun setLaunchScreen(profileId: String, screen: HouseholdLaunchScreen): HouseholdProfiles =
+        mutate { state ->
+            require(state.activeId == profileId) { "Launch screen profile is not active" }
+            requireAccessible(state, profileId)
+            state.copy(profiles = state.profiles.map {
+                if (it.id == profileId) it.copy(presentation = it.presentation.copy(launchScreen = screen)) else it
+            })
+        }
+
     suspend fun setPresentation(profileId: String, presentation: HouseholdPresentation): HouseholdProfiles =
         mutate { state ->
             requireAccessible(state, profileId)
             state.copy(profiles = state.profiles.map {
-                if (it.id == profileId) it.copy(presentation = presentation.copy(theme = it.presentation.theme)) else it
+                if (it.id == profileId) it.copy(presentation = presentation.copy(theme = it.presentation.theme, launchScreen = it.presentation.launchScreen)) else it
             })
         }
 

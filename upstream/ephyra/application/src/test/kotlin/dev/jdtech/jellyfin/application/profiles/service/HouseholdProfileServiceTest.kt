@@ -235,6 +235,41 @@ class HouseholdProfileServiceTest {
     }
 
     @Test
+    fun `launch screen is active profile scoped and survives stale playback theme save and restart`() = runBlocking {
+        val store = Store()
+        var id = 0
+        val service = HouseholdProfileService(store) { (++id).toString() }
+        service.create("One")
+        service.create("Two")
+        service.setTheme("1", dev.jdtech.jellyfin.domain.profiles.model.HouseholdTheme.PLATINUM)
+        service.recordPlayback("1", HouseholdMediaKey("local-document", "a".repeat(64)), 42, false)
+        val before = service.snapshot()
+        val favorites = dev.jdtech.jellyfin.domain.profiles.model.HouseholdLaunchScreen.FAVORITES
+        val hub = dev.jdtech.jellyfin.domain.profiles.model.HouseholdLaunchScreen.HUB
+        val chosen = service.setLaunchScreen("1", favorites)
+        assertEquals(before.copy(profiles = listOf(before.profiles.first().copy(
+            presentation = before.profiles.first().presentation.copy(launchScreen = favorites)
+        ), before.profiles.last())), chosen)
+        val saved = service.setPresentation("1", before.profiles.first().presentation.copy(aspect = HouseholdAspect.ZOOM))
+        assertEquals(chosen.profiles.first().presentation.copy(aspect = HouseholdAspect.ZOOM), saved.profiles.first().presentation)
+        val themed = service.setTheme("1", dev.jdtech.jellyfin.domain.profiles.model.HouseholdTheme.CHAMPAGNE)
+        assertEquals(favorites, themed.profiles.first().presentation.launchScreen)
+        assertEquals(saved.viewing, themed.viewing)
+        assertEquals(themed, HouseholdProfileService(store).snapshot())
+        assertEquals(themed, HouseholdProfileService(Store()).restoreEmptyHousehold(service.exportBackup()))
+        assertFailsWith<IllegalArgumentException> { service.setLaunchScreen("2", favorites) }
+        assertFailsWith<IllegalArgumentException> { service.setLaunchScreen("missing", favorites) }
+        assertEquals(themed, service.snapshot())
+        service.changePin("1", null, "123456")
+        service.lockActive()
+        val locked = service.snapshot()
+        assertFailsWith<IllegalArgumentException> { service.setLaunchScreen("1", hub) }
+        assertEquals(locked, service.snapshot())
+        service.unlockAndSelect("1", "123456")
+        assertEquals(hub, service.setLaunchScreen("1", hub).profiles.first().presentation.launchScreen)
+    }
+
+    @Test
     fun `presentation defaults are profile scoped and portable without changing viewing records`() = runBlocking {
         var id = 0
         val service = HouseholdProfileService(Store()) { (++id).toString() }

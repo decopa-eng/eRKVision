@@ -26,6 +26,18 @@ class HouseholdPresentationTest {
     }
 
     @Test
+    fun `launch screen defaults and explicit choices round trip without changing theme`() {
+        val legacy = Json.decodeFromString(HouseholdPresentation.serializer(), """{"theme":"PLATINUM"}""")
+        assertEquals(HouseholdLaunchScreen.HUB, legacy.launchScreen)
+        for (screen in HouseholdLaunchScreen.entries) {
+            val chosen = legacy.copy(launchScreen = screen)
+            val household = HouseholdProfiles(profiles = listOf(HouseholdProfile("one", "One", presentation = chosen)), activeId = "one")
+            assertEquals(household, HouseholdBackup.decode(HouseholdBackup.encode(household)))
+        }
+        assertFails { Json.decodeFromString(HouseholdPresentation.serializer(), """{"launchScreen":"INVALID"}""") }
+    }
+
+    @Test
     fun `explicit choices round trip and invalid enum is rejected`() {
         val value = HouseholdProfile("one", "One", presentation = HouseholdPresentation(HouseholdAspect.STRETCH, HouseholdSubtitleSize.SMALL))
         val encoded = Json.encodeToString(HouseholdProfile.serializer(), value)

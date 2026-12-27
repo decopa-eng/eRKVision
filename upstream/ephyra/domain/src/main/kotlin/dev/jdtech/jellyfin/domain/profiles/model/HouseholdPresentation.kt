@@ -17,6 +17,9 @@ enum class HouseholdCaptionHeight { NORMAL, RAISED, HIGH }
 @Serializable
 enum class HouseholdTheme { CHAMPAGNE, PLATINUM }
 
+@Serializable
+enum class HouseholdLaunchScreen { HUB, FAVORITES, CONTINUE_WATCHING }
+
 /** Portable user preferences, not hardware capabilities or audio-output policy. */
 @Serializable
 data class HouseholdPresentation(
@@ -25,4 +28,5 @@ data class HouseholdPresentation(
     val captionPreset: HouseholdCaptionPreset = HouseholdCaptionPreset.SYSTEM,
     val captionHeight: HouseholdCaptionHeight = HouseholdCaptionHeight.NORMAL,
     val theme: HouseholdTheme = HouseholdTheme.CHAMPAGNE,
+    val launchScreen: HouseholdLaunchScreen = HouseholdLaunchScreen.HUB,
 )
