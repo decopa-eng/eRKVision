@@ -1,0 +1,108 @@
+name: Pairing socket ownership regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pairing-socket-ownership-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: 020c5a3a5d819216f5f2b5feac90fd0cd1e93d53
+      BASE_SHA: ce855ec06be22fa072c8482789eeb73e557a07d2
+    steps:
+      - name: Verify exact pairing resource correction
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 161551d7fd21c27377e3a6324ac4187b9a9ad245
+          test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
+          mkdir -p evidence
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt')" = 0015e8d7ac55d31787ae1a571615e45e856652ec
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt')" = d237261f8376c825c40be2383a3f3742e739133c
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-pairing-socket-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run complete application and architecture regressions
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ready=0
+          for attempt in 1 2 3; do
+            if "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' &&
+               test -x "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" &&
+               test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain --continue :application:test :architecture:test | tee ../../../evidence/regression.txt
+      - name: Require resource ownership and existing enrollment cases
+        if: always()
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,os,xml.etree.ElementTree as ET
+          prefix="dev.jdtech.jellyfin.application.profiles.service."
+          required={
+              (prefix+"HouseholdPairingResourceTest",n) for n in (
+                  "cancelledListenerTransferClosesBoundSocket",
+                  "cancelledAcceptedTransferClosesConnectedSocket",
+                  "successfulTransferLeavesResourceOwnedByCaller")
+          } | {(prefix+"HouseholdEnrollmentTcpTest",n) for n in (
+                  "actualNetworkMutualConfirmationDerivesEqualKey",
+                  "wrongSecretCannotReleaseEitherKey",
+                  "malformedResponseClosesSession")}
+          results=[]
+          errors=[]
+          for module,minimum in (("application",514),("architecture",75)):
+              paths=sorted(Path(module,"build/test-results/test").glob("TEST-*.xml"))
+              cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
+              ids=[(c.get("classname"),c.get("name")) for c in cases]
+              outcomes={k:sum(bool(c.findall(k)) for c in cases) for k in ("failure","error","skipped")}
+              passed={(c.get("classname"),c.get("name","").removesuffix("()")) for c in cases if not any(c.findall(k) for k in outcomes)}
+              missing=sorted(required-passed) if module=="application" else []
+              row={"module":module,"xml_files":len(paths),"executions":len(ids),"distinct":len(set(ids)),"outcomes":outcomes,"missing_required":missing}
+              results.append(row)
+              if len(ids)<minimum or len(ids)!=len(set(ids)) or any(outcomes.values()) or missing:
+                  errors.append(row)
+          Path("../../../evidence/results.json").write_text(json.dumps({"source":os.environ["SOURCE_SHA"],"suites":results,"errors":errors},indent=2)+"\n")
+          print(results)
+          assert not errors,errors
+          PY
+      - name: Preserve exact regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pairing-socket-ownership-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/application/build/test-results/test/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
