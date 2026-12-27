@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "revision": 403,
+  "source_sha": "bbbad9f7e2c93585e0572dc1b2158e4a7550b404",
+  "tree_sha": "78403a31a50f392a6cbc3d672f42a9e8cc5575d3",
+  "workflow_run": 52058299479,
+  "job_id": 160965162052,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17954684674,
+    "bytes": 12643,
+    "sha256": "1b46e24c6ea04e9e4159e172830bff886c93db48ed38ec83670e11f449b5367b",
+    "unique_entries": 25,
+    "crc_ok": true
+  },
+  "runtime": {
+    "reported_built_and_installed_sha256": "ed0f414ec3d40cf025fbb0abc8effb6c3ab60ebede639c0c865e9738a4b45fbc",
+    "baseline_installed": true,
+    "first_color_measurement_completed": false,
+    "final_crash_buffer_empty": true,
+    "exception": "FileNotFoundError: [Errno 2] No such file or directory: 'ffmpeg'",
+    "theme_json_present": false
+  },
+  "correction": {
+    "workflow_commit": "e1e7a9b9bea063eb880869041c24e5b6762df76f",
+    "workflow_blob": "7e097a135eaa1d35b74d975aed155af8209d7cca",
+    "retry_run": 52059830451
+  },
+  "limits": "Original report ZIP independently hashed and CRC checked; exact source and reported installed/built digest match, final crash buffer empty. First color capture failed because ffmpeg missing, no color or persistence acceptance. No APK bytes downloaded. Retry adds conditional dependency installation and exact RGB crop preflight, unchanged application and runtime gates."
+}
