@@ -1,0 +1,91 @@
+{
+  "feature": "F-058",
+  "source": "7cd7f53ae0181b446360e51b4bfc7df0d2c317e3",
+  "tree": "ec492ee65f7594daf4efd10e24a403d82f0627f3",
+  "production_base": "701144a55e5041ef9a99327fab1a20c04671c67f",
+  "run": 52158575729,
+  "job": 161285894530,
+  "conclusion": "success",
+  "diagnostic": {
+    "api": 35,
+    "abi": "x86_64",
+    "fixture": {
+      "codec": "HEVC Main10 SDR",
+      "width": 1920,
+      "height": 1080,
+      "fps": 24,
+      "duration_seconds": 24,
+      "sha256": "4356ccf7853332160cc7eb247fcd7d3c4371e4f7eaf891eeecd80604b57b466b"
+    },
+    "exo": [
+      {
+        "trial": 1,
+        "outcome": "player_error_before_ready",
+        "code": 4003,
+        "decoder": "c2.goldfish.hevc.decoder",
+        "format_supported": "NO_EXCEEDS_CAPABILITIES"
+      },
+      {
+        "trial": 2,
+        "outcome": "player_error_before_ready",
+        "code": 4003,
+        "decoder": "c2.goldfish.hevc.decoder",
+        "format_supported": "NO_EXCEEDS_CAPABILITIES"
+      },
+      {
+        "trial": 3,
+        "outcome": "player_error_before_ready",
+        "code": 4003,
+        "decoder": "c2.goldfish.hevc.decoder",
+        "format_supported": "NO_EXCEEDS_CAPABILITIES"
+      }
+    ],
+    "mpv": [
+      {
+        "trial": 1,
+        "outcome": "rendered",
+        "start_ms": 0,
+        "ready_ms": 664,
+        "pixels_ms": 860,
+        "wall_ms": 6154,
+        "cpu_ms": 1777,
+        "pss_kib": 218132
+      },
+      {
+        "trial": 2,
+        "outcome": "rendered",
+        "start_ms": 4000,
+        "ready_ms": 582,
+        "pixels_ms": 592,
+        "wall_ms": 6106,
+        "cpu_ms": 1810,
+        "pss_kib": 207523
+      },
+      {
+        "trial": 3,
+        "outcome": "rendered",
+        "start_ms": 4000,
+        "ready_ms": 791,
+        "pixels_ms": 809,
+        "wall_ms": 6247,
+        "cpu_ms": 1716,
+        "pss_kib": 214427
+      }
+    ],
+    "compatibility_gap_candidate": true
+  },
+  "artifact": {
+    "id": 17995337760,
+    "bytes": 137734,
+    "sha256": "3ee821a4552406e18fc21edfa5b9f3de6715c0c9f991835207a75bdc678d6069",
+    "entries": 15,
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "crc_verified": true
+  },
+  "limits": [
+    "actual matched fixture on test-only overlay using raw engine builders; not production engine switching",
+    "MPV hardware decoder identity and actual ten-bit/HDR output not established",
+    "no audio/DRM/network/physical or automatic fallback acceptance"
+  ]
+}

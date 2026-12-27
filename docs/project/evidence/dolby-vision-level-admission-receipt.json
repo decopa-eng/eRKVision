@@ -1,0 +1,39 @@
+{
+  "feature": "F-009",
+  "source": "befaf39c200f89212f54e22c9487396c65cf2e6d",
+  "tree": "31a6f6fe93b597296ac94b2650f9b8fa2e01a40d",
+  "parent": "701144a55e5041ef9a99327fab1a20c04671c67f",
+  "run": 52159245450,
+  "job": 161288033154,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 14,
+    "new_cases": 2,
+    "overlap": 12,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "classes": {
+      "DolbyVisionBaseLayerTest": 8,
+      "LocalDocumentDataSourceTest": 6
+    }
+  },
+  "compiles": [
+    ":player:local:compileDebugKotlin",
+    ":player:local:compileDebugAndroidTestKotlin"
+  ],
+  "artifact": {
+    "id": 17995104320,
+    "bytes": 6183,
+    "sha256": "36f47ba781d718ee3181fc8da91c910b90022e65c251b6bf772f0271e99cc7c1",
+    "entries": 6,
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "crc_verified": true,
+    "raw_xml_verified": true
+  },
+  "limits": [
+    "profile-7 track admission/format announcement and source transport component tests only",
+    "not actual DV profile conversion, HDR output or physical decoder qualification"
+  ]
+}

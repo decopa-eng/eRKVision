@@ -1,0 +1,72 @@
+name: MPV local transport admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mpv-local-transport-admission.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact candidate and parent
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git d7d470bf68922d10c0c2d01a11b1e8908ab72854
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = d7d470bf68922d10c0c2d01a11b1e8908ab72854
+          test "$(git -C project rev-parse HEAD^{tree})" = 6b0918cb2ada70e2644d5eefdd156a179c2d8b28
+          test "$(git -C project rev-parse HEAD^)" = befaf39c200f89212f54e22c9487396c65cf2e6d
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/AudioDelayEngineContractTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt')" = ae72a7998e5f4383d1679b5e1f6c543e037da20f
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt')" = 758299166775e2f00598b09be30bbd73be14877c
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/AudioDelayEngineContractTest.kt')" = 8964fbcf0a95c1a228bfb4164a12926be957c0d6
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test engine session contract only
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.AudioDelayEngineContractTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require four distinct passing contract cases and compilation
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.player.local.engine.AudioDelayEngineContractTest"
+          path=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")/("TEST-"+cls+".xml")
+          cases=ET.parse(path).getroot().findall("testcase")
+          names={c.attrib["name"].removesuffix("()") for c in cases}
+          assert len(cases)==len(names)==4
+          assert names=={"defaultsDoNotEnableAudioDelay","optInCannotCombineWithPcmEnhancement","localTransportRequiresAnEngineThatEnforcesIt","unsupportedEngineRejectsWithoutCallbackOrPlayerAccess"}
+          assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS four distinct engine session contract cases and shared player compile")
+          PY
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mpv-local-transport-admission-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
