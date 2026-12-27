@@ -1,0 +1,73 @@
+name: Engine change video decoder classification
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/engine-change-video-error.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact four-path candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git 9161dbfc82669d6b7da7dc738bcd49dcbc5e3edb
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 9161dbfc82669d6b7da7dc738bcd49dcbc5e3edb
+          test "$(git -C project rev-parse HEAD^{tree})" = a0b2c7fb579fb8d47b3a64d34350b1e99d102d3f
+          test "$(git -C project rev-parse HEAD^)" = d2a4e1bc759dccd34bab8e396d9450828b12752e
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ExoEngine.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/VideoDecoderFailure.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/VideoDecoderFailureTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt')" = 299044a2f6571e63563cb3fea4d1875f344fcba1
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ExoEngine.kt')" = ea21c0bdda9ae5072423c0ef51b99c3a8df99e51
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/VideoDecoderFailure.kt')" = 34647f23e9bb102114bba7c3f56fe53ca2ec9663
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/VideoDecoderFailureTest.kt')" = f185766b506e2cad97f97e9745104f9a08f2ee1a
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test only renderer classification and compile shared player
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.exo.VideoDecoderFailureTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require six distinct passing classification cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.player.local.engine.exo.VideoDecoderFailureTest"
+          path=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")/("TEST-"+cls+".xml")
+          cases=ET.parse(path).getroot().findall("testcase")
+          names={c.attrib["name"].removesuffix("()") for c in cases}
+          assert len(cases)==len(names)==6
+          assert names=={"currentVideoRendererDecoderErrorsAreCandidates","staleOrAbsentPlayerErrorIsRejected","audioMissingFormatAndInconsistentRendererTypeAreRejected","invalidRendererIndicesAreRejectedWithoutLookup","nonDecoderAndNonRendererErrorsAreRejected","otherEnginesFailClosedWithoutReadingPlayer"}
+          assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS six distinct video decoder classification cases and shared player compile")
+          PY
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: engine-change-video-error-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn

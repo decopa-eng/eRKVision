@@ -1,0 +1,27 @@
+{
+  "feature": "F-058",
+  "source": "d2a4e1bc759dccd34bab8e396d9450828b12752e",
+  "tree": "0be6822bdb7e6809a63e4001a7d695ed7b4f79cf",
+  "parent": "880ce1984d6b007a64835e189fae1a251b8ca5fb",
+  "run": 52161799584,
+  "job": 161296220165,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 8,
+    "new_cases": 7,
+    "overlap": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 17995644813,
+    "bytes": 5413,
+    "runner_reported_sha256": "44ae0106b14e6c82c2e510808adf232a2b31cf560b52cce6b29bdaceb72eda76",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "session admission and mapping component only; not live callback ownership or engine transition"
+  ]
+}
