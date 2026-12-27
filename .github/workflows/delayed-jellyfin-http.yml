@@ -1,0 +1,73 @@
+name: Controlled Jellyfin HTTP response qualification
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/delayed-jellyfin-http.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  http:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      SOURCE_SHA: 6d35e6461b80ab0fbb48ba9d27be05f85dd0d69d
+      BASE_SHA: 1743f1da0b5297ebbb63a0ed7684d745414c33e9
+    steps:
+      - name: Fetch and verify exact test-only source
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
+          path=upstream/ephyra/server/jellyfin/src/test/java/dev/jdtech/jellyfin/server/jellyfin/DelayedPlaybackHttpTest.kt
+          printf 'A\t%s\n' "$path" > expected.txt
+          git -C project diff --name-status HEAD^ HEAD > actual.txt
+          diff -u expected.txt actual.txt
+          test "$(git -C project hash-object "$path")" = a1c5123cab863068e07ca117031887c2e2a963b3
+      - name: Restore existing Gradle cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-delayed-jellyfin-http-v1
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run actual HTTP adapter tests and related regressions
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          mkdir -p ../../../evidence
+          unset EPHYRA_TEST_SERVER EPHYRA_TEST_USER EPHYRA_TEST_PASSWORD
+          ./gradlew --no-daemon --max-workers=2 --console=plain :server:jellyfin:testDebugUnitTest --tests '*DelayedPlaybackHttpTest' --tests '*JellyfinServerSessionRequestTest' --tests '*SwitchDuringRequestTest' --tests '*TrickplaySheetTimeoutTest' | tee ../../../evidence/http-tests.txt
+          python3 - <<'PY'
+          import json
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          from collections import Counter
+          tests=[c for p in Path("server/jellyfin/build/test-results/testDebugUnitTest").glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in tests)
+          identities=[(c.get("classname"),c.get("name")) for c in tests]
+          assert len(identities)==len(set(identities))
+          expected={"delayedAutoplayTrueReturnsTrue","delayedAutoplayFalseReturnsFalse","delayedFirstSegmentRequestReturnsLastWithoutMixingResponses","cancelledSegmentWaiterDoesNotReturnLateValue"}
+          selected=[n.removesuffix("()") for c,n in identities if c.endswith(".DelayedPlaybackHttpTest")]
+          assert Counter(selected)==Counter(expected),selected
+          classes=Counter(c.rsplit(".",1)[-1] for c,n in identities)
+          assert all(classes[k]>0 for k in ("JellyfinServerSessionRequestTest","SwitchDuringRequestTest","TrickplaySheetTimeoutTest")),classes
+          Path("../../../evidence/http-results.json").write_text(json.dumps({"named_cases":selected,"counts":dict(classes),"limits":"Real SDK HTTP over local fixture; not end-to-end player integration or live user server."},indent=2)+"\n")
+          print("PASS controlled HTTP and related regressions",len(tests),classes)
+          PY
+      - name: Preserve HTTP evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: delayed-jellyfin-http-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/server/jellyfin/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
