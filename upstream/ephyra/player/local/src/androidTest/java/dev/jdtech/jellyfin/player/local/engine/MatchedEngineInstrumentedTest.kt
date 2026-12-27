@@ -78,13 +78,19 @@ class MatchedEngineInstrumentedTest {
         error("No colored synthetic frame observed in SurfaceView")
     }
 
-    @Test fun actualMatchedAvcSurfacePlayback() {
+    @Test fun actualMatchedAvcSurfacePlayback() =
+        matchedPlayback("matched-avc", collectDecoderErrors = false)
+
+    @Test fun actualMatchedMain10SurfacePlayback() =
+        matchedPlayback("matched-main10", collectDecoderErrors = true)
+
+    private fun matchedPlayback(itemId: String, collectDecoderErrors: Boolean) {
         val file = File.createTempFile("matched-engine-", ".mp4", inst.targetContext.cacheDir)
         val worker = HandlerThread("matched-pixelcopy").apply { start() }
         var activity: DisplayFixtureActivity? = null
         val failures = mutableListOf<String>()
         try {
-            inst.context.assets.open("matched-avc.mp4").use { input ->
+            inst.context.assets.open("$itemId.mp4").use { input ->
                 file.outputStream().use { input.copyTo(it) }
             }
             val window = inst.startActivitySync(Intent(inst.targetContext, DisplayFixtureActivity::class.java)
@@ -96,9 +102,9 @@ class MatchedEngineInstrumentedTest {
                 val roles = if (trial % 2 == 1) listOf("exo", "mpv") else listOf("mpv", "exo")
                 for (role in roles) {
                     var player: Player? = null
+                    var stage = "setup"
                     try {
                         lateinit var view: SurfaceView
-                        val itemId = "matched-avc"
                         val startMs = if (trial == 1) 0L else 4000L
                         val handler = Handler(worker.looper)
                         main {
@@ -120,6 +126,7 @@ class MatchedEngineInstrumentedTest {
                         await("surface") { view.holder.surface.isValid && view.width > 0 && view.height > 0 }
                         val cpu0 = Process.getElapsedCpuTime()
                         val t0 = SystemClock.elapsedRealtime()
+                        stage = "ready"
                         main {
                             engine.setMediaItem(MediaItem.Builder().setMediaId(itemId)
                                 .setUri(Uri.fromFile(file)).build(), startMs)
@@ -132,6 +139,7 @@ class MatchedEngineInstrumentedTest {
                                 engine.currentMediaItem?.mediaId == itemId && !engine.playWhenReady &&
                                 kotlin.math.abs(engine.currentPosition - startMs) <= 1000
                         }
+                        stage = "render_and_seek"
                         val readyMs = SystemClock.elapsedRealtime() - t0
                         main { engine.play() }
                         val pixelsMs = awaitPixels(view, handler) - t0
@@ -166,8 +174,18 @@ class MatchedEngineInstrumentedTest {
                         await("stop $role") { engine.playbackState == Player.STATE_IDLE }
                         Log.i(TAG, "PASS trial=$trial engine=$role start_ms=$startMs ready_ms=$readyMs pixels_observed_ms=$pixelsMs wall_ms=$wall process_cpu_ms=$cpu process_pss_kib=$pss")
                     } catch (e: Exception) {
-                        failures.add("$trial:$role")
-                        Log.e(TAG, "FAIL trial=$trial engine=$role type=${e.javaClass.simpleName} message=${e.message?.take(160)}")
+                        var playbackError: androidx.media3.common.PlaybackException? = null
+                        main { playbackError = player?.playerError }
+                        val actualError = playbackError
+                        // Only an actual player-reported error during preparation is a
+                        // collected capability outcome. A timeout, pixel/seek failure or
+                        // fixture/lifecycle failure is not evidence of decoder incompatibility.
+                        if (collectDecoderErrors && stage == "ready" && actualError != null) {
+                            Log.e(TAG, "OBSERVED_ERROR trial=$trial engine=$role stage=$stage code=${actualError.errorCode}", actualError)
+                        } else {
+                            failures.add("$trial:$role")
+                            Log.e(TAG, "FAIL trial=$trial engine=$role stage=$stage type=${e.javaClass.simpleName} message=${e.message?.take(160)}")
+                        }
                     } finally {
                         main {
                             player?.release()
