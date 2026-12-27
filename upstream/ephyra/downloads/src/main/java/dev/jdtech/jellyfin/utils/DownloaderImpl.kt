@@ -816,7 +816,6 @@ class DownloaderImpl(
      * Downloads the trickplay sheets of [sourceId]. CE (#849): each sheet is stored under its own
      * index, the name the player asks for. A sheet the server did not give is left out, so the
      * sheets after it keep their index; the player gets no preview for that one sheet offline.
-     * Internal for its tests.
      *
      * CE (#860): the sheets are asked for [sourceId], the version downloaded, whose layout
      * [trickplayInfo] is. CE (#1015): each sheet is written to disk before the layout row is
@@ -827,8 +826,7 @@ class DownloaderImpl(
         sourceId: MediaSourceId,
         trickplayInfo: ItemTrickplayInfo,
     ) {
-        val sheetCount = trickplaySheetCount(trickplayInfo)
-        if (sheetCount == 0) return
+        val sheetCount = trickplaySheetCount(trickplayInfo).takeIf { it > 0 } ?: return
         val baseDir = trickplayDir(itemId, sourceId)
         baseDir.mkdirs()
         for (index in 0 until sheetCount) {
