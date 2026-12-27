@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "revision": 439,
+  "source_sha": "59d6a08c09394c9c1c2add77e76770bda9d8b2f7",
+  "tree_sha": "22dee27a96a12009b4852e49f736ba8845c800ff",
+  "workflow_run": 52118202246,
+  "job_id": 161156668813,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17980151816,
+    "bytes": 265641,
+    "sha256": "a20987d787c113fae188e9e93203cc481570b2ab43438da37ef917fac28dcb12",
+    "unique_entries": 235,
+    "crc_ok": true
+  },
+  "regressions": {
+    "domain": {
+      "xml": 50,
+      "executions": 475,
+      "passed": 475
+    },
+    "application": {
+      "xml": 52,
+      "executions": 529,
+      "passed": 529
+    },
+    "player_local": {
+      "xml": 81,
+      "executions": 637,
+      "passed": 636,
+      "failures": 1
+    },
+    "architecture": {
+      "xml": 28,
+      "executions": 75,
+      "passed": 75
+    },
+    "tmdb": {
+      "xml": 3,
+      "executions": 32,
+      "passed": 32
+    },
+    "raw_xml": 214,
+    "total": 1748,
+    "passed": 1747,
+    "failures": 1,
+    "errors": 0,
+    "skips": 0
+  },
+  "failure": {
+    "class": "dev.jdtech.jellyfin.player.local.PlayerInvariantsTest",
+    "name": "the end of an item is decided by EndOfItemSteps()",
+    "message": "PlayerViewModel decides the end of an item itself: sleepTimer.stopsAtEndOfItem"
+  },
+  "limits": "Original archive independently opened and all raw XMLs inspected. Both earlier R10/R24 violations resolved; application controller tests passed. Overall regression failed; Android compile targets not established, no installed-app or physical acceptance."
+}
