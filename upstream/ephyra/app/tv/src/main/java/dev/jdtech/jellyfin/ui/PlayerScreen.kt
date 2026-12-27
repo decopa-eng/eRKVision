@@ -246,11 +246,20 @@ fun PlayerScreen(
         )
 
         if (showChaptersDialog) {
+            val chapterState = remember { uiState }
             ChapterListDialog(
-                chapters = uiState.currentChapters,
-                chapterImageUrl = { index -> viewModel.chapterImageUrl(index) },
+                chapters = chapterState.currentChapters,
+                chapterImageUrl = { index ->
+                    chapterState.currentChapters.getOrNull(index)?.let { chapter ->
+                        viewModel.chapterImageUrl(index, chapterState.currentItemId, chapter.startPosition)
+                    }
+                },
                 onChapterSelected = { index ->
-                    viewModel.onAction(PlayerAction.JumpToChapter(index))
+                    chapterState.currentChapters.getOrNull(index)?.let { chapter ->
+                        viewModel.onAction(
+                            PlayerAction.JumpToChapter(index, chapterState.currentItemId, chapter.startPosition),
+                        )
+                    }
                 },
                 onDismiss = { showChaptersDialog = false },
             )
