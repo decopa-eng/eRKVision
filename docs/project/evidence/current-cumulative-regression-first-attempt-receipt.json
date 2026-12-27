@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "revision": 384,
+  "source_sha": "365062d721ccdc7f75df9c9f48d720ac64158376",
+  "tree_sha": "709cd5045e55d6dcee65c66e468f977b6c49ba88",
+  "workflow_run": 52041662178,
+  "job_id": 160911558218,
+  "original_job_conclusion": "failure",
+  "gradle_conclusion": "success",
+  "original_failure_step": "Reconcile raw test identities across suites",
+  "artifact": {
+    "id": 17948562940,
+    "bytes": 574164,
+    "sha256": "e89a19457740e065df843a29026f5b25b891be0b0db8b5fd895c498a419b2738",
+    "unique_entries": 442,
+    "crc_ok": true
+  },
+  "results": {
+    "suites": 13,
+    "executions": 3169,
+    "distinct_identities": 3107,
+    "passed_executions": 3156,
+    "passed_distinct": 3094,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 13,
+    "cast_overlap": 62,
+    "suite_cases": [
+      [
+        "domain",
+        462,
+        0
+      ],
+      [
+        "application",
+        510,
+        0
+      ],
+      [
+        "player/local",
+        637,
+        0
+      ],
+      [
+        "player/cast Libre",
+        62,
+        0
+      ],
+      [
+        "player/cast Proprietary",
+        192,
+        0
+      ],
+      [
+        "downloads",
+        137,
+        0
+      ],
+      [
+        "architecture",
+        75,
+        0
+      ],
+      [
+        "modes/film",
+        296,
+        0
+      ],
+      [
+        "ratings/mdblist",
+        22,
+        0
+      ],
+      [
+        "core",
+        318,
+        0
+      ],
+      [
+        "settings",
+        36,
+        0
+      ],
+      [
+        "metadata/tmdb",
+        27,
+        0
+      ],
+      [
+        "server/jellyfin",
+        395,
+        13
+      ]
+    ],
+    "skip_categories": {
+      "capability_not_applicable": 11,
+      "live_fixture_required": 2
+    }
+  },
+  "skip_review": {
+    "item_extras": [
+      "a server without extras gives none()",
+      "a server without similar items gives none()",
+      "a server without item collections gives none()",
+      "a server without theme songs gives none()"
+    ],
+    "playback": [
+      "a server without segments gives none()",
+      "a server without the auto-play setting gives none()",
+      "a server without trickplay gives no tile()",
+      "a server without resume thresholds gives none()"
+    ],
+    "connector": [
+      "a server type without public users lists none()",
+      "a server type without Quick Connect says it is off()",
+      "a server type without a login disclaimer gives none()"
+    ],
+    "live": [
+      "JellyfinLiveAudioSelectionTest.actualSdkAndApplicationSelectBothTranscodedAudioTracks()",
+      "JellyfinLiveSourceVersionTest.actualServerPreservesTwoExplicitSourceIdentities()"
+    ]
+  },
+  "correction": {
+    "workflow_commit": "cf7129cca535e706b99dd50d01a16ef12c71f0e7",
+    "workflow_blob": "c2b6b0d5780678fc0382981964056624fe7a0b64",
+    "retry_run": 52042757945,
+    "local_replay": "PASS original XML and restored XML; five negative mutations rejected: unexpected skip, failure, wrong skip reason, missing expected skip, duplicate identity"
+  },
+  "limits": "Original archive independently parsed and SHA256/CRC checked. Original job remains failed at reporting gate; no production test failure. Exact skip classification verified against source assumptions and live environment conditions. Local replay of revised checker is not a successful hosted retry. No live-only tests counted as passed, no full product acceptance."
+}
