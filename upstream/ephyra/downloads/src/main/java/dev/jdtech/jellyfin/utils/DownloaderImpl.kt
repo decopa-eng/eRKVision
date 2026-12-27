@@ -759,7 +759,7 @@ class DownloaderImpl(
     ) {
         try {
             val stored = segmentsAndTrickplay.trickplayInfo(sourceId)
-            if (stored != null) {
+            if (stored != null && trickplaySheetCount(stored) > 0) {
                 if (!hasAllTrickplaySheets(itemId, sourceId, stored)) {
                     downloadTrickplayData(itemId, sourceId, stored)
                 }
@@ -827,9 +827,11 @@ class DownloaderImpl(
         sourceId: MediaSourceId,
         trickplayInfo: ItemTrickplayInfo,
     ) {
+        val sheetCount = trickplaySheetCount(trickplayInfo)
+        if (sheetCount == 0) return
         val baseDir = trickplayDir(itemId, sourceId)
         baseDir.mkdirs()
-        for (index in 0 until trickplaySheetCount(trickplayInfo)) {
+        for (index in 0 until sheetCount) {
             val sheetFile = File(baseDir, "$index")
             if (sheetFile.isFile && sheetFile.length() > 0) continue
             val bytes =

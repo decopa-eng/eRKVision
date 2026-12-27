@@ -172,9 +172,31 @@ class TrickplayDownloadTest {
         assertEquals(sheet(1), readOffline(sheet))
     }
 
+    @Test
+    fun `invalid layouts do not request sheets or create a preview directory`() {
+        for (invalid in listOf(
+            info.copy(tileWidth = 0),
+            info.copy(interval = 0),
+            info.copy(width = Int.MAX_VALUE),
+            info.copy(tileWidth = 65_536, tileHeight = 65_536, width = 1, height = 1),
+        )) {
+            download(failing = emptySet(), info = invalid)
+            assertEquals(emptyList<Int>(), requested)
+            assertEquals(emptyList<String>(), storedSheets())
+            assertEquals(false, File(context.filesDir, "trickplay/$itemId/$SOURCE_ID").exists())
+            assertNull(runBlocking {
+                RoomDownloadStore(room.getServerDatabaseDao()).trickplayInfo(SOURCE_ID.toMediaSourceId())
+            })
+        }
+        // A subsequent valid layout still downloads normally.
+        download(failing = emptySet())
+        assertEquals(listOf(0, 1, 2), requested)
+    }
+
     private fun download(failing: Set<Int>, info: ItemTrickplayInfo = this.info) {
-        val tiles = info.tileWidth * info.tileHeight
-        val sheetsOnServer = (info.thumbnailCount + tiles - 1) / tiles
+        val tiles = info.tileWidth.toLong() * info.tileHeight
+        val sheetsOnServer = if (tiles > 0 && info.thumbnailCount > 0)
+            (info.thumbnailCount.toLong() - 1) / tiles + 1 else 0L
         val server =
             FakeRoles(ItemCatalog::class, PlaybackMedia::class, CurrentAccount::class) {
                 _,
