@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "revision": 410,
+  "source_sha": "71a3794ada11909eec49efbd1ba8c811f61e87ad",
+  "tree_sha": "713f403c6e4541aa3b4ece026fba07c67e0f381e",
+  "workflow_run": 52093722311,
+  "job_id": 161078290197,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17970670778,
+    "bytes": 18266,
+    "sha256": "e5a38216bfc5386a7987204789140c59616ec08a39d66a2f3fd93e49fa692b07",
+    "unique_entries": 18,
+    "crc_ok": true
+  },
+  "reported_built_installed_sha256": "95b9dd3c596d3948a2a055253b2de0bc36b0cb674d9b988fc57647c982c9d264",
+  "observations": {
+    "two_name_entries": true,
+    "two_keyboard_dismissals": true,
+    "two_profile_snapshot_assertions_passed": true,
+    "selected_profile_focus_failed": true,
+    "final_visible_focused_control": "Open video with ZIP subtitle (experimental)",
+    "final_crash_empty": true,
+    "completed_launch_phases": 0
+  },
+  "limits": "Original ZIP CRC/hash and raw launch log checked. No screenshot or independent raw state snapshot in failed run. Two persisted profile assertions inferred from reached source line. D-pad focus traversal failure observed; exact focus cause requires new product/runtime evidence."
+}
