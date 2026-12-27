@@ -31,8 +31,12 @@ class EngineChangePlaybackStateTest {
     private val text = Format.Builder().setId("old-s").setSampleMimeType(MimeTypes.APPLICATION_SUBRIP)
         .setLabel("Turkish").setLanguage("tur").build()
 
+    // Media3 group IDs and MPV format IDs are distinct. Keep groups independently
+    // identified even when deliberately testing duplicate backend format IDs.
+    private var nextGroupId = 0
+
     private fun group(format: Format, selected: Boolean = false, supported: Boolean = true) =
-        Tracks.Group(TrackGroup(format), false,
+        Tracks.Group(TrackGroup("fixture-group-${nextGroupId++}", format), false,
             intArrayOf(if (supported) C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_TYPE),
             booleanArrayOf(selected))
 
@@ -115,7 +119,7 @@ class EngineChangePlaybackStateTest {
             Tracks(listOf(group(audio.buildUpon().setChannelCount(6).build()))),
             Tracks(listOf(group(audio.buildUpon().setId(null).build()))),
             Tracks(listOf(group(audio), group(audio.buildUpon().setLabel("Different").build()))),
-            Tracks(listOf(Tracks.Group(TrackGroup(audio, audio.buildUpon().setId("other").setLabel("Other").build()),
+            Tracks(listOf(Tracks.Group(TrackGroup("adaptive-fixture", audio, audio.buildUpon().setId("other").setLabel("Other").build()),
                 false, intArrayOf(C.FORMAT_HANDLED, C.FORMAT_HANDLED), booleanArrayOf(false, false)))))) {
             assertNull(snapshot.replacementTrackParameters(identity, tracks, defaults, true))
         }
