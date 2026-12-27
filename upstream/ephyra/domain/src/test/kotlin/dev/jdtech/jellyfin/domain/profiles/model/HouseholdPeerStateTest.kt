@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.domain.profiles.model
 
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertFails
+import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 import org.junit.jupiter.api.Test
 
@@ -71,5 +74,28 @@ class HouseholdPeerStateTest {
         assertEquals(patch,initial.receive(peer,message).presentations.single())
         assertFailsWith<IllegalArgumentException> { initial.receive(peer,message.copy(presentation=patch.copy(profileId=media))) }
         assertFailsWith<IllegalArgumentException> { message.copy(revision=HouseholdRevision(2,peer)) }
+    }
+
+    @Test
+    fun launchPreferenceWireAndJournalRoundTripRetainsStrictLegacyDefault() {
+        val rev = HouseholdRevision(1, peer)
+        val value = HouseholdPresentation(aspect = HouseholdAspect.ZOOM, theme = HouseholdTheme.PLATINUM)
+        fun message(presentation: HouseholdPresentation) = HouseholdPeerUpdate(
+            pairing, 1, rev, presentation = HouseholdPresentationPatch(profile, HouseholdVersioned(rev, presentation)))
+        val legacy = HouseholdPeerUpdateCodec.encode(message(value))
+        assertFalse(legacy.decodeToString().contains("launchScreen"))
+        assertEquals(HouseholdLaunchScreen.HUB, HouseholdPeerUpdateCodec.decode(legacy).presentation!!.presentation.value.launchScreen)
+        for (screen in HouseholdLaunchScreen.entries) {
+            val expected = message(value.copy(launchScreen = screen))
+            val encoded = HouseholdPeerUpdateCodec.encode(expected)
+            assertEquals(expected, HouseholdPeerUpdateCodec.decode(encoded))
+            val state = initial.receive(peer, HouseholdPeerUpdateCodec.decode(encoded))
+            assertEquals(expected.presentation, state.presentations.single())
+            assertEquals(state, HouseholdPeerStateCodec.decode(HouseholdPeerStateCodec.encode(state)))
+            if (screen != HouseholdLaunchScreen.HUB) {
+                assertTrue(encoded.decodeToString().contains(screen.name))
+                assertFails { HouseholdPeerUpdateCodec.decode(encoded.decodeToString().replace(screen.name, "UNKNOWN_LAUNCH").encodeToByteArray()) }
+            }
+        }
     }
 }
