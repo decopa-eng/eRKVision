@@ -13,11 +13,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   phone:
-    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52119840434 && github.event.workflow_run.head_sha == 'c67d221530fa02e1cd93f2ca6920386670961085' && github.event.workflow_run.conclusion == 'success'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52120826699 && github.event.workflow_run.head_sha == '6cd37938ef9d6bedab6b59bfb2e754a046099a17' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     env:
-      SOURCE_SHA: 158ce2934404e3ba1844d7eb9d2880a35e11abce
+      SOURCE_SHA: fa951f44b43564c558361b676b69420dde1d4cea
       EPHYRA_TEST_SERVER_NAME: erkvision-episode-jellyfin
       EPHYRA_TEST_SERVER_PORT: '8096'
       EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
@@ -29,21 +29,21 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p evidence
-          gh api repos/decopa-eng/eRKVision/actions/runs/52119840434 | jq -e '.head_sha=="c67d221530fa02e1cd93f2ca6920386670961085" and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > evidence/prerequisite.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52120826699 | jq -e '.head_sha=="6cd37938ef9d6bedab6b59bfb2e754a046099a17" and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > evidence/prerequisite.json
           for dir in harness project; do git init "$dir"; done
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
           git -C harness checkout --detach FETCH_HEAD
           test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git -C harness hash-object ci/jellyfin-still-watching-phone-smoke.py)" = b171c898ff66cc5cdc38af52643874feebbc9d0a
+          test "$(git -C harness hash-object ci/jellyfin-still-watching-phone-smoke.py)" = 961bfdb07b88341481398589336e5c3470e2a214
           test "$(git -C harness hash-object ci/jellyfin-phone-smoke.py)" = 0254a452a41fbd49e038554a332b3eabdc09c56e
           test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
-          git -C project fetch --depth=8 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=9 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = 555fd91c7fd609ec3e67c85a093f592c7303f525
-          test "$(git -C project rev-parse HEAD~7)" = 30ae5cbb4147ace9c0663916659f486ef6bce2b5
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~7 > evidence/source.txt
-          git -C project diff --name-only HEAD~7 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          test "$(git -C project rev-parse HEAD^{tree})" = 8a436adb30f334338836592ea9f3104b5f006ce4
+          test "$(git -C project rev-parse HEAD~8)" = 30ae5cbb4147ace9c0663916659f486ef6bce2b5
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~8 > evidence/source.txt
+          git -C project diff --name-only HEAD~8 HEAD | LC_ALL=C sort > evidence/source-delta.txt
           cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
           upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt
           upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/StillWatchingDialogFragment.kt
@@ -78,8 +78,8 @@ jobs:
           test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalog.kt')" = 368d6ab1118f4a884600182de534065930c586ed
           test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoaderTest.kt')" = 1bb03fc0c38c7ed80149f91d62654fa5e58987f5
           test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalogTest.kt')" = d3d6a91d3ae4b6bf88980ac3cfd15b7bd94d54a4
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = 4abdc2fc3a21528deb932569f73284d0115e285d
-          git -C project diff --exit-code HEAD~7 HEAD -- upstream/ephyra/architecture
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = ecbcd346bacb64a7379e9f8dbb42e8c557788a27
+          git -C project diff --exit-code HEAD~8 HEAD -- upstream/ephyra/architecture
           python3 harness/ci/jellyfin-still-watching-phone-smoke.py --self-test | tee evidence/helper-selftest.txt
           python3 -m py_compile harness/ci/jellyfin-still-watching-phone-smoke.py
           echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-episode-server" >> "$GITHUB_ENV"
@@ -211,6 +211,9 @@ jobs:
           assert all(r["first_last_position_ticks"]>=r["first_duration_ticks"]-150000000 for r in rows)
           assert rows[0]["second_observed_position_ticks"]>=30000000
           assert rows[1]["second_observed_position_ticks"] is None
+          assert all(1<=r["observed_prompt_remaining_seconds"]<=30 for r in rows)
+          assert rows[0]["timeout_closed_after_sample_seconds"] is None
+          assert rows[1]["timeout_closed_after_sample_seconds"]>=rows[1]["observed_prompt_remaining_seconds"]-2
           lines=(p/"still-watching.txt").read_text().splitlines()
           assert lines.count("UI action: exact series poster")==2
           for marker in ("PASS owned still-watching dialog before next episode; confirm=true","PASS owned still-watching dialog before next episode; confirm=false","PASS timely actual confirmation advances second episode","PASS unanswered prompt expires without second episode for 45 seconds"):

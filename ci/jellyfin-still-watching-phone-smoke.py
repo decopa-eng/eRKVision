@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 import os
 from pathlib import Path
 import runpy
+import re
 import sys
 import time
 import urllib.parse
@@ -71,6 +72,26 @@ def prompt_target(root, center):
     if len(titles) != 1 or len(yes) != 1 or len(no) != 1:
         return None
     return center(yes[0].get("bounds", ""))
+
+
+def prompt_seconds(root):
+    if root is None:
+        return None
+    seconds = []
+    for node in root.iter("node"):
+        if node.get("package") != PACKAGE:
+            continue
+        match = re.fullmatch(r"Pausing in (\d+)s if there's no response\.", node.get("text", ""))
+        if match:
+            seconds.append(int(match.group(1)))
+    return seconds[0] if len(seconds) == 1 and 1 <= seconds[0] <= 30 else None
+
+
+def prompt_absent(root):
+    if root is None:
+        return False
+    own = [n for n in root.iter("node") if n.get("package") == PACKAGE]
+    return bool(own) and not any(n.get("text") == "Are you still watching?" for n in own)
 
 
 def seed_preferences(adb):
@@ -147,6 +168,17 @@ def self_test():
                     dialog.replace("</hierarchy>", f'<node package="{PACKAGE}" text="Are you still watching?"/></hierarchy>')):
         assert prompt_target(ET.fromstring(invalid), center) is None
     print("PASS six exact owned prompt selector cases")
+    countdown = f'<hierarchy><node package="{PACKAGE}" text="Pausing in 24s if there\'s no response."/></hierarchy>'
+    assert prompt_seconds(ET.fromstring(countdown)) == 24
+    for invalid in (countdown.replace("24s", "0s"), countdown.replace("24s", "31s"),
+                    countdown.replace(PACKAGE, "foreign.app"),
+                    countdown.replace("</hierarchy>", countdown.split("<hierarchy>")[1].split("</hierarchy>")[0] + "</hierarchy>")):
+        assert prompt_seconds(ET.fromstring(invalid)) is None
+    assert not prompt_absent(None)
+    assert not prompt_absent(ET.fromstring(dialog))
+    assert not prompt_absent(ET.fromstring(countdown.replace(PACKAGE, "foreign.app")))
+    assert prompt_absent(ET.fromstring(countdown))
+    print("PASS nine countdown and owned closure guard cases")
 
 
 def run():
@@ -248,6 +280,8 @@ def run():
         started = until(playing_first, "first episode playing on real server", 90)
         last_first = started[2]
         prompt_root = None
+        prompt_sample_started = None
+        prompt_remaining = None
         deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
             current = active_session(get("/Sessions"), uid)
@@ -255,9 +289,13 @@ def run():
                 assert current[0] == started[0] and current[1] == first["Id"], "advanced before user decision"
                 last_first = max(last_first, current[2])
             if last_first >= first["RunTimeTicks"] - 15*TICKS:
+                sample_started = time.monotonic()
                 root = tree()
-                if prompt_target(root, helpers["center"]):
+                remaining = prompt_seconds(root)
+                if prompt_target(root, helpers["center"]) and remaining is not None:
                     prompt_root = root
+                    prompt_sample_started = sample_started
+                    prompt_remaining = remaining
                     break
             time.sleep(1)
         assert prompt_root is not None and player_foreground(), "no real owned still-watching dialog"
@@ -274,6 +312,7 @@ def run():
         until(first_stopped, "first episode stopped or paused at prompt", 8)
         print("PASS owned still-watching dialog before next episode; confirm=" + str(confirm).lower(), flush=True)
         next_session = None
+        timeout_closed_after = None
         if confirm:
             fresh = tree()
             target = prompt_target(fresh, helpers["center"])
@@ -298,14 +337,17 @@ def run():
             while time.monotonic() < observation_end:
                 assert first_stopped()
                 root = tree()
-                if root is not None and not prompt_target(root, helpers["center"]):
+                if prompt_absent(root) and not ended:
+                    # UI snapshot is asynchronous and seconds are rounded up.
+                    # A clearly premature disappearance must not count as timeout.
+                    timeout_closed_after = time.monotonic() - prompt_sample_started
+                    assert timeout_closed_after >= prompt_remaining - 2, "prompt disappeared before observed deadline"
                     ended = True
                 assert player_foreground()
                 time.sleep(1)
             assert ended and first_stopped(), "no observed timeout closure"
             final = tree()
-            assert final is not None and not prompt_target(final, helpers["center"])
-            assert not any(n.get("package") == PACKAGE and n.get("text") == "Are you still watching?" for n in final.iter("node"))
+            assert prompt_absent(final)
             Path("evidence", name + "-timeout.xml").write_bytes(ET.tostring(final))
             data = get("/Items/" + second["Id"] + "?userId=" + uid).get("UserData") or {}
             assert not data.get("Played") and not data.get("PlaybackPositionTicks", 0)
@@ -315,7 +357,9 @@ def run():
               "normal exit clears session", 60)
         results.append({"confirm": confirm, "first_last_position_ticks": last_first,
                         "first_duration_ticks": first["RunTimeTicks"],
-                        "second_observed_position_ticks": next_session[2] if next_session else None})
+                        "second_observed_position_ticks": next_session[2] if next_session else None,
+                        "observed_prompt_remaining_seconds": prompt_remaining,
+                        "timeout_closed_after_sample_seconds": timeout_closed_after})
     Path("evidence/still-watching.json").write_text(json.dumps({
         "cases": results,
         "limits": "actual phone debug UI, synthetic typed preferences seeded before first launch; no settings UI, TV, physical, or late callback injection",
