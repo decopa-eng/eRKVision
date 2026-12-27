@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "revision": 381,
+  "method": "Union of exact raw XML (classname, name) identities, including Cast variant overlap. Original ZIPs independently opened; unique ZIP paths, CRC, SHA256 and no failure/error/skipped child elements checked. Ordered contribution is set difference against earlier archives, not number of newly written tests.",
+  "archives": [
+    {
+      "filename": "segment-cast-17938024016.zip",
+      "artifact_id": 17938024016,
+      "source_sha": "c989dd2216f7bcad5baf8f29942a1fc3d074929d",
+      "sha256": "163345e45793ff8fc713e54dece5afe336e05aa1ff7c8d7aad5399a637457f12",
+      "distinct_cases": 890,
+      "additional_union_identities": 890
+    },
+    {
+      "filename": "rev370-17944902652.zip",
+      "artifact_id": 17944902652,
+      "source_sha": "5a8f708a922589c37dbe4797ffc83bb0f4ca2d5d",
+      "sha256": "ae30e9ae2f05fff3c469b50d98a2d7abc065cb351303a8c9d390e2d899efa871",
+      "distinct_cases": 708,
+      "additional_union_identities": 10
+    },
+    {
+      "filename": "rev371-17944533699.zip",
+      "artifact_id": 17944533699,
+      "source_sha": "924dcc13034d9e770b48715d4cb591135cc4164f",
+      "sha256": "36126ee647fb7271355760b35624a474887feef4fd4fd4ed1e3276081008ef61",
+      "distinct_cases": 671,
+      "additional_union_identities": 596
+    },
+    {
+      "filename": "rev372-17945910779.zip",
+      "artifact_id": 17945910779,
+      "source_sha": "654f1a9a41dbd2db79bbb418859ce5c9ce0fcc37",
+      "sha256": "24d8a4bee78fbbfae07ac433fc87c3a44bbcafe09dbc773443ba4b884bf5843c",
+      "distinct_cases": 62,
+      "additional_union_identities": 62
+    },
+    {
+      "filename": "rev375-17946702463.zip",
+      "artifact_id": 17946702463,
+      "source_sha": "90cfd04b6c737b829f02d718923d62940e1d58b9",
+      "sha256": "147e8195774a908bd4f7207c5e9c7806cc23819270b2f347132aec044a96b345",
+      "distinct_cases": 97,
+      "additional_union_identities": 22
+    },
+    {
+      "filename": "rev378-17947687455.zip",
+      "artifact_id": 17947687455,
+      "source_sha": "7620baac124fe3b59e7df1d4f411c5e3ec5097e4",
+      "sha256": "556445009fddc12acf266ca38ca05260f2b6234acbdaf810a4a3ae92789dca58",
+      "distinct_cases": 93,
+      "additional_union_identities": 4
+    },
+    {
+      "filename": "rev380-17947449366.zip",
+      "artifact_id": 17947449366,
+      "source_sha": "365062d721ccdc7f75df9c9f48d720ac64158376",
+      "sha256": "e19050e89681f80a224e0b0333449c765b1b163e883d00962ac5dee9c087804d",
+      "distinct_cases": 212,
+      "additional_union_identities": 3
+    }
+  ],
+  "module_distinct": {
+    "player/local": 637,
+    "architecture": 75,
+    "player/cast": 192,
+    "domain": 462,
+    "downloads": 137,
+    "modes/film": 62,
+    "ratings/mdblist": 22
+  },
+  "union_distinct": 1587,
+  "limits": "Selected seven successful archives across distinct source revisions, not one current-source test run, full feature coverage, all repository tests or installed runtime qualification. Counts not a product completion percentage."
+}
