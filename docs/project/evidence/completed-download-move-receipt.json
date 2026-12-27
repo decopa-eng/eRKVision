@@ -1,0 +1,36 @@
+{
+  "feature": [
+    "F-077",
+    "F-078"
+  ],
+  "source": "a0db954b238270f952648f4b2c20ddb4adc664ff",
+  "tree": "1fc38bdae889f95394b1e72f2443885523d646bf",
+  "parent": "bacf6dbc2223b30a610333cebb61db3ad9e9ab3b",
+  "run": 52150295015,
+  "job": 161259401600,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 25,
+    "new_cases": 4,
+    "overlap": 21,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "classes": {
+      "CompletedDownloadMoveTest": 3,
+      "DownloadFinalizeFailureTest": 12,
+      "SubtitleFinalizeTest": 10
+    }
+  },
+  "compile": ":downloads:compileDebugKotlin",
+  "artifact": {
+    "id": 17992620786,
+    "bytes": 5269,
+    "runner_reported_sha256": "d58a45c00c19b806e79d59710d397af671a4ac3bf9d37d5fae6cfdaed6618c70",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "component and Robolectric finalization only",
+    "no power-loss, concurrent external filesystem mutation, or physical storage qualification"
+  ]
+}
