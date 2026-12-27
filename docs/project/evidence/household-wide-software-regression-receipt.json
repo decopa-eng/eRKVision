@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "revision": 433,
+  "source_sha": "30ae5cbb4147ace9c0663916659f486ef6bce2b5",
+  "tree_sha": "0ef4cbbb53110b3f1ee9a344d0fe2769a74bade2",
+  "workflow_run": 52110835797,
+  "job_id": 161133220023,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17976094515,
+    "bytes": 789682,
+    "sha256": "9a9e69d02dc38917802556702a26a680d26e9274e91b6e469b81480a6031c266",
+    "unique_entries": 618,
+    "crc_ok": true
+  },
+  "suites": [
+    {
+      "module": "domain",
+      "task": "test",
+      "xml": 49,
+      "executions": 470,
+      "passed": 470,
+      "skipped": 0
+    },
+    {
+      "module": "application",
+      "task": "test",
+      "xml": 51,
+      "executions": 524,
+      "passed": 524,
+      "skipped": 0
+    },
+    {
+      "module": "player/local",
+      "task": "testDebugUnitTest",
+      "xml": 81,
+      "executions": 637,
+      "passed": 637,
+      "skipped": 0
+    },
+    {
+      "module": "player/cast",
+      "task": "testLibreDebugUnitTest",
+      "xml": 4,
+      "executions": 62,
+      "passed": 62,
+      "skipped": 0
+    },
+    {
+      "module": "player/cast",
+      "task": "testProprietaryDebugUnitTest",
+      "xml": 17,
+      "executions": 192,
+      "passed": 192,
+      "skipped": 0
+    },
+    {
+      "module": "downloads",
+      "task": "testDebugUnitTest",
+      "xml": 16,
+      "executions": 137,
+      "passed": 137,
+      "skipped": 0
+    },
+    {
+      "module": "architecture",
+      "task": "test",
+      "xml": 28,
+      "executions": 75,
+      "passed": 75,
+      "skipped": 0
+    },
+    {
+      "module": "modes/film",
+      "task": "testDebugUnitTest",
+      "xml": 39,
+      "executions": 296,
+      "passed": 296,
+      "skipped": 0
+    },
+    {
+      "module": "ratings/mdblist",
+      "task": "testDebugUnitTest",
+      "xml": 2,
+      "executions": 22,
+      "passed": 22,
+      "skipped": 0
+    },
+    {
+      "module": "core",
+      "task": "testLibreDebugUnitTest",
+      "xml": 56,
+      "executions": 321,
+      "passed": 321,
+      "skipped": 0
+    },
+    {
+      "module": "settings",
+      "task": "testDebugUnitTest",
+      "xml": 9,
+      "executions": 36,
+      "passed": 36,
+      "skipped": 0
+    },
+    {
+      "module": "metadata/tmdb",
+      "task": "test",
+      "xml": 3,
+      "executions": 27,
+      "passed": 27,
+      "skipped": 0
+    },
+    {
+      "module": "server/jellyfin",
+      "task": "testDebugUnitTest",
+      "xml": 59,
+      "executions": 395,
+      "passed": 382,
+      "skipped": 13
+    },
+    {
+      "module": "app/phone",
+      "task": "testLibreDebugUnitTest",
+      "xml": 58,
+      "executions": 341,
+      "passed": 341,
+      "skipped": 0
+    },
+    {
+      "module": "app/tv",
+      "task": "testLibreDebugUnitTest",
+      "xml": 62,
+      "executions": 362,
+      "passed": 362,
+      "skipped": 0
+    },
+    {
+      "module": "data",
+      "task": "testDebugUnitTest",
+      "xml": 20,
+      "executions": 183,
+      "passed": 183,
+      "skipped": 0
+    },
+    {
+      "module": "setup",
+      "task": "testDebugUnitTest",
+      "xml": 20,
+      "executions": 130,
+      "passed": 130,
+      "skipped": 0
+    },
+    {
+      "module": "device",
+      "task": "testDebugUnitTest",
+      "xml": 1,
+      "executions": 7,
+      "passed": 7,
+      "skipped": 0
+    }
+  ],
+  "raw_xml_files": 575,
+  "modules": 17,
+  "executions": 4217,
+  "passed_executions": 4204,
+  "distinct_identities": 4155,
+  "passed_distinct_identities": 4142,
+  "cast_overlap": 62,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 13,
+  "skip_reasons": {
+    "capability_not_applicable": 11,
+    "live_fixture_required": 2
+  },
+  "limits": "Original archive independently opened, SHA256 and CRC verified, all 575 raw JUnit XMLs parsed and module-qualified identities deduplicated; raw counts agree with workflow report. Thirteen named exclusions not counted as passes. No instrumentation, live credentials, APK assembly, physical acceptance or newer child qualification. Historical overlapping results are not additive."
+}
