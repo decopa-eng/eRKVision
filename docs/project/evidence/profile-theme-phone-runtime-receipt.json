@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "revision": 404,
+  "source_sha": "bbbad9f7e2c93585e0572dc1b2158e4a7550b404",
+  "tree_sha": "78403a31a50f392a6cbc3d672f42a9e8cc5575d3",
+  "workflow_run": 52059830451,
+  "job_id": 160970089582,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17956680886,
+    "bytes": 28372,
+    "sha256": "d3e2034c59f000968a4812f9bd11a6e8049be564430aee5d7f316fdfcef76007",
+    "unique_entries": 32,
+    "crc_ok": true
+  },
+  "reported_built_and_installed_sha256": "45add5df6ddeaf70541356d0494d03ef6d2174910c6619dbdc1a2b9b57ccd222",
+  "observations": [
+    {
+      "phase": "default",
+      "theme": "CHAMPAGNE",
+      "count": 52369,
+      "pixels": 55104,
+      "opposite_color_count": 0
+    },
+    {
+      "phase": "changed",
+      "theme": "PLATINUM",
+      "count": 52369,
+      "pixels": 55104,
+      "opposite_color_count": 0
+    },
+    {
+      "phase": "other",
+      "theme": "CHAMPAGNE",
+      "count": 52398,
+      "pixels": 55104,
+      "opposite_color_count": 0
+    },
+    {
+      "phase": "returned",
+      "theme": "PLATINUM",
+      "count": 52369,
+      "pixels": 55104,
+      "opposite_color_count": 0
+    },
+    {
+      "phase": "restarted",
+      "theme": "PLATINUM",
+      "count": 52369,
+      "pixels": 55104,
+      "opposite_color_count": 0
+    }
+  ],
+  "profile_isolation": true,
+  "restart_preserved": true,
+  "crash_buffers_empty": true,
+  "limits": "Original ZIP hash/CRC/32 unique entries verified; five actual PNG crops independently decoded and exact RGB counts match JSON. Reported APK hashes match; APK bytes not downloaded. Local phone theme on named source only, not TV rendering, launch screen, upstream theme or newer installed source."
+}
