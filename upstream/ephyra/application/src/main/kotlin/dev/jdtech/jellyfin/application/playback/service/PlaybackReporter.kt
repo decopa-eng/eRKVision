@@ -96,6 +96,7 @@ class PlaybackReporter(
      * the newer one owes it, for the stream that plays now.
      */
     private var transitionSeq = 0L
+    private var startedTransitionSeq: Long? = null
 
     /**
      * CE (#890): the stop reports sent and not yet done. A start waits for them, so it reaches the
@@ -147,6 +148,8 @@ class PlaybackReporter(
         val stopped = playingItem
         playingItem = null
         startGate.clear()
+        transitionSeq++
+        startedTransitionSeq = null
         return stopped
     }
 
@@ -264,6 +267,7 @@ class PlaybackReporter(
                     log.error(e)
                 }
             }
+        startedTransitionSeq = seq
         playingItem = playingItem?.let {
             if (it.snapshot.durationMs == null) {
                 ReportedItem(it.snapshot.copy(positionMs = item.startPositionMs), start)
@@ -313,6 +317,11 @@ class PlaybackReporter(
                                 "Start report for ${itemId.asString()} still running, sending stop anyway",
                             )
                     }
+                    // Drain an already admitted progress call before stopping. Like the
+                    // start wait, this is bounded: network failure must not hold stop forever.
+                    withTimeoutOrNull(START_REPORT_WAIT_MS) {
+                        progressReportLock.withLock { true }
+                    } ?: log.warn(null, "Progress report still running, sending stop anyway")
                     if (report.playedPercentage == null) {
                         log.debug(
                             "Sending playback stop for ${itemId.asString()} at its start, $position ms",
@@ -368,14 +377,15 @@ class PlaybackReporter(
         // CE (#601): nor before the start report, which waits for the item to load. The
         // server marks an item without a runtime played at its first position report, so an
         // item that failed to open was marked played.
-        if (playingItem?.startJob == null) return
+        if (playingItem?.startJob == null || startedTransitionSeq != transitionSeq) return
+        val streamSeq = transitionSeq
         // CE (#674): a pause right after the start must not reach the server before the start,
         // which would then mark the item playing again. The stop waits the same way. join()
         // returns for a failed or cancelled start too.
         val startJob = playingItem?.startJob
         if (startJob != null && !startJob.isCompleted) {
             withTimeoutOrNull(START_REPORT_WAIT_MS) { startJob.join() }
-            if (playingItem?.startJob == null) return
+            if (playingItem?.startJob !== startJob || streamSeq != transitionSeq) return
         }
         val mediaId = player.currentMediaId() ?: return
         if (mediaId.isNotEmpty()) {
@@ -391,7 +401,10 @@ class PlaybackReporter(
                 // (the snapshot is cleared) or another item may have started (a new start
                 // report). Posting now would reopen the stopped item's session, or send the
                 // new item's position for the old one.
-                if (playingItem?.startJob !== startJob || player.currentMediaId() != mediaId) {
+                if (playingItem?.startJob !== startJob || streamSeq != transitionSeq ||
+                    startedTransitionSeq != streamSeq || playing?.itemId != itemId ||
+                    player.currentMediaId() != mediaId
+                ) {
                     return@withLock
                 }
                 if (onlyIfReportedPaused && !reportedPause.needsReportWhenPlaying()) {

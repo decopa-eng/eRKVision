@@ -622,6 +622,58 @@ class PlaybackReporterTest {
     }
 
     @Test
+    fun `stop waits for an admitted progress and discards queued old reports`() = test { s ->
+        val player = Player(itemId.asString())
+        s.transition(item())
+        s.loaded()
+        advanceUntilIdle()
+        s.fake.progressDelayMs = 500L
+        s.progress(player)
+        testScheduler.runCurrent()
+        testScheduler.advanceTimeBy(100L)
+        s.progress(player)
+        testScheduler.runCurrent()
+        s.reporter.updatePosition(300_000L, 600_000L)
+        s.reporter.onPlayerReleased()?.let { s.reporter.reportStopped(it) }
+        advanceUntilIdle()
+        assertEquals(listOf(
+            "0: start $itemId false",
+            "500: progress $itemId 0 paused=false false",
+            "500: stop $itemId 3000000000 50",
+        ), s.reports)
+    }
+
+    @Test
+    fun `replacement stream sends no progress before its own start`() = test { s ->
+        val player = Player(itemId.asString())
+        s.transition(item())
+        s.loaded()
+        advanceUntilIdle()
+        s.streamReplaced(item(session = "session-2"))
+        s.progress(player)
+        advanceUntilIdle()
+        assertEquals(listOf("0: start $itemId false"), s.reports)
+        s.loaded()
+        advanceUntilIdle()
+        s.progress(player)
+        advanceUntilIdle()
+        assertEquals(listOf(
+            "0: start $itemId false", "0: start $itemId false",
+            "0: progress $itemId 0 paused=false false",
+        ), s.reports)
+    }
+
+    @Test
+    fun `progress cannot report a player item different from the started item`() = test { s ->
+        s.transition(item())
+        s.loaded()
+        advanceUntilIdle()
+        s.progress(Player(nextId.asString()))
+        advanceUntilIdle()
+        assertEquals(listOf("0: start $itemId false"), s.reports)
+    }
+
+    @Test
     fun `the stop waits for a slow start`() = test { s ->
         s.fake.startDelayMs = 2_000L
         s.transition(item())
