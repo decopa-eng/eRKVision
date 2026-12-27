@@ -12,26 +12,27 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      SOURCE_SHA: a872de2c02e039de2e947739ee8618cb1e0c73ac
+      SOURCE_SHA: 7620baac124fe3b59e7df1d4f411c5e3ec5097e4
       BASE_SHA: 90cfd04b6c737b829f02d718923d62940e1d58b9
     steps:
       - name: Verify exact four-path source scope
         run: |
           set -euo pipefail
           git init project
-          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^)" = 50e5e147563fa60d7d22b6d4602c5d4ec12022a2
-          test "$(git -C project rev-parse HEAD~2)" = "$BASE_SHA"
+          test "$(git -C project rev-parse HEAD^)" = a872de2c02e039de2e947739ee8618cb1e0c73ac
+          test "$(git -C project rev-parse HEAD~2)" = 50e5e147563fa60d7d22b6d4602c5d4ec12022a2
+          test "$(git -C project rev-parse HEAD~3)" = "$BASE_SHA"
           base=upstream/ephyra/player/local/src
           printf '%s\n' "$base/main/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParser.kt" "$base/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignment.kt" "$base/test/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParserTest.kt" "$base/test/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignmentTest.kt" > expected.txt
-          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > actual.txt
+          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > actual.txt
           diff -u expected.txt actual.txt
           test "$(git -C project hash-object "$base/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignment.kt")" = f81f2b6201d9fcb6a8a8c38b83907b06b81d9549
           test "$(git -C project hash-object "$base/test/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignmentTest.kt")" = ea5c567b1b85be5398740316b9d1ce77e9edbd4b
-          test "$(git -C project hash-object "$base/main/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParser.kt")" = b29fc754460a05808ebc7304e5c5cba54292207b
-          test "$(git -C project hash-object "$base/test/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParserTest.kt")" = f890afe71bf0e37c033646a43b31a6ecdc1c70d3
+          test "$(git -C project hash-object "$base/main/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParser.kt")" = 0a291d2f41077fb9ab0da17212e646ecf775b43b
+          test "$(git -C project hash-object "$base/test/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParserTest.kt")" = 8f1860267bf856b82dbb76362c776eed6dd28039
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
