@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "revision": 399,
+  "source_sha": "fd7b6a5b9d902699ac7fe1ab8feb9e606bd95203",
+  "tree_sha": "ec315c3f7dda81f9712ba86276de5c9c24701ca5",
+  "workflow_run": 52053835564,
+  "job_id": 160950909887,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17954167547,
+    "bytes": 14908,
+    "sha256": "9bb3904d6c49c2a0cbd36fdf11e990f403387b7d32cb23bc37fb2432b2e00940",
+    "unique_entries": 28,
+    "crc_ok": true
+  },
+  "apk": {
+    "package": "com.decopa.erkvision.debug",
+    "version_code": 2110100,
+    "version_name": "2.11.1",
+    "abi": "x86_64",
+    "reported_built_and_installed_sha256": "20cb5efe03e64e26b8074ba16643aa67dded5b42bb55cf960e604f7bda305df3",
+    "lgpl_text_sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+    "lgpl_sdk_references": 8
+  },
+  "results": {
+    "prerequisite_verdicts": 13,
+    "changed_paths": 9,
+    "episode_cases": [
+      {
+        "autoplay": true,
+        "first_last_position_ticks": 448650000,
+        "first_duration_ticks": 450230000,
+        "second_observed_position_ticks": 36730000
+      },
+      {
+        "autoplay": false,
+        "first_last_position_ticks": 437100000,
+        "first_duration_ticks": 450230000,
+        "second_observed_position_ticks": null
+      }
+    ],
+    "local_markers": [
+      "PASS reported first rendered frame and 640x360 video size",
+      "PASS profile favorite preserves checkpoint",
+      "PASS local video playback checkpoint persisted for selected profile",
+      "PASS favorite removal preserves resumed checkpoint",
+      "PASS local video resume and profile-scoped history",
+      "PASS viewing records display selected document name"
+    ],
+    "crash_log_empty": true,
+    "server_image": "jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771"
+  },
+  "limits": "Original ZIP independently hashed, CRC and unique entries checked; source, 9-path delta count, 13 prerequisite verdicts, BUILD SUCCESSFUL, both reported APK digests, local markers and episode JSON agree. APK bytes not downloaded. Bounded 8-case installed phone runtime on latest focused source, not an actual pairing/backup UI test, complete current-source unit rerun, TV, field, delayed HTTP or distribution acceptance."
+}
