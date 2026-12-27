@@ -1,0 +1,33 @@
+{
+  "feature": "F-058",
+  "source": "3ee7ea0cdeba91da933f2b3a52d8583e12738386",
+  "tree": "9183775e9a0a76065198f5943fe83d5448af61b3",
+  "parent": "b260a80f9836e0a3f9d2e208d458e3869bdda568",
+  "run": 52171425866,
+  "job": 161327189434,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 7,
+    "classes": {
+      "PlaybackSurfaceOwnerTest": 5,
+      "PlayerOwnershipReleaseTest": 2
+    },
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": [
+    ":player:local:compileDebugKotlin",
+    ":app:phone:compileLibreDebugKotlin",
+    ":app:tv:compileLibreDebugKotlin"
+  ],
+  "artifact": {
+    "id": 17999639231,
+    "bytes": 8879,
+    "runner_reported_sha256": "f2e7b353980d3bd7290a2a537bfd103bbfcf5de42d34aea2833595e0106b58cf",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "CI-admitted contract tests and compile only; no actual native UI handoff or live engine switch"
+  ]
+}
