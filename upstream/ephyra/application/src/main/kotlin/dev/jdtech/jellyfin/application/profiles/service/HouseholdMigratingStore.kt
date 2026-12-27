@@ -123,7 +123,8 @@ class HouseholdMigratingStore(
             if(previous!=null) vault.destroyRevoked(previous.pair)
             vault.create(id.pair,id.local,id.peer,wire)
         }
-        val candidate=withContext(io){
+        // The candidate owns its own storage-key copy; close it if dispatch drops the result.
+        val candidate=acquirePairingResource(io){
             val disk=vault.openDisk(id.pair,id.local,id.peer)
             try{HouseholdPairedStore(file(id),disk,id.pair)}finally{disk.fill(0)}
         }

@@ -2,7 +2,6 @@ package dev.jdtech.jellyfin.application.profiles.service
 
 import dev.jdtech.jellyfin.application.profiles.port.HouseholdPairingControls
 import dev.jdtech.jellyfin.domain.profiles.model.*
-import java.io.Closeable
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -33,7 +32,7 @@ private suspend fun <T : Any> transferPairingValue(
     }
 }
 
-internal suspend fun <T : Closeable> acquirePairingResource(
+internal suspend fun <T : AutoCloseable> acquirePairingResource(
     io: CoroutineDispatcher,
     acquire: suspend () -> T,
 ): T = transferPairingValue(io, { it.close() }, acquire)

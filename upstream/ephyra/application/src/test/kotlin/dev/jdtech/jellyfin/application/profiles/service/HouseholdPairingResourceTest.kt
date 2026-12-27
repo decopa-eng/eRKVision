@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.application.profiles.service
 
-import java.io.Closeable
+import dev.jdtech.jellyfin.domain.profiles.model.*
+import java.io.File
+import java.nio.file.Files
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -13,7 +15,7 @@ import org.junit.jupiter.api.Test
 class HouseholdPairingResourceTest {
     private val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
 
-    private suspend fun <T : Closeable> cancelledTransfer(open: () -> T): T = coroutineScope {
+    private suspend fun <T : AutoCloseable> cancelledTransfer(open: () -> T): T = coroutineScope {
         val created = CompletableDeferred<T>()
         val release = CountDownLatch(1)
         val job = launch {
@@ -95,6 +97,44 @@ class HouseholdPairingResourceTest {
             result.fill(0)
         }
         assertTrue(secret.all { it == 0.toByte() })
+    }
+
+    @Test
+    fun cancelledPairedStoreTransferClosesCandidateWithoutChangingSnapshot() = runBlocking {
+        val root = Files.createTempDirectory("candidate-cancel").toFile()
+        val disk = ByteArray(32) { 51 }
+        val file = File(root, "paired.enc")
+        val local = "00000000-0000-0000-0000-000000000001"
+        val remote = "00000000-0000-0000-0000-000000000002"
+        val profile = "00000000-0000-0000-0000-000000000003"
+        val mediaId = "00000000-0000-0000-0000-000000000004"
+        val pair = "00000000-0000-0000-0000-000000000005"
+        val key = HouseholdSyncKey(profile, mediaId)
+        val media = HouseholdMediaKey("local-document", "a".repeat(64))
+        val initial = HouseholdProfiles(
+            profiles = listOf(HouseholdProfile("local-profile", "Local")),
+            activeId = "local-profile",
+            viewing = listOf(HouseholdViewingState("local-profile", media, positionMs = 9000, displayTitle = "Movie")),
+        )
+        try {
+            HouseholdPairedStore(file, disk, pair).use {
+                it.initialize(initial, HouseholdPeerState(pair, local, remote, setOf(key), setOf(profile)),
+                    listOf(HouseholdLocalBinding(key, "local-profile", media)))
+            }
+            val before = file.readBytes()
+            val discarded = cancelledTransfer { HouseholdPairedStore(file, disk, pair) }
+            // A valid existing archive rules out file-not-found as the reason for failure.
+            try {
+                assertFailsWith<IllegalStateException> { discarded.read() }
+            } finally {
+                discarded.close()
+            }
+            assertContentEquals(before, file.readBytes())
+            HouseholdPairedStore(file, disk, pair).use { assertEquals(initial, it.read()) }
+        } finally {
+            disk.fill(0)
+            root.deleteRecursively()
+        }
     }
 
     @Test
