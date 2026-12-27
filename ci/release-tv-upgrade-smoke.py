@@ -74,26 +74,17 @@ def scenario(stage, helper, record):
     tv["launch_tv"]()
     if stage == "before":
         assert not record.exists()
-        for name in PROFILES:
+        for index, name in enumerate(PROFILES):
             tv["enter_name"](name)
-            tv["click"]("Profil ekle")
-            # A newly created profile can already be selected.
-            def present():
-                root = tree()
-                return root is not None and any(
-                    n.get("package") == PACKAGE and
-                    n.get("text") in (name, "Seçili: " + name)
-                    and n.get("class") != "android.widget.EditText"
-                    for n in root.iter("node"))
-            until(present, "created TV profile " + name)
-        # Determine current selection before any switch.
-        root = tree()
-        assert root is not None
-        selected = any(n.get("package") == PACKAGE and
-                       n.get("text") == "Seçili: " + PROFILES[0] for n in root.iter("node"))
-        if not selected:
-            owned_focus(PROFILES[0])
+            owned_focus("Profil ekle")
             tv["key"](23)
+            # Creation selects the first profile only (HouseholdProfileService.create).
+            # Save can scroll the hub to media controls, so a passive viewport
+            # predicate cannot distinguish a missing profile from an offscreen one.
+            label = "Seçili: " + name if index == 0 else name
+            owned_focus(label)
+            print("PASS created and focused TV profile:", label, flush=True)
+        # No corrective selection: verify the originally selected profile.
         record.write_text(json.dumps(verify(), indent=2) + "\n")
         print("PASS optimized TV baseline D-pad profiles and selection", flush=True)
         adb("shell", "am", "force-stop", PACKAGE)

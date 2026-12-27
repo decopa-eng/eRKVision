@@ -32,7 +32,7 @@ jobs:
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
           git -C harness checkout --detach FETCH_HEAD
           test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git -C harness hash-object ci/release-tv-upgrade-smoke.py)" = 38159850431e20e205857cd23d6c7ebd98d253a7
+          test "$(git -C harness hash-object ci/release-tv-upgrade-smoke.py)" = 068e27265147e4d6240c708777827eb1cd5a8ef5
           test "$(git -C harness hash-object tools/release-continuity.py)" = 355b5081960e5c7930bd06ec33053fd864a3fd5a
           test "$(git -C harness hash-object ci/jellyfin-version-tv-smoke.py)" = b667c8d763ae77810f9c0f936c827b554fc439e9
           test "$(git -C harness hash-object ci/jellyfin-tv-smoke.py)" = d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10
@@ -222,6 +222,23 @@ jobs:
             test "$(sha256sum "$work/installed.apk" | cut -d ' ' -f1)" = "$(sha256sum "$work/$stage.apk" | cut -d ' ' -f1)"
             sha256sum "$work/installed.apk" > "evidence/$stage-installed.sha256"
           }
+          # Retain boot-only crashes independently of the installed application.
+          adb logcat -b crash -d > evidence/preinstall-crash.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          raw=Path("evidence/preinstall-crash.txt").read_text()
+          if raw.strip():
+              processes=re.findall(r"Process: ([^,]+), PID:",raw)
+              assert processes and set(processes)=={"com.android.systemui"},raw
+              assert "VolumeDialogImpl.initDialog" in raw and "Can't convert value at index 3 to dimension" in raw,raw
+              assert raw.count("FATAL EXCEPTION:")==len(processes),raw
+          PY
+          # Only the disposable emulator's pre-install buffer is reset. Any
+          # new crash during actual app use still fails the original strict gate.
+          adb logcat -b crash -c
+          adb logcat -b crash -d > evidence/preinstall-clean-crash.txt
+          test ! -s evidence/preinstall-clean-crash.txt
           adb install "$work/baseline.apk"
           verify_installed baseline
           timeout 480 python3 harness/ci/release-tv-upgrade-smoke.py before --helper "$RUNNER_TEMP/tv-release-helpers" --record evidence/ui-before.json | tee evidence/before.txt
