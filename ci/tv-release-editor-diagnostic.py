@@ -48,7 +48,8 @@ def focused_app(input_dump):
 
 
 def editor_ime(input_method):
-    editors=re.findall(r"(?m)^  mCurrentEditorInfo:\s*\n    packageName=([^\s]+)",input_method)
+    blocks=re.findall(r"(?m)^  mCurrentEditorInfo:[ \t]*\n((?:    [^\n]+\n)+)",input_method)
+    editors=re.findall(r"(?m)^    packageName=([^\s]+)",blocks[0]) if len(blocks)==1 else []
     service=re.findall(r"(?m)^      mInputShown=(true|false)\b",input_method)
     view=re.findall(r"(?m)^  mIsInputViewShown=(true|false)\b",input_method)
     if editors!=[PACKAGE] or len(service)!=1 or len(view)!=1 or service!=view:
@@ -58,7 +59,7 @@ def editor_ime(input_method):
 
 def self_test():
     focus="  FocusedWindows:\n    displayId=0, name='1581f8f "+PACKAGE+"/dev.jdtech.jellyfin.MainActivity'\n  FocusRequests:\n"
-    shown="  mCurrentEditorInfo:\n    packageName="+PACKAGE+" fieldId=1\n      mInputShown=true\n  mIsInputViewShown=true mStatusIcon=0\n"
+    shown="  mCurrentEditorInfo:\n    inputType=0x4001 imeOptions=0x10000006\n    hintText=Profil adı label=null\n    packageName="+PACKAGE+" fieldId=1\n      mInputShown=true\n  mIsInputViewShown=true mStatusIcon=0\n"
     assert focused_app(focus)
     assert not focused_app(focus.replace(PACKAGE,"foreign"))
     assert not focused_app(focus.replace("displayId=0","displayId=1"))
