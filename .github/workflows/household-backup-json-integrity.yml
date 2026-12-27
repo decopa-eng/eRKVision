@@ -30,41 +30,61 @@ jobs:
           done
           git init project
           git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/household-backup-unambiguous-json
-          git -C project checkout --detach FETCH_HEAD
-          # Record the runner's actual immutable object identities before
-          # assertions so checkout inconsistencies remain diagnosable.
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 | tee evidence/observed-source.txt
-          git -C project ls-tree -r HEAD -- upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt | tee evidence/observed-blobs.txt
-          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort | tee evidence/observed-delta.txt
-          # Compare the captured immutable identities, never substitute them
-          # for the expected pins. Check actual checkout bytes as well.
+          # Check the immutable Git object graph directly, independently of
+          # the previously contradictory line-list comparison. Rehash the
+          # raw commit and tree objects, not display abbreviations.
+          git -C project cat-file commit "$SOURCE_SHA" > evidence/candidate-commit.txt
+          git -C project cat-file commit 49865dfaeb8e1f3ceb9dc9a1f867e9205be4ae57 > evidence/parent-commit.txt
+          git -C project cat-file tree f6daf55cab344fc67f9e7326081db1467145e311 > "$RUNNER_TEMP/candidate-tree.raw"
           python3 - <<'PY'
+          import hashlib
           from pathlib import Path
-          import subprocess
-          expected_source=["80e42339689d90e5c74549d715d0a1da7fd4b4","f6daf55cab344fc67f9e7326081db1467145e311","49865dfaeb8e1f3ceb9dc9a1f867e9205be4ae57","30ae5cbb4147ace9c0663916659f486ef6bce2b5"]
-          expected_blobs={
-              "upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt":"b0d73dfe1382ceb211f5f34658a0ccdcccd71816",
-              "upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt":"0dee6afe44e191f4b737bb6118f68cd8e53b8260",
-              "upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt":"471d9a06e0e4d693b05bba0ec9200aa5da4e70ef"
-          }
-          evidence=Path("evidence")
-          actual=(evidence/"observed-source.txt").read_text().splitlines()
-          assert actual==expected_source,("source identities",actual,expected_source)
-          delta=(evidence/"observed-delta.txt").read_text().splitlines()
-          assert delta==sorted(expected_blobs),("source paths",delta)
-          entries=[]
-          for line in (evidence/"observed-blobs.txt").read_text().splitlines():
-              metadata,path=line.split("\t",1)
-              entries.append((path,metadata))
-          assert entries==[(p,"100644 blob "+expected_blobs[p]) for p in sorted(expected_blobs)],("tree blobs",entries)
-          for path,expected in expected_blobs.items():
-              actual=subprocess.check_output(["git","-C","project","hash-object",path],text=True).strip()
-              assert actual==expected,("working tree bytes",path,actual,expected)
-          subprocess.run(["git","-C","project","diff","--exit-code","HEAD","--"],check=True)
-          (evidence/"source.txt").write_text("\n".join(expected_source)+"\n")
-          (evidence/"source-delta.txt").write_text("\n".join(delta)+"\n")
-          print("PASS exact source/tree/ancestors/three paths and checkout bytes")
+          import os
+          def oid(kind, data):
+              return hashlib.sha1(kind.encode()+b" "+str(len(data)).encode()+b"\0"+data).hexdigest()
+          e=Path("evidence")
+          candidate=(e/"candidate-commit.txt").read_bytes()
+          parent=(e/"parent-commit.txt").read_bytes()
+          tree=Path(os.environ["RUNNER_TEMP"],"candidate-tree.raw").read_bytes()
+          expected={"commit":"80e42339689d90e5c74549d715d0a0a1da7fd4b4","parent":"49865dfaeb8e1f3ceb9dc9a1f867e9205be4ae57","tree":"f6daf55cab344fc67f9e7326081db1467145e311"}
+          actual={"commit":oid("commit",candidate),"parent":oid("commit",parent),"tree":oid("tree",tree)}
+          for name in expected:
+              if actual[name]!=expected[name]:
+                  raise RuntimeError(f"Git object {name}: actual={actual[name]!r}, expected={expected[name]!r}")
+          def headers(data, key):
+              return [line[len(key)+1:] for line in data.split(b"\n\n",1)[0].splitlines() if line.startswith(key+b" ")]
+          if headers(candidate,b"tree")!=[expected["tree"].encode()] or headers(candidate,b"parent")!=[expected["parent"].encode()] or headers(parent,b"parent")!=[b"30ae5cbb4147ace9c0663916659f486ef6bce2b5"]:
+              raise RuntimeError("Unexpected tree or parent graph")
+          print("PASS raw Git object hashes and parent graph",actual)
           PY
+          # Materialize the verified immutable commit itself, not a mutable
+          # branch alias. Require the index tree and actual checkout bytes.
+          git -C project checkout --detach "$SOURCE_SHA"
+          git -C project diff --exit-code "$SOURCE_SHA" HEAD --
+          git -C project diff --exit-code HEAD --
+          printf '%s\n' 'f6daf55cab344fc67f9e7326081db1467145e311' > expected-tree.txt
+          git -C project write-tree > evidence/observed-tree.txt
+          cmp expected-tree.txt evidence/observed-tree.txt
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          printf '%s\n' '80e42339689d90e5c74549d715d0a0a1da7fd4b4' 'f6daf55cab344fc67f9e7326081db1467145e311' '49865dfaeb8e1f3ceb9dc9a1f867e9205be4ae57' '30ae5cbb4147ace9c0663916659f486ef6bce2b5' > expected-source.txt
+          cmp expected-source.txt evidence/source.txt
+          git -C project diff --name-only "$BASE_SHA" "$SOURCE_SHA" | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected-paths.txt <<'PATHS'
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt
+          PATHS
+          cmp expected-paths.txt evidence/source-delta.txt
+          printf '%s\n' 'b0d73dfe1382ceb211f5f34658a0ccdcccd71816' > expected-blob.txt
+          git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt' > evidence/$(basename 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt').sha
+          cmp expected-blob.txt evidence/$(basename 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt').sha
+          printf '%s\n' '0dee6afe44e191f4b737bb6118f68cd8e53b8260' > expected-blob.txt
+          git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt' > evidence/$(basename 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt').sha
+          cmp expected-blob.txt evidence/$(basename 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt').sha
+          printf '%s\n' '471d9a06e0e4d693b05bba0ec9200aa5da4e70ef' > expected-blob.txt
+          git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt' > evidence/$(basename 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt').sha
+          cmp expected-blob.txt evidence/$(basename 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt').sha
+          echo 'PASS exact source/tree/ancestors/three paths and checkout bytes'
       - name: Restore Gradle dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
