@@ -369,6 +369,42 @@ class TrickplayLoaderTest {
     }
 
     @Test
+    fun `rapid scrubbing never starts more than two concurrent sheet downloads`() = runBlocking {
+        val active = AtomicInteger()
+        val peak = AtomicInteger()
+        val twoEntered = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val image = sheet(320, 180, 2, 2)
+        fake.answer = {
+            val count = active.incrementAndGet()
+            peak.updateAndGet { previous -> maxOf(previous, count) }
+            if (count == 2) twoEntered.complete(Unit)
+            try {
+                runBlocking { gate.await() }
+                image
+            } finally {
+                active.decrementAndGet()
+            }
+        }
+        val loader = loader(columns = 2, rows = 2, thumbnailCount = 24)
+        val requests = listOf(0L, 80_000L, 160_000L, 200_000L).map { position ->
+            async { loader.tileAt(position) }
+        }
+        try {
+            kotlinx.coroutines.withTimeout(5_000) { twoEntered.await() }
+            assertEquals(2, active.get())
+            gate.complete(Unit)
+            for (request in requests) {
+                assertNotNull(kotlinx.coroutines.withTimeout(5_000) { request.await() })
+            }
+            assertEquals(2, peak.get())
+        } finally {
+            gate.complete(Unit)
+            loader.release()
+        }
+    }
+
+    @Test
     fun `release prevents a held download from publishing a sheet`() = runBlocking {
         val entered = CompletableDeferred<Unit>()
         val gate = CompletableDeferred<Unit>()
