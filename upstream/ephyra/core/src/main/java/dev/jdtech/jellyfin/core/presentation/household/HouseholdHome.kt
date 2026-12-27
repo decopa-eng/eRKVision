@@ -167,7 +167,11 @@ internal fun HouseholdHome(
     val showLanding = !landingDismissed && landingFilter != null
     // A previous hub scroll offset must not hide the initial landing or vice versa.
     val pageScroll = androidx.compose.runtime.key(showLanding) { rememberScrollState() }
-    BackHandler(enabled = showLanding) { landingDismissed = true }
+    fun returnToHub() {
+        landingDismissed = true
+        if (isTv) restoreTvProfileFocus = true
+    }
+    BackHandler(enabled = showLanding) { returnToHub() }
     LaunchedEffect(restoreTvProfileFocus, busy, showLanding, activeMediaProfile?.id) {
         if (!restoreTvProfileFocus || busy) return@LaunchedEffect
         if (!showLanding && activeMediaProfile != null) {
@@ -209,7 +213,7 @@ internal fun HouseholdHome(
                 if (showLanding) {
                     val profile = requireNotNull(activeMediaProfile)
                     val snapshot = requireNotNull(state)
-                    Button(onClick = { landingDismissed = true }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = ::returnToHub, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.erk_launch_return))
                     }
                     Text(stringResource(launchScreenLabel(launchScreen)), style = MaterialTheme.typography.titleLarge)
@@ -361,7 +365,15 @@ internal fun HouseholdHome(
                                     execute { service.setTheme(active.id, chosen) }
                                 }
                                 HouseholdLaunchScreenControls(active.presentation.launchScreen, busy) { chosen ->
-                                    execute { service.setLaunchScreen(active.id, chosen) }
+                                    execute {
+                                        val result = service.setLaunchScreen(active.id, chosen)
+                                        // Closing the dialog disables the old settings button
+                                        // while saving. Return to the active profile after the
+                                        // successful save instead of leaving focus in the
+                                        // lower media controls.
+                                        if (isTv) restoreTvProfileFocus = true
+                                        result
+                                    }
                                 }
                             }
                             val viewing = snapshot.viewing.filter { it.profileId == active.id }
