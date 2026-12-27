@@ -1,0 +1,28 @@
+{
+  "feature": "F-058",
+  "source": "aea3f9618b23d8583a2707e111cfe2be961e76a8",
+  "tree": "0b64921356e6ea111057b407d3abc748401f3f7a",
+  "parent": "de5b42cc218c42720c01fd33e0ce66626a58e775",
+  "run": 52172159997,
+  "job": 161329551382,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 38,
+    "new_cases": 4,
+    "overlap": 34,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":application:compileKotlin",
+  "artifact": {
+    "id": 18000962607,
+    "bytes": 3924,
+    "runner_reported_sha256": "f13e9dd5607e35b83996b0f82c29c322f06611cc9983c8fec50f5840e1f03142",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "application reporter contract and bounded network drain only; already submitted requests may arrive after timeout",
+    "no live switch"
+  ]
+}

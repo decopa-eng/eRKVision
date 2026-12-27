@@ -1,0 +1,82 @@
+name: Media session ownership
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/media-session-ownership.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact four-path candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git ea8063e98024c7def11c5e7067b3d85fdcf95d8b
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = ea8063e98024c7def11c5e7067b3d85fdcf95d8b
+          test "$(git -C project rev-parse HEAD^{tree})" = d45ac6c4a1e6aec5d289460078d8a8f37411c3eb
+          test "$(git -C project rev-parse HEAD^)" = aea3f9618b23d8583a2707e111cfe2be961e76a8
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/PlaybackService.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerMediaSessions.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/PlaybackServiceOwnershipTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerMediaSessionsTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/PlaybackService.kt')" = a53d5b9c0cf502eea1ea8a43feffe586e7401544
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerMediaSessions.kt')" = 2c18de452c624d898b4ac95a42e4232137220d62
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/PlaybackServiceOwnershipTest.kt')" = 28447272d276e9ec2c0d35a8db4d3f8b540327f3
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerMediaSessionsTest.kt')" = 5beb93e8a5b06ea540e70b9e9f6b865950500b64
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test changed service and actual MediaSession rebind
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.PlaybackServiceOwnershipTest --tests dev.jdtech.jellyfin.player.local.presentation.PlayerMediaSessionsTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require five distinct passing session cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.player.local.PlaybackServiceOwnershipTest":{"replacingBackgroundSessionRemovesOnlyOldRegistrationsFirst","currentRegistrationIsNotRemovedOrAddedAgain","serviceDestructionDoesNotRemoveUnregisteredNewOwner","equalValuesDoNotSubstituteForReferenceOwnership"},"dev.jdtech.jellyfin.player.local.presentation.PlayerMediaSessionsTest":{"existingMediaSessionRetainsIdentityAndRejectsStaleRebind"}}
+          base=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")
+          for cls,names in expected.items():
+              path=base/("TEST-"+cls+".xml")
+              cases=ET.parse(path).getroot().findall("testcase")
+              assert len(cases)==len(names)
+              assert {c.attrib["name"].removesuffix("()") for c in cases}==names
+              assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS five distinct media session ownership cases and shared player compile")
+          PY
+      - name: Preserve raw XML even after failure
+        if: always()
+        run: |
+          mkdir -p evidence
+          for cls in dev.jdtech.jellyfin.player.local.PlaybackServiceOwnershipTest dev.jdtech.jellyfin.player.local.presentation.PlayerMediaSessionsTest; do
+            report="project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-$cls.xml"
+            if test -f "$report"; then cp "$report" evidence/; fi
+          done
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: media-session-ownership-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
