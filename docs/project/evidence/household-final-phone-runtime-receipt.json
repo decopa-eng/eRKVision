@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "revision": 427,
+  "source_sha": "c5e7041b85baeaac641677b19bd715ac25317ab4",
+  "tree_sha": "efcf83d223a452848b8fb5b85dbc09e459e2bdf1",
+  "parent_sha": "b7637ce2e41da026b676675a329c0daf65bf3e55",
+  "workflow_run": 52104432659,
+  "job_id": 161112723164,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17974363303,
+    "bytes": 1862643,
+    "sha256": "6a574f3929c08de3184fbcb9ded5491cb67bdc2790614b7efe17f895b4b01625",
+    "unique_entries": 278,
+    "crc_ok": true
+  },
+  "regressions": {
+    "domain": {
+      "xml": 49,
+      "distinct": 470
+    },
+    "application": {
+      "xml": 51,
+      "distinct": 524
+    },
+    "data": {
+      "xml": 20,
+      "distinct": 183
+    },
+    "core": {
+      "xml": 56,
+      "distinct": 321
+    },
+    "architecture": {
+      "xml": 28,
+      "distinct": 75
+    },
+    "total": 1573,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "resources": {
+    "default_strings": 313,
+    "explicit_turkish": 86,
+    "nontranslatable_default": 227,
+    "missing": [],
+    "format_mismatches": []
+  },
+  "reported_built_installed_sha256": "25f9f446aaaef313047372117ab24bca52eed7fbfbfdea716062ebbbcd588b8a",
+  "launch_phases": 6,
+  "pin_phases": 7,
+  "rejection_observations": 6,
+  "backup": {
+    "schemaVersion": 1,
+    "profiles": 2,
+    "real_records": 1,
+    "position_ms": 16414,
+    "favorite": true,
+    "export_sha256": "5f20dec776bbe8c705997bf2eba1016ac0fde534bd5b479cc780c26469cbe8e8",
+    "nonempty_restore_denied": true,
+    "malformed_restore_denied": true,
+    "portable_equal": true,
+    "restart_preserved": true,
+    "no_reopen_grant": true
+  },
+  "raw_ui_xml": 22,
+  "pngs_decoded": 16,
+  "crash_buffers_empty": true,
+  "limits": "Original ZIP independently parsed, 204 JUnit XMLs counted, 22 app-owned UI XMLs inspected, 16 PNGs decoded 1080x1920, exact resource and reported APK digest reports, backup raw JSON and SHA256 verified. Backup before/after UI shows both profile labels and selection; exact restored state and nonempty/malformed rejection from passed harness, raw restored snapshot not independently exported. Three separate synthetic datasets, APK bytes not independently downloaded. API35 x86_64 debug phone scope only, not later TV selection/logging child, physical/release, memory, encryption or forgotten-PIN recovery."
+}
