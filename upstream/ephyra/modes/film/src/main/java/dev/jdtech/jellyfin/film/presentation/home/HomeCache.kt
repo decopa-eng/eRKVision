@@ -21,7 +21,12 @@ import dev.jdtech.jellyfin.models.View
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,6 +43,13 @@ open class HomeCache internal constructor(private val dir: File) {
     @Inject
     constructor(@ApplicationContext context: Context) : this(File(context.filesDir, "home-cache"))
 
+    // This singleton owns all cache file operations. Never block the main dispatcher
+    // or let concurrent refreshes and clear operations share a partially written file.
+    private val diskLock = Mutex()
+
+    private suspend fun <T> onDisk(block: suspend () -> T): T =
+        withContext(Dispatchers.IO) { diskLock.withLock { block() } }
+
     private fun file(serverId: ServerId, userId: UserId) =
         File(dir, "${serverId.asString()}_${userId.asString()}.json")
 
@@ -51,12 +63,12 @@ open class HomeCache internal constructor(private val dir: File) {
     )
 
     open suspend fun read(serverId: ServerId, userId: UserId): Rows? =
-        withContext(Dispatchers.IO) {
+        onDisk {
             try {
                 val file = file(serverId, userId)
-                if (!file.exists()) return@withContext null
+                if (!file.exists()) return@onDisk null
                 val json = JSONObject(file.readText())
-                if (json.optInt("version") != VERSION) return@withContext null
+                if (json.optInt("version") != VERSION) return@onDisk null
                 Rows(
                     suggestions =
                         json.optJSONObject("suggestions")?.let { obj ->
@@ -81,6 +93,8 @@ open class HomeCache internal constructor(private val dir: File) {
                         },
                     rowOrder = json.getJSONArray("rowOrder").strings(),
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // A file that doesn't parse is a cache miss, not an error.
                 Timber.w(e, "Home cache unreadable")
@@ -89,7 +103,7 @@ open class HomeCache internal constructor(private val dir: File) {
         }
 
     open suspend fun write(serverId: ServerId, userId: UserId, state: HomeState) =
-        withContext(Dispatchers.IO) {
+        onDisk {
             try {
                 val json =
                     JSONObject()
@@ -117,9 +131,18 @@ open class HomeCache internal constructor(private val dir: File) {
                 state.nextUpSection?.let { json.put("nextUp", sectionJson(it)) }
                 dir.mkdirs()
                 val target = file(serverId, userId)
-                val temp = File(dir, target.name + ".tmp")
-                temp.writeText(json.toString())
-                if (!temp.renameTo(target)) temp.delete()
+                val temp = File.createTempFile("home-", ".tmp", dir)
+                try {
+                    temp.writeText(json.toString())
+                    currentCoroutineContext().ensureActive()
+                    if (!temp.renameTo(target)) {
+                        Timber.w("Home cache replacement failed")
+                    }
+                } finally {
+                    temp.delete()
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.w(e, "Home cache not written")
             }
@@ -129,7 +152,7 @@ open class HomeCache internal constructor(private val dir: File) {
      * Drops every server's and user's rows: the Clear cache row in settings, or the setting off.
      */
     open suspend fun clear() =
-        withContext(Dispatchers.IO) {
+        onDisk {
             dir.listFiles()?.forEach { file -> file.delete() }
             Unit
         }
