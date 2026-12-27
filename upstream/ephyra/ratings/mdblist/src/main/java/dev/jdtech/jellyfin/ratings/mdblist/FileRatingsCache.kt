@@ -9,6 +9,8 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -27,14 +29,18 @@ import timber.log.Timber
  * may clear the directory when space runs out, which only costs a request. No key is ever written.
  */
 class FileRatingsCache(private val directory: File) : RatingsCache {
+    // The app supplies one instance. A corrupt-entry read must not delete a newer
+    // valid entry published by a concurrent write.
+    private val diskLock = Mutex()
+
     override suspend fun read(lookup: RatingsLookup): CachedRatings? =
-        withContext(Dispatchers.IO) { readNow(lookup) }
+        withContext(Dispatchers.IO) { diskLock.withLock { readNow(lookup) } }
 
     override suspend fun write(
         lookup: RatingsLookup,
         ratings: List<ExternalRating>,
         fetchedAt: Long,
-    ) = withContext(Dispatchers.IO) { writeNow(lookup, ratings, fetchedAt) }
+    ) = withContext(Dispatchers.IO) { diskLock.withLock { writeNow(lookup, ratings, fetchedAt) } }
 
     private fun readNow(lookup: RatingsLookup): CachedRatings? {
         val file = file(lookup)
@@ -89,7 +95,7 @@ class FileRatingsCache(private val directory: File) : RatingsCache {
             val temp = File.createTempFile("${lookup.key}-", ".tmp", directory)
             try {
                 temp.writeText(stored.toString())
-                Files.move(temp.toPath(), file(lookup).toPath(), StandardCopyOption.ATOMIC_MOVE)
+                Files.move(temp.toPath(), file(lookup).toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             } finally {
                 temp.delete()
             }

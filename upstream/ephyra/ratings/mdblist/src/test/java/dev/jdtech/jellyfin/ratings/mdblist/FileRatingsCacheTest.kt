@@ -10,6 +10,10 @@ import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -38,6 +42,32 @@ class FileRatingsCacheTest {
         assertNull(cache.read(lookup))
         assertFalse(file.exists(), "a broken file is deleted")
         assertNull(cache.read(RatingsLookup(ExternalIdType.TMDB, RatedKind.MOVIE, "2")))
+    }
+
+    @Test
+    fun `concurrent corrupt entry recovery preserves valid writes and independent keys`() = runBlocking {
+        val cache = FileRatingsCache(cacheDir)
+        val other = RatingsLookup(ExternalIdType.TMDB, RatedKind.MOVIE, "2")
+        val independent = listOf(ExternalRating(RatingSource.IMDB, 8.5f))
+        cache.write(other, independent, fetchedAt = 42)
+        val values = (1L..16L).map { CachedRatings(it, listOf(ExternalRating(RatingSource.IMDB, it.toFloat() / 2))) }
+        repeat(16) {
+            File(cacheDir, "tmdb-movie-1.json").writeText("{broken")
+            val reads = (1..8).map {
+                async {
+                    val entry = cache.read(lookup)
+                    assertTrue(entry == null || entry in values)
+                    assertEquals(CachedRatings(42, independent), cache.read(other))
+                }
+            }
+            val writes = values.map { entry ->
+                async { cache.write(lookup, entry.ratings, entry.fetchedAt) }
+            }
+            (reads + writes).awaitAll()
+            assertTrue(assertNotNull(cache.read(lookup)) in values)
+            assertEquals(CachedRatings(42, independent), cache.read(other))
+            assertEquals(setOf("tmdb-movie-1.json", "tmdb-movie-2.json"), cacheDir.list()!!.toSet())
+        }
     }
 
     @Test
