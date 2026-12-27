@@ -272,7 +272,14 @@ internal fun HouseholdHome(
                             Button(
                                 enabled = !busy,
                                 onClick = {
-                                    if (service.isAccessible(profile)) execute { service.select(profile.id) }
+                                    if (service.isAccessible(profile)) execute {
+                                        val result = service.select(profile.id)
+                                        // Profile selection temporarily disables the profile buttons.
+                                        // Restore focus when the selected profile stays in the hub;
+                                        // the existing handoff skips a separate launch landing.
+                                        if (isTv) restoreTvProfileFocus = true
+                                        result
+                                    }
                                     else pinRequest = HouseholdPinRequest(profile, HouseholdPinAction.UNLOCK)
                                 },
                                 modifier = Modifier.fillMaxWidth().then(

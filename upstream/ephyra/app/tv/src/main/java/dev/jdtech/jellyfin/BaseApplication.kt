@@ -152,15 +152,32 @@ internal fun AppPreferences.useTvImageCacheSize() {
 internal const val TV_IMAGE_CACHE_SIZE_MB = 100
 
 /**
- * Logs warnings and errors only, so release builds don't fill logcat with debug output, and takes
- * the query strings and tokens out of them: mpv's "Failed to open" line and the player error that
- * quotes it name the whole stream URL, which carries the access token (#1277).
+ * Release diagnostics allow only the bounded, non-identifying video callback
+ * records at INFO. General INFO/debug logs remain excluded from logcat.
+ */
+private const val VIDEO_EVIDENCE_TAG = "eRKVISION.VideoEvidence"
+private val videoDecoderEvidence = Regex("decoder_initialized name=[A-Za-z0-9._-]{1,128}")
+private val videoSizeEvidence = Regex("(decoder_input|reported_video_size) size=(unknown|[1-9][0-9]{0,4}x[1-9][0-9]{0,4})")
+
+internal fun releaseVideoEvidenceAllowed(tag: String?, priority: Int, message: String): Boolean =
+    priority == Log.INFO && tag == VIDEO_EVIDENCE_TAG &&
+        (message == "first_frame_observed" || videoDecoderEvidence.matches(message) || videoSizeEvidence.matches(message))
+
+/**
+ * Keep warnings/errors redacted as before. Only fixed-shape video observations
+ * may be sent at INFO; never send general log lines or throwable text via this exception.
  */
 private class WarningTree : Timber.DebugTree() {
-    override fun isLoggable(tag: String?, priority: Int): Boolean = priority >= Log.WARN
+    override fun isLoggable(tag: String?, priority: Int): Boolean =
+        priority >= Log.WARN || (priority == Log.INFO && tag == VIDEO_EVIDENCE_TAG)
 
-    override fun log(priority: Int, tag: String?, message: String, t: Throwable?) =
-        super.log(priority, tag, PlaybackLog.redact(message), t)
+    override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+        if (priority >= Log.WARN) {
+            super.log(priority, tag, PlaybackLog.redact(message), t)
+        } else if (t == null && releaseVideoEvidenceAllowed(tag, priority, message)) {
+            super.log(priority, tag, message, null)
+        }
+    }
 }
 
 private const val MEMORY_CACHE_PERCENT = 30
