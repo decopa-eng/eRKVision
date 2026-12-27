@@ -12,24 +12,27 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      SOURCE_SHA: 6d477a79467218593ecd949153ecd82a36838a28
+      SOURCE_SHA: 327ab5904a894570166f5cb6bfa23b6c63e8d7d3
       BASE_SHA: 1743f1da0b5297ebbb63a0ed7684d745414c33e9
     steps:
-      - name: Verify exact source and two-path delta
+      - name: Verify exact source and three-path delta
         run: |
           set -euo pipefail
           git init project
-          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^)" = 9c2d177220d53e0a16fd55efc165cccbfbe8e208
-          test "$(git -C project rev-parse HEAD^^)" = "$BASE_SHA"
+          test "$(git -C project rev-parse HEAD^)" = 14356640112babd897b1587462a248851ab6aa14
+          test "$(git -C project rev-parse HEAD~2)" = 6d477a79467218593ecd949153ecd82a36838a28
+          test "$(git -C project rev-parse HEAD~3)" = 9c2d177220d53e0a16fd55efc165cccbfbe8e208
+          test "$(git -C project rev-parse HEAD~4)" = "$BASE_SHA"
           base=upstream/ephyra/player/local/src
-          printf '%s\n' "$base/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoader.kt" "$base/test/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoaderTest.kt" > expected.txt
-          git -C project diff --name-only HEAD^^ HEAD | LC_ALL=C sort > actual.txt
+          printf '%s\n' "$base/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoader.kt" "$base/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayRegionLoader.kt" "$base/test/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoaderTest.kt" > expected.txt
+          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > actual.txt
           diff -u expected.txt actual.txt
           test "$(git -C project hash-object "$base/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoader.kt")" = f1775e157f5fa9b9d1dc91b5fa6c274ac9366ab7
-          test "$(git -C project hash-object "$base/test/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoaderTest.kt")" = 70ca1eaeb3196e939e0deecd1f93053be4c6f692
+          test "$(git -C project hash-object "$base/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayRegionLoader.kt")" = 5f30b47c0c4d435d7f909271b0badfc328879f8e
+          test "$(git -C project hash-object "$base/test/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoaderTest.kt")" = b97247bf74768eae8510c0cc27640023f83157e5
       - name: Restore existing Gradle dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -63,7 +66,7 @@ jobs:
           from pathlib import Path
           from collections import Counter
           result={}
-          for folder,minimum in (("player/local/build/test-results/testDebugUnitTest",628),("architecture/build/test-results/test",75)):
+          for folder,minimum in (("player/local/build/test-results/testDebugUnitTest",631),("architecture/build/test-results/test",75)):
               tests=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
               identities=[(c.get("classname"),c.get("name")) for c in tests]
               assert len(identities)>=minimum and len(identities)==len(set(identities)),folder
@@ -71,7 +74,7 @@ jobs:
               result[folder]=len(identities)
               if folder.startswith("player/"):
                   names={n.removesuffix("()") for c,n in identities if c.endswith(".TrickplayLoaderTest")}
-                  expected={"cache allocation budget follows heap and has a ceiling","oversize bitmap still previews but is not retained","retained allocations obey byte budget across multiple sheets","release prevents a held download from publishing a sheet","rapid scrubbing never starts more than two concurrent sheet downloads"}
+                  expected={"cache allocation budget follows heap and has a ceiling","oversize bitmap still previews but is not retained","retained allocations obey byte budget across multiple sheets","release prevents a held download from publishing a sheet","rapid scrubbing never starts more than two concurrent sheet downloads","TV release drains cached decoders after a held request and rejects late tiles","TV release is idempotent and never opens a new decoder","TV cancelled download leaves no retained decoder and can retry"}
                   assert expected<=names,expected-names
                   result["new_cases"]=sorted(expected)
           Path("../../../evidence/results.json").write_text(json.dumps(result,indent=2)+"\n")
