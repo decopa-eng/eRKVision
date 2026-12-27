@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "source_sha": "327ab5904a894570166f5cb6bfa23b6c63e8d7d3",
+  "workflow_run": 52036231016,
+  "job_id": 160894211107,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17946468072,
+    "bytes": 26465,
+    "sha256": "96919ad133e9da5170a039ea4bdd6ea5e73a5077f8524284119a014faa3b4123",
+    "unique_entries": 20,
+    "crc_ok": true
+  },
+  "pairs": [
+    {
+      "abi": "arm64-v8a",
+      "debug_bytes": 133334089,
+      "release_bytes": 67491816,
+      "delta_percent": -49.381,
+      "release_native_bytes": 52362864,
+      "release_minus_debug_bytes": -65842273
+    },
+    {
+      "abi": "armeabi-v7a",
+      "debug_bytes": 123750993,
+      "release_bytes": 57908720,
+      "delta_percent": -53.205,
+      "release_native_bytes": 42744208,
+      "release_minus_debug_bytes": -65842273
+    },
+    {
+      "abi": "x86",
+      "debug_bytes": 141657333,
+      "release_bytes": 75815060,
+      "delta_percent": -46.48,
+      "release_native_bytes": 60692380,
+      "release_minus_debug_bytes": -65842273
+    },
+    {
+      "abi": "x86_64",
+      "debug_bytes": 143946225,
+      "release_bytes": 78103952,
+      "delta_percent": -45.741,
+      "release_native_bytes": 62967432,
+      "release_minus_debug_bytes": -65842273
+    }
+  ],
+  "dex_uncompressed": {
+    "debug": 75058408,
+    "release": 11584652
+  },
+  "versions": {
+    "debug": "2110100",
+    "release": "2110101",
+    "name": "2.11.1"
+  },
+  "native_names_added": [],
+  "native_names_removed": [],
+  "lgpl": {
+    "verified_packages": 8,
+    "debug_path": "res/raw/aboutlibraries.json",
+    "release_path": "res/M7.json",
+    "text_sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+    "sdk_references": 8
+  },
+  "limits": "Original report archive independently hashed and CRC/JSON inspected, APK and mapping bytes not downloaded. Same-source debug versus unsigned optimized release; source predates later fixes. Not signed delivery, installed release runtime, causal R8-only gain, or complete license compliance."
+}
