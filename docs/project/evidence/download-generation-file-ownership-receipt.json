@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "source_sha": "365062d721ccdc7f75df9c9f48d720ac64158376",
+  "workflow_run": 52039921822,
+  "job_id": 160906005258,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17947449366,
+    "bytes": 58527,
+    "sha256": "e19050e89681f80a224e0b0333449c765b1b163e883d00962ac5dee9c087804d",
+    "unique_entries": 50,
+    "crc_ok": true
+  },
+  "results": {
+    "downloads": 137,
+    "architecture": 75,
+    "distinct_cases": 212,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "resume_cases": 21,
+    "required_cases": [
+      "cancelledResponseCannotOverwriteReplacementWithSameId",
+      "cancelledGenerationCannotPublishCallAfterSameIdRestart",
+      "cancelledResponseCannotTruncateReplacementAfterHeaderAdmission"
+    ]
+  },
+  "limits": "Original archive independently hashed and CRC/XML parsed in container, results.json agrees. Controlled same-ID generation and local mutation safety; no cross-process or different-ID same-path guarantee, no installed runtime. Cancellation can wait for a local mutation, not a network read."
+}
