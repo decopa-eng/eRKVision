@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "source_sha": "327ab5904a894570166f5cb6bfa23b6c63e8d7d3",
+  "workflow_run": 52032356708,
+  "job_id": 160881613733,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17946165097,
+    "bytes": 19079,
+    "sha256": "66611d629acdb909b75923410bb7c92e415981ec257c4e4de163601ad2e3ecdc",
+    "unique_entries": 7,
+    "crc_ok": true
+  },
+  "assembly": "BUILD SUCCESSFUL in 12m 3s",
+  "r8_mapping_reported_sha256": "55d0a966242c10a5f46e3b695d971138a7226027037fa35b10404742a5a1e0fc",
+  "debug_badging_reports": 4,
+  "release_badging_reports": 0,
+  "measurement_json_present": false,
+  "failure": "AssertionError: [] at the first release APK's expected /aboutlibraries.json ZIP filename assertion. Exact underlying resource path or content absence not yet established.",
+  "retry_workflow_commit": "efe3472df0d2e2a84c160be0cd583950a97dfd88",
+  "retry_run": 52034366000,
+  "limits": "Original seven-entry evidence archive verified locally; neither APK bytes nor mapping bytes uploaded. No package-size comparison or release notice acceptance inferred."
+}
