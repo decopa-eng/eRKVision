@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "revision": 397,
+  "source_sha": "fd7b6a5b9d902699ac7fe1ab8feb9e606bd95203",
+  "tree_sha": "ec315c3f7dda81f9712ba86276de5c9c24701ca5",
+  "parent_sha": "6ec387112b0efe59727aacebb2c579cec54cf560",
+  "workflow_run": 52053054357,
+  "job_id": 160948386272,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17952934558,
+    "bytes": 92797,
+    "sha256": "db2441ece7aef504454387b7e327780a11e020fd1167cf36be5f4fb01ff4186a",
+    "unique_entries": 87,
+    "crc_ok": true
+  },
+  "results": {
+    "application": 520,
+    "architecture": 75,
+    "distinct_cases": 595,
+    "xml_files": 79,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_methods": [
+      "cancelledPairedStoreTransferClosesCandidateWithoutChangingSnapshot",
+      "cancelledActivationCandidateLeavesLegacyAuthoritative"
+    ]
+  },
+  "limits": "Original report ZIP independently hashed and CRC checked; 51 application and 28 architecture XML files parsed, source/tree/parent and counts match report. Controlled encrypted candidate ownership and fake-vault activation cancellation, not complete persistent transaction rollback, platform vault, physical LAN or installed runtime."
+}
