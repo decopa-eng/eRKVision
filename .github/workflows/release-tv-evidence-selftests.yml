@@ -1,0 +1,38 @@
+name: Prepared optimized TV evidence self-tests
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-tv-evidence-selftests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify actual prepared release helper and offline crash preservation
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C harness hash-object ci/release-tv-upgrade-session-evidence-smoke.py)" = db60228a7c33ceac0f7294b3337da6deefd49da7
+          test "$(git -C harness hash-object ci/jellyfin-decoder-evidence.py)" = 0d0228935a5202a5e54da3e981e8da9200e62ab9
+          test "$(git -C harness hash-object ci/jellyfin-version-tv-smoke.py)" = b667c8d763ae77810f9c0f936c827b554fc439e9
+          python3 harness/ci/test-release-tv-session-evidence.py 2>&1 | tee evidence/offline-tests.txt
+          grep -F 'Ran 5 tests' evidence/offline-tests.txt
+          grep -Fx OK evidence/offline-tests.txt
+          git -C harness rev-parse HEAD HEAD^{tree} > evidence/source.txt
+          git -C harness hash-object ci/test-release-tv-session-evidence.py > evidence/test-blob.txt
+      - name: Preserve offline evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-tv-evidence-selftests
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: error
