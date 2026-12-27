@@ -10,6 +10,9 @@ import kotlinx.serialization.json.jsonObject
 object HouseholdBackup {
     const val MAX_BYTES = 4 * 1024 * 1024
     private const val MAX_JSON_DEPTH = 32
+    // V1 objects have at most eight declared fields and no dynamic maps.
+    // Bound retained key sets even for invalid inputs with many unknown keys.
+    private const val MAX_JSON_OBJECT_MEMBERS = 64
     private val localKey = Regex("[0-9a-f]{64}")
 
     fun portable(state: HouseholdProfiles): HouseholdProfiles {
@@ -65,9 +68,12 @@ object HouseholdBackup {
                             val raw = text.substring(stringStart, i + 1)
                             val key = if ('\\' in raw) Json.decodeFromString(String.serializer(), raw)
                                 else raw.substring(1, raw.length - 1)
-                            require(requireNotNull(members[depth - 1]).add(key)) {
-                                "Duplicate household backup JSON member"
+                            val keys = requireNotNull(members[depth - 1])
+                            require(key !in keys) { "Duplicate household backup JSON member" }
+                            require(keys.size < MAX_JSON_OBJECT_MEMBERS) {
+                                "Household backup JSON object exceeds member limit"
                             }
+                            keys.add(key)
                         }
                     }
                 }

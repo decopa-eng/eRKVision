@@ -186,6 +186,24 @@ class HouseholdProfileServiceTest {
     }
 
     @Test
+    fun `ambiguous backup is rejected before any household store access`() = runBlocking {
+        val invalid = """{"schemaVersion":2,"schema\u0056ersion":1}""".encodeToByteArray()
+        val store = object : HouseholdProfileStore {
+            override suspend fun read(): HouseholdProfiles = error("Invalid import must not read the store")
+            override suspend fun update(transform: (HouseholdProfiles) -> HouseholdProfiles): HouseholdProfiles =
+                error("Invalid import must not update the store")
+        }
+        val failure = assertFailsWith<IllegalArgumentException> {
+            HouseholdProfileService(store).restoreEmptyHousehold(invalid)
+        }
+        assertEquals("Duplicate household backup JSON member", failure.message)
+        val target = HouseholdProfileService(Store()) { "existing" }
+        val before = target.create("Existing")
+        assertFailsWith<IllegalArgumentException> { target.restoreEmptyHousehold(invalid) }
+        assertEquals(before, target.snapshot())
+    }
+
+    @Test
     fun `avatar selection preserves other profiles and viewing state and survives backup`() = runBlocking {
         var id = 0
         val service = HouseholdProfileService(Store()) { (++id).toString() }

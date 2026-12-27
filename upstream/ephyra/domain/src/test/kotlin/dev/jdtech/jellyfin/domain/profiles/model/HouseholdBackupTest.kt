@@ -84,6 +84,15 @@ class HouseholdBackupTest {
     }
 
     @Test
+    fun `oversized object member sets rejected before deserialization`() {
+        val invalid = (1..65).joinToString(",", "{", "}") { "\"unknown$it\":0" }
+        val failure = assertFailsWith<IllegalArgumentException> {
+            HouseholdBackup.decode(invalid.encodeToByteArray())
+        }
+        assertEquals("Household backup JSON object exceeds member limit", failure.message)
+    }
+
+    @Test
     fun `separate object scopes and escaped key spelling remain compatible`() {
         val other = HouseholdProfile("two", "Ev: \"id\"")
         val original = state.copy(profiles = listOf(profile, other),
