@@ -1,0 +1,177 @@
+name: Current phone optimized release upgrade qualification
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/current-phone-release-upgrade.yml','ci/release-phone-upgrade-smoke.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SOURCE_SHA: 365062d721ccdc7f75df9c9f48d720ac64158376
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - name: Verify exact source and helpers
+        run: |
+          set -euo pipefail
+          for dir in project harness; do git init "$dir"; done
+          git -C project fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 709cd5045e55d6dcee65c66e468f977b6c49ba88
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C harness hash-object ci/release-phone-upgrade-smoke.py)" = 8169812e1008484a264a11845cf1d590d011fcd3
+          test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object tools/release-continuity.py)" = 355b5081960e5c7930bd06ec33053fd864a3fd5a
+          python3 harness/tools/release-continuity.py --self-test
+          python3 -m py_compile harness/ci/release-phone-upgrade-smoke.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("harness/ci/phone-profile-smoke.py")
+          s=p.read_text()
+          old='PACKAGE = "com.decopa.erkvision.debug"'
+          assert s.count(old)==1
+          p.with_name("release-profile-helper.py").write_text(s.replace(old,'PACKAGE = "com.decopa.erkvision"'))
+          PY
+          python3 harness/ci/release-profile-helper.py --self-test
+          mkdir -p evidence
+          git -C project rev-parse HEAD HEAD^{tree} > evidence/source.txt
+      - name: Restore Gradle dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Build and sign baseline and version-only successor using disposable key
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD BETA_BUILD
+          test ! -e keystore.properties
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          work="$RUNNER_TEMP/release-upgrade"
+          mkdir -m 700 "$work"
+          trap 'rm -f "$work/fixture.p12"' EXIT
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias fixture -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable Upgrade CI" >/dev/null 2>&1
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          build_and_sign() {
+            local stage="$1"
+            ./gradlew --no-daemon --max-workers=2 --console=plain :app:phone:assembleLibreRelease | tee "../../../evidence/$stage-build.txt"
+            test -s app/phone/build/outputs/mapping/libreRelease/mapping.txt
+            local -a apks
+            mapfile -t apks < <(find app/phone/build/outputs/apk/libre/release -name '*x86_64*.apk')
+            test "${#apks[@]}" -eq 1
+            "$bt/zipalign" -c -P 16 4 "${apks[0]}"
+            "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/$stage.apk" "${apks[0]}"
+            "$bt/apksigner" verify --verbose --print-certs "$work/$stage.apk" > "../../../evidence/$stage-signature.txt"
+            "$aapt" dump badging "$work/$stage.apk" > "../../../evidence/$stage-badging.txt"
+            sha256sum "$work/$stage.apk" > "../../../evidence/$stage-apk.sha256"
+          }
+          build_and_sign baseline
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("app/phone/build.gradle.kts")
+          s=p.read_text()
+          assert s.count("versionCode = EphyraVersion.CODE")==1
+          assert s.count("versionName = EphyraVersion.NAME")==1
+          p.write_text(s.replace("versionCode = EphyraVersion.CODE","versionCode = EphyraVersion.CODE + 100").replace("versionName = EphyraVersion.NAME",'versionName = "2.11.2"'))
+          PY
+          test "$(git diff --name-only)" = upstream/ephyra/app/phone/build.gradle.kts
+          git diff -- app/phone/build.gradle.kts > ../../../evidence/version-only.patch
+          rm -rf app/phone/build/outputs/apk/libre/release
+          build_and_sign successor
+          git restore -- app/phone/build.gradle.kts
+          git diff --exit-code
+      - name: Verify exact package signer and continuity
+        run: |
+          set -euo pipefail
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          signer="$(python3 - <<'PY'
+          import runpy
+          from pathlib import Path
+          print(runpy.run_path("harness/tools/release-continuity.py")["certificate"](Path("evidence/baseline-signature.txt").read_text()))
+          PY
+          )"
+          python3 harness/tools/release-continuity.py --previous "$RUNNER_TEMP/release-upgrade/baseline.apk" --successor "$RUNNER_TEMP/release-upgrade/successor.apk" --build-tools "$(dirname "$aapt")" --expected-signer "$signer" --role phone --abi x86_64 | tee evidence/static-continuity.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path("evidence/static-continuity.json").read_text())
+          assert d["status"]=="STATIC_CONTINUITY_PASS"
+          assert d["previous"]["version_code"]==2110100 and d["successor"]["version_code"]==2110200
+          assert d["previous"]["version_name"]=="2.11.1" and d["successor"]["version_name"]=="2.11.2"
+          assert d["publication_authorized"] is False
+          PY
+      - name: Boot isolated phone and prepare synthetic video
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! command -v ffmpeg >/dev/null || ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg libpulse0
+          fi
+          ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 180 -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -movflags +faststart "$RUNNER_TEMP/release-upgrade-fixture.mp4"
+          sha256sum "$RUNNER_TEMP/release-upgrade-fixture.mp4" > evidence/video.sha256
+          bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-release-upgrade
+          adb shell input keyevent 82
+          adb shell wm size 1080x1920
+          adb shell wm density 240
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+      - name: Require non-destructive same-signer update and retained user-visible records
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          package=com.decopa.erkvision
+          test -z "$(adb shell pm path "$package" | tr -d '\r')"
+          work="$RUNNER_TEMP/release-upgrade"
+          verify_installed() {
+            local stage="$1"
+            local remote
+            remote="$(adb shell pm path "$package" | tr -d '\r' | sed -n 's/^package://p')"
+            test -n "$remote"
+            test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+            adb pull "$remote" "$work/installed.apk"
+            test "$(sha256sum "$work/installed.apk" | cut -d ' ' -f1)" = "$(sha256sum "$work/$stage.apk" | cut -d ' ' -f1)"
+            sha256sum "$work/installed.apk" > "evidence/$stage-installed.sha256"
+          }
+          args=(--helper harness/ci/release-profile-helper.py --video "$RUNNER_TEMP/release-upgrade-fixture.mp4" --record evidence/ui-before.json)
+          adb install "$work/baseline.apk"
+          verify_installed baseline
+          timeout 480 python3 harness/ci/release-phone-upgrade-smoke.py before "${args[@]}" | tee evidence/before.txt
+          adb install -r "$work/successor.apk" | tee evidence/upgrade-install.txt
+          grep -Fx Success evidence/upgrade-install.txt
+          verify_installed successor
+          timeout 480 python3 harness/ci/release-phone-upgrade-smoke.py after "${args[@]}" | tee evidence/after.txt
+          grep -Fx 'PASS release baseline profile, favorite, position and opt-in' evidence/before.txt
+          grep -Fx 'PASS same-signer update preserves selected profile, favorite, position, usable grant and isolated second profile' evidence/after.txt
+          test -s evidence/ui-after.json
+      - name: Clean disposable artifacts
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 20 adb logcat -b crash -d > evidence/crash.txt 2>&1 || true
+          adb emu kill || true
+          rm -rf "$RUNNER_TEMP/release-upgrade" "$RUNNER_TEMP/release-upgrade-fixture.mp4"
+      - name: Preserve only synthetic test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: current-phone-release-upgrade-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
