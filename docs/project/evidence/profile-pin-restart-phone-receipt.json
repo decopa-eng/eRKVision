@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "revision": 419,
+  "source_sha": "44a729c8045f0766d8bc277f737ee0664fb1309a",
+  "tree_sha": "cb95b8f14450cd3d62c811177341271290bfc6b1",
+  "base_sha": "977c71137af9077a0752538d59a55c822521bac9",
+  "workflow_run": 52099032671,
+  "job_id": 161095358331,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17971843232,
+    "bytes": 796071,
+    "sha256": "232fb76bbbcc72e771d1e8bbb4f36729ef20432d7f1c6e7dbff838913c12750b",
+    "unique_entries": 30,
+    "crc_ok": true
+  },
+  "reported_built_installed_sha256": "d63a48aa350c0a17f1947cab30191cfb3a5b523c268a7df1ce49c63ab8912a73",
+  "phases": [
+    {
+      "phase": "three-wrong",
+      "count": 3
+    },
+    {
+      "phase": "partial-restart",
+      "count": 3
+    },
+    {
+      "phase": "five-wrong",
+      "count": 5
+    },
+    {
+      "phase": "blocked-restart",
+      "count": 5
+    },
+    {
+      "phase": "correct-denied",
+      "count": 5
+    },
+    {
+      "phase": "correct-recovered",
+      "count": 0
+    },
+    {
+      "phase": "cleared-restart",
+      "count": 0
+    }
+  ],
+  "profiles": 2,
+  "restarts": 3,
+  "state_unchanged": true,
+  "other_budget_unchanged": true,
+  "crash_buffers_empty": true,
+  "limits": "Original ZIP downloaded and SHA256/CRC/30 unique entries verified. Seven raw app-owned XML hierarchies checked for locked or unlocked controls and rejection text as appropriate; seven PNGs decoded 1080x1920. Actual process restart/count/state assertions confirmed by successful exact harness and report; raw PID values, budget bytes and profile snapshots not independently exported, APK bytes not independently downloaded. Synthetic empty-viewing profiles on API35 x86_64 debug phone only, not newer feedback/TV overlay, reboot, power loss, physical device or release."
+}
