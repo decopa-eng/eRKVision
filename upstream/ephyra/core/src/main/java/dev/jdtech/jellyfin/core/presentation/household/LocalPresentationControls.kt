@@ -34,6 +34,11 @@ internal typealias LocalAspect = HouseholdAspect
 internal typealias LocalSubtitleSize = HouseholdSubtitleSize
 internal typealias LocalPresentationSettings = HouseholdPresentation
 
+/** Compare only the preferences this player can edit, not the local hub theme. */
+internal fun LocalPresentationSettings.hasUnsavedPlaybackSettings(saved: LocalPresentationSettings?): Boolean =
+    saved != null && (aspect != saved.aspect || subtitleSize != saved.subtitleSize ||
+        captionPreset != saved.captionPreset || captionHeight != saved.captionHeight)
+
 internal val LocalSubtitleSize.fraction: Float
     get() = when (this) {
         LocalSubtitleSize.SMALL -> 0.04f
@@ -173,12 +178,12 @@ internal fun LocalPresentationControls(
                     }
                 }
                 TextButton(
-                    enabled = savedSettings != null && settings != savedSettings && !saving,
+                    enabled = settings.hasUnsavedPlaybackSettings(savedSettings) && !saving,
                     onClick = onSave,
                 ) { Text(stringResource(R.string.erk_presentation_save)) }
                 if (saving) Text(stringResource(R.string.erk_presentation_saving))
                 else if (saveFailed) Text(stringResource(R.string.erk_presentation_save_failed), color = MaterialTheme.colorScheme.error)
-                else if (savedSettings != null && settings == savedSettings) Text(stringResource(R.string.erk_presentation_saved))
+                else if (savedSettings != null && !settings.hasUnsavedPlaybackSettings(savedSettings)) Text(stringResource(R.string.erk_presentation_saved))
                 TextButton(onClick = { appearanceOpen = true }) {
                     Text(stringResource(R.string.erk_caption_appearance))
                 }

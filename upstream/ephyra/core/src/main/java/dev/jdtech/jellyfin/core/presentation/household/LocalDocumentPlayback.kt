@@ -261,7 +261,7 @@ internal fun LocalDocumentPlayback(
     }
 
     fun savePresentation() {
-        if (closing || presentationSaving || savedPresentation == null || presentation == savedPresentation) return
+        if (closing || presentationSaving || !presentation.hasUnsavedPlaybackSettings(savedPresentation)) return
         val requested = presentation
         presentationSaving = true
         presentationSaveFailed = false
