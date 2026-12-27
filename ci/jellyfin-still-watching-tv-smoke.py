@@ -12,6 +12,9 @@ HERE = Path(__file__).resolve().parent
 common = runpy.run_path(str(HERE / "jellyfin-still-watching-phone-smoke.py"), run_name="shared_fixture")
 guard = runpy.run_path(str(HERE / "tv-still-watching-guard.py"), run_name="tv_prompt_guard")
 PACKAGE, TITLE, CASES, TICKS = (common[k] for k in ("PACKAGE", "TITLE", "CASES", "TICKS"))
+# A strict substring prevents the existing generic focus helper from accepting
+# the equally named editable field as the series result.
+SEARCH_QUERY = "Countdown Fixture"
 episode_pair, active_session, seed_preferences, selected_preferences, prompt_absent = (
     common[k] for k in ("episode_pair", "active_session", "seed_preferences", "selected_preferences", "prompt_absent"))
 prompt_state, dpad_ok_allowed = (guard[k] for k in ("prompt_state", "dpad_ok_allowed"))
@@ -46,6 +49,11 @@ def self_test():
     ET.SubElement(root, "node", focused="true", package=PACKAGE)
     assert not series_focus_allowed(root, TITLE)
     assert not series_focus_allowed(None, TITLE)
+    for title in (TITLE, TITLE + " (2020)"):
+        assert SEARCH_QUERY in title and SEARCH_QUERY != title
+        field = ET.Element("node", package=PACKAGE, text=SEARCH_QUERY, focused="true",
+                           enabled="true", clickable="true", attrib={"class": "android.widget.EditText"})
+        assert not series_focus_allowed(field, title)
     print("PASS TV series focus guard", flush=True)
 
 
@@ -107,7 +115,8 @@ def run():
             key(4)
             until(lambda: home_or_drawer() == "drawer", "TV drawer opened", 30)
         select(("Search", "Ara"))
-        enter(("Search movies, shows, episodes…", "Filmleri, dizileri, bölümleri arayın…"), TITLE)
+        assert SEARCH_QUERY in series_name and SEARCH_QUERY != series_name
+        enter(("Search movies, shows, episodes…", "Filmleri, dizileri, bölümleri arayın…"), SEARCH_QUERY)
         tv["focus"](series_name)
         root = until(tree, "TV focused series result", 30)
         assert series_focus_allowed(root, series_name), "focused series result is ambiguous or editable"

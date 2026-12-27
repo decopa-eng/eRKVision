@@ -35,7 +35,7 @@ jobs:
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
           git -C harness checkout --detach FETCH_HEAD
           test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git -C harness hash-object ci/jellyfin-still-watching-tv-smoke.py)" = fa00e6fd71730fff830537cf9dcaa23a47f65a52
+          test "$(git -C harness hash-object ci/jellyfin-still-watching-tv-smoke.py)" = 0a645b62f9b7535f26a96b942cb9d84758a55aca
           test "$(git -C harness hash-object ci/jellyfin-still-watching-phone-smoke.py)" = 96ad855a601c421fd0a54bea6db8c33192b1df4e
           test "$(git -C harness hash-object ci/jellyfin-tv-smoke.py)" = d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10
           test "$(git -C harness hash-object ci/tv-still-watching-guard.py)" = f8fc670db581ec4a85a62eaecee930e26ec69252
