@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "source_sha": "7a8ab672868d5c79ec39e55d46b8577c7d5b0196",
+  "workflow_run": 52035570568,
+  "job_id": 160892065664,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17946331361,
+    "bytes": 29735,
+    "sha256": "d875370d3bb4615e8bf3fac40926cbd3a6815f762478f50b33866d79069e73fc",
+    "unique_entries": 36,
+    "crc_ok": true
+  },
+  "results": {
+    "ratings": 21,
+    "architecture": 75,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_cases": [
+      "metadata body limit accepts the exact boundary and rejects one extra byte",
+      "key check rejects oversized chunked metadata and recovers"
+    ]
+  },
+  "limits": "Original archive independently hashed and XML/JSON reconciled. Fixed and chunked uncompressed local HTTP responses accepted; gzip test-only successor not included; no installed runtime."
+}
