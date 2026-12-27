@@ -1,0 +1,81 @@
+name: TMDB artwork freshness integrity
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tmdb-artwork-freshness-integrity.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact source and successful optimized parent
+        id: exact_source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52107199392 | jq -e '.head_sha=="45f86f81574c16de8ecc5529f3eb4f60240519ec" and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > evidence/prerequisite.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git a3d2b7f1fa70b821be5b89015f10b0268c88d0b7
+          git -C project checkout --detach FETCH_HEAD
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          test "$(git -C project rev-parse HEAD)" = a3d2b7f1fa70b821be5b89015f10b0268c88d0b7
+          test "$(git -C project rev-parse HEAD^{tree})" = 86e7000076ad97bc7d3446046cd6a26fd95ab761
+          test "$(git -C project rev-parse HEAD^)" = 30ae5cbb4147ace9c0663916659f486ef6bce2b5
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoader.kt
+          upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoaderTest.kt
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoader.kt)" = d4b0901f114be4ff7d537bdd235f99394959eef7
+          test "$(git -C project hash-object upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoaderTest.kt)" = 1bb03fc0c38c7ed80149f91d62654fa5e58987f5
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run actual TMDB module offline regression
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain :metadata:tmdb:test 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require raw distinct passing tests including ambiguous freshness
+        if: always() && steps.exact_source.conclusion == 'success'
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,xml.etree.ElementTree as ET
+          from pathlib import Path
+          paths=sorted(Path("metadata/tmdb/build/test-results/test").glob("TEST-*.xml"))
+          cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
+          ids=[(c.get("classname"),c.get("name","").removesuffix("()")) for c in cases]
+          cls="dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkLoaderTest"
+          required={(cls,n) for n in ("ambiguousFreshnessHeadersNeverPersistArtwork","publicFreshArtworkUsesNoCredentialsAndReopens","unsafeCachePoliciesNeverPersist","disableInvalidatesInflightAndClearsExistingCache")}
+          outcomes={k:sum(bool(c.findall(k)) for c in cases) for k in ("failure","error","skipped")}
+          report={"distinct":len(set(ids)),"executions":len(ids),"xml_files":len(paths),"missing":sorted(required-set(ids)),"outcomes":outcomes}
+          Path("../../../evidence/results.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(report)
+          assert len(ids)>=28 and len(ids)==len(set(ids)) and required<=set(ids) and not any(outcomes.values())
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tmdb-artwork-freshness-integrity-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/metadata/tmdb/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: error
