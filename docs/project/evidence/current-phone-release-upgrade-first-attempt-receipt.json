@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "revision": 388,
+  "source_sha": "365062d721ccdc7f75df9c9f48d720ac64158376",
+  "run_id": 52044994631,
+  "job_id": 160922372050,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17950866025,
+    "bytes": 18710,
+    "sha256": "4a145a22e6eae0b21f3abade097ca0c03d854cde93b4545ac283d491799f2149",
+    "unique_entries": 13,
+    "crc_ok": true
+  },
+  "builds": {
+    "baseline": {
+      "version_code": 2110100,
+      "version_name": "2.11.1",
+      "reported_sha256": "8000b803ef9ee3c85046cd89e3ab7bfde950894194f41b40c17b10ff55655e24"
+    },
+    "successor": {
+      "version_code": 2110200,
+      "version_name": "2.11.2",
+      "reported_sha256": "ce47ae46fadaf3f829f1659bcae31e327233107780358bd06da4633abaa364d4"
+    },
+    "same_signer": "d2bdb48745f06ba68e15488a9a9f7474fdfc2a2a26bcfbfa7415d84626500de5",
+    "package": "com.decopa.erkvision",
+    "abi": "x86_64",
+    "static_continuity": "STATIC_CONTINUITY_PASS",
+    "device_upgrade": "NOT_TESTED",
+    "publication_authorized": false
+  },
+  "failure": "Boot helper completed Android boot and package-manager readiness; invoking adb in caller shell failed with command not found (127). GITHUB_PATH applies to later steps, not the caller's current PATH.",
+  "correction": {
+    "workflow_commit": "d93deeeade06ef5ae0a6aaf6cb15119afab264d4",
+    "retry_run": 52047094468
+  },
+  "limits": "Original ZIP independently hashed, CRC and build/continuity reports inspected. No APK bytes or key downloaded. Version-only patch verified. No install/update or data retention acceptance, no product version bump."
+}
