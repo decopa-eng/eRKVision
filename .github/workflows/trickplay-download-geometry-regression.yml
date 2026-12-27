@@ -1,0 +1,97 @@
+name: Trickplay download geometry regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/trickplay-download-geometry-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: 924dcc13034d9e770b48715d4cb591135cc4164f
+      BASE_SHA: 5a8f708a922589c37dbe4797ffc83bb0f4ca2d5d
+    steps:
+      - name: Verify exact source and scoped download delta
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^)" = 0d4aa1bc385ae34983de17fc087614f75d2fa99a
+          test "$(git -C project rev-parse HEAD~2)" = "$BASE_SHA"
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheets.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheetCountTest.kt
+          upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
+          upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/TrickplayDownloadTest.kt
+          PATHS
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > actual.txt
+          diff -u expected.txt actual.txt
+          test "$(git -C project hash-object upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheets.kt)" = e4e8f13f6f557eb476446c048ff76026009dbb80
+          test "$(git -C project hash-object upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheetCountTest.kt)" = b19ec91d769fb3fb7c3ae8c0d396408e8df6ce63
+          test "$(git -C project hash-object upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt)" = 4dd653e4f4638f53e63409686b87546c8fd6a397
+          test "$(git -C project hash-object upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/TrickplayDownloadTest.kt)" = 0c74110f44d17e3de3e13e731b65db9dc63c681f
+          test "$(wc -l < project/upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt)" -le 1493
+      - name: Restore existing dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-trickplay-download-geometry-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run domain download and architecture regressions
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ready=0
+          for attempt in 1 2 3; do
+            if "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' &&
+               test -x "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" &&
+               test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+          mkdir -p ../../../evidence
+          ./gradlew --no-daemon --max-workers=2 --console=plain :domain:test :downloads:testDebugUnitTest :architecture:test | tee ../../../evidence/regression.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          import xml.etree.ElementTree as ET
+          result={}
+          for folder,minimum,cls,names in (
+              ("domain/build/test-results/test",461,"TrickplaySheetCountTest",{"invalid layout never requests a sheet","maximum valid counts do not overflow"}),
+              ("downloads/build/test-results/testDebugUnitTest",1,"TrickplayDownloadTest",{"invalid layouts do not request sheets or create a preview directory"}),
+              ("architecture/build/test-results/test",75,None,set())):
+              cases=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+              ids=[(c.get("classname"),c.get("name")) for c in cases]
+              assert len(ids)>=minimum and len(ids)==len(set(ids)),folder
+              assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in cases),folder
+              selected={n.removesuffix("()") for c,n in ids if cls and c.endswith("."+cls)}
+              assert names<=selected,names-selected
+              result[folder]={"cases":len(ids),"required_names":sorted(names)}
+          Path("../../../evidence/results.json").write_text(json.dumps(result,indent=2)+"\n")
+          print(result)
+          PY
+      - name: Preserve regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: trickplay-download-geometry-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/domain/build/test-results/test/
+            project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
