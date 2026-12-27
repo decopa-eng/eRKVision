@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.domain.profiles.model
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /** Portable local metadata only. Never transfers OS document grants or server accounts. */
 object HouseholdBackup {
@@ -15,9 +18,16 @@ object HouseholdBackup {
         return result
     }
 
-    fun encode(state: HouseholdProfiles): ByteArray =
-        Json.encodeToString(HouseholdProfiles.serializer(), portable(state))
+    fun encode(state: HouseholdProfiles): ByteArray {
+        val portable = portable(state)
+        // Explicit version for standalone exports, while retaining the compact
+        // v1 payload and the legacy decoder's default for older exports.
+        // Do not change the shared persisted/wire serializer's default policy.
+        val payload = Json.encodeToJsonElement(HouseholdProfiles.serializer(), portable).jsonObject
+        val versioned = JsonObject(mapOf("schemaVersion" to JsonPrimitive(portable.schemaVersion)) + payload)
+        return Json.encodeToString(JsonObject.serializer(), versioned)
             .encodeToByteArray().also { require(it.size <= MAX_BYTES) }
+    }
 
     fun decode(bytes: ByteArray): HouseholdProfiles {
         require(bytes.isNotEmpty() && bytes.size <= MAX_BYTES)

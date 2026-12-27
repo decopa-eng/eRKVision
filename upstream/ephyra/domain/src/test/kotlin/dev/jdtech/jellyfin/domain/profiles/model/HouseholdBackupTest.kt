@@ -1,5 +1,9 @@
 package dev.jdtech.jellyfin.domain.profiles.model
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -17,6 +21,30 @@ class HouseholdBackupTest {
         val restored = HouseholdBackup.decode(HouseholdBackup.encode(original))
         assertEquals(state.copy(viewing = listOf(local.copy(reopenAllowed = false))), restored)
         assertEquals(true, original.viewing.first().reopenAllowed)
+    }
+
+    @Test
+    fun `portable export explicitly identifies v1 while legacy version omission remains readable`() {
+        val original = state.copy(profiles = listOf(profile.copy(presentation = HouseholdPresentation(
+            launchScreen = HouseholdLaunchScreen.FAVORITES, theme = HouseholdTheme.PLATINUM))))
+        val portable = HouseholdBackup.portable(original)
+        val encoded = HouseholdBackup.encode(original)
+        val exported = Json.parseToJsonElement(encoded.decodeToString()).jsonObject
+        assertEquals(JsonPrimitive(1), exported["schemaVersion"])
+        assertEquals(portable, HouseholdBackup.decode(encoded))
+        val legacy = Json.encodeToString(HouseholdProfiles.serializer(), portable).encodeToByteArray()
+        assertEquals(false, Json.parseToJsonElement(legacy.decodeToString()).jsonObject.containsKey("schemaVersion"))
+        assertEquals(portable, HouseholdBackup.decode(legacy))
+        assertEquals(Json.parseToJsonElement(legacy.decodeToString()).jsonObject, JsonObject(exported - "schemaVersion"))
+    }
+
+    @Test
+    fun `unsupported explicit backup schema versions are rejected`() {
+        val exported = Json.parseToJsonElement(HouseholdBackup.encode(state).decodeToString()).jsonObject
+        for (version in listOf(0, 2, Int.MAX_VALUE, -1)) {
+            val invalid = JsonObject(exported + ("schemaVersion" to JsonPrimitive(version)))
+            assertFails { HouseholdBackup.decode(invalid.toString().encodeToByteArray()) }
+        }
     }
 
     @Test
