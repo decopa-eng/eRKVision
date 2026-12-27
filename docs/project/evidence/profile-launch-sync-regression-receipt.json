@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "revision": 409,
+  "source_sha": "7c64fedb209b805fcbed629ce38143bd6dafb6e8",
+  "tree_sha": "10612a8ce53851957b25f5aaf34a9c6e7c52b87a",
+  "base_sha": "71a3794ada11909eec49efbd1ba8c811f61e87ad",
+  "workflow_run": 52094299595,
+  "job_id": 161080121975,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17970336216,
+    "bytes": 128542,
+    "sha256": "84b9eb9aa1f3c533211f2222c6d84dc588f6e8cd8065176ceadcbdc09d58d35c",
+    "unique_entries": 109,
+    "crc_ok": true
+  },
+  "suites": {
+    "domain": {
+      "xml_files": 49,
+      "passed": 468
+    },
+    "application": {
+      "xml_files": 51,
+      "passed": 523
+    }
+  },
+  "total": 991,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "required_methods": [
+    "launchPreferenceWireAndJournalRoundTripRetainsStrictLegacyDefault",
+    "launchPreferenceSurvivesEncryptedPeerDeliveryAndRetryWithoutChangingOtherProfiles"
+  ],
+  "limits": "Original ZIP independently opened, 100 raw XML reports parsed, source/tree/base and exact two test-only paths reconciled. Same-version wire and encrypted store tests plus legacy default only, not mixed-version, real LAN or runtime UI."
+}

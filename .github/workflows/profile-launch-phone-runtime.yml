@@ -1,5 +1,8 @@
 name: Profile launch actual phone navigation and persistence
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/profile-launch-phone-runtime.yml']
   workflow_run:
     workflows: ["Profile launch screen regression"]
     types: [completed]
@@ -13,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   phone:
-    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52092523707 && github.event.workflow_run.head_sha == '09e799223dd53585c9c56a12db4eed77ae91f0f6' && github.event.workflow_run.conclusion == 'success'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.workflow_run.id == 52092523707 && github.event.workflow_run.head_sha == '09e799223dd53585c9c56a12db4eed77ae91f0f6' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -66,9 +69,9 @@ jobs:
           test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
           test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
           test "$(git -C harness hash-object ci/check-zip-native-apk.py)" = 2fd54746226539e36e264a026c4a3c58c73b6200
-          test "$(git -C harness hash-object ci/profile-launch-phone-smoke.py)" = 32d1068f49a5ce47d59f0c987d57a64a05ab7d67
-          python3 -m py_compile harness/ci/profile-launch-phone-smoke.py
-          python3 harness/ci/profile-launch-phone-smoke.py --self-test
+          test "$(git -C harness hash-object ci/profile-launch-phone-retry-smoke.py)" = cd58cb04bc41f6b1af25a3ad840f878a59f67e43
+          python3 -m py_compile harness/ci/profile-launch-phone-retry-smoke.py
+          python3 harness/ci/profile-launch-phone-retry-smoke.py --self-test
           git -C project rev-parse HEAD HEAD^{tree} > evidence/source.txt
       - name: Require emulator host PulseAudio library
         run: |
@@ -172,7 +175,7 @@ jobs:
       - name: Require actual profile launch filters restart and PIN boundary
         run: |
           set -euo pipefail
-          timeout 1800 python3 harness/ci/profile-launch-phone-smoke.py --helper harness/ci/phone-profile-smoke.py --video "$SMOKE_VIDEO" --report evidence/launch.json | tee evidence/launch.txt
+          timeout 1800 python3 harness/ci/profile-launch-phone-retry-smoke.py --helper harness/ci/phone-profile-smoke.py --video "$SMOKE_VIDEO" --report evidence/launch.json | tee evidence/launch.txt
           python3 - <<'PY'
           import json
           from pathlib import Path
@@ -192,6 +195,9 @@ jobs:
         run: |
           mkdir -p evidence
           timeout 25 adb logcat -d -b crash > evidence/final-crash.txt 2>&1 || true
+          timeout 25 adb shell uiautomator dump /sdcard/erkvision-final.xml || true
+          timeout 15 adb exec-out cat /sdcard/erkvision-final.xml > evidence/final-ui.xml 2>/dev/null || true
+          timeout 15 adb exec-out screencap -p > evidence/final-screen.png 2>/dev/null || true
           adb emu kill || true
       - name: Preserve synthetic evidence only
         if: always()

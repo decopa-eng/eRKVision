@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "revision": 409,
+  "source_sha": "71a3794ada11909eec49efbd1ba8c811f61e87ad",
+  "tree_sha": "713f403c6e4541aa3b4ece026fba07c67e0f381e",
+  "workflow_run": 52093307749,
+  "job_id": 161076935667,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17969439389,
+    "bytes": 14614,
+    "sha256": "d32f85c8725b6fda7c1c6aa46cd0d04af21d1a8bbf4084c3894a96f03858eb33",
+    "unique_entries": 14,
+    "crc_ok": true
+  },
+  "reported_built_installed_sha256": "83989910a289b250121094cef89e47fd099eaa321a2c5799414c7661fcb893b0",
+  "failure": "Timed out: owned Kaldığın yerden devam",
+  "observed": {
+    "selected": "LaunchTwo",
+    "label": "Açılış ekranı: Ana merkez",
+    "bounds": "[54,1871][292,1872]",
+    "visible_label_height_px": 1,
+    "ime_visible": false,
+    "final_crash_empty": true
+  },
+  "limits": "Actual test reached first preference mutation after earlier assertions; no launch phase completed. Strong evidence for clipped tap harness issue, not proven product defect. No source changes, APK bytes not independently read."
+}
