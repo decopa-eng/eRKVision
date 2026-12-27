@@ -2,6 +2,17 @@ package dev.jdtech.jellyfin.domain.playback.rule
 
 /** Navigation over chapter starts in playlist order, in milliseconds. */
 object ChapterNavigation {
+    /** Reject a dialog selection that no longer belongs to the playing item and marker. */
+    fun matchesSelection(
+        expectedItemId: String?,
+        stateItemId: String?,
+        playingItemId: String?,
+        expectedStartMs: Long,
+        actualStartMs: Long?,
+    ): Boolean =
+        expectedItemId != null && expectedItemId == stateItemId && expectedItemId == playingItemId &&
+            expectedStartMs >= 0 && expectedStartMs == actualStartMs
+
     fun <T> currentIndex(chapters: List<T>, positionMs: Long, start: (T) -> Long): Int? =
         chapters.indices.reversed().firstOrNull { start(chapters[it]) <= positionMs }
 

@@ -917,9 +917,15 @@ fun TvPlayerScreen(
             PlayerDialog.CHAPTERS ->
                 ChapterListDialog(
                     chapters = uiState.currentChapters,
-                    chapterImageUrl = { index -> viewModel.chapterImageUrl(index) },
+                    chapterImageUrl = { index ->
+                        uiState.currentChapters.getOrNull(index)?.let { chapter ->
+                            viewModel.chapterImageUrl(index, uiState.currentItemId, chapter.startPosition)
+                        }
+                    },
                     onChapterSelected = { index ->
-                        viewModel.onAction(PlayerAction.JumpToChapter(index))
+                        uiState.currentChapters.getOrNull(index)?.let { chapter ->
+                            viewModel.onAction(PlayerAction.JumpToChapter(index, uiState.currentItemId, chapter.startPosition))
+                        }
                     },
                     onDismiss = close,
                 )

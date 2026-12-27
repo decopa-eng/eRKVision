@@ -2240,7 +2240,9 @@ constructor(
      * @return list of [PlayerChapter]
      */
     private fun getChapters(): List<PlayerChapter> {
-        return uiState.value.currentChapters
+        val state = uiState.value
+        val id = state.currentItemId?.asString() ?: return emptyList()
+        return if (id == player.currentMediaItem?.mediaId) state.currentChapters else emptyList()
     }
 
     private fun getCurrentChapterIndex(): Int? =
@@ -2271,7 +2273,9 @@ constructor(
     fun onAction(action: PlayerAction) {
         when (action) {
             is PlayerAction.JumpToChapter -> {
-                seekToChapter(action.index)
+                if (matchesChapterSelection(action.index, action.itemId, action.startPosition)) {
+                    seekToChapter(action.index)
+                }
             }
         }
     }
@@ -2280,7 +2284,16 @@ constructor(
      * Build the URL for a chapter thumbnail. Returns `null` when no item is loaded yet, when the
      * index is out of bounds, or when the server did not extract a thumbnail for this chapter.
      */
-    fun chapterImageUrl(chapterIndex: Int): String? {
+    private fun matchesChapterSelection(index: Int, itemId: ItemId?, startPosition: Long): Boolean {
+        val state = uiState.value
+        return ChapterNavigation.matchesSelection(
+            itemId?.asString(), state.currentItemId?.asString(), player.currentMediaItem?.mediaId,
+            startPosition, state.currentChapters.getOrNull(index)?.startPosition,
+        )
+    }
+
+    fun chapterImageUrl(chapterIndex: Int, expectedItemId: ItemId?, startPosition: Long): String? {
+        if (!matchesChapterSelection(chapterIndex, expectedItemId, startPosition)) return null
         val state = uiState.value
         val itemId = state.currentItemId ?: return null
         val chapter = state.currentChapters.getOrNull(chapterIndex) ?: return null

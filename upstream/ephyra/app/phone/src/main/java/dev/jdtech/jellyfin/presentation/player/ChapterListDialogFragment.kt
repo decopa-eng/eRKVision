@@ -20,6 +20,7 @@ import coil3.transform.RoundedCornersTransformation
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.jdtech.jellyfin.BasePlayerActivity
 import dev.jdtech.jellyfin.R
+import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.formatStartTimestamp
 import dev.jdtech.jellyfin.player.local.R as PlayerR
@@ -41,14 +42,17 @@ class ChapterListDialogFragment : DialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val activity = requireActivity()
-        val chapters = viewModel.uiState.value.currentChapters
+        val state = viewModel.uiState.value
+        val chapters = state.currentChapters
 
         val recycler =
             RecyclerView(activity).apply {
                 layoutManager = LinearLayoutManager(activity)
                 adapter =
-                    ChapterAdapter(chapters) { index ->
-                        viewModel.onAction(PlayerAction.JumpToChapter(index))
+                    ChapterAdapter(chapters, state.currentItemId) { index ->
+                        chapters.getOrNull(index)?.let { chapter ->
+                            viewModel.onAction(PlayerAction.JumpToChapter(index, state.currentItemId, chapter.startPosition))
+                        }
                         dismiss()
                     }
             }
@@ -74,6 +78,7 @@ class ChapterListDialogFragment : DialogFragment() {
 
     private inner class ChapterAdapter(
         private val chapters: List<PlayerChapter>,
+        private val itemId: ItemId?,
         private val onClick: (Int) -> Unit,
     ) : RecyclerView.Adapter<ChapterViewHolder>() {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ChapterViewHolder {
@@ -93,7 +98,7 @@ class ChapterListDialogFragment : DialogFragment() {
                             position + 1,
                         ),
                 timestamp = chapter.formatStartTimestamp(),
-                imageUrl = viewModel.chapterImageUrl(position),
+                imageUrl = viewModel.chapterImageUrl(position, itemId, chapter.startPosition),
                 onClick = onClick,
             )
         }

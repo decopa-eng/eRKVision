@@ -2,10 +2,25 @@ package dev.jdtech.jellyfin.domain.playback.rule
 
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
 class ChapterNavigationTest {
     private val chapters = listOf(0L, 10_000L, 20_000L)
+
+    @Test
+    fun `selection requires matching item and actual marker`() {
+        assertTrue(ChapterNavigation.matchesSelection("episode-a", "episode-a", "episode-a", 10_000L, 10_000L))
+        assertTrue(ChapterNavigation.matchesSelection("episode-a", "episode-a", "episode-a", 0L, 0L))
+        assertFalse(ChapterNavigation.matchesSelection("episode-a", "episode-b", "episode-b", 10_000L, 10_000L))
+        assertFalse(ChapterNavigation.matchesSelection("episode-a", "episode-a", "episode-b", 10_000L, 10_000L))
+        assertFalse(ChapterNavigation.matchesSelection("episode-a", "episode-a", null, 10_000L, 10_000L))
+        assertFalse(ChapterNavigation.matchesSelection(null, null, null, 0L, 0L))
+        assertFalse(ChapterNavigation.matchesSelection("episode-a", "episode-a", "episode-a", 10_000L, 20_000L))
+        assertFalse(ChapterNavigation.matchesSelection("episode-a", "episode-a", "episode-a", 10_000L, null))
+        assertFalse(ChapterNavigation.matchesSelection("episode-a", "episode-a", "episode-a", -1L, -1L))
+    }
 
     @Test
     fun `exact chapter start belongs to that chapter`() {
