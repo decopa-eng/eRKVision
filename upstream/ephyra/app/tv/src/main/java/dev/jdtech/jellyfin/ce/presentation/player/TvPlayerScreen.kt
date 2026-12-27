@@ -914,21 +914,27 @@ fun TvPlayerScreen(
                     onDismiss = close,
                 )
             }
-            PlayerDialog.CHAPTERS ->
+            PlayerDialog.CHAPTERS -> {
+                // Keep the displayed item and markers together until the dialog closes.
+                // Reading the delegated live state inside a row callback can select another item.
+                val chapterState = remember { uiState }
                 ChapterListDialog(
-                    chapters = uiState.currentChapters,
+                    chapters = chapterState.currentChapters,
                     chapterImageUrl = { index ->
-                        uiState.currentChapters.getOrNull(index)?.let { chapter ->
-                            viewModel.chapterImageUrl(index, uiState.currentItemId, chapter.startPosition)
+                        chapterState.currentChapters.getOrNull(index)?.let { chapter ->
+                            viewModel.chapterImageUrl(index, chapterState.currentItemId, chapter.startPosition)
                         }
                     },
                     onChapterSelected = { index ->
-                        uiState.currentChapters.getOrNull(index)?.let { chapter ->
-                            viewModel.onAction(PlayerAction.JumpToChapter(index, uiState.currentItemId, chapter.startPosition))
+                        chapterState.currentChapters.getOrNull(index)?.let { chapter ->
+                            viewModel.onAction(
+                                PlayerAction.JumpToChapter(index, chapterState.currentItemId, chapter.startPosition),
+                            )
                         }
                     },
                     onDismiss = close,
                 )
+            }
         }
         // A dialog returns focus to the button that opened it. Opened with a media key while the
         // controls were hidden, there is no such button, and focus goes back to the screen.

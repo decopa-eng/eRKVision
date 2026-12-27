@@ -2280,10 +2280,6 @@ constructor(
         }
     }
 
-    /**
-     * Build the URL for a chapter thumbnail. Returns `null` when no item is loaded yet, when the
-     * index is out of bounds, or when the server did not extract a thumbnail for this chapter.
-     */
     private fun matchesChapterSelection(index: Int, itemId: ItemId?, startPosition: Long): Boolean {
         val state = uiState.value
         return ChapterNavigation.matchesSelection(
@@ -2292,6 +2288,10 @@ constructor(
         )
     }
 
+    /**
+     * Build the URL for a chapter thumbnail. Returns `null` when no item is loaded yet, when the
+     * index is out of bounds, or when the server did not extract a thumbnail for this chapter.
+     */
     fun chapterImageUrl(chapterIndex: Int, expectedItemId: ItemId?, startPosition: Long): String? {
         if (!matchesChapterSelection(chapterIndex, expectedItemId, startPosition)) return null
         val state = uiState.value
