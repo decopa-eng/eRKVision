@@ -95,7 +95,7 @@ class PlaylistManagerStreamBitrateTest {
             name = "Source",
             type = ItemSourceType.LOCAL,
             path = "/downloads/Show/S01/S01E01 - Episode.mkv",
-            size = 0L,
+            size = 4096L,
             mediaStreams = listOf(video(null)),
             downloadId = 1L,
         )

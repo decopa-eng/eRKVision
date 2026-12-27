@@ -110,6 +110,18 @@ class PlaylistManagerResolvedStreamTest {
     }
 
     @Test
+    fun `unavailable finished copy does not fall back to its server twin`() {
+        for (version in listOf(null, "source")) {
+            requests.clear()
+            val error = assertFailsWith<NoSuchElementException> {
+                playerItem(listOf(remote(), download().copy(size = 0L)), mediaSourceId = version)
+            }
+            assertNull(error.message)
+            assertEquals(1, requests.size)
+        }
+    }
+
+    @Test
     fun `a quality switch asks again for the playing version with the new cap`() {
         val manager = playlistManager(listOf(remote()), caps(wifi = 4_000_000))
         val first =
@@ -243,7 +255,7 @@ class PlaylistManagerResolvedStreamTest {
             name = "Source",
             type = ItemSourceType.LOCAL,
             path = DOWNLOAD_PATH,
-            size = 0L,
+            size = 4096L,
             mediaStreams = emptyList(),
             downloadId = 1L,
         )

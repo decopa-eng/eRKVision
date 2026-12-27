@@ -395,7 +395,7 @@ class PlaylistManagerAudioChoiceTest {
             name = "Source",
             type = ItemSourceType.LOCAL,
             path = DOWNLOAD,
-            size = 0L,
+            size = 4096L,
             mediaStreams = emptyList(),
             downloadId = 1L,
         )

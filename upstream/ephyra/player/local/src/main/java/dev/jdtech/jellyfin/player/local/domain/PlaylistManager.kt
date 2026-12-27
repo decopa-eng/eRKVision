@@ -165,6 +165,9 @@ internal constructor(
             throw NoSuchElementException()
         }
         val local = resolved?.takeIf { it.downloaded }
+        // The storage adapter measured the file, not just its final-name database row.
+        // An unavailable completed copy must fail closed, never silently stream its server twin.
+        if (local != null && local.source.size <= 0L) throw NoSuchElementException()
         // CE (#1215): with "Original language", the item's own; else the setting's language.
         val preferOriginal = resolvePlayback.preferOriginalAudioLanguage()
         val originalLanguage =

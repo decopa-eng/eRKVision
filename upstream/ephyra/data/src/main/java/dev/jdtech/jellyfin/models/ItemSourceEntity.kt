@@ -79,10 +79,22 @@ fun ItemSourceEntity.toItemSource(streams: List<MediaStreamEntity>): ItemSource 
         name = name,
         type = type,
         path = path,
-        size = File(path).length(),
+        size = storedSourceSize(path, type),
         mediaStreams = streams.map { it.toMediaStream() },
         downloadId = downloadId,
     )
+}
+
+/** A final filename is not proof that the file still exists or contains playable bytes. */
+private fun storedSourceSize(path: String, type: ItemSourceType): Long = try {
+    val file = File(path)
+    if (type == ItemSourceType.LOCAL && (!file.isAbsolute || !file.isFile || !file.canRead())) {
+        0L
+    } else {
+        file.length()
+    }
+} catch (_: SecurityException) {
+    0L
 }
 
 /**
