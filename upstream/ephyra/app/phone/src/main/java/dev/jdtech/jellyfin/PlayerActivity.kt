@@ -22,7 +22,6 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.PointerIcon
-import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -794,7 +793,7 @@ class PlayerActivity : BasePlayerActivity() {
         setContentView(binding.root)
         applyPlayerDimens()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        binding.playerView.player = viewModel.player
+        viewModel.bindPlaybackSurface(binding.playerView) { binding.playerView.player = it }
         binding.playerView.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
                 if (visibility == View.GONE) {
@@ -1235,7 +1234,7 @@ class PlayerActivity : BasePlayerActivity() {
 
         if (appPreferences.getValue(appPreferences.playerTrickplay)) {
             val imagePreview = binding.playerView.findViewById<ImageView>(R.id.image_preview)
-            previewScrubListener = PreviewScrubListener(imagePreview, timeBar, viewModel.player)
+            previewScrubListener = PreviewScrubListener(imagePreview, timeBar) { binding.playerView.player }
 
             timeBar.addListener(previewScrubListener!!)
         }
@@ -1691,13 +1690,7 @@ class PlayerActivity : BasePlayerActivity() {
     }
 
     private fun finishPlayback() {
-        try {
-            viewModel.player.clearVideoSurfaceView(
-                binding.playerView.videoSurfaceView as SurfaceView,
-            )
-        } catch (e: Exception) {
-            Timber.e(e)
-        }
+        viewModel.unbindPlaybackSurface(binding.playerView)
         finish()
     }
 
@@ -1840,6 +1833,7 @@ class PlayerActivity : BasePlayerActivity() {
     }
 
     override fun onDestroy() {
+        viewModel.unbindPlaybackSurface(binding.playerView)
         viewModel.detachWindow(window)
         // Cancel both trickplay MainScopes so any in-flight tile fetches don't outlive the
         // activity. onDestroy is the right hook here: previewScrubListener and

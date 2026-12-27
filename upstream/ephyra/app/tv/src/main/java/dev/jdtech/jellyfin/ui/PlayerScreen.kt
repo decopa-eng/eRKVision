@@ -191,7 +191,7 @@ fun PlayerScreen(
                         )
                         .appPreferences()
                 PlayerView(context).also { playerView ->
-                    playerView.player = viewModel.player
+                    viewModel.bindPlaybackSurface(playerView) { playerView.player = it }
                     playerView.useController = false
                     viewModel.initializePlayer(
                         itemId = itemId,
@@ -207,6 +207,7 @@ fun PlayerScreen(
                     playerView.subtitleView?.applySubtitleStyle(appPreferences)
                 }
             },
+            onRelease = { viewModel.unbindPlaybackSurface(it) },
             update = {
                 when (lifecycle) {
                     Lifecycle.Event.ON_PAUSE -> {

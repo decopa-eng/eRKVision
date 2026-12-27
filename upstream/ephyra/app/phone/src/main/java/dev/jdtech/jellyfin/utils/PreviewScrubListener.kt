@@ -22,7 +22,7 @@ import timber.log.Timber
 class PreviewScrubListener(
     private val scrubbingPreview: ImageView,
     private val timeBarView: View,
-    private val player: Player,
+    private val player: () -> Player?,
 ) : TimeBar.OnScrubListener {
     var currentTrickplay: Trickplay? = null
     private val roundedCorners = RoundedCornersTransformation(10f)
@@ -49,6 +49,7 @@ class PreviewScrubListener(
         Timber.d("Scrubbing to $position")
 
         try {
+            if (player() == null) return
             val trickplay = currentTrickplay ?: return
             positionPreview(position, trickplay)
 
@@ -75,7 +76,7 @@ class PreviewScrubListener(
                             null
                         }
 
-                    if (image == null) {
+                    if (image == null || player() == null) {
                         // Keep the previous tile on screen; don't flicker to empty.
                         return@launch
                     }
@@ -110,7 +111,8 @@ class PreviewScrubListener(
     private fun positionPreview(position: Long, trickplay: Trickplay) {
         val parent = scrubbingPreview.parent as ViewGroup
 
-        val offset = if (player.duration > 0) position.toFloat() / player.duration else 0f
+        val duration = player()?.duration ?: return
+        val offset = if (duration > 0) position.toFloat() / duration else 0f
         val minX = scrubbingPreview.left
         val maxX = parent.width - parent.paddingRight
 

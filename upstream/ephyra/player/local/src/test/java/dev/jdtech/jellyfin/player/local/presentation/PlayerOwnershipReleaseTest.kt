@@ -5,11 +5,12 @@ import kotlin.test.assertSame
 import org.junit.jupiter.api.Test
 
 class PlayerOwnershipReleaseTest {
-    private val steps = listOf("listener", "background", "session", "engine")
+    private val steps = listOf("surface", "listener", "background", "session", "engine")
 
     @Test fun controlOwnersAreReleasedBeforeTheEngine() {
         val events = mutableListOf<String>()
         releasePlayerOwnership(
+            { events += "surface" },
             { events += "listener" },
             { events += "background" },
             { events += "session" },
@@ -28,7 +29,7 @@ class PlayerOwnershipReleaseTest {
                 events += name
                 if (name == failed) throw failure
             }
-            releasePlayerOwnership(step("listener"), step("background"),
+            releasePlayerOwnership(step("surface"), step("listener"), step("background"),
                 step("session"), step("engine"), { errors += it })
             assertEquals(steps, events)
             assertEquals(1, errors.size)

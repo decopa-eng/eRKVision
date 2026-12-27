@@ -173,6 +173,15 @@ constructor(
     deviceSubtitleFiles: DeviceSubtitleFiles,
 ) : ViewModel(), Player.Listener {
     val player: Player
+    private val playbackSurface = PlaybackSurfaceOwner<Player>()
+
+    fun bindPlaybackSurface(owner: Any, apply: (Player?) -> Unit) {
+        playbackSurface.bind(owner, player, apply)
+    }
+
+    fun unbindPlaybackSurface(owner: Any) {
+        try { playbackSurface.unbind(owner) } catch (e: Exception) { Timber.e(e, "Playback surface detach failed") }
+    }
 
     /** CE (#764): the engine behind [player], built once per player session. */
     private val enginePlayer: EnginePlayer
@@ -946,6 +955,7 @@ constructor(
         val released = mediaSession
         mediaSession = null
         releasePlayerOwnership(
+            detachSurface = playbackSurface::close,
             detachListener = { player.removeListener(this) },
             stopBackground = { if (isBackgroundAudioEnabled && released != null) mediaSessions.stopBackground(released) },
             releaseSession = { released?.release() },

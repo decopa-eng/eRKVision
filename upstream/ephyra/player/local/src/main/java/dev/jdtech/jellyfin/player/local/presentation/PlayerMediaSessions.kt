@@ -72,13 +72,14 @@ class AndroidPlayerMediaSessions @Inject constructor(private val application: Ap
  * All operations are synchronous and must run on the owning player's application thread.
  */
 internal fun releasePlayerOwnership(
+    detachSurface: () -> Unit,
     detachListener: () -> Unit,
     stopBackground: () -> Unit,
     releaseSession: () -> Unit,
     releaseEngine: () -> Unit,
     onFailure: (Exception) -> Unit,
 ) {
-    for (step in listOf(detachListener, stopBackground, releaseSession, releaseEngine)) {
+    for (step in listOf(detachSurface, detachListener, stopBackground, releaseSession, releaseEngine)) {
         try {
             step()
         } catch (error: Exception) {

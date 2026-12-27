@@ -567,7 +567,7 @@ fun TvPlayerScreen(
         AndroidView(
             factory = { context ->
                 PlayerView(context).also { playerView ->
-                    playerView.player = player
+                    viewModel.bindPlaybackSurface(playerView) { playerView.player = it }
                     playerView.useController = false
                     viewModel.initializePlayer(
                         itemId = itemId,
@@ -583,6 +583,7 @@ fun TvPlayerScreen(
                     playerView.subtitleView?.applySubtitleStyle(appPreferences)
                 }
             },
+            onRelease = { viewModel.unbindPlaybackSurface(it) },
             update = {
                 when (lifecycle) {
                     Lifecycle.Event.ON_PAUSE -> {
