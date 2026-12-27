@@ -1,0 +1,26 @@
+{
+  "feature": "F-058",
+  "source": "9161dbfc82669d6b7da7dc738bcd49dcbc5e3edb",
+  "tree": "a0b2c7fb579fb8d47b3a64d34350b1e99d102d3f",
+  "parent": "d2a4e1bc759dccd34bab8e396d9450828b12752e",
+  "run": 52162529751,
+  "job": 161298563118,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 6,
+    "new_cases": 6,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 17997596508,
+    "bytes": 4809,
+    "runner_reported_sha256": "ab580163fb48aaca6691a49ee6a3c1a55e20dc4e306dd1d911e7d48c7f0f0c1e",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "structured renderer error classification using controlled player proxy, not actual live ownership/transition"
+  ]
+}
