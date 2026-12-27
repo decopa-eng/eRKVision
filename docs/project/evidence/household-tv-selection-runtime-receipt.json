@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "revision": 428,
+  "source_sha": "30ae5cbb4147ace9c0663916659f486ef6bce2b5",
+  "tree_sha": "0ef4cbbb53110b3f1ee9a344d0fe2769a74bade2",
+  "parent_sha": "c5e7041b85baeaac641677b19bd715ac25317ab4",
+  "workflow_run": 52105067573,
+  "job_id": 161114812756,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17975222948,
+    "bytes": 673002,
+    "sha256": "1bb27c664504cd764e86915d78aa4ca5ea974e9f1d21da91d3b53a1051f7616d",
+    "unique_entries": 188,
+    "crc_ok": true
+  },
+  "regressions": {
+    "core": {
+      "xml": 56,
+      "distinct": 321
+    },
+    "architecture": {
+      "xml": 28,
+      "distinct": 75
+    },
+    "tv": {
+      "xml": 62,
+      "distinct": 362,
+      "includes_release_log_policy": 3
+    },
+    "total": 758,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "reported_built_installed_sha256": "129bef728875b20ac483adc2aa2698f8db0fe8bf43fb377611fb08680f5cd5cc",
+  "automatic_focus": {
+    "post_save": 2,
+    "preference_save": 2,
+    "selection": 1,
+    "landing_return": 3
+  },
+  "phases": [
+    "tv-first-favorites",
+    "tv-other-progress",
+    "tv-restart-progress",
+    "tv-back-to-hub",
+    "tv-returned-favorites"
+  ],
+  "profiles": 2,
+  "empty_records": true,
+  "preferences_isolated": true,
+  "restart_preserved": true,
+  "dpad_return_and_back": true,
+  "raw_ui_xml": 6,
+  "pngs_decoded": 6,
+  "postinstall_crash_empty": true,
+  "limits": "Original ZIP independently opened and all 146 JUnit XMLs parsed. Workflow summary counts 399 scoped cases; complete raw TV suite contains 362 distinct cases including three policy cases, counted once. Five phase markers and eight focus markers from actual successful harness log, six raw owned UI hierarchies and six decoded 1920x1080 PNGs including final capture. Preinstall crash records retained; clean preinstall and postinstall/final crash buffers empty. Reported APK hashes equal, APK bytes not independently downloaded. Empty-record API36 x86_64 debug TV scope; no physical, optimized release, real Jellyfin playback or navigation latency claim."
+}
