@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "source_sha": "365062d721ccdc7f75df9c9f48d720ac64158376",
+  "workflow_run": 52040468359,
+  "job_id": 160907746212,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17948757829,
+    "bytes": 149732,
+    "sha256": "528e16063b691f8e7e24adefa8a59a3899c28deeec948bf17d4277f7dd8c1181",
+    "unique_entries": 26,
+    "crc_ok": true
+  },
+  "apk": {
+    "built_and_installed_reported_sha256": "d4119425be469e2ad48a7c90fdb4df20a63d8ce7c4c7c21145d5158a833a7c39",
+    "abi": "x86_64",
+    "lgpl_text_sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+    "lgpl_sdk_references": 8
+  },
+  "results": {
+    "system_image": "system-images;android-36;google-tv;x86_64",
+    "source_cases": [
+      {
+        "width": 1280,
+        "height": 720,
+        "decoder": "c2.goldfish.h264.decoder",
+        "first_frame": true,
+        "play_method": "DirectPlay",
+        "session_progress_at_least_seconds": 3
+      },
+      {
+        "width": 640,
+        "height": 360,
+        "decoder": "c2.goldfish.h264.decoder",
+        "first_frame": true,
+        "play_method": "DirectPlay",
+        "session_progress_at_least_seconds": 3
+      }
+    ],
+    "authenticated_catalog": true,
+    "actual_dpad": true,
+    "crash_log_empty": true
+  },
+  "limits": "Original report ZIP independently hashed and CRC checked; logs and reported APK digests reconciled. APK bytes not uploaded. Two bounded synthetic TV runtime cases, not physical decoder/HDR/AVR, TV local acquisition or release acceptance."
+}
