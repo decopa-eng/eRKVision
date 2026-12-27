@@ -44,7 +44,9 @@ jobs:
           test "$(git -C project rev-parse HEAD^)" = 8516b16dabe6f8eeaf3bf245d1424570147c878e
           test "$(git -C project rev-parse HEAD~2)" = ad3306e07c575bc8daccb4a3df6daabfb6590705
           test "$(git -C project rev-parse HEAD~3)" = 71a3794ada11909eec49efbd1ba8c811f61e87ad
-          test "$(git -C project diff --name-only HEAD^ HEAD)" = upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/handoff-delta.txt
+          printf '%s\n' upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/TvHouseholdNameEditor.kt > "$RUNNER_TEMP/expected-handoff.txt"
+          diff -u "$RUNNER_TEMP/expected-handoff.txt" evidence/handoff-delta.txt
           git -C project diff --name-only HEAD~5 HEAD | LC_ALL=C sort > evidence/source-delta.txt
           cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
           upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt
