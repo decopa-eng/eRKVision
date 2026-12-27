@@ -184,7 +184,7 @@ class HouseholdMigratingStore(
         val id=requireNotNull(withContext(io){identity()}){"Not paired"}
         val store=withContext(io){paired(id)}
         require(!store.syncStatus().revoked){"Pairing revoked"}
-        val wire=withContext(io){vault.openWire(id.pair,id.local,id.peer)}
+        val wire=acquirePairingSecret(io){vault.openWire(id.pair,id.local,id.peer)}
         try {
             HouseholdPeerEnvelope(wire,id.pair,id.local,id.peer).use { envelope ->
                 block(HouseholdTcpDelivery(store,envelope))
@@ -205,7 +205,7 @@ class HouseholdMigratingStore(
         val id=requireNotNull(withContext(io){identity()}){"Not paired"}
         val store=withContext(io){paired(id)}
         require(!store.syncStatus().revoked){"Pairing revoked"}
-        val wire=withContext(io){vault.openWire(id.pair,id.local,id.peer)}
+        val wire=acquirePairingSecret(io){vault.openWire(id.pair,id.local,id.peer)}
         try{HouseholdDuplexDelivery(store,wire,id.pair,id.local,id.peer,io).use{block(it)}}
         finally{wire.fill(0)}
     }
