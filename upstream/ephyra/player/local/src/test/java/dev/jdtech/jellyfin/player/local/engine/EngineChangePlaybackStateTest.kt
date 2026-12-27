@@ -112,7 +112,11 @@ class EngineChangePlaybackStateTest {
             player(Tracks(listOf(group(audio, true)))), identity, 0, true))
         for (tracks in listOf(Tracks.EMPTY, Tracks(listOf(group(audio, supported = false))),
             Tracks(listOf(group(audio), group(audio.buildUpon().setId("duplicate").build()))),
-            Tracks(listOf(group(audio.buildUpon().setChannelCount(6).build()))))) {
+            Tracks(listOf(group(audio.buildUpon().setChannelCount(6).build()))),
+            Tracks(listOf(group(audio.buildUpon().setId(null).build()))),
+            Tracks(listOf(group(audio), group(audio.buildUpon().setLabel("Different").build()))),
+            Tracks(listOf(Tracks.Group(TrackGroup(audio, audio.buildUpon().setId("other").setLabel("Other").build()),
+                false, intArrayOf(C.FORMAT_HANDLED, C.FORMAT_HANDLED), booleanArrayOf(false, false)))))) {
             assertNull(snapshot.replacementTrackParameters(identity, tracks, defaults, true))
         }
         assertTrue(defaults.overrides.isEmpty())
@@ -120,6 +124,7 @@ class EngineChangePlaybackStateTest {
 
     @Test fun refusesPendingOrContradictoryTrackIntent() {
         val track = group(audio)
+        assertNull(EngineChangePlaybackState.capture(player(Tracks(listOf(track))), identity, 0, true))
         val override = defaults.buildUpon().setOverrideForType(TrackSelectionOverride(track.mediaTrackGroup, 0)).build()
         assertNull(EngineChangePlaybackState.capture(player(Tracks(listOf(track)), override), identity, 0, true))
         val disabled = defaults.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()

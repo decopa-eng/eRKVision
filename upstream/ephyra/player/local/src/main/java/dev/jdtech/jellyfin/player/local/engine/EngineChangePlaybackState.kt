@@ -57,9 +57,14 @@ internal data class EngineChangePlaybackState private constructor(
             when (intent) {
                 TrackIntent.Off -> builder.setTrackTypeDisabled(type, true)
                 is TrackIntent.Selected -> {
-                    val match = candidates(tracks, type).filter { it.key == intent.key }.singleOrNull()
-                        ?: return null
-                    if (!match.group.isTrackSupported(match.index)) return null
+                    val all = candidates(tracks, type)
+                    val match = all.filter { it.key == intent.key }.singleOrNull() ?: return null
+                    // MPV selects format(0).id, not a Media3 adaptive-group index.
+                    val id = match.group.getTrackFormat(match.index).id
+                    if (match.group.length != 1 || match.index != 0 || id.isNullOrBlank() ||
+                        all.count { it.group.getTrackFormat(it.index).id == id } != 1 ||
+                        !match.group.isTrackSupported(match.index)
+                    ) return null
                     builder.setTrackTypeDisabled(type, false)
                     builder.setOverrideForType(TrackSelectionOverride(match.group.mediaTrackGroup, match.index))
                 }
@@ -121,7 +126,9 @@ internal data class EngineChangePlaybackState private constructor(
             }
             if (selected.isEmpty()) {
                 // With a complete inventory, preserve the absence of a selected track.
-                // A pending explicit override may not have taken effect yet: refuse it.
+                // An audio track may not have been selected yet when video preparation failed.
+                // Do not silently mute it. Explicit pending overrides are also not evidence.
+                if (type == C.TRACK_TYPE_AUDIO && all.isNotEmpty()) return null
                 return if (parameters.overrides.keys.none { it.type == type }) TrackIntent.Off else null
             }
             val active = selected.singleOrNull() ?: return null
