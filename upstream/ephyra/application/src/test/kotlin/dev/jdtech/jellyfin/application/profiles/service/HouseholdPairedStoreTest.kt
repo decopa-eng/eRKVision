@@ -155,4 +155,77 @@ class HouseholdPairedStoreTest {
         }
         assertContentEquals(tampered,file.readBytes())
     }
+
+    @Test fun launchPreferenceSurvivesEncryptedPeerDeliveryAndRetryWithoutChangingOtherProfiles()=testFile{file->
+        val otherFile = File(file.parentFile, "other.enc")
+        val otherDisk = ByteArray(32){(it+100).toByte()}
+        val otherMedia = HouseholdMediaKey("local-document", "b".repeat(64))
+        val otherBinding = HouseholdLocalBinding(key, "remote-profile", otherMedia)
+        val unbound = HouseholdProfile("unbound", "Independent",
+            presentation = HouseholdPresentation(launchScreen = HouseholdLaunchScreen.CONTINUE_WATCHING))
+        val leftInitial = initial.copy(profiles = initial.profiles + unbound)
+        val rightInitial = HouseholdProfiles(
+            profiles = listOf(HouseholdProfile("remote-profile", "Remote"), unbound),
+            activeId = "remote-profile",
+            viewing = listOf(HouseholdViewingState("remote-profile", otherMedia, positionMs = 9000,
+                displayTitle = "Remote title", reopenAllowed = false)))
+        val rightPeer = HouseholdPeerState(pair, a, b, setOf(key), setOf(p))
+        lateinit var persistedPacket: ByteArray
+        HouseholdPeerEnvelope(wire,pair,b,a).use{leftEnvelope->
+            HouseholdPeerEnvelope(wire,pair,a,b).use{rightEnvelope->
+                HouseholdPairedStore(file,disk,pair).use{left->
+                    HouseholdPairedStore(otherFile,otherDisk,pair).use{right->
+                        left.initialize(leftInitial,peer,listOf(binding))
+                        right.initialize(rightInitial,rightPeer,listOf(otherBinding))
+                        suspend fun drain(sender: HouseholdPairedStore, receiver: HouseholdPairedStore,
+                                          outgoing: HouseholdPeerEnvelope, incoming: HouseholdPeerEnvelope) {
+                            repeat(2) {
+                                val packet = assertNotNull(sender.prepareNext(outgoing))
+                                sender.acknowledgeDelivery(outgoing, receiver.receiveAndAcknowledge(incoming, packet))
+                            }
+                            assertNull(sender.prepareNext(outgoing))
+                        }
+                        drain(left,right,leftEnvelope,rightEnvelope)
+                        drain(right,left,rightEnvelope,leftEnvelope)
+                        assertEquals(leftInitial,left.read())
+                        assertEquals(rightInitial,right.read())
+                        val service=HouseholdProfileService(left)
+                        val changed=service.setLaunchScreen("local-profile",HouseholdLaunchScreen.FAVORITES)
+                        assertEquals(leftInitial.copy(profiles=listOf(
+                            leftInitial.profiles.first().copy(presentation=HouseholdPresentation(launchScreen=HouseholdLaunchScreen.FAVORITES)),unbound)),changed)
+                        assertEquals(1,left.pending().size)
+                        assertNull(left.pending().single().viewing)
+                        persistedPacket=assertNotNull(left.prepareNext(leftEnvelope))
+                        assertContentEquals(persistedPacket,left.prepareNext(leftEnvelope))
+                    }
+                }
+                // All original store owners are closed before reopening.
+                HouseholdPairedStore(file,disk,pair).use{reopened->
+                    HouseholdPairedStore(otherFile,otherDisk,pair).use{right->
+                        val packet=assertNotNull(reopened.prepareNext(leftEnvelope))
+                        assertContentEquals(persistedPacket,packet)
+                        val changed=reopened.read()
+                        assertEquals(HouseholdLaunchScreen.FAVORITES,changed.profiles.first().presentation.launchScreen)
+                        val ack=right.receiveAndAcknowledge(rightEnvelope,packet)
+                        val updated=right.read()
+                        assertEquals(rightInitial.copy(profiles=listOf(
+                            rightInitial.profiles.first().copy(presentation=HouseholdPresentation(launchScreen=HouseholdLaunchScreen.FAVORITES)),unbound)),updated)
+                        val bytes=otherFile.readBytes()
+                        assertContentEquals(ack,right.receiveAndAcknowledge(rightEnvelope,packet))
+                        assertContentEquals(bytes,otherFile.readBytes())
+                        assertTrue(right.pending().isEmpty())
+                        reopened.acknowledgeDelivery(leftEnvelope,ack)
+                        assertTrue(reopened.pending().isEmpty())
+                        assertEquals(changed,reopened.read())
+                    }
+                }
+                HouseholdPairedStore(otherFile,otherDisk,pair).use{right->
+                    assertEquals(HouseholdLaunchScreen.FAVORITES,right.read().profiles.first().presentation.launchScreen)
+                    assertEquals(rightInitial.viewing,right.read().viewing)
+                    assertEquals(unbound,right.read().profiles.last())
+                    assertTrue(right.pending().isEmpty())
+                }
+            }
+        }
+    }
 }
