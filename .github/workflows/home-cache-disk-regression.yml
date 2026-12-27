@@ -1,0 +1,88 @@
+name: Home cache concurrent disk lifecycle regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/home-cache-disk-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  home:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: 654f1a9a41dbd2db79bbb418859ce5c9ce0fcc37
+      BASE_SHA: 924dcc13034d9e770b48715d4cb591135cc4164f
+    steps:
+      - name: Verify exact scoped Home source
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/modes/film/build.gradle.kts
+          upstream/ephyra/modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/home/HomeCache.kt
+          upstream/ephyra/modes/film/src/test/java/dev/jdtech/jellyfin/film/presentation/home/HomeCacheDiskTest.kt
+          PATHS
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > actual.txt
+          diff -u expected.txt actual.txt
+          test "$(git -C project hash-object upstream/ephyra/modes/film/build.gradle.kts)" = e720fd5a6c19a38529b53372fd206dd6cfe7927f
+          test "$(git -C project hash-object upstream/ephyra/modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/home/HomeCache.kt)" = 4f5eb3f32357475e0e5fbd8134a6478a309edd13
+          test "$(git -C project hash-object upstream/ephyra/modes/film/src/test/java/dev/jdtech/jellyfin/film/presentation/home/HomeCacheDiskTest.kt)" = 89369de100eb14049cb8546f047d2c7c3eda9d21
+      - name: Restore existing dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-home-cache-disk-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run real disk tests and existing Home regressions
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ready=0
+          for attempt in 1 2 3; do
+            if "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' &&
+               test -x "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" &&
+               test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+          mkdir -p ../../../evidence
+          ./gradlew --no-daemon --max-workers=2 --console=plain :modes:film:testDebugUnitTest --tests '*presentation.home.*' | tee ../../../evidence/home.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          import json,xml.etree.ElementTree as ET
+          cases=[c for p in Path("modes/film/build/test-results/testDebugUnitTest").glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          ids=[(c.get("classname"),c.get("name").removesuffix("()")) for c in cases]
+          assert cases and len(ids)==len(set(ids))
+          assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in cases)
+          expected={"concurrent refreshes preserve complete account records and no temporary files","failed replacement removes its temporary file and allows a subsequent write"}
+          assert Counter(n for c,n in ids if c.endswith(".HomeCacheDiskTest"))==Counter(expected)
+          switches={n for c,n in ids if c.endswith(".HomeViewModelUserSwitchTest")}
+          assert len(switches)>=14 and {"late suggestion rows cannot appear under the replacement account","cache snapshot cannot be relabeled for another account or server"}<=switches
+          result={"cases":len(ids),"disk_cases":sorted(expected),"account_switch_cases":len(switches),"limits":"Real cache files on Robolectric JVM; no claim of crash-durable storage or installed app runtime."}
+          Path("../../../evidence/results.json").write_text(json.dumps(result,indent=2)+"\n")
+          print(result)
+          PY
+      - name: Preserve exact regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: home-cache-disk-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/modes/film/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
