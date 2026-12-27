@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.player.local.presentation
 import android.app.Application
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Looper
 import androidx.media3.common.Player
 import androidx.media3.session.MediaSession
 import dev.jdtech.jellyfin.player.local.PlaybackService
@@ -21,6 +22,14 @@ interface PlayerMediaSessions {
      * session per ID.
      */
     fun create(player: Player): MediaSession
+
+    /**
+     * Rebind the existing controller/session identity on the application thread.
+     * Refuse stale ownership or a player that cannot advertise this session.
+     * The caller must already own the handoff and quiesce old playback.
+     */
+    fun rebindPlayer(session: MediaSession, expected: Player, replacement: Player): Boolean =
+        rebindSessionPlayer(session, expected, replacement)
 
     /**
      * Hands [session] to [PlaybackService] and starts it, with a media notification. Tapping the
@@ -51,12 +60,18 @@ class AndroidPlayerMediaSessions @Inject constructor(private val application: Ap
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             ),
         )
+        val previous = PlaybackService.mediaSession
         PlaybackService.mediaSession = session
-        application.startService(Intent(application, PlaybackService::class.java))
+        try {
+            application.startService(Intent(application, PlaybackService::class.java))
+        } catch (error: Exception) {
+            if (PlaybackService.mediaSession === session) PlaybackService.mediaSession = previous
+            throw error
+        }
     }
 
     override fun stopBackground(released: MediaSession?) {
-        if (PlaybackService.mediaSession !== released) return
+        if (released == null || PlaybackService.mediaSession !== released) return
         PlaybackService.mediaSession = null
         try {
             application.stopService(Intent(application, PlaybackService::class.java))
@@ -86,4 +101,14 @@ internal fun releasePlayerOwnership(
             onFailure(error)
         }
     }
+}
+
+/** Media3 requires both players and the caller to use the same application looper. */
+internal fun rebindSessionPlayer(session: MediaSession, expected: Player, replacement: Player): Boolean {
+    val looper = expected.applicationLooper
+    if (Looper.myLooper() !== looper || replacement.applicationLooper !== looper ||
+        !replacement.canAdvertiseSession() || session.player !== expected
+    ) return false
+    if (replacement !== expected) session.setPlayer(replacement)
+    return session.player === replacement
 }
