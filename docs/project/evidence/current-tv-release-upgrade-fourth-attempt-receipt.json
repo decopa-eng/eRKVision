@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "revision": 402,
+  "source_sha": "ce855ec06be22fa072c8482789eeb73e557a07d2",
+  "tree_sha": "c03286040b07821f753f7b8e828007707a2f0268",
+  "workflow_run": 52056667596,
+  "job_id": 160959968653,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17955291958,
+    "bytes": 20885,
+    "sha256": "85f05a0ca457a35c10379dfc3a2c079cdb44d1455f2f3767ed59b3fda1bc13d3",
+    "unique_entries": 20,
+    "crc_ok": true
+  },
+  "static": {
+    "status": "STATIC_CONTINUITY_PASS",
+    "package": "com.decopa.erkvision",
+    "role": "tv",
+    "abi": "x86_64",
+    "signer": "2c89a40364b92be1889353d822baadef7a7787cb475e802ac2f499e37da98cc6",
+    "baseline": {
+      "version_code": 2110101,
+      "reported_built_and_installed_sha256": "aaf7e1d8ff1fe86db9ea981e46444bb5d8770d44c61c9eee442cdc1708e6da20"
+    },
+    "successor": {
+      "version_code": 2110201,
+      "reported_built_sha256": "831e2e99262d731ea9b59b5fe032b86df3f8540df4242ec7d664f13e9ed44b08"
+    }
+  },
+  "runtime": {
+    "baseline_installed": true,
+    "successor_installed": false,
+    "first_profile_created": false,
+    "first_profile_creation_established": false,
+    "assertion": "App window focus lost",
+    "preinstall_clean_buffer_empty": true,
+    "final_crash_buffer_empty": true,
+    "missing_diagnostic": "Raw window focus dump not captured at failed predicate; cannot distinguish real loss of focus, expected IME window or parser mismatch."
+  },
+  "disposition": "Do not initiate fifth full release build without first resolving input/focus diagnostic gap. Keep TV release acceptance open; isolate TV editor diagnostic before another full retry.",
+  "limits": "Original archive independently hashed, CRC and unique paths verified. Static reports and baseline installed digest inspected; APK bytes not downloaded. No completed upgrade, retention or playback. Failure does not establish a production crash or a specific input cause."
+}
