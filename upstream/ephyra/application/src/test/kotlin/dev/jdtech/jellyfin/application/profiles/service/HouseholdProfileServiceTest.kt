@@ -352,6 +352,55 @@ class HouseholdProfileServiceTest {
     }
 
     @Test
+    fun `PIN throttling is isolated per profile and also applies to credential removal`() = runTest {
+        var now = 1_000_000_000L
+        var id = 0
+        val service = HouseholdProfileService(
+            Store(),
+            pinDispatcher = StandardTestDispatcher(testScheduler),
+            monotonicNanos = { now },
+        ) { (++id).toString() }
+        val media = HouseholdMediaKey("local-document", "a".repeat(64))
+        service.create("One")
+        service.create("Two")
+        service.recordPlayback("1", media, 1234, false)
+        service.recordPlayback("2", media, 5678, false)
+        service.changePin("1", null, "1234")
+        service.select("2")
+        service.changePin("2", null, "5678")
+        val before = service.snapshot()
+        repeat(5) {
+            assertFailsWith<IllegalArgumentException> { service.unlockAndSelect("1", "0000") }
+        }
+        assertFailsWith<IllegalArgumentException> { service.unlockAndSelect("1", "1234") }
+        assertEquals(before, service.snapshot())
+        assertEquals(false, service.canAccess("1"))
+        assertTrue(service.canAccess("2"))
+
+        // The other profile remains usable, and its own wrong PIN budget is
+        // shared by unlock and removal; a valid PIN is not a throttle bypass.
+        repeat(5) {
+            assertFailsWith<IllegalArgumentException> { service.changePin("2", "0000", null) }
+        }
+        assertFailsWith<IllegalArgumentException> { service.changePin("2", "5678", null) }
+        service.lockActive()
+        assertFailsWith<IllegalArgumentException> { service.unlockAndSelect("2", "5678") }
+        assertEquals(before, service.snapshot())
+
+        now += 30_000_000_000L
+        service.unlockAndSelect("2", "5678")
+        val removed = service.changePin("2", "5678", null)
+        assertEquals(before.viewing, removed.viewing)
+        assertEquals(before.profiles.first(), removed.profiles.first())
+        assertEquals(before.profiles.last().copy(pin = null), removed.profiles.last())
+        assertTrue(service.canAccess("2"))
+        assertEquals(false, service.canAccess("1"))
+        service.unlockAndSelect("1", "1234")
+        assertTrue(service.canAccess("1"))
+        assertEquals(before.viewing, service.snapshot().viewing)
+    }
+
+    @Test
     fun `invalid state changes are rejected without modifying the store`() = runBlocking {
         val service = HouseholdProfileService(Store()) { "1" }
         service.create("One")

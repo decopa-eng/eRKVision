@@ -118,7 +118,7 @@
     <string name="erk_pin_current" translatable="false">Mevcut PIN</string>
     <string name="erk_pin_new" translatable="false">Yeni PIN</string>
     <string name="erk_pin_confirm" translatable="false">Yeni PIN tekrar</string>
-    <string name="erk_pin_limit" translatable="false">4–6 rakam kullanın. Beş hatalı denemeden sonra 30 saniye beklenir. Bu koruma cihaz şifrelemesi değildir.</string>
+    <string name="erk_pin_limit" translatable="false">4–6 rakam kullanın. Uygulama çalışırken beş hatalı denemeden sonra 30 saniye beklenir. Uygulama yeniden başlatıldığında PIN kilidi korunur, deneme sayacı sıfırlanır. Bu koruma cihaz şifrelemesi değildir.</string>
     <string name="erk_pin_backup_blocked" translatable="false">PIN korumalı profil varken şifrelenmemiş ev yedeği alınamaz.</string>
     <string name="erk_presentation_current_aspect" translatable="false">Seçili görüntü oranı: %1$s</string>
     <string name="erk_presentation_current_subtitle" translatable="false">Seçili altyazı boyutu: %1$s</string>
