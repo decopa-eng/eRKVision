@@ -231,6 +231,7 @@ constructor(
     /**
      * Abort the in-flight transfer for [id] and remove it from the registry. Does NOT delete the
      * partial file on disk. Safe to call on an unknown or terminal id.
+     * Waits for an already admitted local file mutation, never for a network read.
      *
      * `@Synchronized` (same monitor as [startTracked] and the call-publish block in [httpTransfer]) so a
      * cancel cannot interleave with task construction: it always observes a fully assigned `job`,
@@ -239,14 +240,16 @@ constructor(
      */
     @Synchronized
     fun cancel(id: Long) {
-        val state = registry.remove(id)
-        // Cancel the OkHttp call first so a blocking read unblocks immediately, then the job.
-        state?.call?.cancel()
-        state?.job?.cancel()
-        // CE (#850): cancelled or finalized, the partial file is not resumed any more. A cancel
-        // after a restart does not know the file; a later download there starts with a 200 and
-        // writes its own validator.
-        state?.let { validators.put(it.request.destFile, null) }
+        val state = registry[id] ?: return
+        // Interrupt blocking HTTP before waiting for any local file mutation to finish.
+        state.call?.cancel()
+        state.job?.cancel()
+        synchronized(state) {
+            // Removal and validator cleanup share the mutation monitor. A replacement
+            // cannot start until cancel returns, and stale writes cannot pass this boundary.
+            registry.remove(id)
+            validators.put(state.request.destFile, null)
+        }
     }
 
     /** Returns a point-in-time [Snapshot] for [id], or null if the engine has no record. */
@@ -281,6 +284,13 @@ constructor(
         if (registry[state.request.id] !== state) {
             throw CancellationException("Download ${state.request.id} is no longer current")
         }
+    }
+
+    // Protect only local mutations; never hold this monitor during a network read.
+    // cancel() takes the same monitor before removing the generation and clearing its validator.
+    private fun <T> withCurrentFile(state: TaskState, block: () -> T): T = synchronized(state) {
+        requireCurrentTask(state)
+        block()
     }
 
     // Transfer loop ------------------------------------------------------------
@@ -438,8 +448,10 @@ constructor(
                 if (!matches || (code == 416 && contentRangeTotal != existingLen)) {
                     // A server or proxy that ignores If-Range, or a file that changed in a way
                     // only the length shows: these bytes do not continue the partial file.
-                    RandomAccessFile(req.destFile, "rw").use { it.setLength(0L) }
-                    validators.put(req.destFile, null)
+                    withCurrentFile(state) {
+                        RandomAccessFile(req.destFile, "rw").use { it.setLength(0L) }
+                        validators.put(req.destFile, null)
+                    }
                     throw RestartTransfer()
                 }
                 // A partial from before #850, or a record that lacks what this answer names:
@@ -449,8 +461,12 @@ constructor(
                         ifRange = stored?.ifRange ?: responseValidator,
                         totalBytes = stored?.totalBytes?.takeIf { it > 0 } ?: contentRangeTotal,
                     )
-                if (req.resumable && known != stored && !validators.put(req.destFile, known)) {
-                    throw IOException("Could not store resumed download validator")
+                if (req.resumable && known != stored) {
+                    withCurrentFile(state) {
+                        if (!validators.put(req.destFile, known)) {
+                            throw IOException("Could not store resumed download validator")
+                        }
+                    }
                 }
             }
 
@@ -459,13 +475,13 @@ constructor(
             if (code == 200 && req.resumable) {
                 // The file starts over at byte 0: from now on the partial is this file's. Empty
                 // first, so the old bytes never sit under the new validator.
-                if (req.destFile.exists()) {
-                    RandomAccessFile(req.destFile, "rw").use { it.setLength(0L) }
-                }
-                if (
-                    !validators.put(req.destFile, ResumeValidator(responseValidator, contentLength))
-                ) {
-                    throw IOException("Could not store the resume validator of download ${req.id}")
+                withCurrentFile(state) {
+                    if (req.destFile.exists()) {
+                        RandomAccessFile(req.destFile, "rw").use { it.setLength(0L) }
+                    }
+                    if (!validators.put(req.destFile, ResumeValidator(responseValidator, contentLength))) {
+                        throw IOException("Could not store the resume validator of download ${req.id}")
+                    }
                 }
             }
 
@@ -477,8 +493,12 @@ constructor(
             }
 
             // For a 200 response (server ignored Range), truncate the file before writing.
-            if (plan.startByte == 0L && req.destFile.exists()) {
-                RandomAccessFile(req.destFile, "rw").use { it.setLength(0L) }
+            if (plan.startByte == 0L) {
+                withCurrentFile(state) {
+                    if (req.destFile.exists()) {
+                        RandomAccessFile(req.destFile, "rw").use { it.setLength(0L) }
+                    }
+                }
             }
 
             if (plan.totalBytes >= 0L && plan.startByte > plan.totalBytes) {
@@ -487,7 +507,7 @@ constructor(
             state.totalBytes = plan.totalBytes
 
             val source = body.source()
-            val raf = RandomAccessFile(req.destFile, "rw")
+            val raf = withCurrentFile(state) { RandomAccessFile(req.destFile, "rw") }
             try {
                 raf.seek(plan.startByte)
                 state.bytesDownloaded = plan.startByte
@@ -510,12 +530,16 @@ constructor(
                     ) {
                         // Reject the offending response as a unit. In particular, do not leave
                         // a supposedly complete prefix that a later 416 could mark successful.
-                        raf.setLength(plan.startByte)
-                        state.bytesDownloaded = plan.startByte
+                        withCurrentFile(state) {
+                            raf.setLength(plan.startByte)
+                            state.bytesDownloaded = plan.startByte
+                        }
                         throw IOException("Download response exceeds expected length")
                     }
-                    raf.write(buf, 0, n)
-                    state.bytesDownloaded += n
+                    withCurrentFile(state) {
+                        raf.write(buf, 0, n)
+                        state.bytesDownloaded += n
+                    }
                     bytesSinceLastMeteredCheck += n
 
                     if (bytesSinceLastMeteredCheck >= meteredCheckInterval) {

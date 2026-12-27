@@ -388,6 +388,54 @@ class MediaDownloadEngineResumeTest {
         }
     }
 
+    @Test
+    fun cancelledResponseCannotTruncateReplacementAfterHeaderAdmission() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val old = chain.request().url.encodedPath == "/old"
+            val body = if (old) {
+                val bytes = Buffer().write(OLD)
+                object : ResponseBody() {
+                    override fun contentType(): MediaType? = null
+                    override fun contentLength(): Long {
+                        entered.countDown()
+                        check(release.await(5, TimeUnit.SECONDS))
+                        return OLD.size.toLong()
+                    }
+                    override fun source(): BufferedSource = bytes
+                }
+            } else NEW.toResponseBody()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK")
+                .header("Last-Modified", if (old) LAST_MODIFIED else "Tue, 17 Nov 2026 08:00:00 GMT")
+                .body(body).build()
+        }.build()
+        val engine = MediaDownloadEngine(client, Online, store)
+        fun request(path: String) = MediaDownloadEngine.Request(
+            ID, "http://server.test/$path", dest, allowMetered = true, allowRoaming = true,
+        )
+        val old = engine.startTracked(request("old"))
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS), "old response never reached header processing")
+            engine.cancel(ID)
+            val replacement = engine.startTracked(request("new"))
+            runBlocking { withTimeout(5_000) { replacement.join() } }
+            assertEquals(EngineStatus.SUCCEEDED, engine.snapshot(ID)?.status)
+            assertContentEquals(NEW, dest.readBytes())
+            release.countDown()
+            runBlocking { withTimeout(5_000) { old.join() } }
+            assertTrue(old.isCancelled)
+            assertContentEquals(NEW, dest.readBytes())
+            assertEquals(ResumeValidator("Tue, 17 Nov 2026 08:00:00 GMT", NEW.size.toLong()), store.get(dest))
+            assertEquals(EngineStatus.SUCCEEDED, engine.snapshot(ID)?.status)
+        } finally {
+            release.countDown()
+            engine.cancel(ID)
+            runBlocking { withTimeout(5_000) { old.join() } }
+        }
+    }
+
     /** A first attempt that loses the connection after [CUT] bytes, then the app is killed. */
     private fun interruptedDownload() {
         server.cutAfter = CUT
