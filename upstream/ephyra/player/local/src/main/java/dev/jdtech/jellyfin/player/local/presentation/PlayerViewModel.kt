@@ -48,6 +48,7 @@ import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
+import dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigation
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.Advance
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AfterAutoPlay
@@ -2242,52 +2243,15 @@ constructor(
         return uiState.value.currentChapters
     }
 
-    /**
-     * Get the index of the current chapter
-     *
-     * @return the index of the current chapter
-     */
-    private fun getCurrentChapterIndex(): Int? {
-        val chapters = getChapters()
+    private fun getCurrentChapterIndex(): Int? =
+        ChapterNavigation.currentIndex(getChapters(), player.currentPosition, PlayerChapter::startPosition)
 
-        for (i in chapters.indices.reversed()) {
-            if (chapters[i].startPosition < player.currentPosition) {
-                return i
-            }
-        }
+    private fun getNextChapterIndex(): Int? =
+        ChapterNavigation.nextIndex(getChapters(), player.currentPosition, PlayerChapter::startPosition)
 
-        return null
-    }
-
-    /**
-     * Get the index of the next chapter
-     *
-     * @return the index of the next chapter
-     */
-    private fun getNextChapterIndex(): Int? {
-        val chapters = getChapters()
-        val currentChapterIndex = getCurrentChapterIndex() ?: return null
-
-        return minOf(chapters.size - 1, currentChapterIndex + 1)
-    }
-
-    /**
-     * Get the index of the previous chapter. Only use this for seeking as it will return the
-     * current chapter when player position is more than 5 seconds past the start of the chapter
-     *
-     * @return the index of the previous chapter
-     */
-    private fun getPreviousChapterIndex(): Int? {
-        val chapters = getChapters()
-        val currentChapterIndex = getCurrentChapterIndex() ?: return null
-
-        // Return current chapter when more than 5 seconds past chapter start
-        if (player.currentPosition > chapters[currentChapterIndex].startPosition + 5000L) {
-            return currentChapterIndex
-        }
-
-        return maxOf(0, currentChapterIndex - 1)
-    }
+    /** Restart the current chapter after five seconds; otherwise seek to the previous one. */
+    private fun getPreviousChapterIndex(): Int? =
+        ChapterNavigation.previousIndex(getChapters(), player.currentPosition, PlayerChapter::startPosition)
 
     fun isLastChapter(): Boolean =
         getChapters().let { chapters -> getCurrentChapterIndex() == chapters.size - 1 }

@@ -1,0 +1,42 @@
+package dev.jdtech.jellyfin.domain.playback.rule
+
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import org.junit.jupiter.api.Test
+
+class ChapterNavigationTest {
+    private val chapters = listOf(0L, 10_000L, 20_000L)
+
+    @Test
+    fun `exact chapter start belongs to that chapter`() {
+        assertEquals(0, ChapterNavigation.currentIndex(chapters, 0L) { it })
+        assertEquals(1, ChapterNavigation.currentIndex(chapters, 10_000L) { it })
+        assertEquals(2, ChapterNavigation.nextIndex(chapters, 10_000L) { it })
+        assertEquals(1, ChapterNavigation.previousIndex(chapters, 20_000L) { it })
+    }
+
+    @Test
+    fun `next before first marker seeks first marker`() {
+        val delayed = listOf(5_000L)
+        assertNull(ChapterNavigation.currentIndex(delayed, 0L) { it })
+        assertEquals(0, ChapterNavigation.nextIndex(delayed, 0L) { it })
+    }
+
+    @Test
+    fun `previous restarts current only beyond five seconds`() {
+        assertEquals(0, ChapterNavigation.previousIndex(chapters, 15_000L) { it })
+        assertEquals(1, ChapterNavigation.previousIndex(chapters, 15_001L) { it })
+    }
+
+    @Test
+    fun `last and empty navigation retain bounded behavior`() {
+        assertEquals(2, ChapterNavigation.nextIndex(chapters, 21_000L) { it })
+        assertNull(ChapterNavigation.nextIndex(emptyList<Long>(), 0L) { it })
+        assertNull(ChapterNavigation.previousIndex(emptyList<Long>(), 0L) { it })
+    }
+
+    @Test
+    fun `previous threshold does not overflow at large chapter starts`() {
+        assertEquals(0, ChapterNavigation.previousIndex(listOf(0L, Long.MAX_VALUE - 2), Long.MAX_VALUE) { it })
+    }
+}
