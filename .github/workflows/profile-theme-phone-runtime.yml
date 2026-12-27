@@ -1,0 +1,191 @@
+name: Profile theme actual phone rendering and persistence
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/profile-theme-phone-runtime.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-profile-theme-phone
+  cancel-in-progress: false
+jobs:
+  phone:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SOURCE_SHA: bbbad9f7e2c93585e0572dc1b2158e4a7550b404
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - name: Verify exact cumulative integration candidate and prior component gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          for gate in 52016633507:d9cf1c6cbb4f2ed80899fd2b0c96738301b18180 52017026708:0bf66869df6d827e5a52f770731f9d91509d1cc0 52018269827:7d1739a5ec79b7e09315e6eb50811ca30ef45c04 52031908167:db488466752b3839a7b797f36a24b08d43fe3724 52033081221:ccde1817a568a4f5c8f5eab6c96d1b11fdcb648d 52034153561:6133a4bf16f0eb741c156829cf108c8d82567617 52036205775:596675ca38a90e41cfd68a5d33187e560682b335 52038589002:fd464e22759b6207fb97819131d1f9bbe69f4728 52039310400:d9d1ae7d7ab59b8066be7de95958a4d4a0d74d3a 52042757945:cf7129cca535e706b99dd50d01a16ef12c71f0e7 52047146701:e093d78b8031aba926300d9d596dfd2b67947915 52047908479:2711107bada8d83c5beb6cfe38d546ceb2d22b6c 52053054357:58a018a9d55d28a9f10ec5b6332a065c6ad2a76b 52056233150:6e271f3fe46c69e67941e86265929748b27b4b28 52057606066:5176e11e8b944b147745279c69a56244f1dee2f5; do
+            id="${gate%%:*}"
+            sha="${gate#*:}"
+            gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e --arg sha "$sha" '.head_sha==$sha and .head_branch=="main" and .head_repository.full_name=="decopa-eng/eRKVision" and .status=="completed" and .conclusion=="success"' > "evidence/prerequisite-$id.json"
+          done
+          for dir in harness project; do git init "$dir"; done
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 78403a31a50f392a6cbc3d672f42a9e8cc5575d3
+          test "$(git -C project rev-parse HEAD~2)" = fd7b6a5b9d902699ac7fe1ab8feb9e606bd95203
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/ErkHouseholdTheme.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdThemeControls.kt
+          upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentation.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentationTest.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected-paths.txt" evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt')" = 37ca739f53f38f5978d96f57b3506c6d683eaa7a
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt')" = 8873e41f2be3a166b9018558a658b16249292d0f
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/ErkHouseholdTheme.kt')" = 9d3953fad1aa96ca2c0365d17fa208e874aca6f1
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt')" = 0cf4b60e0e693b896f560cb11fd3b86e8ef4fa2f
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdThemeControls.kt')" = b85e3b8e47ce75c34357267912a01366feb087e5
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml')" = 3fa6f181e7d6430d028db595996ae27720cb6656
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentation.kt')" = 854f3f9054da19f8f67403725907259f492f87e6
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentationTest.kt')" = aaa903dbca960887d76643011682b8fa532c01ad
+          git -C project diff --exit-code HEAD~2 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+          test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object ci/check-zip-native-apk.py)" = 2fd54746226539e36e264a026c4a3c58c73b6200
+          test "$(git -C harness hash-object ci/profile-theme-phone-smoke.py)" = 6048ab22007ab7b3d908a17a78c9affb8800f249
+          python3 -m py_compile harness/ci/profile-theme-phone-smoke.py
+          python3 harness/ci/profile-theme-phone-smoke.py --self-test
+          git -C project rev-parse HEAD HEAD^{tree} > evidence/source.txt
+      - name: Require emulator host PulseAudio library
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml', 'project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties', 'project/upstream/ephyra/gradle.properties', 'project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
+            erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
+      - name: Assemble bounded phone-only debug test APKs
+        timeout-minutes: 35
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:phone:assembleLibreDebug | tee ../../../evidence/assembly.txt
+      - name: Identify exact branded x86_64 APK
+        run: |
+          set -euo pipefail
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          matches=()
+          while IFS= read -r -d '' apk; do
+            report="$("$aapt" dump badging "$apk")"
+            if grep -q "^package: name='com.decopa.erkvision.debug'" <<< "$report" &&
+               grep -q "^native-code: 'x86_64'" <<< "$report"; then
+              matches+=("$apk")
+            fi
+          done < <(find project/upstream/ephyra/app/phone/build/outputs/apk -type f -name '*.apk' -print0)
+          test "${#matches[@]}" -eq 1
+          printf '%s\n' "${matches[0]}" > "$RUNNER_TEMP/erkvision-apk"
+          "$aapt" dump badging "${matches[0]}" > evidence/phone-badging.txt
+          grep -F "application-label:'eRKVISION Debug'" evidence/phone-badging.txt
+          "$bt/apksigner" verify --print-certs "${matches[0]}" > evidence/phone-signer.txt
+          python3 harness/ci/check-zip-native-apk.py "${matches[0]}" --library liberkvision_archive_fd.so --abi x86_64
+          sha256sum "${matches[0]}" > evidence/phone-apk.sha256
+      - name: Verify exact license metadata inside the audited APK
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,zipfile
+          from pathlib import Path
+          key="e0deb79316377348046c5a35d1eba645"
+          apk=Path(os.environ["RUNNER_TEMP"],"erkvision-apk").read_text().strip()
+          with zipfile.ZipFile(apk) as z:
+              entries=[n for n in z.namelist() if n.endswith("/aboutlibraries.json")]
+              assert len(entries)==1,entries
+              raw=z.read(entries[0])
+              d=json.loads(raw)
+              text=d["licenses"][key]["content"].encode()
+              assert hashlib.sha256(text).hexdigest()=="996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1"
+              refs=sorted({lib["uniqueId"] for lib in d["libraries"] if key in lib.get("licenses",[])})
+              assert refs==["org.jellyfin.sdk:"+n for n in ("jellyfin-api","jellyfin-api-jvm","jellyfin-api-okhttp","jellyfin-api-okhttp-jvm","jellyfin-core","jellyfin-core-android","jellyfin-model","jellyfin-model-jvm")]
+              Path("evidence/apk-lgpl-notice.json").write_text(json.dumps({"entry":entries[0],"metadata_sha256":hashlib.sha256(raw).hexdigest(),"text_sha256":hashlib.sha256(text).hexdigest(),"references":refs},indent=2)+"\n")
+          PY
+      - name: Boot disposable Android 35 x86_64 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-smoke
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb shell input keyevent 82
+          adb shell wm size 1080x1920
+          adb shell wm density 240
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+      - name: Install and verify actual test APK
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          adb install "$(cat "$RUNNER_TEMP/erkvision-apk")"
+          remote="$(adb shell pm path com.decopa.erkvision.debug | tr -d '\r' | sed -n 's/^package://p')"
+          test -n "$remote"
+          test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+          adb pull "$remote" "$RUNNER_TEMP/installed.apk"
+          sha256sum "$RUNNER_TEMP/installed.apk" > evidence/installed-apk.sha256
+          test "$(cut -d ' ' -f1 evidence/phone-apk.sha256)" = "$(cut -d ' ' -f1 evidence/installed-apk.sha256)"
+      - name: Require actual profile theme colors and isolated persistence
+        run: |
+          set -euo pipefail
+          timeout 1200 python3 harness/ci/profile-theme-phone-smoke.py --helper harness/ci/phone-profile-smoke.py --report evidence/theme.json | tee evidence/theme.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("evidence")
+          d=json.loads((p/"theme.json").read_text())
+          assert d["profile_isolation"] and d["restart_preserved"]
+          expected=[("default","ThemeOne","CHAMPAGNE"),("changed","ThemeOne","PLATINUM"),("other","ThemeTwo","CHAMPAGNE"),("returned","ThemeOne","PLATINUM"),("restarted","ThemeOne","PLATINUM")]
+          assert [(x["phase"],x["profile"],x["theme"]) for x in d["observations"]]==expected
+          for x in d["observations"]:
+              assert x["pixels"]==x["width"]*x["height"] and x["counts"][x["theme"]] >= .45*x["pixels"]
+              assert (p/x["crop"]).is_file()
+          assert (p/"phone-apk.sha256").read_text().split()[0]==(p/"installed-apk.sha256").read_text().split()[0]
+          PY
+          adb logcat -d -b crash > evidence/android-crash.txt
+          test ! -s evidence/android-crash.txt
+      - name: Stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 25 adb logcat -d -b crash > evidence/final-crash.txt 2>&1 || true
+          adb emu kill || true
+      - name: Preserve synthetic evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profile-theme-phone-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
