@@ -1,0 +1,72 @@
+name: Manual segment admission targeted regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/manual-segment-admission.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact three-path correction
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git 5ead77e8d425ee36df8b903e5d509d52c60e2eea
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 5ead77e8d425ee36df8b903e5d509d52c60e2eea
+          test "$(git -C project rev-parse HEAD^{tree})" = 5426df7bcd0f152fc6c3a081a28cb66596791bd9
+          test "$(git -C project rev-parse HEAD^)" = 30c60495fb8aa77035df67af3af782ccf8052f62
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTracker.kt' 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTrackerTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTracker.kt')" = 83ef3e5eb074f91f314ebf94467d5f7824816195
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTrackerTest.kt')" = 64991603f868ef235824f89ccf96088abdfa1077
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = dab0c87ecd8a897d74ca56f5037485045574d612
+          test "$(wc -l < 'project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" -le 2424
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test changed segment policy and compile shared player
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :domain:test --tests dev.jdtech.jellyfin.domain.playback.rule.SegmentTrackerTest :player:local:compileDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 27 distinct passing segment tests
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          path=pathlib.Path("project/upstream/ephyra/domain/build/test-results/test/TEST-dev.jdtech.jellyfin.domain.playback.rule.SegmentTrackerTest.xml")
+          cases=ET.parse(path).getroot().findall("testcase")
+          names={c.attrib["name"] for c in cases}
+          assert len(cases)==27 and len(names)==27
+          for name in ("manual skip only accepts a currently active displayed marker","manual skip rejects old equal markers after item replacement","manual outro skip retains current queue semantics"):
+              assert any(name in actual for actual in names), name
+          assert all(not any(c.find(x) is not None for x in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          shutil.copyfile(path,"evidence/segment-tests.xml")
+          print("PASS 27 distinct segment tests and shared player compile")
+          PY
+      - name: Preserve bounded verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: manual-segment-admission-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
