@@ -96,6 +96,7 @@ import dev.jdtech.jellyfin.player.local.domain.playerTitle
 import dev.jdtech.jellyfin.player.local.domain.playlistItems
 import dev.jdtech.jellyfin.player.local.domain.segmentTrackerFrom
 import dev.jdtech.jellyfin.player.local.domain.switchFailureText
+import dev.jdtech.jellyfin.player.local.engine.EngineLifetime
 import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngine
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
@@ -175,6 +176,7 @@ constructor(
 
     /** CE (#764): the engine behind [player], built once per player session. */
     private val enginePlayer: EnginePlayer
+    private val engineLifetime: EngineLifetime
 
     /** CE (#853): the subtitle files loaded from the device. */
     private val deviceSubtitles: DeviceSubtitleTracks
@@ -690,8 +692,9 @@ constructor(
         val engine =
             PlayerEngineId.fromPreference(playerBackend)?.let(engines::get)
                 ?: throw RuntimeException("$playerBackend is not a valid player backend")
-        enginePlayer =
-            engine.create(
+        engineLifetime =
+            EngineLifetime.create(
+                engine,
                 PlayerEngineConfig(
                     httpClient = mediaHttpClient.client(),
                     subtitleDelayUs = subtitleOffsetUs::get,
@@ -700,6 +703,7 @@ constructor(
                     scope = viewModelScope,
                 ),
             )
+        enginePlayer = engineLifetime.enginePlayer
         player = enginePlayer.player
         deviceSubtitles =
             DeviceSubtitleTracks(
@@ -940,7 +944,7 @@ constructor(
         playbackPosition = 0L
         currentMediaItemIndex = 0
         player.removeListener(this)
-        player.release()
+        engineLifetime.release()
 
         val released = mediaSession
         mediaSession?.release()
