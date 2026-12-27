@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.player.local.domain
 
 import dev.jdtech.jellyfin.player.core.domain.models.SubtitleSyncCue
+import java.math.RoundingMode
 
 /**
  * CE (#619): Parser for subtitle files (SRT, WebVTT, ASS/SSA, TTML) to extract timestamped dialogue
@@ -233,7 +234,13 @@ object AutoSyncSubtitleCueParser {
                             ?.groupValues
                             ?.getOrNull(1)
                     val start = parseTimestampMs(startRaw) ?: return@mapNotNull null
-                    val end = endRaw?.let { parseTimestampMs(it) } ?: (start + 3000L)
+                    val end = if (endRaw != null) {
+                        parseTimestampMs(endRaw) ?: return@mapNotNull null
+                    } else {
+                        if (start > Long.MAX_VALUE - 3000L) return@mapNotNull null
+                        start + 3000L
+                    }
+                    if (end <= start) return@mapNotNull null
                     val body =
                         normalizeCueText(
                             match.groupValues[2].replace(
@@ -260,19 +267,27 @@ object AutoSyncSubtitleCueParser {
         val trimmed = rawTimestamp.trim()
         val offsetMatch = offsetTimeRegex.matchEntire(trimmed)
         if (offsetMatch != null) {
-            val num = offsetMatch.groupValues[1].toDoubleOrNull() ?: return null
-            return when (offsetMatch.groupValues[2].lowercase()) {
-                "h" -> (num * 3_600_000.0).toLong()
-                "m" -> (num * 60_000.0).toLong()
-                "s" -> (num * 1_000.0).toLong()
-                "ms" -> num.toLong()
-                else -> null
+            val num = offsetMatch.groupValues[1].toBigDecimalOrNull() ?: return null
+            val factor = when (offsetMatch.groupValues[2].lowercase()) {
+                "h" -> 3_600_000L
+                "m" -> 60_000L
+                "s" -> 1_000L
+                "ms" -> 1L
+                else -> return null
+            }
+            // Exact decimal conversion avoids both saturation and rounding drift.
+            return try {
+                num.multiply(factor.toBigDecimal()).setScale(0, RoundingMode.DOWN).longValueExact()
+            } catch (_: ArithmeticException) {
+                null
             }
         }
         val match = timestampRegex.matchEntire(trimmed) ?: return null
-        val hours = match.groupValues[1].toLongOrNull() ?: 0L
-        val minutes = match.groupValues[2].toLongOrNull() ?: 0L
-        val seconds = match.groupValues[3].toLongOrNull() ?: 0L
+        val hoursText = match.groupValues[1]
+        val hours = if (hoursText.isEmpty()) 0L else hoursText.toLongOrNull() ?: return null
+        val minutes = match.groupValues[2].toLongOrNull() ?: return null
+        val seconds = match.groupValues[3].toLongOrNull() ?: return null
+        if (seconds >= 60 || (hoursText.isNotEmpty() && minutes >= 60)) return null
         val millisRaw = match.groupValues[5]
         val millis =
             when (millisRaw.length) {
@@ -281,7 +296,9 @@ object AutoSyncSubtitleCueParser {
                 2 -> "${millisRaw}0".toLong()
                 else -> millisRaw.take(3).toLongOrNull() ?: 0L
             }
-        return ((hours * 3600L) + (minutes * 60L) + seconds) * 1000L + millis
+        val remainder = minutes * 60_000L + seconds * 1000L + millis
+        if (hours > (Long.MAX_VALUE - remainder) / 3_600_000L) return null
+        return hours * 3_600_000L + remainder
     }
 
     private fun normalizeCueText(text: String): String {

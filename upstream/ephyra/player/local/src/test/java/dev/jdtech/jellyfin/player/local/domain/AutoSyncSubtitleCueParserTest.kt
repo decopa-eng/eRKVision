@@ -101,4 +101,41 @@ class AutoSyncSubtitleCueParserTest {
         assertEquals(75_500L, cues[2].endTimeMs)
         assertEquals("Unprefixed clock time", cues[2].text)
     }
+
+    @Test
+    fun rejectsOverflowingAndMalformedClockTimesWithoutDroppingValidCue() {
+        val srt = listOf(
+            "999999999999999999999:00:01,000 --> 999999999999999999999:00:02,000",
+            "9223372036854775807:00:00,000 --> 9223372036854775807:00:01,000",
+            "00:00:60,000 --> 00:01:01,000",
+            "00:60:00,000 --> 01:00:01,000",
+            "00:00:01,000 --> 00:00:02,000",
+        ).mapIndexed { i, timing -> "${i + 1}\n$timing\ncue-$i" }.joinToString("\n\n")
+        val cues = AutoSyncSubtitleCueParser.parse(srt, "subs.srt")
+        assertEquals(1, cues.size)
+        assertEquals(1000L, cues.single().startTimeMs)
+        assertEquals("cue-4", cues.single().text)
+        val vtt = "WEBVTT\n\n61:01.000 --> 61:02.000\nlong minute clock"
+        assertEquals(3_661_000L, AutoSyncSubtitleCueParser.parse(vtt, "subs.vtt").single().startTimeMs)
+    }
+
+    @Test
+    fun ttmlRejectsInvalidExplicitEndsAndOverflowButKeepsExactDecimalAndMissingEnd() {
+        val ttml = """
+            <tt><body><div>
+              <p begin="1s" end="invalid">bad end</p>
+              <p begin="2s" end="1s">reversed</p>
+              <p begin="2s" end="2s">empty</p>
+              <p begin="1s" end="999999999999999999999999s">overflowing end</p>
+              <p begin="999999999999999999999999s">overflowing start</p>
+              <p begin="9223372036854775807ms">overflowing default end</p>
+              <p begin="1.001s" end="2.009s">exact</p>
+              <p begin="3s">default</p>
+            </div></body></tt>
+        """.trimIndent()
+        val cues = AutoSyncSubtitleCueParser.parse(ttml, "subs.ttml")
+        assertEquals(listOf("exact", "default"), cues.map { it.text })
+        assertEquals(listOf(1001L, 3000L), cues.map { it.startTimeMs })
+        assertEquals(listOf(2009L, 6000L), cues.map { it.endTimeMs })
+    }
 }
