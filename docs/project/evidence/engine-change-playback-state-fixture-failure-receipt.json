@@ -1,0 +1,32 @@
+{
+  "feature": "F-058",
+  "source": "86e6c1c374eef1376a3307bdc272d09d63a26926",
+  "tree": "c06935e1dd0e30774be24c4aefd5b31575b0c4e2",
+  "run": 52168209558,
+  "job": 161316862225,
+  "conclusion": "failure",
+  "compile_succeeded": true,
+  "tests": {
+    "executed": 8,
+    "failed": 2,
+    "other_cases_not_reported_failed": 6,
+    "failed_methods": [
+      "refusesMissingDuplicateOrUnsupportedReplacementWithoutMutatingParameters",
+      "refusesAmbiguousOrUnidentifiedSourceSelection"
+    ],
+    "failure_type": "IllegalStateException",
+    "fixture_lines": [
+      117,
+      103
+    ]
+  },
+  "artifact": {
+    "id": 17999562785,
+    "bytes": 4512,
+    "runner_reported_sha256": "de3de24c18ee966369d649b64287d7375ce8b067f219ef7fa9e1d45806b6c521",
+    "independently_downloaded": false,
+    "raw_xml_preserved": false
+  },
+  "root_cause_hypothesis": "Failures occur at construction of fixture groups with shared implicit group ID. Explicit unique group IDs separate Media3 group identity from intentionally duplicated backend Format.id. Full exception details unavailable; correction requires targeted retry.",
+  "ownership_release_cases": "Two ownership tests were not among the failed methods; no independent XML admission."
+}
