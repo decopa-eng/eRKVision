@@ -1,0 +1,101 @@
+name: Playback theme dirty-state regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/playback-theme-dirty-state-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SOURCE_SHA: fb485c04d441361df261c2fa869c977846126cf4
+      BASE_SHA: bbbad9f7e2c93585e0572dc1b2158e4a7550b404
+    steps:
+      - name: Verify exact playback-only comparison correction
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 3613f31e9529069872cb9ce30ba0090f66c03ddf
+          test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
+          mkdir -p evidence
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalDocumentPlayback.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalPresentationControls.kt
+          upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalPresentationControlsTest.kt
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalDocumentPlayback.kt')" = 4c5bfd9a14bb43ce3df7949f2c93cd9c96fdf70a
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalPresentationControls.kt')" = d7710c960965c6b672d4914977ee3d899ebd374d
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalPresentationControlsTest.kt')" = e89d472215a4ec6cd3a1ba9ca8c5dbb81720d8c2
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-playback-theme-state-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run core and architecture regressions and compile both app targets
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ready=0
+          for attempt in 1 2 3; do
+            if "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' &&
+               test -x "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" &&
+               test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain --continue :core:testLibreDebugUnitTest :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin | tee ../../../evidence/regression.txt
+      - name: Require actual core and architecture test outcomes
+        if: always()
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,xml.etree.ElementTree as ET
+          from pathlib import Path
+          suites=[]
+          errors=[]
+          expected=("dev.jdtech.jellyfin.core.presentation.household.LocalPresentationControlsTest","themeOnlyDifferenceDoesNotEnablePlaybackSave")
+          for module,task,minimum in (("core","testLibreDebugUnitTest",3),("architecture","test",75)):
+              files=sorted(Path(module,"build/test-results",task).glob("TEST-*.xml"))
+              cases=[c for f in files for c in ET.parse(f).getroot().findall("testcase")]
+              identities=[(c.get("classname"),c.get("name")) for c in cases]
+              outcomes={k:sum(bool(c.findall(k)) for c in cases) for k in ("failure","error","skipped")}
+              passed={(c.get("classname"),c.get("name","").removesuffix("()")) for c in cases if not any(c.findall(k) for k in outcomes)}
+              missing=[expected] if module=="core" and expected not in passed else []
+              row={"module":module,"task":task,"xml_files":len(files),"executions":len(identities),"distinct":len(set(identities)),"outcomes":outcomes,"missing_required":missing}
+              suites.append(row)
+              if len(identities)<minimum or len(identities)!=len(set(identities)) or any(outcomes.values()) or missing:
+                  errors.append(row)
+          Path("../../../evidence/results.json").write_text(json.dumps({"source":os.environ["SOURCE_SHA"],"suites":suites,"errors":errors},indent=2)+"\n")
+          print(suites)
+          assert not errors,errors
+          PY
+      - name: Preserve exact regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: playback-theme-dirty-state-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
