@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "source_sha": "654f1a9a41dbd2db79bbb418859ce5c9ce0fcc37",
+  "base_sha": "924dcc13034d9e770b48715d4cb591135cc4164f",
+  "workflow_run": 52034153561,
+  "job_id": 160887443648,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17945910779,
+    "bytes": 14112,
+    "sha256": "24d8a4bee78fbbfae07ac433fc87c3a44bbcafe09dbc773443ba4b884bf5843c",
+    "unique_entries": 13,
+    "crc_ok": true
+  },
+  "results": {
+    "distinct_cases": 62,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "classes": {
+      "HomeViewModelDownloadsAwayTest": 18,
+      "HomeViewModelUserSwitchTest": 14,
+      "HomeViewModelOfflineRowsTest": 7,
+      "HomeViewModelPartialFailureTest": 7,
+      "HomeRowsOrderTest": 6,
+      "LoadDataConcurrencyMechanismTest": 4,
+      "HomeViewModelServerNameTest": 3,
+      "HomeCacheDiskTest": 2,
+      "HomeViewModelOfflineCrashTest": 1
+    },
+    "disk_cases": [
+      "concurrent refreshes preserve complete account records and no temporary files",
+      "failed replacement removes its temporary file and allows a subsequent write"
+    ]
+  },
+  "limits": "Original archive independently hashed and CRC/XML parsed, result JSON agrees. Actual cache file operations under Robolectric; no crash-durable filesystem guarantee, installed APK or entire cache/download feature acceptance."
+}
