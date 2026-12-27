@@ -20,16 +20,21 @@ jobs:
           set -euo pipefail
           mkdir evidence
           git init project
-          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git ee843fe7299ea8871d1b85712e72d2c3956f95b1
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git 7cd7f53ae0181b446360e51b4bfc7df0d2c317e3
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = ee843fe7299ea8871d1b85712e72d2c3956f95b1
-          test "$(git -C project rev-parse HEAD^{tree})" = b72e3c44f24126f14ed84d1438861790f7b7d581
-          test "$(git -C project rev-parse HEAD^)" = 701144a55e5041ef9a99327fab1a20c04671c67f
-          git -C project diff --name-only HEAD^ HEAD > evidence/paths.txt
-          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MatchedEngineInstrumentedTest.kt' > expected.txt
+          test "$(git -C project rev-parse HEAD)" = 7cd7f53ae0181b446360e51b4bfc7df0d2c317e3
+          test "$(git -C project rev-parse HEAD^{tree})" = ec492ee65f7594daf4efd10e24a403d82f0627f3
+          test "$(git -C project rev-parse HEAD^)" = ee843fe7299ea8871d1b85712e72d2c3956f95b1
+          test "$(git -C project rev-parse HEAD~2)" = 701144a55e5041ef9a99327fab1a20c04671c67f
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MatchedEngineInstrumentedTest.kt' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/SegmentedHttpInstrumentedTest.kt' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/SegmentedVideoInstrumentedTest.kt' | LC_ALL=C sort > expected.txt
           diff -u expected.txt evidence/paths.txt
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MatchedEngineInstrumentedTest.kt')" = f417f6e809fefbfe9b891a22961693aa33d428e8
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/SegmentedHttpInstrumentedTest.kt')" = f0374328ba785197f24f6c9b675e8dad541a394c
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/SegmentedVideoInstrumentedTest.kt')" = b8d3b17e21119802b51345ef304135d9f1aea1d9
+          git -C project grep -n 'buildMediaSourceFactory(' -- upstream/ephyra > evidence/factory-callers.txt
+          if grep -E 'buildMediaSourceFactory\([^)]*\)[[:space:]]*\{' evidence/factory-callers.txt; then exit 1; fi
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
           git init harness
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git ddf1de11cc9f7d21794621c8e7231b504514fa83
           git -C harness checkout --detach FETCH_HEAD
