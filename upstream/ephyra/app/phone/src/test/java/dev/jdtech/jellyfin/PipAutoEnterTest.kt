@@ -22,6 +22,23 @@ class PipAutoEnterTest {
         assertFalse(pipAutoEnterEnabled(gestureEnabled = true, isPlaying = false))
     }
 
+    @Test
+    fun `locked controls and subtitle picker suppress auto enter`() {
+        assertFalse(pipAutoEnterEnabled(true, true, controlsLocked = true))
+        assertFalse(pipAutoEnterEnabled(true, true, pickingSubtitle = true))
+        assertFalse(pipAutoEnterEnabled(true, true, controlsLocked = true, pickingSubtitle = true))
+        assertTrue(pipAutoEnterEnabled(true, true, controlsLocked = false, pickingSubtitle = false))
+    }
+
+    @Test
+    fun `lock and unlock during playback require new system params`() {
+        val unlocked = pipAutoEnterEnabled(true, true)
+        val locked = pipAutoEnterEnabled(true, true, controlsLocked = true)
+        assertTrue(pipParamsNeedUpdate(unlocked, locked, refreshAnyway = false))
+        assertTrue(pipParamsNeedUpdate(locked, unlocked, refreshAnyway = false))
+        assertFalse(pipParamsNeedUpdate(locked, locked, refreshAnyway = false))
+    }
+
     // #480: the params kept auto-enter on after the gesture was turned off with the player open.
     @Test
     fun `params follow a changed auto-enter`() {

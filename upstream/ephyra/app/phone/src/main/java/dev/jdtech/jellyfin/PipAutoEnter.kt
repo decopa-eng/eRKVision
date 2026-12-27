@@ -7,8 +7,12 @@ package dev.jdtech.jellyfin
  * window is expanded again, so auto-enter in them would make Home enter PiP for the rest of the
  * session with the gesture off (#447).
  */
-internal fun pipAutoEnterEnabled(gestureEnabled: Boolean, isPlaying: Boolean): Boolean =
-    gestureEnabled && isPlaying
+internal fun pipAutoEnterEnabled(
+    gestureEnabled: Boolean,
+    isPlaying: Boolean,
+    controlsLocked: Boolean = false,
+    pickingSubtitle: Boolean = false,
+): Boolean = gestureEnabled && isPlaying && !controlsLocked && !pickingSubtitle
 
 /**
  * CE (#480): whether the player gives the system new PiP params. When auto-enter differs from the

@@ -1183,6 +1183,7 @@ class PlayerActivity : BasePlayerActivity() {
             exoPlayerControlView.visibility = View.GONE
             lockedLayout.visibility = View.VISIBLE
             isControlsLocked = true
+            updatePipParams()
             // SCREEN_ORIENTATION_LOCKED: the current orientation, whatever it is.
             updatePlayerOrientation()
             updateUpNextCardAllowed()
@@ -1193,6 +1194,7 @@ class PlayerActivity : BasePlayerActivity() {
             exoPlayerControlView.visibility = View.VISIBLE
             lockedLayout.visibility = View.GONE
             isControlsLocked = false
+            updatePipParams()
             updatePlayerOrientation()
             updateUpNextCardAllowed()
             parkFocusOnPlayerView()
@@ -1677,10 +1679,12 @@ class PlayerActivity : BasePlayerActivity() {
         super.onUserLeaveHint()
         if (
             Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
-                appPreferences.getValue(appPreferences.playerPipGesture) &&
-                viewModel.player.isPlaying &&
-                !isControlsLocked &&
-                !pickingDeviceSubtitle
+                pipAutoEnterEnabled(
+                    appPreferences.getValue(appPreferences.playerPipGesture),
+                    viewModel.player.isPlaying,
+                    controlsLocked = isControlsLocked,
+                    pickingSubtitle = pickingDeviceSubtitle,
+                )
         ) {
             pictureInPicture()
         }
@@ -1770,13 +1774,23 @@ class PlayerActivity : BasePlayerActivity() {
     ) {
         if (!isPipSupported) return
         val gestureEnabled = appPreferences.getValue(appPreferences.playerPipGesture)
-        // CE (#853): not while the subtitle file picker is open.
-        val autoEnter = pipAutoEnterEnabled(gestureEnabled, isPlaying) && !pickingDeviceSubtitle
+        val autoEnter = pipAutoEnterEnabled(
+            gestureEnabled, isPlaying,
+            controlsLocked = isControlsLocked,
+            pickingSubtitle = pickingDeviceSubtitle,
+        )
         if (!pipParamsNeedUpdate(pipAutoEnterSet, autoEnter, playStateChanged && gestureEnabled)) {
             return
         }
         try {
-            setPictureInPictureParams(pipParams(autoEnter))
+            // Disabling is independent of video geometry: an unknown video size or a
+            // blocked mpv geometry read must not leave old auto-enter enabled.
+            val params = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !autoEnter) {
+                PictureInPictureParams.Builder().setAutoEnterEnabled(false).build()
+            } else {
+                pipParams(autoEnter)
+            }
+            setPictureInPictureParams(params)
             pipAutoEnterSet = autoEnter
         } catch (_: IllegalArgumentException) {}
     }
@@ -1791,9 +1805,12 @@ class PlayerActivity : BasePlayerActivity() {
                 pipAutoEnterEnabled(
                     gestureEnabled = appPreferences.getValue(appPreferences.playerPipGesture),
                     isPlaying = viewModel.player.isPlaying,
+                    controlsLocked = isControlsLocked,
+                    pickingSubtitle = pickingDeviceSubtitle,
                 )
-            enterPictureInPictureMode(pipParams(autoEnter))
-            pipAutoEnterSet = autoEnter
+            if (enterPictureInPictureMode(pipParams(autoEnter))) {
+                pipAutoEnterSet = autoEnter
+            }
         } catch (_: IllegalArgumentException) {}
     }
 
