@@ -1,0 +1,70 @@
+name: Exact engine-change source negotiation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/engine-change-source-negotiation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Verify exact two-path candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git 880ce1984d6b007a64835e189fae1a251b8ca5fb
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 880ce1984d6b007a64835e189fae1a251b8ca5fb
+          test "$(git -C project rev-parse HEAD^{tree})" = 5f4f6baed840ad820a8016f35a204111f0bac7f4
+          test "$(git -C project rev-parse HEAD^)" = d7d470bf68922d10c0c2d01a11b1e8908ab72854
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/ResolvePlayback.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/ResolvePlaybackTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/ResolvePlayback.kt')" = 5b8691365b71c45c6eaf084fa009d1cffbf78101
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/ResolvePlaybackTest.kt')" = 9b3ee7d7e1ee532a3cbcc0de731a1b9d1f21e88d
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify only changed source resolution behavior
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests dev.jdtech.jellyfin.application.playback.service.ResolvePlaybackTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 29 distinct passing resolution cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,shutil,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.application.playback.service.ResolvePlaybackTest"
+          path=pathlib.Path("project/upstream/ephyra/application/build/test-results/test")/("TEST-"+cls+".xml")
+          cases=ET.parse(path).getroot().findall("testcase")
+          names={c.attrib["name"].removesuffix("()") for c in cases}
+          assert len(cases)==len(names)==29
+          assert {"engine change requests exact version audio and cap without rewriting settings","engine change rejects missing ambiguous and local versions","engine change keeps original quality and no explicit audio when requested","invalid engine change request does not ask the server"}<=names
+          assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :application:compileKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS 29 distinct source resolution cases and application compile")
+          PY
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: engine-change-source-negotiation-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn

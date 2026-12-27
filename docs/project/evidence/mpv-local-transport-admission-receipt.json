@@ -1,0 +1,30 @@
+{
+  "feature": [
+    "F-058",
+    "F-077"
+  ],
+  "source": "d7d470bf68922d10c0c2d01a11b1e8908ab72854",
+  "tree": "6b0918cb2ada70e2644d5eefdd156a179c2d8b28",
+  "parent": "befaf39c200f89212f54e22c9487396c65cf2e6d",
+  "run": 52160305106,
+  "job": 161291424573,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 4,
+    "new_cases": 1,
+    "overlap": 3,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 17997005148,
+    "bytes": 6332,
+    "runner_reported_sha256": "baa3aeb14e5bcf4ad4a115709ff62907720baba0e1cb61b297445c7cc935ce63",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "configuration admission and shared-player compile only; no native transition or real network probe"
+  ]
+}
