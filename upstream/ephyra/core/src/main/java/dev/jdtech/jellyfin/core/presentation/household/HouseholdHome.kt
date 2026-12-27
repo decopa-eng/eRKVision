@@ -97,6 +97,8 @@ internal fun HouseholdHome(
     val scope = rememberCoroutineScope()
     val saveFocus = remember { FocusRequester() }
     val nameFocus = remember { FocusRequester() }
+    val activeProfileFocus = remember(service) { FocusRequester() }
+    var restoreTvProfileFocus by remember(service) { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val isTv = LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION
 
@@ -125,6 +127,9 @@ internal fun HouseholdHome(
             val result = if (editing == null) service.create(requested) else service.rename(editing, requested)
             name = ""
             renameId = null
+            // Native TV editor loses its enabled save target after a successful
+            // submission. Explicitly return remote focus to the active profile.
+            if (isTv) restoreTvProfileFocus = true
             result
         }
     }
@@ -163,6 +168,17 @@ internal fun HouseholdHome(
     // A previous hub scroll offset must not hide the initial landing or vice versa.
     val pageScroll = androidx.compose.runtime.key(showLanding) { rememberScrollState() }
     BackHandler(enabled = showLanding) { landingDismissed = true }
+    LaunchedEffect(restoreTvProfileFocus, busy, showLanding, activeMediaProfile?.id) {
+        if (!restoreTvProfileFocus || busy) return@LaunchedEffect
+        if (!showLanding && activeMediaProfile != null) {
+            // The native editor may have panned the scroll container past the
+            // profile list. Reset that viewport before requesting Compose focus.
+            // This never selects a profile or changes the persisted launch choice.
+            pageScroll.scrollTo(0)
+            activeProfileFocus.requestFocus()
+        }
+        restoreTvProfileFocus = false
+    }
     fun forgetRecord(record: HouseholdViewingState) {
         execute {
             val next = service.setReopenAllowed(record.profileId, record.media, false)
@@ -227,7 +243,9 @@ internal fun HouseholdHome(
                                     if (service.isAccessible(profile)) execute { service.select(profile.id) }
                                     else pinRequest = HouseholdPinRequest(profile, HouseholdPinAction.UNLOCK)
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().then(
+                                    if (isTv && active) Modifier.focusRequester(activeProfileFocus) else Modifier,
+                                ),
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     HouseholdAvatarBadge(profile)
