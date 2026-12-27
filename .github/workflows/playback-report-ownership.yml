@@ -1,0 +1,77 @@
+name: Playback report ownership
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/playback-report-ownership.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Verify exact two-path cumulative candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git aea3f9618b23d8583a2707e111cfe2be961e76a8
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = aea3f9618b23d8583a2707e111cfe2be961e76a8
+          test "$(git -C project rev-parse HEAD^{tree})" = 0b64921356e6ea111057b407d3abc748401f3f7a
+          test "$(git -C project rev-parse HEAD^)" = de5b42cc218c42720c01fd33e0ce66626a58e775
+          test "$(git -C project rev-parse HEAD~2)" = 3ee7ea0cdeba91da933f2b3a52d8583e12738386
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlaybackReporter.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/PlaybackReporterTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlaybackReporter.kt')" = dd1689adad918beeff02a5aa8f077f6753a09885
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/PlaybackReporterTest.kt')" = d05bb89380bd64981c8c5004fda34d15c5e363f7
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify directly affected playback report behavior
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests dev.jdtech.jellyfin.application.playback.service.PlaybackReporterTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 38 distinct passing reporting cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,shutil,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.application.playback.service.PlaybackReporterTest"
+          path=pathlib.Path("project/upstream/ephyra/application/build/test-results/test")/("TEST-"+cls+".xml")
+          cases=ET.parse(path).getroot().findall("testcase")
+          names={c.attrib["name"].removesuffix("()") for c in cases}
+          assert len(cases)==len(names)==38
+          assert {"stop waits for an admitted progress and discards queued old reports","stop does not wait forever for a hung progress report","replacement stream sends no progress before its own start","progress cannot report a player item different from the started item"}<=names
+          assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :application:compileKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS 38 distinct playback reporting cases and application compile")
+          PY
+      - name: Preserve raw XML even after failure
+        if: always()
+        run: |
+          mkdir -p evidence
+          report='project/upstream/ephyra/application/build/test-results/test/TEST-dev.jdtech.jellyfin.application.playback.service.PlaybackReporterTest.xml'
+          if test -f "$report"; then cp "$report" evidence/; fi
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: playback-report-ownership-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
