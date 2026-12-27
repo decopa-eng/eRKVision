@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "revision": 431,
+  "source_sha": "30ae5cbb4147ace9c0663916659f486ef6bce2b5",
+  "tree_sha": "0ef4cbbb53110b3f1ee9a344d0fe2769a74bade2",
+  "workflow_run": 52107199392,
+  "job_id": 161121620956,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17976630973,
+    "bytes": 376030,
+    "sha256": "2090ac9798d464d078d2653d390387aca2631f2031dd93dbde6a09d41d132a39",
+    "unique_entries": 53,
+    "crc_ok": true
+  },
+  "baseline": {
+    "version": "2.11.1",
+    "code": 2110101,
+    "reported_built_installed_sha256": "0f022d619281aeba32b757af854081880858caf0e867fc0eec2552ce97d1e904"
+  },
+  "successor": {
+    "version": "2.11.2",
+    "code": 2110201,
+    "reported_built_installed_sha256": "9940aef4473cdf39594bffd0e3f6d258d4de1ef6c6053af12b353d559c047f2b"
+  },
+  "signer_sha256": "1c1fa685ffb893a0fd9e54a13ab753e6865430bb2bbc250d18a6be76263cd0b0",
+  "actual_install_success": true,
+  "ui_before_after_equal": true,
+  "profiles": [
+    "SmokeOne",
+    "SmokeTwo"
+  ],
+  "selected": "SmokeOne",
+  "sessions": [
+    {
+      "dimensions": [
+        1280,
+        720
+      ],
+      "source_sha256": "24e8054c93bdda63396711bb2603c3dffb382bfe5cdf160cd3957dcef9c99f82",
+      "first_ticks": 650000,
+      "last_ticks": 30650000,
+      "method": "DirectPlay",
+      "decoder": "c2.goldfish.h264.decoder",
+      "decoder_input_reported_size_match": true,
+      "first_frame": true,
+      "normal_stop": true
+    },
+    {
+      "dimensions": [
+        640,
+        360
+      ],
+      "source_sha256": "57bbd6d01bb86c17ff12d5a1cadd69da6e781b4548f6bfaff3af6caa755e1bc1",
+      "first_ticks": 520000,
+      "last_ticks": 30520000,
+      "method": "DirectPlay",
+      "decoder": "c2.goldfish.h264.decoder",
+      "decoder_input_reported_size_match": true,
+      "first_frame": true,
+      "normal_stop": true
+    }
+  ],
+  "postinstall_crash_empty": true,
+  "limits": "Original ZIP independently opened, SHA256/CRC, raw continuity/signature/patch/actual install, before-after JSON, retained and final owned UI, both raw source/session and decoder reports, final PNG dimensions and crash files inspected. Same synthetic server session identity across stages, distinct exact source digests, each stage advances 30 million ticks and normal stop observed. Known preinstall crash retained; prestage and final buffers empty. Static continuity report alone is NOT_TESTED; actual separate harness evidence establishes bounded emulator update. Reported APK digests equal, APK bytes not independently downloaded. Disposable same-source version-only API36 x86_64 optimized TV update, not real-data migration, real display/AVR/HDR/4K, durable signing or release publication."
+}

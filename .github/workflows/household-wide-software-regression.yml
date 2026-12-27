@@ -1,0 +1,298 @@
+name: Household wide software regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/household-wide-software-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  regression:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SOURCE_SHA: 30ae5cbb4147ace9c0663916659f486ef6bce2b5
+      BASE_SHA: 365062d721ccdc7f75df9c9f48d720ac64158376
+    steps:
+      - name: Verify successful predecessor runs and exact cumulative source
+        id: exact_source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          for gate in 52104432659:1761ee2c1b3af49516c5e1ecc84a1807bbfb500b 52105067573:a059c80e2af488d35c69989ff637b67625b0b4e3 52107199392:45f86f81574c16de8ecc5529f3eb4f60240519ec; do
+            id="${gate%%:*}"
+            sha="${gate#*:}"
+            gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e --arg sha "$sha" '.head_sha==$sha and .head_branch=="main" and .head_repository.full_name=="decopa-eng/eRKVision" and .status=="completed" and .conclusion=="success"' > "evidence/prerequisite-$id.json"
+          done
+          git init project
+          git -C project fetch --depth=22 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~21 > evidence/source.txt
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 0ef4cbbb53110b3f1ee9a344d0fe2769a74bade2
+          test "$(git -C project rev-parse HEAD~21)" = "$BASE_SHA"
+          git -C project diff --name-only HEAD~21 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/BaseApplication.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt
+          upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ReleaseVideoEvidenceTest.kt
+          upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/TvManifestTest.kt
+          upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/settings/SettingsPagesTest.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/port/ProfilePinAttemptStore.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdMigratingStore.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairedStoreTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdVaultCancellationTest.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/ErkHouseholdTheme.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdThemeControls.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdViewingList.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalDocumentPlayback.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalPresentationControls.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/TvHouseholdNameEditor.kt
+          upstream/ephyra/core/src/main/res/values-tr/strings_erkvision_household.xml
+          upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml
+          upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalPresentationControlsTest.kt
+          upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStore.kt
+          upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStoreTest.kt
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentation.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPeerStateTest.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentationTest.kt
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt')" = bb7812dce36c3ef00557204e4297d0502b52f0b8
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/BaseApplication.kt')" = b15df6f246492baa6e6e9b703524033639f7ebd3
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt')" = bb7812dce36c3ef00557204e4297d0502b52f0b8
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ReleaseVideoEvidenceTest.kt')" = e4351d5c093c97434b5091300f23e8340791e540
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/TvManifestTest.kt')" = 2d24acaf4fbdb4ee79bb050647e3919d520092e1
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/settings/SettingsPagesTest.kt')" = fde7030db0bc7252bc4bcf75fd2bd1a0604a361d
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/port/ProfilePinAttemptStore.kt')" = c6013ffba5fe2fde7ffc53b04b3fb3ba290dc58a
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdMigratingStore.kt')" = b60881a3eec4febc88b282c6af135b65e33136b2
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt')" = 58d57ed16eb4ff06f96da705d61e1ad6e01de916
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt')" = 3ce63cc3935b9fc70ba7616d5cce0869cdfd465b
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairedStoreTest.kt')" = 125fb04d95d40ede4c4561ea2a0da7f68e35f477
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt')" = 89d89760e9bb09fdae39e94e0cede4dd8cbd3197
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt')" = f4f036a5a415aa9e9e4ffc0e5f40f4a89b96599d
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdVaultCancellationTest.kt')" = 6465fd046b40837f7cf5657c8cacffd0f61a06f8
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/ErkHouseholdTheme.kt')" = 9d3953fad1aa96ca2c0365d17fa208e874aca6f1
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt')" = be6802eca376f5ed957902a24ce8b7047092eafd
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdThemeControls.kt')" = edd373c118dff411576027aa12bc7bbd9d8d305d
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdViewingList.kt')" = 67a7fc3bf8652fa19b675271f7aead37a2296f6a
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalDocumentPlayback.kt')" = 4c5bfd9a14bb43ce3df7949f2c93cd9c96fdf70a
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalPresentationControls.kt')" = d7710c960965c6b672d4914977ee3d899ebd374d
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/TvHouseholdNameEditor.kt')" = 3362a8ea82039cefd8116e66a588bcaef9fd51ca
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values-tr/strings_erkvision_household.xml')" = 8026459ab1b3fea933b9dde99405ad715b06aee5
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml')" = 99527b47f7a58263ff2cd0542dcc6583d4f529b6
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalPresentationControlsTest.kt')" = e15e337e45ac4d216b4503dd3a694c8dd32f6c64
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStore.kt')" = 966bb3ef5a2708af68f64a9cc5da0f66b39286d8
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStoreTest.kt')" = d5e3150da6851c0ea005203d34bcc8d0e3901b7e
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt')" = 7b9661504e4a0c5b8951e20d19c8b03cc46bc6ce
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentation.kt')" = a1b4ceadd78b701a04451800f532b06543780476
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt')" = 5375646cb4c986bcb3a8f11824740cbb251a3204
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPeerStateTest.kt')" = a6e9713edb2f88b4244c1afd2e276c7dfdccc62d
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentationTest.kt')" = f6232b33589d93de2c74fd8cc19b8f62cd4f25a2
+          git -C project diff --exit-code HEAD~21 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-household-wide-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Execute cumulative JVM and Android unit suites
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset EPHYRA_TEST_SERVER EPHYRA_TEST_USER EPHYRA_TEST_PASSWORD
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ready=0
+          for attempt in 1 2 3; do
+            if "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' &&
+               test -x "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" &&
+               test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain --continue :domain:test :application:test :player:local:testDebugUnitTest :player:cast:testLibreDebugUnitTest :player:cast:testProprietaryDebugUnitTest :downloads:testDebugUnitTest :architecture:test :modes:film:testDebugUnitTest :ratings:mdblist:testDebugUnitTest :core:testLibreDebugUnitTest :settings:testDebugUnitTest :metadata:tmdb:test :server:jellyfin:testDebugUnitTest :app:phone:testLibreDebugUnitTest :app:tv:testLibreDebugUnitTest :data:testDebugUnitTest :setup:testDebugUnitTest :device:testDebugUnitTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Reconcile raw test identities across suites
+        if: always() && steps.exact_source.conclusion == 'success'
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          mkdir -p ../../../evidence
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,os,xml.etree.ElementTree as ET
+          suites=[
+              ("domain","test",470),
+              ("application","test",524),
+              ("player/local","testDebugUnitTest",637),
+              ("player/cast","testLibreDebugUnitTest",62),
+              ("player/cast","testProprietaryDebugUnitTest",192),
+              ("downloads","testDebugUnitTest",137),
+              ("architecture","test",75),
+              ("modes/film","testDebugUnitTest",296),
+              ("ratings/mdblist","testDebugUnitTest",22),
+              ("core","testLibreDebugUnitTest",321),
+              ("settings","testDebugUnitTest",36),
+              ("metadata/tmdb","test",27),
+              ("server/jellyfin","testDebugUnitTest",382),
+              ("app/phone","testLibreDebugUnitTest",341),
+              ("app/tv","testLibreDebugUnitTest",362),
+              ("data","testDebugUnitTest",183),
+              ("setup","testDebugUnitTest",130),
+              ("device","testDebugUnitTest",7),
+          ]
+          errors=[]
+          results=[]
+          union=set()
+          passed_union=set()
+          expected_skips={}
+          # Exact offline exclusions, verified against the pinned source assumptions.
+          # Never count these as successful tests or allow arbitrary skipped tests.
+          prefix="dev.jdtech.jellyfin.server.jellyfin.contract."
+          for cls,names in {
+              "JellyfinItemExtrasContractTest":(
+                  "a server without extras gives none",
+                  "a server without similar items gives none",
+                  "a server without item collections gives none",
+                  "a server without theme songs gives none"),
+              "JellyfinPlaybackContractTest":(
+                  "a server without segments gives none",
+                  "a server without the auto-play setting gives none",
+                  "a server without trickplay gives no tile",
+                  "a server without resume thresholds gives none"),
+              "JellyfinServerConnectorContractTest":(
+                  "a server type without public users lists none",
+                  "a server type without Quick Connect says it is off",
+                  "a server type without a login disclaimer gives none")
+          }.items():
+              for name in names:
+                  expected_skips[(prefix+cls,name+"()")]="capability_not_applicable"
+          expected_skips[(prefix+"JellyfinLiveAudioSelectionTest","actualSdkAndApplicationSelectBothTranscodedAudioTracks()")]="live_fixture_required"
+          expected_skips[(prefix+"JellyfinLiveSourceVersionTest","actualServerPreservesTwoExplicitSourceIdentities()")]="live_fixture_required"
+          observed_skips={}
+          required={
+              ("domain","test"):{
+                  "launchPreferenceWireAndJournalRoundTripRetainsStrictLegacyDefault",
+                  "portable export explicitly identifies v1 while legacy version omission remains readable",
+                  "unsupported explicit backup schema versions are rejected"},
+              ("application","test"):{
+                  "launchPreferenceSurvivesEncryptedPeerDeliveryAndRetryWithoutChangingOtherProfiles",
+                  "five wrong PINs limit subsequent attempts for exactly thirty seconds without erasing records",
+                  "PIN throttling is isolated per profile and also applies to credential removal"},
+              ("app/tv","testLibreDebugUnitTest"):{
+                  "onlyStructuredVideoObservationsAreAllowedAtInfo",
+                  "generalInfoAndOtherPrioritiesRemainExcluded",
+                  "malformedAndPotentiallySensitiveMessagesAreRejected"},
+              ("data","testDebugUnitTest"):{
+                  "partialAttemptsAndCooldownSurviveRecreatedServiceAndAdapter",
+                  "malformedRecordFailsClosedWithoutChangingProfiles",
+                  "profileKeysAreIndependentAndClearingRemovesOnlyTargetRecord",
+                  "interruptedReservationCannotRefundAttemptOrUnlockProfile",
+                  "failedReservationOrClearCannotAuthorizeCorrectPin",
+                  "nonRegularAndOversizedBudgetPathsFailClosedWithoutFollowingLinks"},
+              ("downloads","testDebugUnitTest"):{
+                  "cancelledResponseCannotOverwriteReplacementWithSameId",
+                  "cancelledGenerationCannotPublishCallAfterSameIdRestart",
+                  "cancelledResponseCannotTruncateReplacementAfterHeaderAdmission",
+                  "invalid layouts do not request sheets or create a preview directory"},
+              ("player/local","testDebugUnitTest"):{
+                  "invalid geometry has no sheets or valid cells",
+                  "maximum representable valid geometry preserves rectangle and sheet arithmetic",
+                  "TV cancelled download leaves no retained decoder and can retry",
+                  "rejectsOverflowingAndMalformedClockTimesWithoutDroppingValidCue",
+                  "ttmlRejectsInvalidExplicitEndsAndOverflowButKeepsExactDecimalAndMissingEnd"},
+              ("ratings/mdblist","testDebugUnitTest"):{
+                  "concurrent corrupt entry recovery preserves valid writes and independent keys",
+                  "metadata body limit accepts the exact boundary and rejects one extra byte",
+                  "key check rejects oversized chunked metadata and recovers",
+                  "gzip metadata limit applies after decompression"},
+              ("modes/film","testDebugUnitTest"):{
+                  "concurrent refreshes preserve complete account records and no temporary files",
+                  "failed replacement removes its temporary file and allows a subsequent write"}
+          }
+          for module,task,minimum in suites:
+              folder=Path(module,"build/test-results",task)
+              paths=sorted(folder.glob("TEST-*.xml"))
+              cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
+              ids=[(c.get("classname"),c.get("name")) for c in cases]
+              distinct=set(ids)
+              outcomes={kind:sum(bool(c.findall(kind)) for c in cases) for kind in ("failure","error","skipped")}
+              passed=set()
+              unexpected=[]
+              for c in cases:
+                  identity=(c.get("classname"),c.get("name"))
+                  skip=c.find("skipped")
+                  if skip is None:
+                      if c.find("failure") is None and c.find("error") is None:
+                          passed.add(identity)
+                      continue
+                  reason=expected_skips.get(identity) if (module,task)==("server/jellyfin","testDebugUnitTest") else None
+                  valid=(reason=="capability_not_applicable"
+                         and skip.get("type")=="org.opentest4j.TestAbortedException"
+                         and skip.get("message")=="org.opentest4j.TestAbortedException: Assumption failed: assumption is not false")
+                  valid=valid or (reason=="live_fixture_required" and not skip.attrib and not (skip.text or "").strip())
+                  if valid:
+                      observed_skips[identity]=reason
+                  else:
+                      unexpected.append(list(identity))
+              name_set={n.removesuffix("()") for _,n in passed}
+              missing=sorted(required.get((module,task),set())-name_set)
+              if len(passed)<minimum or len(ids)!=len(distinct) or outcomes["failure"] or outcomes["error"] or unexpected or missing:
+                  errors.append({"module":module,"task":task,"minimum_passed":minimum,"passed":len(passed),"duplicates":len(ids)-len(distinct),"outcomes":outcomes,"unexpected_skips":unexpected,"missing_required":missing})
+              results.append({"module":module,"task":task,"xml_files":len(paths),"executions":len(ids),"distinct":len(distinct),"passed":len(passed),"outcomes":outcomes,"missing_required":missing,"identities":[list(v) for v in sorted(distinct)]})
+              union.update((module,c,n) for c,n in distinct)
+              passed_union.update((module,c,n) for c,n in passed)
+          if observed_skips!=expected_skips:
+              errors.append({"missing_expected_offline_skips":[list(i) for i in sorted(expected_skips.keys()-observed_skips.keys())]})
+          qualified_skips={("server/jellyfin",c,n) for c,n in observed_skips}
+          if passed_union.intersection(qualified_skips):
+              errors.append({"contradictory_outcomes":[list(i) for i in sorted(passed_union.intersection(qualified_skips))]})
+          report={"source":os.environ["SOURCE_SHA"],"suite_count":len(suites),"executions":sum(v["executions"] for v in results),"distinct_identities":len(union),"passed_distinct_identities":len(passed_union),"expected_offline_skips":[{"classname":c,"name":n,"reason":reason} for (c,n),reason in sorted(observed_skips.items())],"suites":results,"errors":errors,"limits":"One exact source, selected full unit suites including offline Jellyfin contract recordings; no live credentials, APK assembly, instrumentation or device output acceptance. Module-qualified identities; Cast variant overlaps counted once within module."}
+          Path("../../../evidence/results.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps({k:v for k,v in report.items() if k!="suites"},indent=2))
+          assert not errors,errors
+          PY
+      - name: Preserve current regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: household-wide-software-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/domain/build/test-results/test/
+            project/upstream/ephyra/application/build/test-results/test/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/player/cast/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/player/cast/build/test-results/testProprietaryDebugUnitTest/
+            project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+            project/upstream/ephyra/modes/film/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/ratings/mdblist/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/settings/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/metadata/tmdb/build/test-results/test/
+            project/upstream/ephyra/server/jellyfin/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/app/phone/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/data/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/setup/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/device/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
