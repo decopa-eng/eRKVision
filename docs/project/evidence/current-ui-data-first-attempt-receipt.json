@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "revision": 388,
+  "source_sha": "365062d721ccdc7f75df9c9f48d720ac64158376",
+  "run_id": 52045887007,
+  "job_id": 160925250583,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17950667377,
+    "bytes": 204131,
+    "sha256": "c1ac7823ac49767206f7671c089597312723cce268bbf12b61e26cb41b6b2492",
+    "unique_entries": 173,
+    "crc_ok": true
+  },
+  "suites": [
+    {
+      "module": "app/phone",
+      "xml_files": 58,
+      "executions": 341,
+      "passed": 341
+    },
+    {
+      "module": "app/tv",
+      "xml_files": 61,
+      "executions": 359,
+      "passed": 357
+    },
+    {
+      "module": "data",
+      "xml_files": 19,
+      "executions": 177,
+      "passed": 177
+    },
+    {
+      "module": "setup",
+      "xml_files": 20,
+      "executions": 130,
+      "passed": 130
+    },
+    {
+      "module": "device",
+      "xml_files": 1,
+      "executions": 7,
+      "passed": 7
+    }
+  ],
+  "totals": {
+    "executions": 1014,
+    "passed_module_qualified": 1012,
+    "failures": 2,
+    "errors": 0,
+    "skipped": 0
+  },
+  "failures": [
+    {
+      "test": "dev.jdtech.jellyfin.TvManifestTest.the app asks only for the permissions it uses()",
+      "reason": "Expected exact permission set omitted CHANGE_WIFI_MULTICAST_STATE actually used by HouseholdNsdDiscoveryImpl legacy Wi-Fi multicast lease."
+    },
+    {
+      "test": "dev.jdtech.jellyfin.ce.presentation.settings.SettingsPagesTest.picking a theme applies it at once()",
+      "reason": "NoSuchElementException looking for legacy theme selector removed from current branded interface. F-034 full profile-level theme personalization remains open."
+    }
+  ],
+  "correction": {
+    "test_only_commit": "df03f8a68b6ba8c200529d834b745e5e7c8ca98e",
+    "workflow_commit": "e093d78b8031aba926300d9d596dfd2b67947915",
+    "retry_run": 52047146701
+  },
+  "limits": "Original ZIP independently hashed, CRC and every raw XML identity/count/outcome matched JSON. Four non-TV suites passed; entire five-suite job did not. Corrected TV tests not accepted until retry completes. No production change."
+}
