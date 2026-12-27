@@ -100,6 +100,9 @@ interface EnginePlayer {
      */
     fun onPlayerError(error: PlaybackException): Boolean = false
 
+    /** Evidence of a current video renderer decoder failure, not permission to switch engines. */
+    fun isCurrentVideoDecoderFailure(error: PlaybackException): Boolean = false
+
     /**
      * CE (#853): adds [subtitle], a local file, to the item that plays, without loading the item
      * again. False when the engine cannot: the caller then loads the item again with the file in

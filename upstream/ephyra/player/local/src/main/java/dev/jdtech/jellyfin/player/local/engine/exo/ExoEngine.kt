@@ -204,7 +204,7 @@ constructor(
 }
 
 private class ExoEnginePlayer(
-    override val player: Player,
+    override val player: ExoPlayer,
     private val audioDecoderFallback: AudioDecoderFallback,
     private val tunnelingFallback: TunnelingFallback,
     private val enhancement: StereoEnhancementAudioProcessor?,
@@ -223,6 +223,9 @@ private class ExoEnginePlayer(
 
     /** [SubtitleOffsetRenderer] reads the delay through [PlayerEngineConfig.subtitleDelayUs]. */
     override fun setSubtitleDelayMs(delayMs: Int) = Unit
+
+    override fun isCurrentVideoDecoderFailure(error: PlaybackException): Boolean =
+        isCurrentExoVideoDecoderFailure(player, error)
 
     override fun onPlayerError(error: PlaybackException): Boolean =
         audioDecoderFallback.onPlayerError(error) ||
