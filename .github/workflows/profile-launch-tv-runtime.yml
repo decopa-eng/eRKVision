@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      SOURCE_SHA: ad3306e07c575bc8daccb4a3df6daabfb6590705
+      SOURCE_SHA: 8516b16dabe6f8eeaf3bf245d1424570147c878e
       ANDROID_SERIAL: emulator-5554
       TV_IMAGE: system-images;android-36;google-tv;x86_64
       TV_ABI: x86_64
@@ -36,14 +36,15 @@ jobs:
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
           git -C harness checkout --detach FETCH_HEAD
           test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
-          git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = 1571e47054717a2f759bd19eadb3deaadafb3bb2
-          test "$(git -C project rev-parse HEAD~3)" = fb485c04d441361df261c2fa869c977846126cf4
-          test "$(git -C project rev-parse HEAD^)" = 71a3794ada11909eec49efbd1ba8c811f61e87ad
+          test "$(git -C project rev-parse HEAD^{tree})" = d2203580d85bbca100f35e266e6b18dc594653be
+          test "$(git -C project rev-parse HEAD~4)" = fb485c04d441361df261c2fa869c977846126cf4
+          test "$(git -C project rev-parse HEAD^)" = ad3306e07c575bc8daccb4a3df6daabfb6590705
+          test "$(git -C project rev-parse HEAD~2)" = 71a3794ada11909eec49efbd1ba8c811f61e87ad
           test "$(git -C project diff --name-only HEAD^ HEAD)" = upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt
-          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > evidence/source-delta.txt
           cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
           upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt
           upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
@@ -58,14 +59,14 @@ jobs:
           diff -u "$RUNNER_TEMP/expected-paths.txt" evidence/source-delta.txt
           test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt')" = c70914d0c5cc7cb4cad8e1aeedad42ce9074952d
           test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt')" = cb35b103cf6444d5abbdd2db94518699cab8fc9f
-          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt')" = 404dad5c7e8a55c3879770b0b1e3d19caa92108e
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt')" = d974036b5b8cb1af185308f0c81ffe0943239ab4
           test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdThemeControls.kt')" = edd373c118dff411576027aa12bc7bbd9d8d305d
           test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdViewingList.kt')" = 67a7fc3bf8652fa19b675271f7aead37a2296f6a
           test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml')" = ff3891a98d172d7f1244b6170e0790c66990a1a2
           test "$(git -C project hash-object 'upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalPresentationControlsTest.kt')" = e15e337e45ac4d216b4503dd3a694c8dd32f6c64
           test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentation.kt')" = a1b4ceadd78b701a04451800f532b06543780476
           test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentationTest.kt')" = f6232b33589d93de2c74fd8cc19b8f62cd4f25a2
-          git -C project diff --exit-code HEAD~3 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+          git -C project diff --exit-code HEAD~4 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
           test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
           test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
           test "$(git -C harness hash-object ci/check-zip-native-apk.py)" = 2fd54746226539e36e264a026c4a3c58c73b6200
@@ -73,11 +74,11 @@ jobs:
           python3 -m py_compile harness/ci/profile-launch-phone-smoke.py
           test "$(git -C harness hash-object ci/tv-profile-smoke.py)" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
           test "$(git -C harness hash-object ci/prepare-tv-emulator.sh)" = 1317e7313f75ebdd482caa155a58216a46f28702
-          test "$(git -C harness hash-object ci/profile-launch-tv-focus-smoke.py)" = 0f91af33bdf6b1d551f94ebfce95d57323b4975e
-          python3 -m py_compile harness/ci/profile-launch-tv-focus-smoke.py
+          test "$(git -C harness hash-object ci/profile-launch-tv-return-focus-smoke.py)" = 68d28b7dd8a93281e642a866c4bae298823ead67
+          python3 -m py_compile harness/ci/profile-launch-tv-return-focus-smoke.py
           python3 harness/ci/profile-launch-phone-smoke.py --self-test
           python3 harness/ci/tv-profile-smoke.py --self-test
-          python3 harness/ci/profile-launch-tv-focus-smoke.py --self-test
+          python3 harness/ci/profile-launch-tv-return-focus-smoke.py --self-test
           git -C project rev-parse HEAD HEAD^{tree} > evidence/source.txt
       - name: Require emulator host PulseAudio library
         run: |
@@ -223,8 +224,10 @@ jobs:
       - name: Require actual TV D-pad launch navigation and restart
         run: |
           set -euo pipefail
-          timeout 1800 python3 harness/ci/profile-launch-tv-focus-smoke.py --helper-dir harness/ci --report evidence/launch.json | tee evidence/launch.txt
+          timeout 1800 python3 harness/ci/profile-launch-tv-return-focus-smoke.py --helper-dir harness/ci --report evidence/launch.json | tee evidence/launch.txt
           test "$(grep -Fxc 'PASS TV automatic active profile focus after save' evidence/launch.txt)" = 2
+          test "$(grep -Fxc 'PASS TV automatic active profile focus after preference save' evidence/launch.txt)" = 2
+          test "$(grep -Fxc 'PASS TV automatic active profile focus after landing return' evidence/launch.txt)" = 3
           python3 - <<'PY'
           import json
           from pathlib import Path

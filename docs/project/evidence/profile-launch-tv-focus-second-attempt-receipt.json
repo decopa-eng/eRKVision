@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "revision": 415,
+  "source_sha": "ad3306e07c575bc8daccb4a3df6daabfb6590705",
+  "tree_sha": "1571e47054717a2f759bd19eadb3deaadafb3bb2",
+  "workflow_run": 52095610899,
+  "job_id": 161084370406,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17971850193,
+    "bytes": 191456,
+    "sha256": "bfcafd3bbb6a26b3ba297f2bca435d678a8d002a324e2f971627437431bb07ca",
+    "unique_entries": 109,
+    "crc_ok": true
+  },
+  "regressions": {
+    "core": {
+      "xml": 56,
+      "passed": 321
+    },
+    "architecture": {
+      "xml": 28,
+      "passed": 75
+    },
+    "total": 396,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "reported_built_installed_sha256": "fb3e6e8c413e85f35441f77bb7ba64ae8d2d09a8107b840f891873a7eba56806",
+  "automatic_post_save_focus": 2,
+  "first_preference_exact_state_assertion": "passed by reaching subsequent hub assertion",
+  "completed_launch_phases": 0,
+  "final_focused_label": "Open video with ZIP subtitle (experimental)",
+  "final_crash_empty": true,
+  "limits": "Original archive/84 XML reports, raw final UI and 1920x1080 PNG checked. Two automatic focus restorations after native name saves confirmed, separate preference save return focus failure. No full launch/runtime acceptance; no APK bytes or raw internal snapshot independently downloaded."
+}

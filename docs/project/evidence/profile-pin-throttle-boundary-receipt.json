@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "revision": 415,
+  "source_sha": "977c71137af9077a0752538d59a55c822521bac9",
+  "tree_sha": "c594ee1f90648868a9d43e37364760b9f544e5a0",
+  "base_sha": "bd93dd0b7b46c1c79f975b0eaafc59180622b4c6",
+  "workflow_run": 52097265752,
+  "job_id": 161089724588,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17970978252,
+    "bytes": 69867,
+    "sha256": "79e6d74582ee0cbe9b8fe3b5ef7748b618a77b121a2a1af27dfce893a78e90f9",
+    "unique_entries": 57,
+    "crc_ok": true
+  },
+  "application": {
+    "xml_files": 51,
+    "distinct": 523,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "required_methods": [
+    "PIN throttling is isolated per profile and also applies to credential removal",
+    "five wrong PINs limit subsequent attempts for exactly thirty seconds without erasing records",
+    "protected profile locks on switch and process restart and blocks mutation and plaintext backup"
+  ],
+  "resource_compile": "BUILD SUCCESSFUL",
+  "limits": "Original ZIP and 51 XML independently parsed. Existing service-local counter scope, not persistent counter, forgotten PIN recovery, OS security or latest integrated APK."
+}
