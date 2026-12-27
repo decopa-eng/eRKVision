@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "revision": 410,
+  "source_sha": "ce855ec06be22fa072c8482789eeb73e557a07d2",
+  "tree_sha": "c03286040b07821f753f7b8e828007707a2f0268",
+  "workflow_run": 52093080248,
+  "job_id": 161076190737,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17970317566,
+    "bytes": 127128,
+    "sha256": "42f81263bc2213145db852c897ba71373f3071e2ad9d569470821171b1f20305",
+    "unique_entries": 26,
+    "crc_ok": true
+  },
+  "static_continuity": "STATIC_CONTINUITY_PASS",
+  "baseline_sha256": "010a6e82f76ff7eb062ddd1e521732970a82aec63926c077e45ac3d1516078e9",
+  "successor_sha256": "ab84e3f5e0e9817717e529d256efe874e23db7661e09c2fb4f3757fd5f65216d",
+  "same_signer": "9861de522ec0a19f8379036b0a6433b11d55ccdf310e9fbfd40607f92b66bb90",
+  "observed": {
+    "baseline_installed_digest_matches": true,
+    "successor_installed": false,
+    "profile_saved": false,
+    "editor": "SmokeOne",
+    "editor_hint": "Profil adı",
+    "editor_focused": true,
+    "enabled_save": true,
+    "same_native_form_cancel": true,
+    "heading_visible": false,
+    "ime_open": true,
+    "ime_height": 480,
+    "viewport_bottom": 600,
+    "guarded_back": false,
+    "final_crash_empty": true
+  },
+  "limits": "Original archive checked in container, source, static metadata and raw XML/dumps inspected. No successor installed, no completed upgrade or runtime acceptance. Missing heading was viewport-only; exact app-owned native form visible."
+}
