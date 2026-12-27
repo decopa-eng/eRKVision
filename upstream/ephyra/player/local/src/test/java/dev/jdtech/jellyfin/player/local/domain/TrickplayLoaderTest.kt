@@ -14,6 +14,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -107,6 +110,7 @@ class TrickplayLoaderTest {
         // One sheet by default: no neighbours to fetch ahead.
         thumbnailCount: Int = columns * rows,
         maxSheetPixels: Long = TrickplayLoader.MAX_SHEET_PIXELS,
+        maxCacheBytes: Long = 48L * 1024 * 1024,
         cropTile: (Bitmap, Int, Int, Int, Int) -> Bitmap = { sheet, x, y, w, h ->
             Bitmap.createBitmap(sheet, x, y, w, h)
         },
@@ -128,6 +132,7 @@ class TrickplayLoaderTest {
                 current
             },
             maxSheetPixels = maxSheetPixels,
+            maxCacheBytes = maxCacheBytes,
             cropTile = cropTile,
         )
 
@@ -319,6 +324,74 @@ class TrickplayLoaderTest {
         assertNotNull(loader.tileAt(10_000))
         assertEquals(2, crops)
         assertEquals(2, fake.count())
+    }
+
+    @Test
+    fun `cache allocation budget follows heap and has a ceiling`() {
+        assertEquals(16L * 1024 * 1024, TrickplayLoader.defaultCacheBytes(128L * 1024 * 1024))
+        assertEquals(48L * 1024 * 1024, TrickplayLoader.defaultCacheBytes(1024L * 1024 * 1024))
+    }
+
+    @Test
+    fun `oversize bitmap still previews but is not retained`() = runBlocking {
+        fake.answer = { sheet(320, 180, 2, 2) }
+        val loader = loader(columns = 2, rows = 2, maxCacheBytes = 1L)
+        try {
+            val tile = assertNotNull(loader.tileAt(0))
+            assertEquals(320, tile.width)
+            assertEquals(180, tile.height)
+            assertEquals(0L, loader.retainedSheetBytes())
+            assertNotNull(loader.tileAt(10_000))
+            assertEquals(2, fake.count())
+        } finally {
+            loader.release()
+        }
+    }
+
+    @Test
+    fun `retained allocations obey byte budget across multiple sheets`() = runBlocking {
+        val image = sheet(320, 180, 2, 2)
+        // RGB_565: 460800 bytes; even ARGB_8888 fits one, but three RGB sheets do not.
+        val budget = 1_000_000L
+        fake.answer = { image }
+        val loader = loader(columns = 2, rows = 2, thumbnailCount = 12, maxCacheBytes = budget)
+        try {
+            for (position in listOf(0L, 40_000L, 80_000L, 0L)) {
+                assertNotNull(loader.tileAt(position))
+                assertTrue(loader.retainedSheetBytes() in 1L..budget)
+            }
+            loader.release()
+            assertEquals(0L, loader.retainedSheetBytes())
+            assertNull(loader.tileAt(0))
+        } finally {
+            loader.release()
+        }
+    }
+
+    @Test
+    fun `release prevents a held download from publishing a sheet`() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val image = sheet(320, 180, 2, 2)
+        fake.answer = {
+            entered.complete(Unit)
+            runBlocking { gate.await() }
+            image
+        }
+        val loader = loader(columns = 2, rows = 2)
+        val request = async { loader.tileAt(0) }
+        try {
+            kotlinx.coroutines.withTimeout(5_000) { entered.await() }
+            loader.release()
+            gate.complete(Unit)
+            assertNull(kotlinx.coroutines.withTimeout(5_000) { request.await() })
+            assertEquals(0L, loader.retainedSheetBytes())
+            assertNull(loader.tileAt(0))
+            assertEquals(1, fake.count())
+        } finally {
+            gate.complete(Unit)
+            loader.release()
+        }
     }
 
     @Test
