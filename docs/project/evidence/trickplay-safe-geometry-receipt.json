@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "source_sha": "5a8f708a922589c37dbe4797ffc83bb0f4ca2d5d",
+  "base_sha": "1743f1da0b5297ebbb63a0ed7684d745414c33e9",
+  "workflow_run": 52031908167,
+  "job_id": 160880154626,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17944902652,
+    "bytes": 130736,
+    "sha256": "ae30e9ae2f05fff3c469b50d98a2d7abc065cb351303a8c9d390e2d899efa871",
+    "unique_entries": 116,
+    "crc_ok": true
+  },
+  "results": {
+    "local": {
+      "xml_files": 81,
+      "distinct_cases": 633
+    },
+    "architecture": {
+      "xml_files": 28,
+      "distinct_cases": 75
+    },
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_cases": [
+      "TV cancelled download leaves no retained decoder and can retry",
+      "TV release drains cached decoders after a held request and rejects late tiles",
+      "TV release is idempotent and never opens a new decoder",
+      "cache allocation budget follows heap and has a ceiling",
+      "invalid geometry has no sheets or valid cells",
+      "maximum representable valid geometry preserves rectangle and sheet arithmetic",
+      "oversize bitmap still previews but is not retained",
+      "rapid scrubbing never starts more than two concurrent sheet downloads",
+      "release prevents a held download from publishing a sheet",
+      "retained allocations obey byte budget across multiple sheets"
+    ],
+    "phone_compile": true,
+    "tv_compile": true
+  },
+  "limits": "Original ZIP independently hashed and parsed; both app call-site compile gate successful. No new installed APK runtime or measured whole-process RAM saving. Download geometry successor not included."
+}
