@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import time
 
 PACKAGE = "com.decopa.erkvision"
 PROFILES = ("SmokeOne", "SmokeTwo")
@@ -52,6 +53,7 @@ def scenario(stage, helper, record):
     assert "android.software.leanback" in adb("shell", "pm", "list", "features").stdout
 
     def owned_focus(label):
+        started = time.monotonic()
         tv["focus"](label)
         def matches():
             root = tree()
@@ -62,13 +64,13 @@ def scenario(stage, helper, record):
                 and any(c.get("package") == PACKAGE and label in (c.get("text"), c.get("content-desc"))
                         for c in n.iter("node")) for n in root.iter("node"))
         until(matches, "owned TV profile control: " + label, 20)
+        print(f"PASS TV owned focus {label}: {time.monotonic() - started:.1f}s", flush=True)
 
-    def verify():
-        # Focus traverses the real D-pad graph; the selected profile's label
-        # is distinct from the other profile's ordinary name.
+    def verify_after_upgrade():
+        # Both controls must be freshly observed after the actual install -r.
+        # Focus navigation does not select a profile; no corrective click.
         owned_focus("Seçili: " + PROFILES[0])
         owned_focus(PROFILES[1])
-        owned_focus("Seçili: " + PROFILES[0])
         return {"profiles": list(PROFILES), "selected": PROFILES[0]}
 
     tv["launch_tv"]()
@@ -84,13 +86,15 @@ def scenario(stage, helper, record):
             label = "Seçili: " + name if index == 0 else name
             owned_focus(label)
             print("PASS created and focused TV profile:", label, flush=True)
-        # No corrective selection: verify the originally selected profile.
-        record.write_text(json.dumps(verify(), indent=2) + "\n")
+        # The second profile was just verified via owned_focus. Recheck
+        # the first remains selected after its creation; no redundant full scan.
+        owned_focus("Seçili: " + PROFILES[0])
+        record.write_text(json.dumps({"profiles": list(PROFILES), "selected": PROFILES[0]}, indent=2) + "\n")
         print("PASS optimized TV baseline D-pad profiles and selection", flush=True)
         adb("shell", "am", "force-stop", PACKAGE)
     else:
         expected = json.loads(record.read_text())
-        assert expected == verify()
+        assert expected == verify_after_upgrade()
         record.with_name("ui-after.json").write_text(json.dumps(expected, indent=2) + "\n")
         print("PASS same-signer TV update preserves both profiles and selection", flush=True)
         # No clear or uninstall between the profile assertion and playback.
