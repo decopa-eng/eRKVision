@@ -1,0 +1,33 @@
+{
+  "run": 52125685187,
+  "job": 161180563236,
+  "artifact": 17982219502,
+  "bytes": 20551,
+  "sha256": "da1a77b0a15bd7b6c2be59b618d7b14bc380efedb593d8868b91392abb6aa921",
+  "crc_valid": true,
+  "archive_entries": 28,
+  "source": "fa951f44b43564c558361b676b69420dde1d4cea",
+  "tree": "8a436adb30f334338836592ea9f3104b5f006ce4",
+  "installed_apk_sha256": "c6267397d46153b3370e3b82191653450bab712fb7ca10b7abd11452dfe7d245",
+  "built_installed_digest_match": true,
+  "crash_logs_empty": true,
+  "cases": [
+    {
+      "confirm": true,
+      "first_last_position_ticks": 432710000,
+      "first_duration_ticks": 450230000,
+      "second_observed_position_ticks": 30100000,
+      "observed_prompt_remaining_seconds": 26,
+      "timeout_closed_after_sample_seconds": null
+    },
+    {
+      "confirm": false,
+      "first_last_position_ticks": 437280000,
+      "first_duration_ticks": 450230000,
+      "second_observed_position_ticks": null,
+      "observed_prompt_remaining_seconds": 27,
+      "timeout_closed_after_sample_seconds": 33.81579561300009
+    }
+  ],
+  "limits": "actual phone debug UI and synthetic server, typed preferences seeded before first launch; no settings UI, TV, physical, or late callback injection"
+}
