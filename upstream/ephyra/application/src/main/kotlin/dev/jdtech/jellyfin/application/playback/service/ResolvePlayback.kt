@@ -105,6 +105,33 @@ class ResolvePlayback(
         resolved(sources(itemId, mediaSourceId, maxBitrate = maxBitrate), mediaSourceId, maxBitrate)
 
     /**
+     * A prospective engine change must negotiate with the intended engine, not mutate the user's
+     * backend preference. Require the same remote version; unlike normal initial selection,
+     * neither a different version nor a downloaded twin is an acceptable substitute.
+     * The caller still owns error classification, session identity and output compatibility.
+     */
+    suspend fun resolveRemoteForEngineChange(
+        itemId: ItemId,
+        mediaSourceId: MediaSourceId,
+        target: PlaybackTarget.LocalPlayer,
+        audioStreamIndex: Int?,
+        maxBitrate: Int,
+    ): ResolvedStream? {
+        require(maxBitrate >= 0)
+        require(audioStreamIndex == null || audioStreamIndex >= 0)
+        val answer = media.getPlaybackSources(
+            itemId = itemId,
+            target = target,
+            mediaSourceId = mediaSourceId,
+            audioStreamIndex = audioStreamIndex,
+            maxBitrate = maxBitrate.takeIf { it > 0 },
+        )
+        val exact = answer.filter { it.id == mediaSourceId }.singleOrNull() ?: return null
+        if (exact.type != ItemSourceType.REMOTE || exact.path.isBlank()) return null
+        return ResolvedStream(exact, cap = maxBitrate)
+    }
+
+    /**
      * #970: the [pick] of [sources], already asked for with the cap [maxBitrate], as the stream
      * that plays. For sources asked for ahead, next to the item itself.
      */

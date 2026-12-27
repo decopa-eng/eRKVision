@@ -15,6 +15,7 @@ import dev.jdtech.jellyfin.testing.fakeRole
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -329,6 +330,64 @@ class ResolvePlaybackTest {
 
         assertEquals(ResolvedStream(remote, cap = 4_000_000), stream)
         assertNull(resolve().resolved(emptyList(), null, 4_000_000))
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun `engine change requests exact version audio and cap without rewriting settings`() {
+        val settings = caps(wifi = 8_000_000).apply { backend = "exoplayer" }
+        val resolve = resolve(settings)
+        val exact = source("source", ItemSourceType.REMOTE, "https://server/film")
+            .copy(transcoded = true, playSessionId = "new-session")
+        answer = listOf(source("other", ItemSourceType.REMOTE, "https://server/other"), exact)
+        val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
+        val result = runBlocking {
+            resolve.resolveRemoteForEngineChange(itemId, exact.id, target, 2, 720_000)
+        }
+        assertEquals(ResolvedStream(exact, 720_000), result)
+        assertEquals(listOf(listOf<Any?>(target, "source", 2, 720_000)), requests)
+        assertEquals("exoplayer", settings.backend)
+        assertEquals(8_000_000, settings.maxBitrates[QualityNetwork.WIFI])
+        assertEquals(PlaybackTarget.LocalPlayer(PlayerEngineId.EXOPLAYER, true), resolve.localTarget())
+    }
+
+    @Test
+    fun `engine change rejects missing ambiguous and local versions`() {
+        val exact = source("source", ItemSourceType.REMOTE, "https://server/film")
+        val other = source("other", ItemSourceType.REMOTE, "https://server/other")
+        val local = source("source", ItemSourceType.LOCAL, "/films/film.mkv")
+        val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
+        val resolve = resolve()
+        for (sources in listOf(emptyList(), listOf(other), listOf(local),
+            listOf(local, exact), listOf(exact, exact.copy(path = "https://server/duplicate")),
+            listOf(exact.copy(path = "")))) {
+            answer = sources
+            assertNull(runBlocking { resolve.resolveRemoteForEngineChange(itemId, exact.id, target, null, 0) })
+        }
+        assertEquals(6, requests.size)
+    }
+
+    @Test
+    fun `engine change keeps original quality and no explicit audio when requested`() {
+        val exact = source("source", ItemSourceType.REMOTE, "https://server/film")
+        answer = listOf(exact)
+        val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, true)
+        val result = runBlocking { resolve().resolveRemoteForEngineChange(itemId, exact.id, target, null, 0) }
+        assertEquals(ResolvedStream(exact, 0), result)
+        assertEquals(listOf(listOf<Any?>(target, "source", null, null)), requests)
+    }
+
+    @Test
+    fun `invalid engine change request does not ask the server`() {
+        val resolve = resolve()
+        val id = "source".toMediaSourceId()
+        val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
+        assertFailsWith<IllegalArgumentException> {
+            runBlocking { resolve.resolveRemoteForEngineChange(itemId, id, target, null, -1) }
+        }
+        assertFailsWith<IllegalArgumentException> {
+            runBlocking { resolve.resolveRemoteForEngineChange(itemId, id, target, -1, 0) }
+        }
         assertEquals(emptyList(), requests)
     }
 
