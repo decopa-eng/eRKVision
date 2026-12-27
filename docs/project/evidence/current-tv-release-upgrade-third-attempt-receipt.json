@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "revision": 400,
+  "source_sha": "ce855ec06be22fa072c8482789eeb73e557a07d2",
+  "tree_sha": "c03286040b07821f753f7b8e828007707a2f0268",
+  "workflow_run": 52054694588,
+  "job_id": 160953635287,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17954257329,
+    "bytes": 24732,
+    "sha256": "3d6c1aab13abc6736d87b30e5846f6a45adefcc0068a4783cfa662657a778bf2",
+    "unique_entries": 20,
+    "crc_ok": true
+  },
+  "static": {
+    "status": "STATIC_CONTINUITY_PASS",
+    "package": "com.decopa.erkvision",
+    "abi": "x86_64",
+    "role": "tv",
+    "signer": "84f6c5040fa0a26d46c979631aa4b396f428dce767b4edc3ac566c47acce2ff9",
+    "baseline": {
+      "version_code": 2110101,
+      "reported_sha256": "b1190e1a1dae4eb237670508a8d013434cf08e63d122a6cb900c30902039592c"
+    },
+    "successor": {
+      "version_code": 2110201,
+      "reported_sha256": "79570ab7b34206fed93104d5bb179e9869c0a94623f357bf883c85a6e0c7b5e0"
+    },
+    "lgpl_and_jni_gate": "success"
+  },
+  "runtime": {
+    "baseline_installed": true,
+    "successor_installed": false,
+    "first_profile_creation_established": false,
+    "assertion": "Timed out: TV editable field contains SmokeOne",
+    "observed_ime": "visible=true, 480px, app window remains focused; editor absent in visible hierarchy",
+    "preinstall_clean_buffer_empty": true,
+    "final_crash_buffer_empty": true
+  },
+  "correction": {
+    "commit": "c9ad552fd086f0e244211686604413717547e39a",
+    "helper_blob": "dfec3777c3bd42f2b4cf727821902e6e7306cbfc",
+    "workflow_blob": "2171f68611b516e72197eee6827b9ad07c8c9f71",
+    "retry_runs": [
+      {
+        "id": 52056667596,
+        "status": "queued",
+        "conclusion": null
+      }
+    ]
+  },
+  "limits": "Original ZIP independently hashed/CRC checked, static verdict and actual failure diagnostics inspected. IME occlusion is observed; whether hardware text entered is not established. No update, retention or playback acceptance. Known preinstall SystemUI crash separately preserved; postinstall crash buffer empty. Guarded dismissal candidate not yet accepted."
+}
