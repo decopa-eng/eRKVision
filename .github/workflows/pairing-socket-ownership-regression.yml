@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      SOURCE_SHA: 020c5a3a5d819216f5f2b5feac90fd0cd1e93d53
-      BASE_SHA: ce855ec06be22fa072c8482789eeb73e557a07d2
+      SOURCE_SHA: e69509a7363421304adaa11e6ba660811869805f
+      BASE_SHA: 020c5a3a5d819216f5f2b5feac90fd0cd1e93d53
     steps:
       - name: Verify exact pairing resource correction
         run: |
@@ -22,7 +22,7 @@ jobs:
           git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = 161551d7fd21c27377e3a6324ac4187b9a9ad245
+          test "$(git -C project rev-parse HEAD^{tree})" = 04d3b0b8baee71de47969ae9171d3ed3c6d76093
           test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
           mkdir -p evidence
           git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
@@ -32,8 +32,8 @@ jobs:
           upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt
           PATHS
           diff -u expected.txt evidence/source-delta.txt
-          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt')" = 0015e8d7ac55d31787ae1a571615e45e856652ec
-          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt')" = d237261f8376c825c40be2383a3f3742e739133c
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt')" = 58e655af6013e624b620b6a41392329d0561d3f4
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt')" = 2ffcaf92e27b7955565b1c6877cd84bf8b4753f8
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -73,14 +73,16 @@ jobs:
               (prefix+"HouseholdPairingResourceTest",n) for n in (
                   "cancelledListenerTransferClosesBoundSocket",
                   "cancelledAcceptedTransferClosesConnectedSocket",
-                  "successfulTransferLeavesResourceOwnedByCaller")
+                  "successfulTransferLeavesResourceOwnedByCaller",
+                  "cancelledSecretTransferWipesDerivedKey",
+                  "successfulSecretTransferPreservesKeyUntilCallerWipesIt")
           } | {(prefix+"HouseholdEnrollmentTcpTest",n) for n in (
                   "actualNetworkMutualConfirmationDerivesEqualKey",
                   "wrongSecretCannotReleaseEitherKey",
                   "malformedResponseClosesSession")}
           results=[]
           errors=[]
-          for module,minimum in (("application",514),("architecture",75)):
+          for module,minimum in (("application",516),("architecture",75)):
               paths=sorted(Path(module,"build/test-results/test").glob("TEST-*.xml"))
               cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
               ids=[(c.get("classname"),c.get("name")) for c in cases]
