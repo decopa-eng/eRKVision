@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "revision": 395,
+  "source_sha": "ce855ec06be22fa072c8482789eeb73e557a07d2",
+  "tree_sha": "c03286040b07821f753f7b8e828007707a2f0268",
+  "workflow_run": 52049693879,
+  "job_id": 160937555555,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17952137719,
+    "bytes": 26304,
+    "sha256": "cae62adc63096d227390c032771026caa9377426bc254b4979bf2202bd7a6d4f",
+    "unique_entries": 18,
+    "crc_ok": true
+  },
+  "static": {
+    "status": "STATIC_CONTINUITY_PASS",
+    "package": "com.decopa.erkvision",
+    "abi": "x86_64",
+    "role": "tv",
+    "signer": "081f48bb6c65e953d803399b14ae28be8f0a21b1fcb788322ea5c989071118a4",
+    "baseline": {
+      "version_code": 2110101,
+      "reported_built_and_installed_sha256": "86daaf1d39e55cc7b6821bb044a36e8451be734f9a46216b12d9510e50c76b8c"
+    },
+    "successor": {
+      "version_code": 2110201,
+      "reported_built_sha256": "f3528c27b16737f8fed8469f93086433f9917aa2aa3e28d32b2d9187f95419c2"
+    },
+    "lgpl_both_passed": true,
+    "jni_step_passed": true
+  },
+  "runtime": {
+    "baseline_installed": true,
+    "successor_installed": false,
+    "first_and_second_name_input_observed": true,
+    "timeout": "created TV profile SmokeTwo",
+    "visible_ui_at_timeout": "media actions, profile names offscreen",
+    "profile_creation_second_not_established": true,
+    "system_crash": {
+      "process": "com.android.systemui",
+      "signature": "VolumeDialogImpl.initDialog; Can't convert value at index 3 to dimension",
+      "occurred_before_boot_ready": true
+    },
+    "product_crash_in_report": false
+  },
+  "correction": {
+    "commit": "66cfc64926686057f6fff62caced4412b0c3c878",
+    "retry_run": 52051976386
+  },
+  "limits": "Original report ZIP independently hashed and CRC checked; static verdict, version-only diff, license reports, baseline installed hash and failure diagnostics inspected. Passive viewport check cannot establish whether second profile was created. No successor install, retention or playback acceptance. Raw preinstall system crash remains evidence; retry captures it separately and rejects new crash buffer entries after installation. No APK bytes or signing key delivered."
+}
