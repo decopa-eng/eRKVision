@@ -478,6 +478,14 @@ constructor(
             if (code == 200 && contentLength == 0L) {
                 throw IOException("Empty download response")
             }
+            // For unknown-length 200, inspect one buffered byte before truncating the
+            // old partial. Reuse the same source so the lookahead cannot consume data.
+            val prefetchedSource = if (code == 200 && contentLength < 0L) {
+                body.source().also {
+                    if (!it.request(1L)) throw IOException("Empty download response")
+                }
+            } else null
+            requireCurrentTask(state)
             val plan = resolveResumePlan(code, existingLen, contentLength, contentRangeTotal)
 
             if (code == 200 && req.resumable) {
@@ -514,7 +522,7 @@ constructor(
             }
             state.totalBytes = plan.totalBytes
 
-            val source = body.source()
+            val source = prefetchedSource ?: body.source()
             val raf = withCurrentFile(state) { RandomAccessFile(req.destFile, "rw") }
             try {
                 raf.seek(plan.startByte)

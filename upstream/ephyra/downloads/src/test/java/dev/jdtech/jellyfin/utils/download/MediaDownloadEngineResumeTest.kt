@@ -190,10 +190,18 @@ class MediaDownloadEngineResumeTest {
         val validator = ResumeValidator(LAST_MODIFIED, OLD.size.toLong())
         store.put(dest, validator)
         server.replace(byteArrayOf(), "Tue, 17 Nov 2026 08:00:00 GMT")
-        assertEquals(EngineStatus.FAILED, engine().run())
-        assertEquals(listOf(200), server.codes.toList())
-        assertContentEquals(partial, dest.readBytes())
-        assertEquals(validator, store.get(dest))
+        for (length in listOf(0L, -1L)) {
+            server.advertisedLength = length
+            server.codes.clear()
+            assertEquals(EngineStatus.FAILED, engine().run())
+            assertEquals(listOf(200), server.codes.toList())
+            assertContentEquals(partial, dest.readBytes())
+            assertEquals(validator, store.get(dest))
+        }
+        server.replace(NEW, "Tue, 17 Nov 2026 08:00:00 GMT")
+        // A nonempty unknown-length body is still valid; the lookahead preserves its first byte.
+        finish()
+        assertContentEquals(NEW, dest.readBytes())
     }
 
     @Test
