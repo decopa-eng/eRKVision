@@ -1,0 +1,106 @@
+name: Persistent profile PIN attempt budget
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/profile-pin-attempt-persistence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: 44a729c8045f0766d8bc277f737ee0664fb1309a
+      BASE_SHA: 977c71137af9077a0752538d59a55c822521bac9
+    steps:
+      - name: Require exact qualified parent and seven-file delta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52097265752 | jq -e '.head_sha=="feafb90a0e8a54dd353566eef4dcaa52fb5f1eab" and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > evidence/prerequisite.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = cb95b8f14450cd3d62c811177341271290bfc6b1
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/port/ProfilePinAttemptStore.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt
+          upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml
+          upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStore.kt
+          upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStoreTest.kt
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt')" = bb7812dce36c3ef00557204e4297d0502b52f0b8
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt')" = bb7812dce36c3ef00557204e4297d0502b52f0b8
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/port/ProfilePinAttemptStore.kt')" = c6013ffba5fe2fde7ffc53b04b3fb3ba290dc58a
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt')" = ed9ec9913961b38ca39a1aba02aa04c335be1f21
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml')" = 066b3d52ba6572e48e9eee701a52ca6f69542021
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStore.kt')" = 966bb3ef5a2708af68f64a9cc5da0f66b39286d8
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStoreTest.kt')" = 7c3f35f60267d6ece83e245608e5e2494b4e2ed6
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test service and actual file adapter and compile both Android composition roots
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain --continue :application:test :data:testDebugUnitTest :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin | tee ../../../evidence/regression.txt
+      - name: Require raw zero-failure regression and named persistence tests
+        if: always()
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,xml.etree.ElementTree as ET
+          rows=[]
+          for module,task,minimum in (("application","test",523),("data","testDebugUnitTest",3),("architecture","test",75)):
+              paths=sorted(Path(module,"build/test-results",task).glob("TEST-*.xml"))
+              cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
+              ids=[(c.get("classname"),c.get("name","").removesuffix("()")) for c in cases]
+              outcomes={k:sum(bool(c.findall(k)) for c in cases) for k in ("failure","error","skipped")}
+              names=()
+              cls=""
+              if module=="application":
+                  cls="dev.jdtech.jellyfin.application.profiles.service.HouseholdProfileServiceTest"
+                  names=("PIN throttling is isolated per profile and also applies to credential removal","five wrong PINs limit subsequent attempts for exactly thirty seconds without erasing records","protected profile locks on switch and process restart and blocks mutation and plaintext backup")
+              elif module=="data":
+                  cls="dev.jdtech.jellyfin.database.FileProfilePinAttemptStoreTest"
+                  names=("partialAttemptsAndCooldownSurviveRecreatedServiceAndAdapter","malformedRecordFailsClosedWithoutChangingProfiles","profileKeysAreIndependentAndClearingRemovesOnlyTargetRecord")
+              missing=sorted(set((cls,n) for n in names)-set(ids))
+              row={"module":module,"xml_files":len(paths),"distinct":len(set(ids)),"executions":len(ids),"missing":missing,"outcomes":outcomes}
+              rows.append(row)
+          Path("../../../evidence/results.json").write_text(json.dumps(rows,indent=2)+"\n")
+          print(rows)
+          for row,minimum in zip(rows,(523,3,75)):
+              assert row["distinct"]>=minimum and row["executions"]==row["distinct"] and not row["missing"] and not any(row["outcomes"].values()),row
+          PY
+      - name: Preserve raw reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profile-pin-attempt-persistence-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/application/build/test-results/test/
+            project/upstream/ephyra/data/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: error
