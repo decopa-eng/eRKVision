@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -194,10 +195,12 @@ constructor(
      * profile 7 and the display takes Dolby Vision. Otherwise [DolbyVisionBaseLayer] plays its
      * HDR10 base layer.
      */
-    private fun playsDolbyVisionProfile7(): Boolean =
-        appPreferences.getValue(appPreferences.playerDirectPlayDolbyVision) &&
-            deviceCodecs.probedCodecsSnapshot().dolbyVisionProfiles.containsKey(7) &&
+    private fun playsDolbyVisionProfile7(format: Format): Boolean {
+        if (!appPreferences.getValue(appPreferences.playerDirectPlayDolbyVision)) return false
+        val limit = deviceCodecs.probedCodecsSnapshot().dolbyVisionProfiles[7] ?: return false
+        return DolbyVisionBaseLayer.withinReportedLimit(format, limit) &&
             deviceCodecs.displaySupportsDolbyVision()
+    }
 }
 
 private class ExoEnginePlayer(

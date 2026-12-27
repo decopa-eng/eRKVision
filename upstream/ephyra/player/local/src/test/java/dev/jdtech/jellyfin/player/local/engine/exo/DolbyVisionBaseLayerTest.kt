@@ -13,6 +13,7 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
+import dev.jdtech.jellyfin.domain.playback.model.DolbyVisionLimit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -86,6 +87,37 @@ class DolbyVisionBaseLayerTest {
         extract(playsProfile7 = true, output, profile7)
 
         assertSame(profile7, output.formats.getValue(0))
+    }
+
+    @Test
+    fun `native profile 7 selection respects known dimensions and frame rate`() {
+        val limit = DolbyVisionLimit(1920, 1080, 24)
+        val fhd = profile7.buildUpon().setWidth(1920).setHeight(1080).setFrameRate(23.976f).build()
+        assertTrue(DolbyVisionBaseLayer.withinReportedLimit(fhd, limit))
+        assertTrue(DolbyVisionBaseLayer.withinReportedLimit(fhd.buildUpon().setFrameRate(24f).build(), limit))
+        assertFalse(DolbyVisionBaseLayer.withinReportedLimit(fhd.buildUpon().setFrameRate(25f).build(), limit))
+        assertFalse(DolbyVisionBaseLayer.withinReportedLimit(fhd.buildUpon().setWidth(1921).build(), limit))
+        assertFalse(DolbyVisionBaseLayer.withinReportedLimit(fhd.buildUpon().setHeight(1081).build(), limit))
+        assertTrue(DolbyVisionBaseLayer.withinReportedLimit(fhd.buildUpon().setFrameRate(Format.NO_VALUE.toFloat()).build(), limit))
+        assertFalse(DolbyVisionBaseLayer.withinReportedLimit(profile7, limit))
+    }
+
+    @Test
+    fun `the extractor passes each format to the native admission policy`() {
+        val output = RecordingOutput()
+        val limit = DolbyVisionLimit(1920, 1080, 24)
+        val fhd = profile7.buildUpon().setWidth(1920).setHeight(1080).setFrameRate(24f).build()
+        val formats = mutableListOf<Format>()
+        for (video in listOf(fhd, profile7)) {
+            DolbyVisionBaseLayer.Factory(ExtractorsFactory { arrayOf(FakeExtractor(video, audio)) }) { actual ->
+                formats.add(actual)
+                DolbyVisionBaseLayer.withinReportedLimit(actual, limit)
+            }.createExtractors().single().init(output)
+            assertEquals(if (video === fhd) MimeTypes.VIDEO_DOLBY_VISION else MimeTypes.VIDEO_H265,
+                output.formats.getValue(0).sampleMimeType)
+            assertSame(audio, output.formats.getValue(1))
+        }
+        assertEquals(listOf(fhd, profile7), formats)
     }
 
     @Test

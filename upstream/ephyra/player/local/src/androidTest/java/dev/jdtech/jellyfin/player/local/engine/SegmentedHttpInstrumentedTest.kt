@@ -63,7 +63,7 @@ class SegmentedHttpInstrumentedTest {
                 val before = images.get()
                 inst.runOnMainSync {
                     player = ExoPlayer.Builder(context)
-                        .setMediaSourceFactory(buildMediaSourceFactory(context, client) { false })
+                        .setMediaSourceFactory(buildMediaSourceFactory(context, client, playsDolbyVisionProfile7 = { false }))
                         .build().apply {
                             setVideoSurface(sink.surface)
                             setMediaItem(MediaItem.fromUri(Uri.parse("http://127.0.0.1:18765/$kind/$manifest")))

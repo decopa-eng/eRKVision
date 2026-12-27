@@ -15,6 +15,7 @@ import androidx.media3.extractor.ForwardingExtractorOutput
 import androidx.media3.extractor.SniffFailure
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.text.SubtitleParser
+import dev.jdtech.jellyfin.domain.playback.model.DolbyVisionLimit
 import timber.log.Timber
 
 /**
@@ -40,6 +41,16 @@ internal object DolbyVisionBaseLayer {
             format.codecs?.let(PROFILE_7_CODECS::containsMatchIn) == true
 
     /**
+     * A reported profile alone does not admit a track that exceeds its reported level.
+     * Unknown dimensions/rate are left to the decoder, rather than inventing metadata.
+     */
+    fun withinReportedLimit(format: Format, limit: DolbyVisionLimit): Boolean =
+        (format.width <= 0 || format.width <= limit.maxWidth) &&
+            (format.height <= 0 || format.height <= limit.maxHeight) &&
+            (!format.frameRate.isFinite() || format.frameRate <= 0f ||
+                format.frameRate <= limit.maxFramerate)
+
+    /**
      * The track as its HEVC base layer. The codecs string goes: it names the Dolby Vision profile,
      * and media3 would check it against the HEVC decoder's profiles. The decoder reads the profile
      * from the parameter sets, and the HDR10 colour info stays on the format.
@@ -53,7 +64,7 @@ internal object DolbyVisionBaseLayer {
      */
     class Factory(
         private val delegate: ExtractorsFactory,
-        private val playsProfile7: () -> Boolean,
+        private val playsProfile7: (Format) -> Boolean,
     ) : ExtractorsFactory {
         override fun createExtractors(): Array<Extractor> =
             delegate.createExtractors().map(::wrap).toTypedArray()
@@ -122,7 +133,7 @@ internal object DolbyVisionBaseLayer {
                 track.sampleData(data, length)
 
             override fun format(format: Format) {
-                if (isProfile7(format) && !playsProfile7()) {
+                if (isProfile7(format) && !playsProfile7(format)) {
                     Timber.i(
                         "Dolby Vision profile 7 (%s) without a profile 7 path: playing the HDR10 " +
                             "base layer",

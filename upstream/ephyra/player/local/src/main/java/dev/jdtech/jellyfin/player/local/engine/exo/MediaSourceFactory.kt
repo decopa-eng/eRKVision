@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.player.local.engine.exo
 
 import android.content.Context
 import androidx.annotation.OptIn
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -41,7 +42,7 @@ private const val HTTP_READ_TIMEOUT_MS = 60_000L
 internal fun buildMediaSourceFactory(
     context: Context,
     apiClient: OkHttpClient,
-    playsDolbyVisionProfile7: () -> Boolean,
+    playsDolbyVisionProfile7: (Format) -> Boolean,
     localDocumentOnly: Boolean = false,
 ): MediaSource.Factory {
     val client =
