@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.application.profiles.service
 
 import dev.jdtech.jellyfin.application.profiles.port.HouseholdProfileStore
+import dev.jdtech.jellyfin.application.profiles.port.ProfilePinAttemptStore
 import dev.jdtech.jellyfin.application.metadata.port.LocalMetadataBindings
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdAvatar
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdBackup
@@ -26,6 +27,7 @@ class HouseholdProfileService(
     private val pinDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val monotonicNanos: () -> Long = System::nanoTime,
     private val metadataBindings: LocalMetadataBindings? = null,
+    private val pinAttempts: ProfilePinAttemptStore = InMemoryPinAttemptStore(),
     private val newId: () -> String = { Uuid.random().toString() },
 ) {
     private val mutex = Mutex()
@@ -34,8 +36,14 @@ class HouseholdProfileService(
     private val _unlockedProfileId = MutableStateFlow<String?>(null)
     val unlockedProfileId = _unlockedProfileId.asStateFlow()
 
-    private data class Attempts(val count: Int, val blockedAt: Long? = null)
-    private val attempts = mutableMapOf<String, Attempts>()
+    // Only the elapsed cooldown clock is process-local. The attempt budget
+    // is durable on Android, with an injected in-memory adapter for host tests.
+    private val blockedSince = mutableMapOf<String, Long>()
+
+    private suspend fun clearAttempts(profileId: String) {
+        pinAttempts.write(profileId, 0)
+        blockedSince.remove(profileId)
+    }
 
     private fun session(profile: HouseholdProfile?) {
         metadataSession = Any()
@@ -63,17 +71,28 @@ class HouseholdProfileService(
     private suspend fun verify(profile: HouseholdProfile, pin: String) {
         val credential = requireNotNull(profile.pin)
         val now = monotonicNanos()
-        val prior = attempts[profile.id]
-        val blockedAt = prior?.blockedAt
-        if (blockedAt != null && now - blockedAt < 30_000_000_000L) {
-            throw IllegalArgumentException("PIN attempts temporarily limited")
-        }
-        val count = if (blockedAt == null) prior?.count ?: 0 else 0
+        val stored = pinAttempts.read(profile.id)
+        check(stored in 0..5) { "Invalid PIN attempt budget" }
+        val count = if (stored == 5) {
+            // After process restart or reboot, re-arm the bounded wait on
+            // the first verification request. Never depend on wall clock.
+            val since = blockedSince.getOrPut(profile.id) { now }
+            if (now - since < 30_000_000_000L) {
+                throw IllegalArgumentException("PIN attempts temporarily limited")
+            }
+            0
+        } else stored
+        val next = count + 1
+        // Reserve durably before expensive verification; interruption or
+        // process death cannot refund an attempt. Storage failure denies auth.
+        pinAttempts.write(profile.id, next)
+        if (next == 5) blockedSince[profile.id] = monotonicNanos()
+        else blockedSince.remove(profile.id)
         if (!withContext(pinDispatcher) { ProfilePinHasher.verify(pin, credential.salt, credential.hash) }) {
-            attempts[profile.id] = Attempts(count + 1, if (count + 1 >= 5) monotonicNanos() else null)
+            if (next == 5) blockedSince[profile.id] = monotonicNanos()
             throw IllegalArgumentException("Incorrect PIN")
         }
-        attempts.remove(profile.id)
+        clearAttempts(profile.id)
     }
 
     suspend fun unlockAndSelect(profileId: String, pin: String): HouseholdProfiles = mutex.withLock {
@@ -105,11 +124,12 @@ class HouseholdProfileService(
                 HouseholdPin(salt, ProfilePinHasher.hash(it, salt))
             }
         }
+        // Clear any stale budget before publishing a first credential.
+        if (profile.pin == null && nextPin != null) clearAttempts(profileId)
         val next = store.update { state ->
             require(state.activeId == profileId && state.profiles.single { it.id == profileId }.pin == profile.pin)
             state.copy(profiles = state.profiles.map { if (it.id == profileId) it.copy(pin = nextPin) else it })
         }
-        attempts.remove(profileId)
         session(next.profiles.single { it.id == profileId })
         next
     }
@@ -241,6 +261,9 @@ class HouseholdProfileService(
         requireAccessible(store.read(), profileId)
         metadataSession = Any()
         purgeMetadata(setOf(profileId))
+        // Do not report a deletion failure after publishing it. An accessible
+        // profile may be deleted; clear its local budget before the commit.
+        clearAttempts(profileId)
         val next = store.update { state ->
             requireAccessible(state, profileId)
             val remaining = state.profiles.filterNot { it.id == profileId }
@@ -250,7 +273,6 @@ class HouseholdProfileService(
                 viewing = state.viewing.filterNot { it.profileId == profileId },
             )
         }
-        attempts.remove(profileId)
         metadataSession = Any()
         if (unlocked?.first == profileId) session(null)
         next
@@ -303,5 +325,16 @@ class HouseholdProfileService(
             ?: HouseholdViewingState(profileId, media)
         val next = transform(previous)
         state.copy(viewing = state.viewing.filterNot { it.profileId == profileId && it.media == media } + next)
+    }
+}
+
+
+/** Default for callers without an Android composition root (host tests). */
+private class InMemoryPinAttemptStore : ProfilePinAttemptStore {
+    private val counts = mutableMapOf<String, Int>()
+    override suspend fun read(profileId: String): Int = counts[profileId] ?: 0
+    override suspend fun write(profileId: String, count: Int) {
+        require(count in 0..5)
+        if (count == 0) counts.remove(profileId) else counts[profileId] = count
     }
 }

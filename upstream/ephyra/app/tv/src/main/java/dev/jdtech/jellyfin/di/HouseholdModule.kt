@@ -14,6 +14,7 @@ import dev.jdtech.jellyfin.application.profiles.service.HouseholdMigratingStore
 import dev.jdtech.jellyfin.application.profiles.service.HouseholdPairingController
 import dev.jdtech.jellyfin.application.profiles.service.HouseholdProfileService
 import dev.jdtech.jellyfin.database.FileHouseholdProfileStore
+import dev.jdtech.jellyfin.database.FileProfilePinAttemptStore
 import java.io.File
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -34,5 +35,8 @@ object HouseholdModule {
     @Singleton @Provides
     fun provideHouseholdPairingControls(store:HouseholdMigratingStore):HouseholdPairingControls=HouseholdPairingController(store)
     @Singleton @Provides
-    fun provideHouseholdProfileService(store:HouseholdProfileStore, bindings:LocalMetadataBindings):HouseholdProfileService=HouseholdProfileService(store, metadataBindings=bindings)
+    fun provideHouseholdProfileService(@ApplicationContext context:Context,
+        store:HouseholdProfileStore, bindings:LocalMetadataBindings):HouseholdProfileService =
+        HouseholdProfileService(store, metadataBindings=bindings,
+            pinAttempts=FileProfilePinAttemptStore(File(context.noBackupFilesDir,"household-pin-attempts")))
 }
