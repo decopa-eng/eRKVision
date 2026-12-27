@@ -75,11 +75,18 @@ class TmdbCatalog(
         HttpUrl.Builder().scheme("https").host("api.themoviedb.org").addPathSegment("3")
             .apply { path.forEach { addPathSegment(it) } }
 
-    private suspend fun request(session: Session, url: HttpUrl): JsonObject {
+    private suspend fun request(
+        session: Session,
+        url: HttpUrl,
+        validate: (JsonObject) -> Unit = {},
+    ): JsonObject {
         currentCoroutineContext().ensureActive()
         synchronized(lock) {
             requireCurrent(session)
-            cache[url]?.takeIf { clock() - it.storedAt in 0..ttl }?.let { return it.value }
+            cache[url]?.takeIf { clock() - it.storedAt in 0..ttl }?.let {
+                validate(it.value)
+                return it.value
+            }
         }
         val req = Request.Builder().url(url).header("Authorization", "Bearer ${session.token}")
             .header("Accept", "application/json").get().build()
@@ -112,6 +119,9 @@ class TmdbCatalog(
         currentCoroutineContext().ensureActive()
         synchronized(lock) {
             requireCurrent(session)
+            // Reject endpoint-specific identity mismatches before retaining
+            // the response; a later valid response must be able to recover.
+            validate(value)
             cache[url] = Entry(value, clock())
             while (cache.size > 24) cache.remove(cache.keys.first())
         }
@@ -165,7 +175,11 @@ class TmdbCatalog(
     override suspend fun details(id: MetadataId): MetadataDetails = operation { session ->
         val endpoint = url(kindPath(id.kind), id.id.toString())
             .addQueryParameter("language", "tr-TR").addQueryParameter("append_to_response", "credits,recommendations")
-        val row = request(session, endpoint.build())
+        val row = request(session, endpoint.build()) {
+            val titleKey = if (id.kind == MetadataKind.MOVIE) "title" else "name"
+            if (it.number("id") != id.id || it.string(titleKey) == null ||
+                (it["adult"] as? JsonPrimitive)?.booleanOrNull == true) throw TmdbFailure(502)
+        }
         val item = match(session, row, id.kind)?.takeIf { it.id == id } ?: throw TmdbFailure(502)
         val credits = row.obj("credits")
         MetadataDetails(
@@ -186,8 +200,9 @@ class TmdbCatalog(
     override suspend fun episodes(series: MetadataId, season: Int): List<MetadataEpisode> = operation { session ->
         require(series.kind == MetadataKind.TV && season in 0..1000)
         val row = request(session, url("tv", series.id.toString(), "season", season.toString())
-            .addQueryParameter("language", "tr-TR").build())
-        if (row.number("season_number") != season) throw TmdbFailure(502)
+            .addQueryParameter("language", "tr-TR").build()) {
+            if (it.number("season_number") != season) throw TmdbFailure(502)
+        }
         row.rows("episodes").mapNotNull {
             MetadataEpisode(it.number("episode_number")?.takeIf { n -> n > 0 } ?: return@mapNotNull null,
                 it.string("name") ?: return@mapNotNull null, it.string("overview"),

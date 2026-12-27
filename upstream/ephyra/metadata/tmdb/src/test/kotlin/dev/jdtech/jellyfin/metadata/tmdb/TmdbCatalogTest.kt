@@ -139,6 +139,34 @@ class TmdbCatalogTest {
         assertEquals(502, assertFailsWith<TmdbFailure> { f.catalog.details(MetadataId(MetadataKind.MOVIE, 99)) }.code)
     }
 
+    @Test fun rejectedDetailIdentityDoesNotPoisonRetryOrFetchArtwork() = runBlocking {
+        val f = Fixture()
+        val id = MetadataId(MetadataKind.MOVIE, 99)
+        for (invalid in listOf(movie, """{"id":99,"title":"Adult","adult":true,"poster_path":"/poster.jpg"}""",
+            """{"id":99,"poster_path":"/poster.jpg"}""")) {
+            f.respond = { 200 to invalid }
+            assertEquals(502, assertFailsWith<TmdbFailure> { f.catalog.details(id) }.code)
+        }
+        assertEquals(3, f.requests.size)
+        assertTrue(f.requests.all { it.url.encodedPath == "/3/movie/99" })
+        f.respond = { 200 to """{"id":99,"title":"Correct"}""" }
+        assertEquals(id, f.catalog.details(id).match.id)
+        assertEquals(id, f.catalog.details(id).match.id)
+        assertEquals(4, f.requests.size)
+    }
+
+    @Test fun rejectedSeasonIdentityDoesNotPoisonRetry() = runBlocking {
+        val f = Fixture()
+        val id = MetadataId(MetadataKind.TV, 42)
+        for (invalid in listOf("""{"season_number":2,"episodes":[]}""", """{"episodes":[]}""")) {
+            f.respond = { 200 to invalid }
+            assertEquals(502, assertFailsWith<TmdbFailure> { f.catalog.episodes(id, 1) }.code)
+        }
+        f.respond = { 200 to """{"season_number":1,"episodes":[{"episode_number":3,"name":"Correct"}]}""" }
+        repeat(2) { assertEquals(3, f.catalog.episodes(id, 1).single().number) }
+        assertEquals(3, f.requests.size)
+    }
+
     @Test fun clearedInFlightRequestCannotReturnOrCache() = runBlocking {
         val f = Fixture()
         val entered = CountDownLatch(1)
