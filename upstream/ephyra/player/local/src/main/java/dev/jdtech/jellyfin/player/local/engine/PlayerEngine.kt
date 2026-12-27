@@ -36,6 +36,7 @@ data class PlayerEngineConfig(
     val scope: CoroutineScope,
     val audioProcessing: SessionAudioProcessing = SessionAudioProcessing.PRESERVE_OUTPUT,
     val audioDelayPreview: SessionAudioDelayPreview = SessionAudioDelayPreview.DISABLED,
+    val localDocumentOnly: Boolean = false,
 ) {
     init {
         require(audioDelayPreview == SessionAudioDelayPreview.DISABLED ||

@@ -109,6 +109,7 @@ class LocalDocumentPlayerFactory @Inject constructor(
         val player = engines.getValue(PlayerEngineId.EXOPLAYER).create(
             PlayerEngineConfig(
                 httpClient = LocalDocumentNetworkClient.instance,
+                localDocumentOnly = true,
                 subtitleDelayUs = subtitleDelayUs,
                 itemDurationUs = durationUs,
                 subtitleDelayUsFor = { subtitleDelayUs() },

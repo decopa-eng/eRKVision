@@ -42,6 +42,7 @@ internal fun buildMediaSourceFactory(
     context: Context,
     apiClient: OkHttpClient,
     playsDolbyVisionProfile7: () -> Boolean,
+    localDocumentOnly: Boolean = false,
 ): MediaSource.Factory {
     val client =
         apiClient
@@ -49,13 +50,16 @@ internal fun buildMediaSourceFactory(
             .connectTimeout(HTTP_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(HTTP_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .build()
-    val dataSourceFactory =
+    val defaultDataSourceFactory =
         DefaultDataSource.Factory(
             context,
             // The User-Agent DefaultHttpDataSource sent (the system's), so the server's logs and
             // any proxy rules see the same client as before.
             OkHttpDataSource.Factory(client).setUserAgent(System.getProperty("http.agent")),
         )
+    val dataSourceFactory: DataSource.Factory = if (localDocumentOnly) {
+        DataSource.Factory { LocalDocumentDataSource(defaultDataSourceFactory.createDataSource()) }
+    } else defaultDataSourceFactory
     val subtitleParserFactory = ImageSubtitleParserFactory()
     return SubtitleFilesMediaSourceFactory(
         DefaultMediaSourceFactory(
@@ -65,6 +69,7 @@ internal fun buildMediaSourceFactory(
             .setSubtitleParserFactory(subtitleParserFactory),
         dataSourceFactory,
         subtitleParserFactory,
+        localDocumentOnly = localDocumentOnly,
     )
 }
 
@@ -84,6 +89,7 @@ internal class SubtitleFilesMediaSourceFactory(
     private val factory: MediaSource.Factory,
     private val subtitleDataSourceFactory: DataSource.Factory,
     private var subtitleParserFactory: SubtitleParser.Factory,
+    private val localDocumentOnly: Boolean = false,
 ) : MediaSource.Factory {
 
     override fun setDrmSessionManagerProvider(
@@ -114,6 +120,7 @@ internal class SubtitleFilesMediaSourceFactory(
     override fun getSupportedTypes(): IntArray = factory.supportedTypes
 
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+        if (localDocumentOnly) requireLocalDocumentItem(mediaItem)
         val subtitles = mediaItem.localConfiguration?.subtitleConfigurations.orEmpty()
         if (subtitles.isEmpty()) return factory.createMediaSource(mediaItem)
         val stream =

@@ -161,6 +161,7 @@ constructor(
                             application,
                             config.httpClient,
                             ::playsDolbyVisionProfile7,
+                            localDocumentOnly = config.localDocumentOnly,
                         ),
                         config.subtitleDelayUsFor,
                     ),
