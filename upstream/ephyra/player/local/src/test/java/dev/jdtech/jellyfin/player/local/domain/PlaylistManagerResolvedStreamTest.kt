@@ -22,6 +22,7 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
@@ -186,6 +187,71 @@ class PlaylistManagerResolvedStreamTest {
         assertNull(error.message)
         assertEquals(listOf(null, "source"), requests.map { it[1] })
         assertEquals(REMOTE_PATH, first.mediaSourceUri)
+    }
+
+    @Test
+    fun `direct engine change refreshes only stream fields and retains item identity and position`() {
+        val sources = mutableListOf(remote())
+        val settings = caps(wifi = 720_000)
+        val manager = playlistManager(sources, settings)
+        val first = runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) }!!
+        sources[0] = remote().copy(path = "http://server/new", bitrate = 500_000)
+        val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
+        val prepared = assertNotNull(runBlocking {
+            manager.prepareDirectEngineChangeItem(first, target, 12_345L, null)
+        })
+        assertEquals(first.copy(mediaSourceUri = "http://server/new", playbackPosition = 12_345L,
+            sourceBitrate = 500_000), prepared)
+        assertEquals(listOf<Any?>(target, "source", null, 720_000), requests.last())
+        assertEquals("http://server/video", first.mediaSourceUri)
+        assertEquals(2, requests.size)
+        assertEquals(PlayerEngineId.EXOPLAYER, PlayerEngineId.fromPreference(settings.backend))
+    }
+
+    @Test
+    fun `engine change rejects incompatible existing sessions before asking server`() {
+        val manager = playlistManager(listOf(remote()), FakePlayerSettings())
+        val first = runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) }!!
+        val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
+        for (item in listOf(first.copy(streamCap = null), first.copy(isTranscoded = true),
+            first.copy(playSessionId = "transcode"), first.copy(mediaSourceUri = "/local/file"),
+            first.copy(mediaSourceUri = "http://user:pass@server/video"))) {
+            assertNull(runBlocking { manager.prepareDirectEngineChangeItem(item, target, 0, null) })
+        }
+        assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, -1, null) })
+        assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, 0, -1) })
+        assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first,
+            PlaybackTarget.LocalPlayer(PlayerEngineId.EXOPLAYER, false), 0, null) })
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun `engine change rejects replacement transcodes different origins and missing versions`() {
+        val sources = mutableListOf(remote())
+        val manager = playlistManager(sources, FakePlayerSettings())
+        val first = runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) }!!
+        val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
+        for (replacement in listOf(remote().copy(transcoded = true),
+            remote().copy(playSessionId = "new-session"),
+            remote().copy(path = "http://other/video"),
+            remote().copy(path = "https://server/video"),
+            remote().copy(path = "http://server:8080/video"),
+            remote().copy(path = "http://user@server/video"),
+            remote().copy(path = "file:///video"),
+            remote().copy(id = "other".toMediaSourceId()), download())) {
+            sources[0] = replacement
+            assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, 100, null) })
+        }
+        assertEquals(10, requests.size)
+    }
+
+    @Test
+    fun `engine change requires explicit audio intent to exist in refreshed source`() {
+        val manager = playlistManager(listOf(remote()), FakePlayerSettings())
+        val first = runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) }!!
+        val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
+        assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, 0, 3) })
+        assertEquals(listOf<Any?>(target, "source", 3, null), requests.last())
     }
 
     private fun playerItem(

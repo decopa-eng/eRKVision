@@ -16,6 +16,8 @@ import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
 import dev.jdtech.jellyfin.domain.catalog.model.Playable
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
+import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.domain.playback.rule.normalizeLanguage
 import dev.jdtech.jellyfin.player.core.domain.models.ExternalSubtitle
@@ -27,6 +29,7 @@ import dev.jdtech.jellyfin.player.local.mapping.subtitleFiles
 import dev.jdtech.jellyfin.utils.TimberAppLog
 import javax.inject.Inject
 import kotlin.random.Random
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import timber.log.Timber
 
 /**
@@ -137,6 +140,57 @@ internal constructor(
                 maxBitrate = maxBitrate,
             )
         } ?: playerItem
+
+    /**
+     * Prepare a replacement item without mutating queue ownership or persistent settings.
+     * Initial fallback scope is intentionally limited to direct HTTP(S) streams from the
+     * same origin, without server sidecars or transcode sessions. The caller must still
+     * prove authorization, track/output continuity, and current session ownership.
+     * [audioStreamIndex] is the intended server audio track, not a player track-group index.
+     */
+    internal suspend fun prepareDirectEngineChangeItem(
+        current: PlayerItem,
+        target: PlaybackTarget.LocalPlayer,
+        positionMs: Long,
+        audioStreamIndex: Int?,
+    ): PlayerItem? {
+        val cap = current.streamCap ?: return null
+        if (target.engine != PlayerEngineId.MPV || positionMs < 0L || cap < 0 ||
+            current.isTranscoded || current.playSessionId != null ||
+            current.externalSubtitles.isNotEmpty() ||
+            (audioStreamIndex != null && audioStreamIndex < 0)
+        ) return null
+        val originalUrl = current.mediaSourceUri.toHttpUrlOrNull() ?: return null
+        if (originalUrl.username.isNotEmpty() || originalUrl.password.isNotEmpty()) return null
+        val stream = resolvePlayback.resolveRemoteForEngineChange(
+            current.itemId, current.mediaSourceId, target, audioStreamIndex, cap,
+        ) ?: return null
+        val source = stream.source
+        val replacementUrl = stream.url.toHttpUrlOrNull() ?: return null
+        if (stream.transcoded || stream.playSessionId != null ||
+            replacementUrl.scheme != originalUrl.scheme || replacementUrl.host != originalUrl.host ||
+            replacementUrl.port != originalUrl.port ||
+            replacementUrl.username.isNotEmpty() || replacementUrl.password.isNotEmpty() ||
+            subtitleFiles(source).isNotEmpty()
+        ) return null
+        if (audioStreamIndex != null &&
+            source.mediaStreams.count { it.type == MediaStreamType.AUDIO && it.index == audioStreamIndex } != 1
+        ) return null
+        return current.copy(
+            playbackPosition = positionMs,
+            mediaSourceUri = stream.url,
+            isTranscoded = false,
+            playSessionId = null,
+            streamCap = stream.cap,
+            sourceBitrate = source.bitrate?.takeIf { it > 0 }
+                ?: source.mediaStreams.firstOrNull { it.type == MediaStreamType.VIDEO }?.bitRate?.takeIf { it > 0 },
+            transcodeBitrate = null,
+            videoFrameRate = source.mediaStreams.firstOrNull { it.type == MediaStreamType.VIDEO }
+                ?.frameRate?.takeIf { it.isFinite() && it > 0f },
+            audioTracks = emptyList(),
+            audioStreamIndex = null,
+        )
+    }
 
     private suspend fun Item.toPlayerItem(
         mediaSourceId: MediaSourceId?,
