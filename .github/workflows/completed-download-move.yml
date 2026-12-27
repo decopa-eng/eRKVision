@@ -1,0 +1,80 @@
+name: Completed download move safety
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/completed-download-move.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify exact four-path candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git a0db954b238270f952648f4b2c20ddb4adc664ff
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = a0db954b238270f952648f4b2c20ddb4adc664ff
+          test "$(git -C project rev-parse HEAD^{tree})" = 1fc38bdae889f95394b1e72f2443885523d646bf
+          test "$(git -C project rev-parse HEAD^)" = bacf6dbc2223b30a610333cebb61db3ad9e9ab3b
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt' 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/CompletedDownloadMove.kt' 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/CompletedDownloadMoveTest.kt' 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/DownloadFinalizeFailureTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt')" = 7840955cc25aaebb98aababffe3f727da7895b6b
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/CompletedDownloadMove.kt')" = 237b4750ccd454df760bbf54403177753332085a
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/CompletedDownloadMoveTest.kt')" = 31ed166ab8c94a9c095b093c0426dc0cd9ca86c3
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/DownloadFinalizeFailureTest.kt')" = b7183fe929aadb391021f0dbf644b971c86efb64
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/SubtitleFinalizeTest.kt')" = c0e8a02ac6f9f8c69bee9d92b829130c9597f790
+          test "$(wc -l < 'project/upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt')" -le 1493
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test only affected download and subtitle finalization
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :downloads:testDebugUnitTest --tests dev.jdtech.jellyfin.utils.download.CompletedDownloadMoveTest --tests dev.jdtech.jellyfin.utils.DownloadFinalizeFailureTest --tests dev.jdtech.jellyfin.utils.SubtitleFinalizeTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 25 distinct passing cases and downloads compilation
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          p=pathlib.Path("project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest")
+          expected=[
+              ("dev.jdtech.jellyfin.utils.download.CompletedDownloadMoveTest",3,{"finalizesAndRollsBackWithoutChangingBytes","neverOverwritesExistingFileOrDirectory","rejectsEmptyMissingDirectoryAndCrossDirectorySource"}),
+              ("dev.jdtech.jellyfin.utils.DownloadFinalizeFailureTest",12,{"existing final file is preserved and the completed partial remains for retry"}),
+              ("dev.jdtech.jellyfin.utils.SubtitleFinalizeTest",10,set()),
+          ]
+          for cls,count,newcases in expected:
+              path=p/("TEST-"+cls+".xml")
+              cases=ET.parse(path).getroot().findall("testcase")
+              names={c.attrib["name"].removesuffix("()") for c in cases}
+              assert len(cases)==len(names)==count,(cls,len(cases),count)
+              assert newcases<=names,(cls,newcases-names)
+              assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :downloads:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS 25 distinct finalization cases and downloads compile")
+          PY
+      - name: Preserve bounded verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: completed-download-move-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
