@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      SOURCE_SHA: 365062d721ccdc7f75df9c9f48d720ac64158376
+      SOURCE_SHA: fd7b6a5b9d902699ac7fe1ab8feb9e606bd95203
       EPHYRA_TEST_SERVER_NAME: erkvision-episode-jellyfin
       EPHYRA_TEST_SERVER_PORT: '8096'
       EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p evidence
-          for gate in 52016633507:d9cf1c6cbb4f2ed80899fd2b0c96738301b18180 52017026708:0bf66869df6d827e5a52f770731f9d91509d1cc0 52018269827:7d1739a5ec79b7e09315e6eb50811ca30ef45c04 52031908167:db488466752b3839a7b797f36a24b08d43fe3724 52033081221:ccde1817a568a4f5c8f5eab6c96d1b11fdcb648d 52034153561:6133a4bf16f0eb741c156829cf108c8d82567617 52036205775:596675ca38a90e41cfd68a5d33187e560682b335 52038589002:fd464e22759b6207fb97819131d1f9bbe69f4728 52039310400:d9d1ae7d7ab59b8066be7de95958a4d4a0d74d3a; do
+          for gate in 52016633507:d9cf1c6cbb4f2ed80899fd2b0c96738301b18180 52017026708:0bf66869df6d827e5a52f770731f9d91509d1cc0 52018269827:7d1739a5ec79b7e09315e6eb50811ca30ef45c04 52031908167:db488466752b3839a7b797f36a24b08d43fe3724 52033081221:ccde1817a568a4f5c8f5eab6c96d1b11fdcb648d 52034153561:6133a4bf16f0eb741c156829cf108c8d82567617 52036205775:596675ca38a90e41cfd68a5d33187e560682b335 52038589002:fd464e22759b6207fb97819131d1f9bbe69f4728 52039310400:d9d1ae7d7ab59b8066be7de95958a4d4a0d74d3a 52042757945:cf7129cca535e706b99dd50d01a16ef12c71f0e7 52047146701:e093d78b8031aba926300d9d596dfd2b67947915 52047908479:2711107bada8d83c5beb6cfe38d546ceb2d22b6c 52053054357:58a018a9d55d28a9f10ec5b6332a065c6ad2a76b; do
             id="${gate%%:*}"
             sha="${gate#*:}"
             gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e --arg sha "$sha" '.head_sha==$sha and .head_branch=="main" and .head_repository.full_name=="decopa-eng/eRKVision" and .status=="completed" and .conclusion=="success"' > "evidence/prerequisite-$id.json"
@@ -37,61 +37,34 @@ jobs:
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
           git -C harness checkout --detach FETCH_HEAD
           test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
-          git -C project fetch --depth=18 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=7 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD~17)" = 1743f1da0b5297ebbb63a0ed7684d745414c33e9
-          git -C project diff --name-only HEAD~17 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          test "$(git -C project rev-parse HEAD^{tree})" = ec315c3f7dda81f9712ba86276de5c9c24701ca5
+          test "$(git -C project rev-parse HEAD~6)" = 365062d721ccdc7f75df9c9f48d720ac64158376
+          git -C project diff --name-only HEAD~6 HEAD | LC_ALL=C sort > evidence/source-delta.txt
           cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
-          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheets.kt
-          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheetCountTest.kt
-          upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
-          upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt
-          upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/TrickplayDownloadTest.kt
-          upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngineResumeTest.kt
-          upstream/ephyra/modes/film/build.gradle.kts
-          upstream/ephyra/modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/home/HomeCache.kt
-          upstream/ephyra/modes/film/src/test/java/dev/jdtech/jellyfin/film/presentation/home/HomeCacheDiskTest.kt
-          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParser.kt
-          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignment.kt
-          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoader.kt
-          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayRegionLoader.kt
-          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayTiles.kt
-          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/TrickplayTilesTest.kt
-          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParserTest.kt
-          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignmentTest.kt
-          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoaderTest.kt
-          upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCache.kt
-          upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/MdbListClient.kt
-          upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FakeMdbList.kt
-          upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCacheTest.kt
-          upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/MdbListClientTest.kt
+          upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/TvManifestTest.kt
+          upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/settings/SettingsPagesTest.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdMigratingStore.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdVaultCancellationTest.kt
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt
           PATHS
           diff -u "$RUNNER_TEMP/expected-paths.txt" evidence/source-delta.txt
-          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheets.kt')" = e4e8f13f6f557eb476446c048ff76026009dbb80
-          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheetCountTest.kt')" = b19ec91d769fb3fb7c3ae8c0d396408e8df6ce63
-          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt')" = 4dd653e4f4638f53e63409686b87546c8fd6a397
-          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt')" = c2e67194e5dadb8f0431498e710d908b7cf1e5d2
-          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/TrickplayDownloadTest.kt')" = 0c74110f44d17e3de3e13e731b65db9dc63c681f
-          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngineResumeTest.kt')" = 08053eb6b278e1280e061c4a0bdfdebd9eead173
-          test "$(git -C project hash-object 'upstream/ephyra/modes/film/build.gradle.kts')" = e720fd5a6c19a38529b53372fd206dd6cfe7927f
-          test "$(git -C project hash-object 'upstream/ephyra/modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/home/HomeCache.kt')" = 4f5eb3f32357475e0e5fbd8134a6478a309edd13
-          test "$(git -C project hash-object 'upstream/ephyra/modes/film/src/test/java/dev/jdtech/jellyfin/film/presentation/home/HomeCacheDiskTest.kt')" = 89369de100eb14049cb8546f047d2c7c3eda9d21
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParser.kt')" = 0a291d2f41077fb9ab0da17212e646ecf775b43b
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignment.kt')" = f81f2b6201d9fcb6a8a8c38b83907b06b81d9549
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoader.kt')" = f1775e157f5fa9b9d1dc91b5fa6c274ac9366ab7
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayRegionLoader.kt')" = 5f30b47c0c4d435d7f909271b0badfc328879f8e
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayTiles.kt')" = df8bd307af4abfd7bd8d6e2d09fb55f4172faeab
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/TrickplayTilesTest.kt')" = 202d117e313c1c9d60b9809aa706edc8cd105766
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParserTest.kt')" = 8f1860267bf856b82dbb76362c776eed6dd28039
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignmentTest.kt')" = ea5c567b1b85be5398740316b9d1ce77e9edbd4b
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoaderTest.kt')" = b97247bf74768eae8510c0cc27640023f83157e5
-          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCache.kt')" = b9a91839ac0cc39cafb8ebb3fab09dbf5ec6a87b
-          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/MdbListClient.kt')" = caf8efd1e0727df5e0054e13bd30cb282e6c88b8
-          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FakeMdbList.kt')" = 4317e21072e67bb5b432d11bd386d8962ea9ed58
-          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCacheTest.kt')" = 881f8e125014f277d5d87b6a83b17f0b922b588f
-          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/MdbListClientTest.kt')" = c8623154cf8d9519486b493addb5aec68c548ab1
-          git -C project diff --exit-code HEAD~17 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/TvManifestTest.kt')" = 2d24acaf4fbdb4ee79bb050647e3919d520092e1
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/settings/SettingsPagesTest.kt')" = fde7030db0bc7252bc4bcf75fd2bd1a0604a361d
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdMigratingStore.kt')" = b60881a3eec4febc88b282c6af135b65e33136b2
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt')" = 58d57ed16eb4ff06f96da705d61e1ad6e01de916
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt')" = 89d89760e9bb09fdae39e94e0cede4dd8cbd3197
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt')" = abe3ae3dc3365b49a1f191844b0e5251bc00e025
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdVaultCancellationTest.kt')" = 6465fd046b40837f7cf5657c8cacffd0f61a06f8
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt')" = b107ad8eb690aad696d472d9cdc1f114b077b9a0
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt')" = 1ba6f997365b22f97d7b0d0c8d724e8893cae48f
+          git -C project diff --exit-code HEAD~6 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
           test "$(git -C harness hash-object ci/jellyfin-episode-autoplay-smoke.py)" = d553970c335d59be890be7798e6f8b70d3c9e2d5
           test "$(git -C harness hash-object ci/jellyfin-phone-smoke.py)" = 0254a452a41fbd49e038554a332b3eabdc09c56e
           test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
