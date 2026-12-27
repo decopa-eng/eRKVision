@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "revision": 394,
+  "source_sha": "020c5a3a5d819216f5f2b5feac90fd0cd1e93d53",
+  "tree_sha": "161551d7fd21c27377e3a6324ac4187b9a9ad245",
+  "workflow_run": 52050473452,
+  "job_id": 160940082568,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17951952487,
+    "bytes": 91878,
+    "sha256": "e2eafdb42fc52bf80ab03bce425b41e7669472fab2be2d49d45a55d2bffe9b19",
+    "unique_entries": 86,
+    "crc_ok": true
+  },
+  "results": {
+    "application": 514,
+    "architecture": 75,
+    "distinct_cases": 589,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_methods": [
+      "cancelledListenerTransferClosesBoundSocket",
+      "cancelledAcceptedTransferClosesConnectedSocket",
+      "successfulTransferLeavesResourceOwnedByCaller"
+    ],
+    "existing_enrollment_methods": [
+      "actualNetworkMutualConfirmationDerivesEqualKey",
+      "wrongSecretCannotReleaseEitherKey",
+      "malformedResponseClosesSession"
+    ]
+  },
+  "limits": "Original ZIP independently opened and hashed; CRC, 78 raw XML files, distinct case identities and report counts/source verified. Controlled loopback ownership transfer tests, not all cancellation interleavings, field LAN, secret array cleanup or installed runtime."
+}
