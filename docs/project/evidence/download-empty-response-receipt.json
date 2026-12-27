@@ -1,0 +1,32 @@
+{
+  "feature": [
+    "F-077",
+    "F-078"
+  ],
+  "source": "e97186e12bd8d0535bc277745910b98dd76e2aa9",
+  "tree": "c3bee951738211b820c42cf4775a16598c9fb0f9",
+  "parent": "e279e13e5c573ac95efea8e7a935f16982a66124",
+  "run": 52150989055,
+  "job": 161261617133,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 24,
+    "new_cases": 3,
+    "overlap": 21,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":downloads:compileDebugKotlin",
+  "artifact": {
+    "id": 17992533999,
+    "bytes": 5819,
+    "runner_reported_sha256": "e6d4a59f0322ae28d08c85df92fc07f092de5c5a36dbc44906c8d7368e55b628",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "known-empty and unknown-length HTTP 200, zero-total 416 and resume component scope",
+    "positive advertised length with zero actual bytes correction is a separate child",
+    "not physical storage or media integrity"
+  ]
+}

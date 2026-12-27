@@ -1,0 +1,71 @@
+name: Download first-byte admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/download-first-byte-admission.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact first-byte admission correction
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git 701144a55e5041ef9a99327fab1a20c04671c67f
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 701144a55e5041ef9a99327fab1a20c04671c67f
+          test "$(git -C project rev-parse HEAD^{tree})" = d527396a9361b6b8e81907422fbf0af4e53a5d68
+          test "$(git -C project rev-parse HEAD^)" = e97186e12bd8d0535bc277745910b98dd76e2aa9
+          test "$(git -C project rev-parse HEAD~2)" = e279e13e5c573ac95efea8e7a935f16982a66124
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt' 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngineResumeTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt')" = 855f56604a6ee6764c83771233f17f977a539fba
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngineResumeTest.kt')" = c047e38d30a6d5c868048ba01bf2ff5d19f2dd56
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test only download response and resume behavior
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :downloads:testDebugUnitTest --tests dev.jdtech.jellyfin.utils.download.MediaDownloadEngineResumeTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 24 distinct passing resume cases and downloads compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.utils.download.MediaDownloadEngineResumeTest"
+          path=pathlib.Path("project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest")/("TEST-"+cls+".xml")
+          cases=ET.parse(path).getroot().findall("testcase")
+          names={c.attrib["name"].removesuffix("()") for c in cases}
+          assert len(cases)==len(names)==24
+          assert {"emptyFullResponsePreservesExistingPartialAndValidator","emptyUnsatisfiedRangePreservesExistingPartialAndValidator","emptyFreshResponseFailsWithKnownOrUnknownLength"}<=names
+          assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :downloads:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS 24 distinct resume cases and downloads compile")
+          PY
+      - name: Preserve bounded verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: download-first-byte-admission-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
