@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "source_sha": "327ab5904a894570166f5cb6bfa23b6c63e8d7d3",
+  "workflow_run": 52034366000,
+  "job_id": 160888130843,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17946606416,
+    "bytes": 30394,
+    "sha256": "b1340481278d1c61854425c4e4dd2dc8499ba73d6c14c22c9b26ff5479fa7ddb",
+    "unique_entries": 20,
+    "crc_ok": true
+  },
+  "pairs": [
+    {
+      "abi": "arm64-v8a",
+      "debug_bytes": 135324315,
+      "release_bytes": 70408152,
+      "delta_percent": -47.971,
+      "release_native_bytes": 52362864,
+      "release_minus_debug_bytes": -64916163
+    },
+    {
+      "abi": "armeabi-v7a",
+      "debug_bytes": 125741219,
+      "release_bytes": 60825056,
+      "delta_percent": -51.627,
+      "release_native_bytes": 42744208,
+      "release_minus_debug_bytes": -64916163
+    },
+    {
+      "abi": "x86",
+      "debug_bytes": 143647559,
+      "release_bytes": 78731396,
+      "delta_percent": -45.191,
+      "release_native_bytes": 60692380,
+      "release_minus_debug_bytes": -64916163
+    },
+    {
+      "abi": "x86_64",
+      "debug_bytes": 145936451,
+      "release_bytes": 81020288,
+      "delta_percent": -44.482,
+      "release_native_bytes": 62967432,
+      "release_minus_debug_bytes": -64916163
+    }
+  ],
+  "dex_uncompressed": {
+    "debug": 76943976,
+    "release": 13791260
+  },
+  "native_names_added": [],
+  "native_names_removed": [],
+  "lgpl": {
+    "verified_packages": 8,
+    "debug_path": "res/raw/aboutlibraries.json",
+    "release_path": "res/M7.json",
+    "text_sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+    "sdk_references": 8
+  },
+  "limits": "Original ZIP report hash/CRC and JSON arithmetic checked independently; APKs and R8 mapping not downloaded. Same-source debug versus unsigned optimized release, not R8-only causal estimate, installed app or release acceptance. Source predates later geometry, download and cache changes."
+}
