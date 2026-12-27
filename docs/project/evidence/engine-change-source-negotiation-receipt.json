@@ -1,0 +1,28 @@
+{
+  "feature": "F-058",
+  "source": "880ce1984d6b007a64835e189fae1a251b8ca5fb",
+  "tree": "5f4f6baed840ad820a8016f35a204111f0bac7f4",
+  "parent": "d7d470bf68922d10c0c2d01a11b1e8908ab72854",
+  "run": 52161099875,
+  "job": 161293987932,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 29,
+    "new_cases": 4,
+    "overlap": 25,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":application:compileKotlin",
+  "artifact": {
+    "id": 17996492133,
+    "bytes": 3661,
+    "runner_reported_sha256": "a25dbfac2155af5f37fad2e79b311fceae0be16d4d702dc43014a6e4a512f3eb",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "source negotiation component only",
+    "no live engine switch, authorization or output capability proof"
+  ]
+}
