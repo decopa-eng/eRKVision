@@ -17,6 +17,7 @@ jobs:
       BASE_SHA: 30ae5cbb4147ace9c0663916659f486ef6bce2b5
     steps:
       - name: Verify successful predecessor gates and exact three-path delta
+        id: exact_source
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -28,7 +29,7 @@ jobs:
             gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e --arg sha "$sha" '.head_sha==$sha and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > "evidence/prerequisite-$id.json"
           done
           git init project
-          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/household-backup-unambiguous-json
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(git -C project rev-parse HEAD^)" = 49865dfaeb8e1f3ceb9dc9a1f867e9205be4ae57
@@ -61,7 +62,7 @@ jobs:
           ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain :domain:test 2>&1 | tee ../../../evidence/domain.txt
           ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain :application:test --tests 'dev.jdtech.jellyfin.application.profiles.service.HouseholdProfileServiceTest' 2>&1 | tee ../../../evidence/application.txt
       - name: Require distinct passing cases and legacy version compatibility
-        if: always()
+        if: always() && steps.exact_source.conclusion == 'success'
         working-directory: project/upstream/ephyra
         run: |
           set -euo pipefail
