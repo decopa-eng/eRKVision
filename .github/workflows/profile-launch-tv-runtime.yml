@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      SOURCE_SHA: 8516b16dabe6f8eeaf3bf245d1424570147c878e
+      SOURCE_SHA: e6b1f28ba573e1edb32dd98499f5e64eac15f541
       ANDROID_SERIAL: emulator-5554
       TV_IMAGE: system-images;android-36;google-tv;x86_64
       TV_ABI: x86_64
@@ -36,21 +36,23 @@ jobs:
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
           git -C harness checkout --detach FETCH_HEAD
           test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
-          git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=6 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = d2203580d85bbca100f35e266e6b18dc594653be
-          test "$(git -C project rev-parse HEAD~4)" = fb485c04d441361df261c2fa869c977846126cf4
-          test "$(git -C project rev-parse HEAD^)" = ad3306e07c575bc8daccb4a3df6daabfb6590705
-          test "$(git -C project rev-parse HEAD~2)" = 71a3794ada11909eec49efbd1ba8c811f61e87ad
+          test "$(git -C project rev-parse HEAD^{tree})" = 9324b89e6947b57afd8297d67a7cca1717d6c8f0
+          test "$(git -C project rev-parse HEAD~5)" = fb485c04d441361df261c2fa869c977846126cf4
+          test "$(git -C project rev-parse HEAD^)" = 8516b16dabe6f8eeaf3bf245d1424570147c878e
+          test "$(git -C project rev-parse HEAD~2)" = ad3306e07c575bc8daccb4a3df6daabfb6590705
+          test "$(git -C project rev-parse HEAD~3)" = 71a3794ada11909eec49efbd1ba8c811f61e87ad
           test "$(git -C project diff --name-only HEAD^ HEAD)" = upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt
-          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          git -C project diff --name-only HEAD~5 HEAD | LC_ALL=C sort > evidence/source-delta.txt
           cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
           upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt
           upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
           upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt
           upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdThemeControls.kt
           upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdViewingList.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/TvHouseholdNameEditor.kt
           upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml
           upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalPresentationControlsTest.kt
           upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentation.kt
@@ -59,14 +61,15 @@ jobs:
           diff -u "$RUNNER_TEMP/expected-paths.txt" evidence/source-delta.txt
           test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt')" = c70914d0c5cc7cb4cad8e1aeedad42ce9074952d
           test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt')" = cb35b103cf6444d5abbdd2db94518699cab8fc9f
-          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt')" = d974036b5b8cb1af185308f0c81ffe0943239ab4
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt')" = 2085bda32bae953c23261b6fa9f24989d5d2fc80
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/TvHouseholdNameEditor.kt')" = 3362a8ea82039cefd8116e66a588bcaef9fd51ca
           test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdThemeControls.kt')" = edd373c118dff411576027aa12bc7bbd9d8d305d
           test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdViewingList.kt')" = 67a7fc3bf8652fa19b675271f7aead37a2296f6a
           test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml')" = ff3891a98d172d7f1244b6170e0790c66990a1a2
           test "$(git -C project hash-object 'upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalPresentationControlsTest.kt')" = e15e337e45ac4d216b4503dd3a694c8dd32f6c64
           test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentation.kt')" = a1b4ceadd78b701a04451800f532b06543780476
           test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentationTest.kt')" = f6232b33589d93de2c74fd8cc19b8f62cd4f25a2
-          git -C project diff --exit-code HEAD~4 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+          git -C project diff --exit-code HEAD~5 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
           test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
           test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
           test "$(git -C harness hash-object ci/check-zip-native-apk.py)" = 2fd54746226539e36e264a026c4a3c58c73b6200

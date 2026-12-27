@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "revision": 417,
+  "source_sha": "8516b16dabe6f8eeaf3bf245d1424570147c878e",
+  "tree_sha": "d2203580d85bbca100f35e266e6b18dc594653be",
+  "workflow_run": 52097866066,
+  "job_id": 161091643882,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17972021409,
+    "bytes": 179958,
+    "sha256": "fd45f849aef659355bb11c79ac37c9c3fe2c03f730f95e288779fd0095f9a4dd",
+    "unique_entries": 109,
+    "crc_ok": true
+  },
+  "reported_regressions": {
+    "core": 321,
+    "architecture": 75,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "reported_built_installed_sha256": "98598f28c4124a3fd598ee64d3ff77b890320edd88616dcf5c25e34ee2656632",
+  "first_profile_saved": "reached exact state assertion",
+  "automatic_post_save_focus": 0,
+  "completed_launch_phases": 0,
+  "final_focus": {
+    "label": "Profil adı",
+    "class": "android.widget.EditText",
+    "bounds": "[48,324][1872,413]"
+  },
+  "selected_label_visible": "Seçili: TvLaunchOne",
+  "final_crash_empty": true,
+  "limits": "Archive independently opened with CRC, raw final XML and regression summary inspected; exact state save inferred from reached harness assertion. Full raw XML suite not independently counted in this receipt. No launch acceptance or definitive timing root cause."
+}
