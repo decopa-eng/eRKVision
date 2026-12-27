@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "revision": 425,
+  "source_sha": "d50e411cdb51c0d20bc0d161803f664eaf05274a",
+  "tree_sha": "918b56ee857e654b721e644926085c7388338748",
+  "workflow_run": 52102211173,
+  "job_id": 161105567876,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17973907706,
+    "bytes": 1316400,
+    "sha256": "19a0586ad87a6b0ddd5c680575d80fe182074f6495566af21e5972f67826d8aa",
+    "unique_entries": 53,
+    "crc_ok": true
+  },
+  "reported_built_installed_sha256": "616333290c8afa5c4d19887f89da7545f58199493174f4cbeb6d1db315881cb2",
+  "launch_phases": [
+    "other-progress",
+    "first-favorites",
+    "restart-favorites",
+    "back-to-hub",
+    "locked-restart",
+    "unlocked-favorites"
+  ],
+  "pin_phases": [
+    "three-wrong",
+    "partial-restart",
+    "five-wrong",
+    "blocked-restart",
+    "correct-denied",
+    "correct-recovered",
+    "cleared-restart"
+  ],
+  "pin_counts": [
+    3,
+    3,
+    5,
+    5,
+    5,
+    0,
+    0
+  ],
+  "rejections": [
+    "incorrect",
+    "incorrect",
+    "incorrect",
+    "incorrect",
+    "incorrect",
+    "limited"
+  ],
+  "raw_xml_checked": 19,
+  "phase_pngs_decoded": 13,
+  "crash_buffers_empty": true,
+  "limits": "Original ZIP independently opened, SHA256/CRC and 53 unique entries verified, actual phase/rejection owned XMLs independently inspected, all PNGs decoded 1080x1920. Two real local records in launch scenario and isolated empty-record synthetic PIN case per exact harness, not a single continuous profile dataset. APK digests reported equal, APK bytes not independently downloaded. API35 x86_64 debug phone, not TV focus or versioned backup overlay, real device, power loss or release."
+}
