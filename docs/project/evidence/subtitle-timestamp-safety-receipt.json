@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "source_sha": "a872de2c02e039de2e947739ee8618cb1e0c73ac",
+  "workflow_run": 52037891421,
+  "job_id": 160899526192,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17947291229,
+    "bytes": 31241,
+    "sha256": "90e8fa258ce9b718e1150e529ea57cd29cad134b27ea7ded7ef7586771a5f00a",
+    "unique_entries": 37,
+    "crc_ok": true
+  },
+  "results": {
+    "parser": 6,
+    "activity": 7,
+    "drift": 5,
+    "architecture": 75,
+    "distinct_cases": 93,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "required_cases": [
+    "rejectsOverflowingAndMalformedClockTimesWithoutDroppingValidCue",
+    "ttmlRejectsInvalidExplicitEndsAndOverflowButKeepsExactDecimalAndMissingEnd"
+  ],
+  "limits": "Original ZIP independently hashed, CRC checked, raw XML and JSON reconciled. Empty explicit TTML end successor not included; no installed runtime or full subtitle format acceptance."
+}
