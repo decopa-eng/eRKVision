@@ -23,6 +23,7 @@ constructor(private val application: Application, private val appPreferences: Ap
     override val id = PlayerEngineId.MPV
 
     override fun create(config: PlayerEngineConfig): EnginePlayer {
+        config.requireLocalTransportSupport(id)
         require(config.audioProcessing == SessionAudioProcessing.PRESERVE_OUTPUT) {
             "Explicit PCM enhancement is not supported by MPV"
         }

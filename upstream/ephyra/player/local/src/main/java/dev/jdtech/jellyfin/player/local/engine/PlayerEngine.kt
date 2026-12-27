@@ -38,6 +38,14 @@ data class PlayerEngineConfig(
     val audioDelayPreview: SessionAudioDelayPreview = SessionAudioDelayPreview.DISABLED,
     val localDocumentOnly: Boolean = false,
 ) {
+    /** The local-only transport guard exists in ExoEngine, not in native MPV.
+     * Reject an unsupported backend before creating any player or starting a load. */
+    internal fun requireLocalTransportSupport(engine: PlayerEngineId) {
+        require(!localDocumentOnly || engine == PlayerEngineId.EXOPLAYER) {
+            "Local document transport is not supported by this engine"
+        }
+    }
+
     init {
         require(audioDelayPreview == SessionAudioDelayPreview.DISABLED ||
             audioProcessing == SessionAudioProcessing.PRESERVE_OUTPUT) {

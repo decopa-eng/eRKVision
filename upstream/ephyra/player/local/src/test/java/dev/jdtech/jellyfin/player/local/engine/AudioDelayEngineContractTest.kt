@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.player.local.engine
 
 import androidx.media3.common.Player
+import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import okhttp3.OkHttpClient
@@ -26,6 +27,18 @@ class AudioDelayEngineContractTest {
             for (processing in listOf(SessionAudioProcessing.PCM_NIGHT, SessionAudioProcessing.PCM_CENTRE)) {
                 assertFailsWith<IllegalArgumentException> { config(processing).copy(audioDelayPreview = mode) }
             }
+        }
+    }
+
+    @Test fun localTransportRequiresAnEngineThatEnforcesIt() {
+        val ordinary = config()
+        for (engine in PlayerEngineId.entries) {
+            ordinary.requireLocalTransportSupport(engine)
+        }
+        val local = ordinary.copy(localDocumentOnly = true)
+        local.requireLocalTransportSupport(PlayerEngineId.EXOPLAYER)
+        assertFailsWith<IllegalArgumentException> {
+            local.requireLocalTransportSupport(PlayerEngineId.MPV)
         }
     }
 
