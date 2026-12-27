@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "revision": 430,
+  "source_sha": "80e42339689d90e5c74549d715d0a0a1da7fd4b4",
+  "source_blob": "0dee6afe44e191f4b737bb6118f68cd8e53b8260",
+  "diagnostic": {
+    "workflow_run": 52109036675,
+    "job_id": 161127470062,
+    "artifact": {
+      "id": 17976176778,
+      "bytes": 1284,
+      "sha256": "a1e93d543869a551c20c503f6e8099632f9cc206b0dabbb08dc8359e63696d58",
+      "unique_entries": 5,
+      "crc_ok": true
+    },
+    "independent_source_list_equal": true,
+    "source_sha_lengths": [
+      40,
+      40,
+      40,
+      40
+    ],
+    "tree_blob_entries": 3,
+    "actual_ci_conclusion": "failure",
+    "product_tests_executed": false
+  },
+  "local_probe": {
+    "scope": "adapted structural guard only",
+    "compiler": "kotlinc-jvm 1.9.0",
+    "jre": "21.0.12.1",
+    "runtime": "legacy kotlinx serialization bundled in local kotlin-imports-dumper-compiler-plugin.jar",
+    "adaptation": "Only escaped key decode call replaced by (Json.plain.parseJson(raw) as JsonPrimitive).content; function extracted and dedented, constants 32 and 64 retained. Reconstructed exact original scanner SHA256 independently matched repository source.",
+    "scanner_sha256": "ecdccc97ae8c6a081ae6309a76d1840502d0ce3cc5f1addf80056d2404b11d21",
+    "scanner_bytes": 2325,
+    "harness_sha256": "cc45194ca0380c1832aa3c11085314607ac594add7bc1f40edeebf9eabf251cb",
+    "stdout_sha256": "2f2de96df60b277abf3d8bdb8d39065489bff8e11295d5f0cf4f3f0bf5289ae1",
+    "cases": [
+      {
+        "name": "duplicate schema",
+        "result": "pass"
+      },
+      {
+        "name": "identical values",
+        "result": "pass"
+      },
+      {
+        "name": "escaped key",
+        "result": "pass"
+      },
+      {
+        "name": "escaped nested grant",
+        "result": "pass"
+      },
+      {
+        "name": "nested id",
+        "result": "pass"
+      },
+      {
+        "name": "nested provider",
+        "result": "pass"
+      },
+      {
+        "name": "valid scopes",
+        "result": "pass"
+      },
+      {
+        "name": "valid escaped spelling",
+        "result": "pass"
+      },
+      {
+        "name": "quoted brackets",
+        "result": "pass"
+      },
+      {
+        "name": "whitespace key separator",
+        "result": "pass"
+      },
+      {
+        "name": "64 members",
+        "result": "pass"
+      },
+      {
+        "name": "65 members",
+        "result": "pass"
+      },
+      {
+        "name": "32 levels",
+        "result": "pass"
+      },
+      {
+        "name": "33 levels",
+        "result": "pass"
+      },
+      {
+        "name": "mismatched brackets",
+        "result": "pass"
+      },
+      {
+        "name": "unfinished object",
+        "result": "pass"
+      }
+    ],
+    "passed": 16,
+    "log": "PASS duplicate schema\nPASS identical values\nPASS escaped key\nPASS escaped nested grant\nPASS nested id\nPASS nested provider\nPASS valid scopes\nPASS valid escaped spelling\nPASS quoted brackets\nPASS whitespace key separator\nPASS 64 members\nPASS 65 members\nPASS 32 levels\nPASS 33 levels\nPASS mismatched brackets\nPASS unfinished object\nPASS 16/16 adapted structural guard cases\n"
+  },
+  "limits": "No exact project compilation, actual serialization version, model decoding, service test execution, actual import or combined release acceptance. Maven Central DNS inaccessible in local environment. Original source/runner contradiction unresolved, four prior attempts remain failed and paused; no new retry. Probe not additive to historical regression counts."
+}
