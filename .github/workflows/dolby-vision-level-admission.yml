@@ -1,0 +1,80 @@
+name: Dolby Vision profile 7 level admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dolby-vision-level-admission.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify exact six-path candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git befaf39c200f89212f54e22c9487396c65cf2e6d
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = befaf39c200f89212f54e22c9487396c65cf2e6d
+          test "$(git -C project rev-parse HEAD^{tree})" = 31a6f6fe93b597296ac94b2650f9b8fa2e01a40d
+          test "$(git -C project rev-parse HEAD^)" = 701144a55e5041ef9a99327fab1a20c04671c67f
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/DolbyVisionBaseLayer.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ExoEngine.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/MediaSourceFactory.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/DolbyVisionBaseLayerTest.kt' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/SegmentedHttpInstrumentedTest.kt' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/SegmentedVideoInstrumentedTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/DolbyVisionBaseLayer.kt')" = 4ecf2ff17b8b6ca3e7439b70a6d77de0b3020ac5
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ExoEngine.kt')" = 7f2a70622f777f3b421a293065f126ef395bcfdc
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/MediaSourceFactory.kt')" = b505a9b5fcd8de5c8130dda270dbf4c2160b863f
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/DolbyVisionBaseLayerTest.kt')" = 9b5ecb5a79fac43db0d0a028c25264f778bb5f55
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/SegmentedHttpInstrumentedTest.kt')" = f0374328ba785197f24f6c9b675e8dad541a394c
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/SegmentedVideoInstrumentedTest.kt')" = b8d3b17e21119802b51345ef304135d9f1aea1d9
+          git -C project grep -n 'buildMediaSourceFactory(' -- upstream/ephyra > evidence/factory-callers.txt
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test affected format policy and local transport and compile instrumentation callers
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.exo.DolbyVisionBaseLayerTest --tests dev.jdtech.jellyfin.player.local.engine.exo.LocalDocumentDataSourceTest :player:local:compileDebugAndroidTestKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require fourteen distinct passing cases and both source-set compilations
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          p=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")
+          for cls,count in [("DolbyVisionBaseLayerTest",8),("LocalDocumentDataSourceTest",6)]:
+              full="dev.jdtech.jellyfin.player.local.engine.exo."+cls
+              path=p/("TEST-"+full+".xml")
+              cases=ET.parse(path).getroot().findall("testcase")
+              names={c.attrib["name"].removesuffix("()") for c in cases}
+              assert len(cases)==len(names)==count
+              assert all(c.attrib["classname"]==full and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              if cls=="DolbyVisionBaseLayerTest":
+                  assert {"native profile 7 selection respects known dimensions and frame rate","the extractor passes each format to the native admission policy"}<=names
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":player:local:compileDebugKotlin",":player:local:compileDebugAndroidTestKotlin"):
+              assert any(line.startswith("> Task "+task) and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines()),task
+          print("PASS fourteen distinct format/transport tests and both source-set compilations")
+          PY
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dolby-vision-level-admission-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
