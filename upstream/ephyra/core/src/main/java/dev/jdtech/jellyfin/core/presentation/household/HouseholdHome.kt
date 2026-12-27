@@ -57,6 +57,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 
+internal fun launchFilterFor(screen: HouseholdLaunchScreen, accessible: Boolean): HouseholdLibraryFilter? =
+    if (!accessible) null else when (screen) {
+        HouseholdLaunchScreen.HUB -> null
+        HouseholdLaunchScreen.FAVORITES -> HouseholdLibraryFilter.FAVORITES
+        HouseholdLaunchScreen.CONTINUE_WATCHING -> HouseholdLibraryFilter.IN_PROGRESS
+    }
+
 @Composable
 internal fun HouseholdHome(
     service: HouseholdProfileService,
@@ -151,12 +158,10 @@ internal fun HouseholdHome(
         activeMediaProfile?.presentation?.launchScreen?.takeIf { mediaActionsVisible } ?: HouseholdLaunchScreen.HUB
     }
     var landingDismissed by remember(activeMediaProfile?.id, mediaActionsVisible) { mutableStateOf(false) }
-    val landingFilter = when (launchScreen) {
-        HouseholdLaunchScreen.HUB -> null
-        HouseholdLaunchScreen.FAVORITES -> HouseholdLibraryFilter.FAVORITES
-        HouseholdLaunchScreen.CONTINUE_WATCHING -> HouseholdLibraryFilter.IN_PROGRESS
-    }
-    val showLanding = mediaActionsVisible && !landingDismissed && landingFilter != null
+    val landingFilter = launchFilterFor(launchScreen, mediaActionsVisible)
+    val showLanding = !landingDismissed && landingFilter != null
+    // A previous hub scroll offset must not hide the initial landing or vice versa.
+    val pageScroll = androidx.compose.runtime.key(showLanding) { rememberScrollState() }
     BackHandler(enabled = showLanding) { landingDismissed = true }
     fun forgetRecord(record: HouseholdViewingState) {
         execute {
@@ -170,7 +175,7 @@ internal fun HouseholdHome(
     ErkHouseholdTheme(theme) {
         Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                modifier = Modifier.fillMaxSize().verticalScroll(pageScroll).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 ErkHouseholdBrandHeader()
