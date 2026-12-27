@@ -1,0 +1,91 @@
+name: TMDB catalog cache identity
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tmdb-catalog-cache-identity.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact cumulative source and qualified artwork parent
+        id: exact_source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          for gate in 52110835797:fd79d240d81dcd0d5f880f4a008ccade666b01d1 52112149997:47ea42ceabb257f49d250727e657a5d9c77b13d1; do
+            id="${gate%%:*}"
+            sha="${gate#*:}"
+            gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e --arg sha "$sha" '.head_sha==$sha and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > "evidence/prerequisite-$id.json"
+          done
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git 1336e5496f78f9bc15ede4c6b43284722af804f8
+          git -C project checkout --detach FETCH_HEAD
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          test "$(git -C project rev-parse HEAD)" = 1336e5496f78f9bc15ede4c6b43284722af804f8
+          test "$(git -C project rev-parse HEAD^{tree})" = ed125ddec99119b8f2675ef9033ead6145dc4ea1
+          test "$(git -C project rev-parse HEAD^)" = a3d2b7f1fa70b821be5b89015f10b0268c88d0b7
+          test "$(git -C project rev-parse HEAD~2)" = 30ae5cbb4147ace9c0663916659f486ef6bce2b5
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoader.kt
+          upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalog.kt
+          upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoaderTest.kt
+          upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalogTest.kt
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoader.kt')" = d4b0901f114be4ff7d537bdd235f99394959eef7
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalog.kt')" = 546c9086ab7181b9b430558e51dafd0ac1e526be
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoaderTest.kt')" = 1bb03fc0c38c7ed80149f91d62654fa5e58987f5
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalogTest.kt')" = 7d203e53a50aec31e3ab393ffc4ce641962750ff
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run actual TMDB module offline regression
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain :metadata:tmdb:test 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require raw distinct passing tests including rejected identity recovery
+        if: always() && steps.exact_source.conclusion == 'success'
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,xml.etree.ElementTree as ET
+          from pathlib import Path
+          paths=sorted(Path("metadata/tmdb/build/test-results/test").glob("TEST-*.xml"))
+          cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
+          ids=[(c.get("classname"),c.get("name","").removesuffix("()")) for c in cases]
+          cls="dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkLoaderTest"
+          required={(cls,n) for n in ("ambiguousFreshnessHeadersNeverPersistArtwork","publicFreshArtworkUsesNoCredentialsAndReopens","unsafeCachePoliciesNeverPersist","disableInvalidatesInflightAndClearsExistingCache")}
+          required|={("dev.jdtech.jellyfin.metadata.tmdb.TmdbCatalogTest",n) for n in ("rejectedDetailIdentityDoesNotPoisonRetryOrFetchArtwork","rejectedSeasonIdentityDoesNotPoisonRetry","clearedInFlightRequestCannotReturnOrCache","tokenChangeDuringMultiRequestCannotMixCredentials")}
+          outcomes={k:sum(bool(c.findall(k)) for c in cases) for k in ("failure","error","skipped")}
+          report={"distinct":len(set(ids)),"executions":len(ids),"xml_files":len(paths),"missing":sorted(required-set(ids)),"outcomes":outcomes}
+          Path("../../../evidence/results.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(report)
+          assert len(ids)>=30 and len(ids)==len(set(ids)) and required<=set(ids) and not any(outcomes.values())
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tmdb-catalog-cache-identity-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/metadata/tmdb/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: error
