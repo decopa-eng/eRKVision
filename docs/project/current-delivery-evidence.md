@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 461 checkpoint
+# Current delivery evidence register — revision 462 checkpoint
+
+**Current source pointer (supersedes historical checkpoint wording below):** last component-qualified cumulative source [e97186e1](https://github.com/decopa-eng/eRKVision/commit/e97186e12bd8d0535bc277745910b98dd76e2aa9); candidate [701144a5](https://github.com/decopa-eng/eRKVision/commit/701144a55e5041ef9a99327fab1a20c04671c67f), [first-byte gate 52151783130](https://github.com/decopa-eng/eRKVision/actions/runs/52151783130) in progress at this checkpoint. No final integrated package or release accepted. The entries below retain their exact historical source and evidence, not simultaneous current branch pointers. Next cumulative check is conditional on this exact gate succeeding.
 
 **Wide exact-source software regression:** [52110835797](https://github.com/decopa-eng/eRKVision/actions/runs/52110835797) SUCCESS on 30ae5cbb, [verified receipt](evidence/household-wide-software-regression-receipt.json). 18 suites/17 modules, 4,217 executions, 4,204 passed executions, 4,155 module-qualified distinct identities, 4,142 passed distinct identities, 13 named offline exclusions, zero failures/errors. Cast overlap counted once within module. No live/device or release qualification. New TMDB child a3d2b7f1 and blocked backup JSON child 80e42339 are not included.
 

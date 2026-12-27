@@ -1,0 +1,172 @@
+name: Cumulative playback and download integration
+on:
+  workflow_run:
+    workflows: ['Download first-byte admission']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-cumulative-playback-download-701144a5
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && ((github.event_name == 'workflow_run' && github.event.workflow_run.id == 52151783130 && github.event.workflow_run.head_sha == 'ae5064a96b8c4991de79a390a828b5bc4f606457' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Verify successful prerequisites and exact cumulative source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          for id in 52120826699 52137643867 52138010008 52142203291 52142737949 52148661231 52149596625 52150295015 52151783130; do
+            gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e '.head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > "evidence/prerequisite-$id.json"
+          done
+          jq -e '.head_sha=="ae5064a96b8c4991de79a390a828b5bc4f606457"' evidence/prerequisite-52151783130.json
+          git init project
+          git -C project fetch --depth=14 --no-tags https://github.com/decopa-eng/eRKVision.git 701144a55e5041ef9a99327fab1a20c04671c67f
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 701144a55e5041ef9a99327fab1a20c04671c67f
+          test "$(git -C project rev-parse HEAD^{tree})" = d527396a9361b6b8e81907422fbf0af4e53a5d68
+          test "$(git -C project rev-parse HEAD^)" = e97186e12bd8d0535bc277745910b98dd76e2aa9
+          git -C project merge-base --is-ancestor fa951f44b43564c558361b676b69420dde1d4cea HEAD
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only fa951f44b43564c558361b676b69420dde1d4cea HEAD | LC_ALL=C sort > evidence/paths.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PipAutoEnter.kt
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/ChapterListDialogFragment.kt
+          upstream/ephyra/app/phone/src/test/java/dev/jdtech/jellyfin/PipAutoEnterTest.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ui/PlayerScreen.kt
+          upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/ItemSourceEntity.kt
+          upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/models/ItemSourceEntityFileSizeTest.kt
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigation.kt
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTracker.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigationTest.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTrackerTest.kt
+          upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/CompletedDownloadMove.kt
+          upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt
+          upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
+          upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/CompletedDownloadMoveTest.kt
+          upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngineResumeTest.kt
+          upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/DownloadFinalizeFailureTest.kt
+          upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvSpeedContinuityInstrumentedTest.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManager.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ExoEngine.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/LocalDocumentDataSource.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/MediaSourceFactory.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/LocalDocumentPlayerFactory.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerAction.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerAudioChoiceTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerResolvedStreamTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerStreamBitrateTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/LocalDocumentDataSourceTest.kt
+          PATHS
+          LC_ALL=C sort -o expected.txt expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PipAutoEnter.kt')" = e9764ce23f2fc92f83229318209a262fce867710
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt')" = 6b5a1a65508fe09253579a69d0c616cbf111ebf5
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/ChapterListDialogFragment.kt')" = ecf227ee076989c8ad4649f13f5f17e6e999b7bb
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/test/java/dev/jdtech/jellyfin/PipAutoEnterTest.kt')" = f382afab3e2b44721fad016990dc2b5a514fdddb
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt')" = 41ca669c6a97afb7cf378cfa081819ca202a1384
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ui/PlayerScreen.kt')" = bc462691fa08b325f1c2e2eac1ba514107993ec7
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/ItemSourceEntity.kt')" = 3dffcfd85b5a10d6e13e34ff97f8c2468c490b7e
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/models/ItemSourceEntityFileSizeTest.kt')" = 300e941788622ac64d62314119ebc20c6e4fb9e3
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigation.kt')" = d6a203bb75c44a728945188c9d1a6c28f09d2f83
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTracker.kt')" = 83ef3e5eb074f91f314ebf94467d5f7824816195
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigationTest.kt')" = 06235cd9f2e053d2427631ceab4450686c6886a9
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/SegmentTrackerTest.kt')" = 64991603f868ef235824f89ccf96088abdfa1077
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/CompletedDownloadMove.kt')" = 237b4750ccd454df760bbf54403177753332085a
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt')" = 855f56604a6ee6764c83771233f17f977a539fba
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt')" = 7840955cc25aaebb98aababffe3f727da7895b6b
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/CompletedDownloadMoveTest.kt')" = 31ed166ab8c94a9c095b093c0426dc0cd9ca86c3
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngineResumeTest.kt')" = c047e38d30a6d5c868048ba01bf2ff5d19f2dd56
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/DownloadFinalizeFailureTest.kt')" = b7183fe929aadb391021f0dbf644b971c86efb64
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvSpeedContinuityInstrumentedTest.kt')" = 9fd9daddab9901aa6a5bdca1ecc2273fa183c470
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManager.kt')" = bf8e291c19157228f1ee8ad96645ae254fb4a578
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ExoEngine.kt')" = c6cd3a58d576c08fed16b1bd6490036f0b5ec78b
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/LocalDocumentDataSource.kt')" = d1414a8a5f1a612ef3e26a7a415c7b65a0960beb
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/MediaSourceFactory.kt')" = 2c62bbec80d9c91fb0ae9d1990ea7b5e185aafdb
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/LocalDocumentPlayerFactory.kt')" = 81424275f9e71092945d67567feaca4c9107322a
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = 50420ebdfe2ca2c200a02e9b9fc81975fa2a41d7
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt')" = 98f86cbcc22c48b42abfbdbad71074e41acf157f
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerAction.kt')" = 6719bbd7b3ecc8143d65741f6182af64a7dcdd5d
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = dab0c87ecd8a897d74ca56f5037485045574d612
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerAudioChoiceTest.kt')" = c022daaf1a122652304c1f074a01c32566ec1fc9
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerResolvedStreamTest.kt')" = 0534a9b1c402d410fb5521a726171fa4e7f21868
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerStreamBitrateTest.kt')" = a614a38c99ea2ece8c523e7b3b28fc3b54c73fd4
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/LocalDocumentDataSourceTest.kt')" = a279a42816ff06efaed42607c38a42249602ad79
+          test "$(wc -l < project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt)" -le 2424
+          test "$(wc -l < project/upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt)" -le 1493
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run changed shared module suites and compile both application targets
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset EPHYRA_TEST_SERVER EPHYRA_TEST_USER EPHYRA_TEST_PASSWORD
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain --continue :domain:test :data:testDebugUnitTest :downloads:testDebugUnitTest :player:local:testDebugUnitTest :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Reconcile changed module test identities and compilation
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,shutil,xml.etree.ElementTree as ET
+          root=pathlib.Path("project/upstream/ephyra")
+          suites=[("domain","test",487),("data","testDebugUnitTest",184),("downloads","testDebugUnitTest",144),("player/local","testDebugUnitTest",644),("architecture","test",75)]
+          required={
+              "domain":{"ChapterNavigationTest":6,"SegmentTrackerTest":27},
+              "data":{"ItemSourceEntityFileSizeTest":1},
+              "downloads":{"CompletedDownloadMoveTest":3,"DownloadFinalizeFailureTest":12,"SubtitleFinalizeTest":10,"MediaDownloadEngineResumeTest":24},
+              "player/local":{"LocalDocumentDataSourceTest":6,"LocalDocumentNetworkClientTest":3,"PlaylistManagerResolvedStreamTest":11,"PlaylistManagerAudioChoiceTest":25,"PlaylistManagerStreamBitrateTest":4},
+          }
+          results=[]
+          for module,task,minimum in suites:
+              identities=set()
+              classes={}
+              reports=sorted((root/module/"build/test-results"/task).glob("TEST-*.xml"))
+              dest=pathlib.Path("evidence/xml")/module/task
+              dest.mkdir(parents=True,exist_ok=True)
+              for path in reports:
+                  for case in ET.parse(path).getroot().findall("testcase"):
+                      identity=(case.attrib["classname"],case.attrib["name"])
+                      assert identity not in identities,(module,identity)
+                      identities.add(identity)
+                      assert all(case.find(k) is None for k in ("failure","error","skipped")),(module,identity)
+                      cls=identity[0].rsplit(".",1)[-1]
+                      classes[cls]=classes.get(cls,0)+1
+                  shutil.copyfile(path,dest/path.name)
+              assert len(identities)>=minimum,(module,len(identities),minimum)
+              for cls,count in required.get(module,{}).items():
+                  assert classes.get(cls)==count,(module,cls,classes.get(cls),count)
+              results.append({"module":module,"distinct_passed":len(identities),"reports":len(reports)})
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":app:phone:compileLibreDebugKotlin",":app:tv:compileLibreDebugKotlin"):
+              assert any(line.startswith("> Task "+task) and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines()),task
+          pathlib.Path("evidence/summary.json").write_text(json.dumps(results,indent=2)+"\n")
+          print("PASS cumulative changed-module tests and both Android compile targets",sum(x["distinct_passed"] for x in results))
+          PY
+      - name: Preserve integration evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cumulative-playback-download-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
