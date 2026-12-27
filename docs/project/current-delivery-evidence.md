@@ -1,4 +1,4 @@
-# Current delivery evidence register — revision 455 checkpoint
+# Current delivery evidence register — revision 457 checkpoint
 
 **Wide exact-source software regression:** [52110835797](https://github.com/decopa-eng/eRKVision/actions/runs/52110835797) SUCCESS on 30ae5cbb, [verified receipt](evidence/household-wide-software-regression-receipt.json). 18 suites/17 modules, 4,217 executions, 4,204 passed executions, 4,155 module-qualified distinct identities, 4,142 passed distinct identities, 13 named offline exclusions, zero failures/errors. Cast overlap counted once within module. No live/device or release qualification. New TMDB child a3d2b7f1 and blocked backup JSON child 80e42339 are not included.
 
@@ -13,6 +13,8 @@
 **F-064 native speed continuity:** [52142737949](https://github.com/decopa-eng/eRKVision/actions/runs/52142737949) SUCCESS on d2207132; actual API35 x86_64 native MPV instrumentation, one case/five stages, null A/V output, item transition retains 1.5x and explicit/rapid reset returns 1x; [receipt](evidence/mpv-speed-continuity-receipt.json). Current qualified cumulative source development/mpv-speed-continuity; physical pitch and synchronization not qualified.
 
 **F-067 initial TV attempt:** [52141506123](https://github.com/decopa-eng/eRKVision/actions/runs/52141506123) FAILURE before playback at offscreen household server route, despite successful APK build/install/digest and TV36 boot. [Failure receipt](evidence/still-watching-tv-first-attempt-receipt.json). Corrected D-pad traversal and distinct search query; no dialog acceptance yet.
+
+**F-077 local-document transport boundary:** [52148661231](https://github.com/decopa-eng/eRKVision/actions/runs/52148661231) SUCCESS on 2c247bc9, nine distinct component cases (six new), shared player compile, [receipt](evidence/local-document-transport-boundary-receipt.json). Local-document engine transport SOFTWARE_QUALIFIED; Android external content provider behavior, downloaded-file availability and installed playback separate. Current cumulative qualified source development/local-document-transport-boundary.
 
 **TMDB catalog cache identity:** [52113373199](https://github.com/decopa-eng/eRKVision/actions/runs/52113373199) SUCCESS on 1336e549, [verified receipt](evidence/tmdb-catalog-cache-identity-receipt.json): 30 distinct module tests, zero failure/error/skip. Both prior artwork and new detail/season rejection and retry recovery tests passed. [Child 13c75691](https://github.com/decopa-eng/eRKVision/actions/runs/52114157879) SUCCESS, [verified receipt](evidence/tmdb-collection-envelope-integrity-receipt.json): 32/32 module cases, both Android compile tasks; malformed collections rejected and valid empty arrays reusable. No installed app or live provider acceptance. Offline synthetic transport only, no live or integrated runtime acceptance.
 

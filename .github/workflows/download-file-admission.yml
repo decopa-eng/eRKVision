@@ -1,0 +1,83 @@
+name: Completed download file admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/download-file-admission.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify exact six-path candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git bacf6dbc2223b30a610333cebb61db3ad9e9ab3b
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = bacf6dbc2223b30a610333cebb61db3ad9e9ab3b
+          test "$(git -C project rev-parse HEAD^{tree})" = 028dec68f5672d25228feef3bf838d8ce589ced4
+          test "$(git -C project rev-parse HEAD^)" = 2c247bc915c30f27579b26b9be345c9780230ba7
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/ItemSourceEntity.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManager.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerResolvedStreamTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerAudioChoiceTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerStreamBitrateTest.kt' 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/models/ItemSourceEntityFileSizeTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/ItemSourceEntity.kt')" = 3dffcfd85b5a10d6e13e34ff97f8c2468c490b7e
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManager.kt')" = bf8e291c19157228f1ee8ad96645ae254fb4a578
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerResolvedStreamTest.kt')" = 0534a9b1c402d410fb5521a726171fa4e7f21868
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerAudioChoiceTest.kt')" = c022daaf1a122652304c1f074a01c32566ec1fc9
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerStreamBitrateTest.kt')" = a614a38c99ea2ece8c523e7b3b28fc3b54c73fd4
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/models/ItemSourceEntityFileSizeTest.kt')" = 300e941788622ac64d62314119ebc20c6e4fb9e3
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile affected modules and run only file and stream admission cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :data:testDebugUnitTest --tests dev.jdtech.jellyfin.models.ItemSourceEntityFileSizeTest :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.domain.PlaylistManagerResolvedStreamTest --tests dev.jdtech.jellyfin.player.local.domain.PlaylistManagerAudioChoiceTest --tests dev.jdtech.jellyfin.player.local.domain.PlaylistManagerStreamBitrateTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 41 distinct passing cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          root=pathlib.Path("project/upstream/ephyra")
+          expected=[
+              ("data","dev.jdtech.jellyfin.models.ItemSourceEntityFileSizeTest",1,"finalNameRequiresReadableRegularNonemptyFile"),
+              ("player/local","dev.jdtech.jellyfin.player.local.domain.PlaylistManagerResolvedStreamTest",11,"unavailable finished copy does not fall back to its server twin"),
+              ("player/local","dev.jdtech.jellyfin.player.local.domain.PlaylistManagerAudioChoiceTest",25,None),
+              ("player/local","dev.jdtech.jellyfin.player.local.domain.PlaylistManagerStreamBitrateTest",4,None),
+          ]
+          for module,cls,count,newcase in expected:
+              path=root/module/"build/test-results/testDebugUnitTest"/("TEST-"+cls+".xml")
+              cases=ET.parse(path).getroot().findall("testcase")
+              names={c.attrib["name"].removesuffix("()") for c in cases}
+              assert len(cases)==len(names)==count,(cls,len(cases),count)
+              assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              if newcase: assert newcase in names
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":data:compileDebugKotlin",":player:local:compileDebugKotlin"):
+              assert any(line.startswith("> Task "+task) and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines()),task
+          print("PASS 41 distinct completed-download admission cases and affected compilation")
+          PY
+      - name: Preserve bounded verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: download-file-admission-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn

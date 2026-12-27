@@ -1,0 +1,28 @@
+{
+  "feature": "F-077",
+  "source": "2c247bc915c30f27579b26b9be345c9780230ba7",
+  "tree": "1a36fb590a88d85cdbe96c1e080bb32312558749",
+  "run": 52148661231,
+  "job": 161254202370,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 9,
+    "new_cases": 6,
+    "overlap": 3,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 17992285040,
+    "bytes": 7097,
+    "runner_reported_sha256": "6be02cf79e2da8a07721f172e9dd56b75f39175e9cdf768d03e3af1cd19adfd6",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "engine transport and source creation component checks",
+    "external Android content provider behavior outside scope",
+    "no actual installed playback or physical qualification"
+  ]
+}
