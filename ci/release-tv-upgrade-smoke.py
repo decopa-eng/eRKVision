@@ -9,13 +9,41 @@ import json
 import os
 from pathlib import Path
 import runpy
+import re
+import xml.etree.ElementTree as ET
 import time
 
 PACKAGE = "com.decopa.erkvision"
 PROFILES = ("SmokeOne", "SmokeTwo")
 
 
+def focused_editor(root, center):
+    if root is None:
+        return False
+    nodes = [n for n in root.iter("node") if n.get("package") == PACKAGE
+             and n.get("class") == "android.widget.EditText" and n.get("enabled") == "true"
+             and n.get("focused") == "true" and center(n.get("bounds", ""))]
+    return len(nodes) == 1
+
+
+def app_owns_window_focus(dump):
+    matches = re.findall(r"(?m)^\s*mCurrentFocus=Window\{[^{}\n]*\bu\d+\s+([^\s}/]+?)/[^{}\n]+\}", dump)
+    return matches == [PACKAGE]
+
+
+def preflight():
+    root = ET.fromstring('<hierarchy><node package="'+PACKAGE+'" class="android.widget.EditText" enabled="true" focused="true" bounds="[1,1][9,9]"/></hierarchy>')
+    assert focused_editor(root, bool)
+    root[0].set("package", "foreign")
+    assert not focused_editor(root, bool)
+    assert app_owns_window_focus("  mCurrentFocus=Window{123 u0 "+PACKAGE+"/dev.jdtech.jellyfin.MainActivity}\n")
+    assert not app_owns_window_focus("  mCurrentFocus=Window{123 u0 com.android.inputmethod/.InputMethod}\n")
+    assert not app_owns_window_focus("mCurrentFocus=null")
+    print("PASS TV release editor and window guard self-test", flush=True)
+
+
 def prepare(source, target):
+    preflight()
     target.mkdir(parents=True, exist_ok=False)
     files = (
         "phone-profile-smoke.py", "tv-profile-smoke.py",
@@ -66,6 +94,32 @@ def scenario(stage, helper, record):
         until(matches, "owned TV profile control: " + label, 20)
         print(f"PASS TV owned focus {label}: {time.monotonic() - started:.1f}s", flush=True)
 
+    def enter_name(name):
+        # The TV IME can cover the app's native editor so uiautomator omits it
+        # even while the app remains the focused window. Verify the editor
+        # before input, then inspect the exact value after a guarded dismissal.
+        tv["focus"]("Profil adı", editable=True)
+        center = tv["phone"]["center"]
+        until(lambda: focused_editor(tree(), center), "owned focused TV editor", 20)
+        adb("shell", "input", "text", name)
+        state = tv["stable_ime_state"](tv["ime_state"])
+        root = tree()
+        if state is True and not tv["name_and_hub_visible"](root, name):
+            assert tv["own_household"](root), "Household lost during IME input"
+            assert app_owns_window_focus(adb("shell", "dumpsys", "window", "windows").stdout), "App window focus lost"
+            # This Back is allowed only on an observed open IME, not a blind
+            # input retry. Never save until the exact text is independently visible.
+            tv["key"](4)
+            until(lambda: tv["stable_ime_state"](tv["ime_state"]) is False,
+                  "observed open IME closed", 25)
+            print("PASS guarded occluded TV editor keyboard dismissal", flush=True)
+        else:
+            until(lambda: tv["entered_name"](tree(), name), "exact TV name", 30)
+            tv["dismiss_open_keyboard"](name)
+        until(lambda: tv["name_and_hub_visible"](tree(), name),
+              "exact TV name and household visible after IME", 30)
+        print("PASS TV exact name before save: " + name, flush=True)
+
     def verify_after_upgrade():
         # Both controls must be freshly observed after the actual install -r.
         # Focus navigation does not select a profile; no corrective click.
@@ -77,7 +131,7 @@ def scenario(stage, helper, record):
     if stage == "before":
         assert not record.exists()
         for index, name in enumerate(PROFILES):
-            tv["enter_name"](name)
+            enter_name(name)
             owned_focus("Profil ekle")
             tv["key"](23)
             # Creation selects the first profile only (HouseholdProfileService.create).
