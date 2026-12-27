@@ -1,0 +1,40 @@
+{
+  "feature": "F-068",
+  "source": "30c60495fb8aa77035df67af3af782ccf8052f62",
+  "tree": "206623edebff85e5b81f5c9c2d8a1227a5e9221e",
+  "scope": "Chapter boundary and displayed item/marker identity, component and compile qualification",
+  "chapter_tv": {
+    "run": 52137643867,
+    "job": 161218917172,
+    "conclusion": "success",
+    "distinct_tests": 6,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "compile": ":app:tv:compileLibreDebugKotlin",
+    "artifact": 17987243150,
+    "artifact_size": 5968,
+    "runner_reported_sha256": "6f890257c6f1b0f0f98ca71a988754c1658166a0a56099bc28fb022a6e23c963",
+    "artifact_downloaded": false
+  },
+  "phone": {
+    "run": 52132366148,
+    "job": 161201982384,
+    "overall_conclusion": "failure",
+    "task": ":app:phone:compileLibreDebugKotlin",
+    "task_observed_without_failure": true,
+    "reason_for_overall_failure": "alternate TV caller lacked new identity parameters",
+    "source": "1c1ee848ea92467ca55a1ffb8cd2661389381cae",
+    "reuse_basis": "only alternate TV screen changed in exact direct child 30c60495"
+  },
+  "previous_boundary": {
+    "run": 52131543737,
+    "distinct_tests": 5,
+    "overlap_with_current": 5
+  },
+  "limits": [
+    "No installed chapter runtime or physical qualification",
+    "No product release",
+    "No claim that failed overall phone/TV workflow passed"
+  ]
+}
