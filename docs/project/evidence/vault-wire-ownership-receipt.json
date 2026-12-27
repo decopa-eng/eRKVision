@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "revision": 395,
+  "source_sha": "6ec387112b0efe59727aacebb2c579cec54cf560",
+  "tree_sha": "917564dcd90b6d9964b012ea9a46d67e455cda42",
+  "parent_sha": "e69509a7363421304adaa11e6ba660811869805f",
+  "workflow_run": 52051696506,
+  "job_id": 160944018417,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17952183293,
+    "bytes": 92696,
+    "sha256": "a9130d820b538f09bf912c9bf0ed9d3e89057db41400f24ac68f932dc4b0642c",
+    "unique_entries": 87,
+    "crc_ok": true
+  },
+  "results": {
+    "application": 518,
+    "architecture": 75,
+    "distinct_cases": 593,
+    "xml_files": 79,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_methods": [
+      "cancelledDuplexVaultHandoffWipesWireKey",
+      "cancelledSingleDeliveryVaultHandoffWipesWireKey"
+    ],
+    "previous_ownership_methods": 5,
+    "previous_enrollment_methods": 3
+  },
+  "limits": "Original ZIP independently hashed and CRC checked; 51 application and 28 architecture XML files and result/source records inspected. Controlled fake-vault cancellation during actual store activation/delivery paths, not platform vault internals, provider/JVM copies, physical LAN, all activation resource lifetimes or installed runtime."
+}
