@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="erk_display_mode">Bildirilen ekran modu: %1$s</string>
+    <string name="erk_display_hdr">Bildirilen HDR yetenekleri: %1$s</string>
+    <string name="erk_display_hdr_none">HDR yeteneği bildirilmedi</string>
+    <string name="erk_pair_repair">Yeni cihazla yeniden eşleştir</string>
+    <string name="erk_pair_repair_notice">Güncel yerel profiller korunur. Önceki bağlantı anahtarı yeniden kullanılamaz. Yeni davet oluşturun veya güvenilir cihazın yeni davetini girin.</string>
+</resources>
