@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "source_sha": "4b4f1925aaa2e62dde1f697bed7e04766f4b85f5",
+  "workflow_run": 52039310400,
+  "job_id": 160904064270,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17946544908,
+    "bytes": 58065,
+    "sha256": "02f48b69f5b97a1bc9bb17fc18476c84a3095c72ae75bb6ac5b75bb4d5b87f4b",
+    "unique_entries": 50,
+    "crc_ok": true
+  },
+  "results": {
+    "downloads": 136,
+    "architecture": 75,
+    "distinct_cases": 211,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "resume_cases": 20,
+    "required_cases": [
+      "cancelledResponseCannotOverwriteReplacementWithSameId",
+      "cancelledGenerationCannotPublishCallAfterSameIdRestart"
+    ]
+  },
+  "limits": "Original archive independently hashed and parsed in container; raw XML counts agree with results.json. Two controlled same-ID generation scenarios passed; not atomicity of every local file operation or cross-process ownership. Subsequent file mutation monitor candidate not included."
+}
