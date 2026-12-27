@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "revision": 402,
+  "source_sha": "bbbad9f7e2c93585e0572dc1b2158e4a7550b404",
+  "tree_sha": "78403a31a50f392a6cbc3d672f42a9e8cc5575d3",
+  "base_sha": "fd7b6a5b9d902699ac7fe1ab8feb9e606bd95203",
+  "workflow_run": 52057606066,
+  "job_id": 160962930248,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17955700490,
+    "bytes": 154619,
+    "sha256": "030c757c248d6f8026de6e98f471c71dd112e661fb8c0f132d2b7ba6541aa42b",
+    "unique_entries": 138,
+    "crc_ok": true
+  },
+  "results": {
+    "domain": 466,
+    "application": 521,
+    "architecture": 75,
+    "distinct_cases": 1062,
+    "xml_files": 128,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "phone_tv_compile": "success",
+    "new_methods": [
+      "older presentation defaults to champagne and alternate theme round trips",
+      "theme changes preserve current playback defaults and other profiles and survive restart and backup"
+    ]
+  },
+  "limits": "Original archive independently hashed, CRC/unique paths verified, all raw XML parsed and source/tree/base/delta/report matched. Build SUCCESSFUL; scoped unit and both target compile acceptance only. Actual rendered theme, F-034 launch and server UI, older-reader downgrade compatibility remain unaccepted."
+}
