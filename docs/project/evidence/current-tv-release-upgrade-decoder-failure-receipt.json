@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "revision": 425,
+  "source_sha": "ce855ec06be22fa072c8482789eeb73e557a07d2",
+  "tree_sha": "c03286040b07821f753f7b8e828007707a2f0268",
+  "workflow_run": 52100991800,
+  "job_id": 161101622511,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17974086551,
+    "bytes": 619818,
+    "sha256": "9443035b3616a4ff7cc5f34f0b1263cff73d61aec9a02be371b7ceb81153ca5e",
+    "unique_entries": 42,
+    "crc_ok": true
+  },
+  "reported_signer": "c28f1699b9295221c530a42724cbb2a54db68cded9f0defa3407ef0ed5fa7baf",
+  "baseline": {
+    "version": "2.11.1",
+    "code": 2110101,
+    "sha256": "38b8676a0157f5ab47b7cd47417e3f15d030f377dc1cde97d14ccbfde2aa1573"
+  },
+  "successor": {
+    "version": "2.11.2",
+    "code": 2110201,
+    "sha256": "3d09195e1a4a0bc372f21b7b91149e947c8d6839a36ba913239b769734a05803"
+  },
+  "actual_install_success": true,
+  "ui_before_after_equal": true,
+  "profiles": [
+    "SmokeOne",
+    "SmokeTwo"
+  ],
+  "selected": "SmokeOne",
+  "actual_authenticated_catalog": true,
+  "selected_source": "1280x720",
+  "media_session_observed": "PLAYING",
+  "decoder_evidence_bytes": 0,
+  "final_crash_empty": true,
+  "limits": "Original ZIP opened; SHA256/CRC, raw retained-hub XML, install Success, equal before/after JSON and media-session snapshots checked. Exact source advancing/DirectPlay assertions reached decoder finish per harness control flow, but server raw session samples not exported and decoder evidence empty. Release WarningTree source suppresses INFO; no playback defect or first-frame proof inferred. No 640x360 stage or complete gate. APK bytes not independently downloaded."
+}

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "revision": 425,
+  "source_sha": "b7637ce2e41da026b676675a329c0daf65bf3e55",
+  "tree_sha": "85b0dc1d0516a725bdbdb00d8ad777eb694746e2",
+  "workflow_run": 52102545792,
+  "job_id": 161106624644,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17973488884,
+    "bytes": 198742,
+    "sha256": "8e835055dccaa65fc41d91429046f39530ade3a6283780ad6935d88cc088232c",
+    "unique_entries": 110,
+    "crc_ok": true
+  },
+  "regressions": {
+    "core": {
+      "xml": 56,
+      "distinct": 321
+    },
+    "architecture": {
+      "xml": 28,
+      "distinct": 75
+    },
+    "total": 396,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "reported_built_installed_sha256": "7f8855b07c32fe9321113fe31934bdd72e9bca9d877f05e56e41cf10e2e4da94",
+  "automatic_focus": {
+    "post_save": 2,
+    "preference_save": 1
+  },
+  "complete_launch_phases": 0,
+  "failed_stage": "D-pad could not focus: Seçili: TvLaunchTwo after exact activeId selection assertion",
+  "final_focus": "Open video with ZIP subtitle (experimental)",
+  "final_crash_empty": true,
+  "limits": "Original ZIP opened, SHA256/CRC and raw 84 JUnit XMLs independently checked. State selection inferred from successful harness progression. Actual final owned UI and focus confirm navigation failure, no precise event timing or product-wide verdict. APK bytes not independently downloaded."
+}
