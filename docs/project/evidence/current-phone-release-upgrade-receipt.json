@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "revision": 391,
+  "source_sha": "365062d721ccdc7f75df9c9f48d720ac64158376",
+  "tree_sha": "709cd5045e55d6dcee65c66e468f977b6c49ba88",
+  "workflow_run": 52047094468,
+  "job_id": 160929173160,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17951671912,
+    "bytes": 20268,
+    "sha256": "263845df4a9e9905d8b61c23b85ced78815fcf966a0b4f79b1e71f66a51bf95e",
+    "unique_entries": 20,
+    "crc_ok": true
+  },
+  "builds": {
+    "package": "com.decopa.erkvision",
+    "abi": "x86_64",
+    "signer": "323d01eb76c7564d252888a0b9ba34aec58bc5f2eca0502d5a55740171dff2b4",
+    "baseline": {
+      "version_code": 2110100,
+      "version_name": "2.11.1",
+      "reported_built_and_installed_sha256": "063f4727666b495c0a73ee9aec00a4d5a9dd358e043ee95d14e41a1d425530ed"
+    },
+    "successor": {
+      "version_code": 2110200,
+      "version_name": "2.11.2",
+      "reported_built_and_installed_sha256": "324bedbe00cda150224b8ca861032c5a6de15a0b44becd4809dbc343da845d0d"
+    }
+  },
+  "runtime": {
+    "emulator_api": 35,
+    "install_r": "Success",
+    "profile": "UpgradeOne",
+    "title": "erkvision-upgrade-fixture.mp4",
+    "before_position": "00:18",
+    "after_position": "00:18",
+    "favorite": true,
+    "direct_reopen_first_frame": true,
+    "second_profile_empty": true,
+    "crash_log_empty": true
+  },
+  "limits": "Original report archive independently read, SHA256/CRC and 20 unique paths verified; reported APK hashes, static continuity, version-only patch and before/after UI verdicts reconciled. APK bytes and disposable key not downloaded. Static checker itself says NOT_TESTED for device upgrade; separate successful emulator gate establishes bounded actual runtime update. Same production code with version-only test overlay, not changed-schema migration, durable signing, physical-device or publication approval."
+}
