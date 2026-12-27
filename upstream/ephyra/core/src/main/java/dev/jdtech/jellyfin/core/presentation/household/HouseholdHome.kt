@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -165,6 +167,7 @@ internal fun HouseholdHome(
     var landingDismissed by remember(activeMediaProfile?.id, mediaActionsVisible) { mutableStateOf(false) }
     val landingFilter = launchFilterFor(launchScreen, mediaActionsVisible)
     val showLanding = !landingDismissed && landingFilter != null
+    var activeProfileFocused by remember(activeMediaProfile?.id) { mutableStateOf(false) }
     // A previous hub scroll offset must not hide the initial landing or vice versa.
     val pageScroll = androidx.compose.runtime.key(showLanding) { rememberScrollState() }
     fun returnToHub() {
@@ -178,8 +181,19 @@ internal fun HouseholdHome(
             // The native editor may have panned the scroll container past the
             // profile list. Reset that viewport before requesting Compose focus.
             // This never selects a profile or changes the persisted launch choice.
+            // Wait for the native AndroidView update and disabled-descendant
+            // handoff to take effect. A single request raced with EditText
+            // regaining focus in the observed third TV run.
             pageScroll.scrollTo(0)
-            activeProfileFocus.requestFocus()
+            repeat(6) {
+                withFrameNanos { }
+                if (!activeProfileFocused) activeProfileFocus.requestFocus()
+                withFrameNanos { }
+                if (activeProfileFocused) {
+                    restoreTvProfileFocus = false
+                    return@LaunchedEffect
+                }
+            }
         }
         restoreTvProfileFocus = false
     }
@@ -248,7 +262,8 @@ internal fun HouseholdHome(
                                     else pinRequest = HouseholdPinRequest(profile, HouseholdPinAction.UNLOCK)
                                 },
                                 modifier = Modifier.fillMaxWidth().then(
-                                    if (isTv && active) Modifier.focusRequester(activeProfileFocus) else Modifier,
+                                    if (isTv && active) Modifier.focusRequester(activeProfileFocus)
+                                        .onFocusChanged { activeProfileFocused = it.isFocused } else Modifier,
                                 ),
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -263,6 +278,7 @@ internal fun HouseholdHome(
                                 name = name,
                                 busy = busy,
                                 editing = renameId != null,
+                                handoffFocus = restoreTvProfileFocus,
                                 onNameChange = { name = it },
                                 onSave = ::saveName,
                                 onCancel = { renameId = null; name = "" },

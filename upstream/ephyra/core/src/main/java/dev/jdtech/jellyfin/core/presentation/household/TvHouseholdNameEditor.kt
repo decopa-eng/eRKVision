@@ -119,7 +119,15 @@ private class TvNameForm(context: Context) : LinearLayout(context) {
         cancel.setOnClickListener { if (cancel.isEnabled) cancelled() }
     }
 
-    fun bind(name: String, isBusy: Boolean, editing: Boolean, hint: String, saveLabel: String, cancelLabel: String) {
+    fun bind(name: String, isBusy: Boolean, editing: Boolean, hint: String, saveLabel: String, cancelLabel: String, handoffFocus: Boolean) {
+        // During a committed TV return, keep the native form from reclaiming
+        // focus when its previous save button becomes disabled or text clears.
+        // Re-enable ordinary native focus as soon as Compose handoff completes.
+        if (handoffFocus) {
+            descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+            for (view in listOf(input, save, cancel)) view.isFocusable = false
+            if (hasFocus()) clearFocus()
+        }
         busy = isBusy
         input.hint = hint
         save.text = saveLabel
@@ -133,6 +141,12 @@ private class TvNameForm(context: Context) : LinearLayout(context) {
         input.isEnabled = !busy
         save.isEnabled = !busy && name.isNotBlank()
         cancel.isEnabled = !busy && editing
+        if (!handoffFocus) {
+            descendantFocusability = FOCUS_AFTER_DESCENDANTS
+            input.isFocusableInTouchMode = true
+            save.isFocusable = true
+            cancel.isFocusable = true
+        }
     }
 }
 
@@ -141,6 +155,7 @@ internal fun TvHouseholdNameEditor(
     name: String,
     busy: Boolean,
     editing: Boolean,
+    handoffFocus: Boolean,
     onNameChange: (String) -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
@@ -158,7 +173,7 @@ internal fun TvHouseholdNameEditor(
             form.changed = { changed(it) }
             form.submitted = { saved() }
             form.cancelled = { cancelled() }
-            form.bind(name, busy, editing, hint, saveLabel, cancelLabel)
+            form.bind(name, busy, editing, hint, saveLabel, cancelLabel, handoffFocus)
         },
     )
 }
