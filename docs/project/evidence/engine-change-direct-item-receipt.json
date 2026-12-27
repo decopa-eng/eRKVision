@@ -1,0 +1,27 @@
+{
+  "feature": "F-058",
+  "source": "b743510369c805b40f04531fa54609a1c15d4406",
+  "tree": "25034f4b6ce4ccae540c46c484c3738bc4e2644e",
+  "parent": "b2b11808f19b367f143837ce85552b14278ca10c",
+  "run": 52163406457,
+  "job": 161301400552,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 15,
+    "new_cases": 4,
+    "overlap": 11,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 17996624008,
+    "bytes": 5174,
+    "runner_reported_sha256": "0ddad896641c8552b8547a3aa9b4d53350106f2d24b3a9b8cdffedda48440ed0",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "direct replacement item preparation only, not live engine switch, audio track selection or actual transport authorization"
+  ]
+}
