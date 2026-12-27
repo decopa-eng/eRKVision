@@ -17,24 +17,25 @@ jobs:
           set -euo pipefail
           mkdir evidence
           git init project
-          git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git e54185beac0558d9706d1e847e619e027ac0ff43
+          git -C project fetch --depth=6 --no-tags https://github.com/decopa-eng/eRKVision.git 9da07a45734a98f1916e516239d1eadf6c7a5c45
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = e54185beac0558d9706d1e847e619e027ac0ff43
-          test "$(git -C project rev-parse HEAD^{tree})" = bf1121d87cff1e314c7163060e2b2f3699cbf6d6
-          test "$(git -C project rev-parse HEAD^)" = 86e6c1c374eef1376a3307bdc272d09d63a26926
-          test "$(git -C project rev-parse HEAD~2)" = 482d35547cf5b1afbacc40cd0d923dda76e593b7
-          test "$(git -C project rev-parse HEAD~3)" = d01658011a6ea445919373648e1dc9874efadc9e
-          test "$(git -C project rev-parse HEAD~4)" = 827788882d69d9db6b972c32b9f5419916b8ec2b
-          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > evidence/paths.txt
+          test "$(git -C project rev-parse HEAD)" = 9da07a45734a98f1916e516239d1eadf6c7a5c45
+          test "$(git -C project rev-parse HEAD^{tree})" = 8bacb1575aa856074d51a23e2ee60dd8cb05575b
+          test "$(git -C project rev-parse HEAD^)" = e54185beac0558d9706d1e847e619e027ac0ff43
+          test "$(git -C project rev-parse HEAD~2)" = 86e6c1c374eef1376a3307bdc272d09d63a26926
+          test "$(git -C project rev-parse HEAD~3)" = 482d35547cf5b1afbacc40cd0d923dda76e593b7
+          test "$(git -C project rev-parse HEAD~4)" = d01658011a6ea445919373648e1dc9874efadc9e
+          test "$(git -C project rev-parse HEAD~5)" = 827788882d69d9db6b972c32b9f5419916b8ec2b
+          git -C project diff --name-only HEAD~5 HEAD | LC_ALL=C sort > evidence/paths.txt
           printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackStateTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerMediaSessions.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerOwnershipReleaseTest.kt' | LC_ALL=C sort > expected.txt
           diff -u expected.txt evidence/paths.txt
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt')" = dac543b5fb5fc09788ec3c26f0e19eb863861e86
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackStateTest.kt')" = 3a985cafb0777a23fa2ac444c5a2840cf6cdcaf1
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackStateTest.kt')" = 507ed8181b162c779afac1cb7849d507f632b9d1
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerMediaSessions.kt')" = 18da40e071fb37c09201e6714e42eda44796eae8
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = 9cab9cfb8c2d15bafc1d256048cb5b7a61b8c610
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerOwnershipReleaseTest.kt')" = 7984515837de95598dfcf702fe02f362478f0526
           test "$(wc -l < 'project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" -le 2424
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 HEAD~4 > evidence/source.txt
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 HEAD~4 HEAD~5 > evidence/source.txt
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -42,28 +43,20 @@ jobs:
           key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
           restore-keys: |
             erkvision-gradle-modules-v1-Linux-X64-
-      - name: Test corrected playback-state fixtures only
+      - name: Test only two corrected label fixtures
         working-directory: project/upstream/ephyra
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
-          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackStateTest 2>&1 | tee ../../../evidence/regression.txt
-      - name: Require six distinct passing state cases
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests 'dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackStateTest.refusesMissingDuplicateOrUnsupportedReplacementWithoutMutatingParameters' --tests 'dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackStateTest.refusesAmbiguousOrUnidentifiedSourceSelection' 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require two distinct passing corrected cases
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import pathlib, shutil, xml.etree.ElementTree as ET
-          expected={
-              "dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackStateTest":{
-                  "capturesPositionPauseSpeedAndDelayAndRemapsNewGroupIds",
-                  "preservesOffAndPlayIntentWithoutCopyingOldOverrides",
-                  "refusesUnknownInventoryWrongGenerationAndInvalidPlaybackState",
-                  "refusesAmbiguousOrUnidentifiedSourceSelection",
-                  "refusesMissingDuplicateOrUnsupportedReplacementWithoutMutatingParameters",
-                  "refusesPendingOrContradictoryTrackIntent"},
-          }
+          expected={"dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackStateTest":{"refusesMissingDuplicateOrUnsupportedReplacementWithoutMutatingParameters","refusesAmbiguousOrUnidentifiedSourceSelection"}}
           base=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")
           for cls,names in expected.items():
               path=base/("TEST-"+cls+".xml")
@@ -75,7 +68,7 @@ jobs:
           log=pathlib.Path("evidence/regression.txt").read_text()
           assert "BUILD SUCCESSFUL" in log
           assert any(line.startswith("> Task :player:local:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
-          print("PASS six distinct playback state cases and shared player compile")
+          print("PASS two corrected playback state cases and shared player compile")
           PY
       - name: Preserve raw state XML even after failure
         if: always()

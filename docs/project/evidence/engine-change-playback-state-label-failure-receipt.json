@@ -1,0 +1,50 @@
+{
+  "feature": "F-058",
+  "source": "e54185beac0558d9706d1e847e619e027ac0ff43",
+  "tree": "bf1121d87cff1e314c7163060e2b2f3699cbf6d6",
+  "run": 52169156117,
+  "job": 161319900971,
+  "conclusion": "failure",
+  "compile_succeeded": true,
+  "tests": {
+    "executed": 6,
+    "passed": 4,
+    "failed": 2,
+    "skipped": 0,
+    "errors": 0,
+    "failed_methods": [
+      "refusesMissingDuplicateOrUnsupportedReplacementWithoutMutatingParameters",
+      "refusesAmbiguousOrUnidentifiedSourceSelection"
+    ],
+    "passed_methods": [
+      "refusesUnknownInventoryWrongGenerationAndInvalidPlaybackState",
+      "capturesPositionPauseSpeedAndDelayAndRemapsNewGroupIds",
+      "preservesOffAndPlayIntentWithoutCopyingOldOverrides",
+      "refusesPendingOrContradictoryTrackIntent"
+    ]
+  },
+  "artifact": {
+    "id": 18000070873,
+    "bytes": 5463,
+    "sha256": "5680a5dc6762375582b2600ecd6218bfcbc7bfab067698fe2f18d2881bfba4bf",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "crc_verified": true,
+    "entries": 4,
+    "raw_xml_verified": true
+  },
+  "root_cause": {
+    "confirmed": true,
+    "stack": "Format.<init>(Format.java:1312) -> Preconditions.checkState",
+    "version": "1.11.1",
+    "upstream": "https://github.com/androidx/media/blob/1.11.1/libraries/common/src/main/java/androidx/media3/common/Format.java#L1302-L1315",
+    "description": "buildUpon retains existing labels. Changing label alone violates isLabelPartOfLabels. Clear inherited labels in three fixture builders so Format reconstructs consistent labels.",
+    "prior_group_identity_hypothesis": "not the root cause"
+  },
+  "correction": {
+    "source": "9da07a45734a98f1916e516239d1eadf6c7a5c45",
+    "only_test_file_changed": true,
+    "unchanged_passed_methods": true,
+    "scope": "two failed methods only"
+  }
+}
