@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "source_sha": "50e5e147563fa60d7d22b6d4602c5d4ec12022a2",
+  "workflow_run": 52037057445,
+  "job_id": 160896863272,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17947415173,
+    "bytes": 30171,
+    "sha256": "e5ba129cc36957d0db3398aed536eca1750a56582d891a5cdcdb57498a7141f7",
+    "unique_entries": 36,
+    "crc_ok": true
+  },
+  "results": {
+    "activity": 7,
+    "drift": 5,
+    "architecture": 75,
+    "distinct_cases": 87,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "limits": "Actual completed job, original archive independently hashed, CRC and raw XML reconciled with results.json; focused algorithm and architecture tests, not measured CPU savings, real speech accuracy or installed runtime. Timestamp successor not included."
+}
