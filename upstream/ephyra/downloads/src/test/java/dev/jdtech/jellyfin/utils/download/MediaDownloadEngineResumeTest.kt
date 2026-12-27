@@ -184,6 +184,46 @@ class MediaDownloadEngineResumeTest {
     }
 
     @Test
+    fun emptyFullResponsePreservesExistingPartialAndValidator() {
+        val partial = OLD.copyOf(CUT)
+        dest.writeBytes(partial)
+        val validator = ResumeValidator(LAST_MODIFIED, OLD.size.toLong())
+        store.put(dest, validator)
+        server.replace(byteArrayOf(), "Tue, 17 Nov 2026 08:00:00 GMT")
+        assertEquals(EngineStatus.FAILED, engine().run())
+        assertEquals(listOf(200), server.codes.toList())
+        assertContentEquals(partial, dest.readBytes())
+        assertEquals(validator, store.get(dest))
+    }
+
+    @Test
+    fun emptyUnsatisfiedRangePreservesExistingPartialAndValidator() {
+        val partial = OLD.copyOf(CUT)
+        dest.writeBytes(partial)
+        val validator = ResumeValidator(LAST_MODIFIED, OLD.size.toLong())
+        store.put(dest, validator)
+        server.replace(byteArrayOf(), LAST_MODIFIED)
+        assertEquals(EngineStatus.FAILED, engine().run())
+        assertEquals(listOf(416), server.codes.toList())
+        assertContentEquals(partial, dest.readBytes())
+        assertEquals(validator, store.get(dest))
+    }
+
+    @Test
+    fun emptyFreshResponseFailsWithKnownOrUnknownLength() {
+        server.replace(byteArrayOf(), LAST_MODIFIED)
+        for (length in listOf(0L, -1L)) {
+            server.advertisedLength = length
+            assertEquals(EngineStatus.FAILED, engine().run())
+            assertEquals(0L, dest.length())
+        }
+        server.replace(OLD, LAST_MODIFIED)
+        server.advertisedLength = null
+        finish()
+        assertContentEquals(OLD, dest.readBytes())
+    }
+
+    @Test
     fun cleanEarlyEofWithKnownLengthKeepsPartialAndFails() {
         server.cleanEofAfter = CUT
         assertEquals(EngineStatus.FAILED, engine().run())

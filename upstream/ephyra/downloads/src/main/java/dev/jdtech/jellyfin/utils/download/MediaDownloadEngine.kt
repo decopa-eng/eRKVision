@@ -434,6 +434,9 @@ constructor(
                 }
                 else -> -1L
             }
+            if (code == 416 && contentRangeTotal == 0L) {
+                throw IOException("Empty remote download")
+            }
             val responseValidator = ifRangeValidatorOf(response)
             if (code == 206 || code == 416) {
                 val matches =
@@ -470,6 +473,11 @@ constructor(
                 }
             }
 
+            // An empty media response is not a successful transfer. For a known-empty
+            // response, reject before replacing the existing partial or its validator.
+            if (code == 200 && contentLength == 0L) {
+                throw IOException("Empty download response")
+            }
             val plan = resolveResumePlan(code, existingLen, contentLength, contentRangeTotal)
 
             if (code == 200 && req.resumable) {
@@ -554,6 +562,7 @@ constructor(
                 // return a shorter range, or a body may end early without an exception.
                 // Keep its partial bytes for a later retry, but never report completion.
                 if (
+                    state.bytesDownloaded <= 0L ||
                     (contentLength >= 0L && state.bytesDownloaded - plan.startByte != contentLength) ||
                     (range != null && state.bytesDownloaded - plan.startByte != range.length) ||
                     (plan.totalBytes >= 0L && state.bytesDownloaded != plan.totalBytes)
