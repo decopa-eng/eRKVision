@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "source_sha": "90cfd04b6c737b829f02d718923d62940e1d58b9",
+  "production_source": "7a8ab672868d5c79ec39e55d46b8577c7d5b0196",
+  "workflow_run": 52036205775,
+  "job_id": 160894129767,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17946702463,
+    "bytes": 29773,
+    "sha256": "147e8195774a908bd4f7207c5e9c7806cc23819270b2f347132aec044a96b345",
+    "unique_entries": 36,
+    "crc_ok": true
+  },
+  "results": {
+    "ratings": 22,
+    "architecture": 75,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "required_cases": [
+      "metadata body limit accepts the exact boundary and rejects one extra byte",
+      "key check rejects oversized chunked metadata and recovers",
+      "gzip metadata limit applies after decompression"
+    ]
+  },
+  "limits": "Original ZIP independently hashed and parsed locally; XML and result JSON agree. Local HTTP fixture uses real gzip compression and transparent client decompression. No installed runtime or global media stream cap."
+}
