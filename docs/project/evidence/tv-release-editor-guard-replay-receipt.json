@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "revision": 406,
+  "source_sha": "ce855ec06be22fa072c8482789eeb73e557a07d2",
+  "tree_sha": "c03286040b07821f753f7b8e828007707a2f0268",
+  "workflow_run": 52091676893,
+  "job_id": 161071712600,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17969621420,
+    "bytes": 915996,
+    "sha256": "9728e3609700edca4006c978175c84e0aca5e735fc24da2ae9255ed4a53a06fa",
+    "unique_entries": 43,
+    "crc_ok": true
+  },
+  "reported_built_installed_sha256": "c3e23d3a09d38b1b3f266ea8641f6099e61e883310a4428dfe96a19d9eaf738d",
+  "observations": {
+    "input_dispatcher_focus": "owned display 0",
+    "editor_text": "SmokeOne",
+    "editor_focused": true,
+    "save_enabled": true,
+    "guarded_back": true,
+    "mInputShown": false,
+    "mIsInputViewShown": true,
+    "display_ime_visible": false,
+    "display_ime_height": 0,
+    "profile_saved": false,
+    "upgrade_tested": false
+  },
+  "crashes": {
+    "preinstall_systemui": 2,
+    "final_systemui": 3,
+    "product_process": 0,
+    "additional": "10:08:20.202 same SystemUI volume-dialog inflate error; after preinstall snapshot; no app process crash found"
+  },
+  "offline_replay": {
+    "closed_stages": [
+      "before-input",
+      "after-input",
+      "final"
+    ],
+    "foreign_owner_rejected": true,
+    "contradictory_service_rejected": true
+  },
+  "limits": "Original ZIP hash and CRC checked; reported APK identity matched, APK bytes not downloaded. Diagnostic failed, not runtime acceptance or upgrade pass. Third SystemUI event prevents claiming empty final crash buffer. Parser replay used equivalent extracted logic on original raw dumps."
+}

@@ -31,6 +31,52 @@ def app_owns_window_focus(dump):
     return matches == [PACKAGE]
 
 
+def input_dispatcher_focus(dump):
+    block = re.search(r"(?m)^  FocusedWindows:[ \t]*\n((?:    [^\n]+\n)+)", dump)
+    if not block:
+        return False
+    rows = re.findall(r"(?m)^    displayId=0, name='([^']+)'$", block.group(1))
+    return len(rows) == 1 and re.fullmatch(
+        r"[0-9a-f]+ " + re.escape(PACKAGE) + r"/dev\.jdtech\.jellyfin\.MainActivity", rows[0]
+    ) is not None
+
+
+def owned_editor_ime(input_method, display):
+    # API36 actual diagnostic 52091676893: after Back, the current
+    # editor/service reports mInputShown=false, the display IME source
+    # is invisible and zero height, but mIsInputViewShown remains true.
+    # The latter is a view lifecycle flag, not display visibility.
+    editors = re.findall(r"(?m)^  mCurrentEditorInfo:[ \t]*\n((?:    [^\n]+\n)+)", input_method)
+    packages = re.findall(r"(?m)^    packageName=([^\s]+)", editors[0]) if len(editors) == 1 else []
+    service = re.findall(r"(?m)^      mInputShown=(true|false)\b", input_method)
+    view = re.findall(r"(?m)^  mIsInputViewShown=(true|false)\b", input_method)
+    policy = re.findall(r"(?m)^\s*mIsImeShowing=(true|false)\b", display)
+    sources = re.findall(r"(?m)^\s*InsetsSource\s+id=\S+\s+type=ime\b[^\n]*?\bvisible=(true|false)\b", display)
+    heights = re.findall(r"(?m)^\s*mImeHeight=(\d+)\b", display)
+    if packages != [PACKAGE] or len(service) != 1 or len(view) != 1 or len(policy) != 1 or len(sources) != 1 or len(heights) != 1:
+        return None
+    if service == ["false"] and policy == ["false"] and sources == ["false"] and heights == ["0"]:
+        return False
+    # Floating keyboard may have zero insets and policy=false. Actual
+    # visible source and the current service/view must both confirm open.
+    if service == ["true"] and view == ["true"] and sources == ["true"]:
+        return True
+    return None
+
+
+def exact_ready_editor(root, name, center):
+    if not focused_editor(root, center):
+        return False
+    fields = [n for n in root.iter("node") if n.get("package") == PACKAGE
+              and n.get("class") == "android.widget.EditText"
+              and n.get("enabled") == "true" and n.get("focused") == "true"
+              and center(n.get("bounds", ""))]
+    saves = [n for n in root.iter("node") if n.get("package") == PACKAGE
+             and n.get("text") == "Profil ekle" and n.get("enabled") == "true"
+             and center(n.get("bounds", ""))]
+    return fields[0].get("text") == name and len(saves) == 1
+
+
 def preflight():
     root = ET.fromstring('<hierarchy><node package="'+PACKAGE+'" class="android.widget.EditText" enabled="true" focused="true" bounds="[1,1][9,9]"/></hierarchy>')
     assert focused_editor(root, bool)
@@ -39,7 +85,28 @@ def preflight():
     assert app_owns_window_focus("  mCurrentFocus=Window{123 u0 "+PACKAGE+"/dev.jdtech.jellyfin.MainActivity}\n")
     assert not app_owns_window_focus("  mCurrentFocus=Window{123 u0 com.android.inputmethod/.InputMethod}\n")
     assert not app_owns_window_focus("mCurrentFocus=null")
-    print("PASS TV release editor and window guard self-test", flush=True)
+    focus = "  FocusedWindows:\n    displayId=0, name='84f7d98 " + PACKAGE + "/dev.jdtech.jellyfin.MainActivity'\n  FocusRequests:\n"
+    assert input_dispatcher_focus(focus)
+    assert not input_dispatcher_focus(focus.replace(PACKAGE, "foreign"))
+    assert not input_dispatcher_focus(focus.replace("displayId=0", "displayId=1"))
+    assert not input_dispatcher_focus(focus.replace("  FocusRequests:", "    displayId=0, name='123 foreign/.Other'\n  FocusRequests:"))
+    closed = "      mInputShown=false\n  mCurrentEditorInfo:\n    hintText=Profil adı label=null\n    packageName=" + PACKAGE + " fieldId=1\n  mIsInputViewShown=true mStatusIcon=0\n"
+    display = "    mIsImeShowing=false\n    mImeHeight=0\n        InsetsSource id=3 type=ime frame=[0,0][0,0] visible=false flags= sideHint=NONE\n"
+    assert owned_editor_ime(closed, display) is False
+    assert owned_editor_ime(closed.replace("mInputShown=false", "mInputShown=true"), display) is None
+    assert owned_editor_ime(closed, display.replace("visible=false", "visible=true")) is None
+    assert owned_editor_ime(closed, display.replace("mImeHeight=0", "mImeHeight=480")) is None
+    assert owned_editor_ime(closed.replace(PACKAGE, "foreign"), display) is None
+    assert owned_editor_ime(closed, display + display) is None
+    assert owned_editor_ime(closed.replace("mInputShown=false", "mInputShown=true"), display.replace("visible=false", "visible=true")) is True
+    root[0].set("package", PACKAGE)
+    root[0].set("text", "SmokeOne")
+    ET.SubElement(root, "node", package=PACKAGE, text="Profil ekle", enabled="true", bounds="[1,10][9,20]")
+    assert exact_ready_editor(root, "SmokeOne", bool)
+    assert not exact_ready_editor(root, "SmokeTwo", bool)
+    root[1].set("enabled", "false")
+    assert not exact_ready_editor(root, "SmokeOne", bool)
+    print("PASS TV release exact editor, InputDispatcher and observed display IME guards", flush=True)
 
 
 def prepare(source, target):
@@ -102,22 +169,53 @@ def scenario(stage, helper, record):
         center = tv["phone"]["center"]
         until(lambda: focused_editor(tree(), center), "owned focused TV editor", 20)
         adb("shell", "input", "text", name)
-        state = tv["stable_ime_state"](tv["ime_state"])
-        root = tree()
-        if state is True and not tv["name_and_hub_visible"](root, name):
-            assert tv["own_household"](root), "Household lost during IME input"
-            assert app_owns_window_focus(adb("shell", "dumpsys", "window", "windows").stdout), "App window focus lost"
-            # This Back is allowed only on an observed open IME, not a blind
-            # input retry. Never save until the exact text is independently visible.
-            tv["key"](4)
-            until(lambda: tv["stable_ime_state"](tv["ime_state"]) is False,
-                  "observed open IME closed", 25)
-            print("PASS guarded occluded TV editor keyboard dismissal", flush=True)
-        else:
-            until(lambda: tv["entered_name"](tree(), name), "exact TV name", 30)
-            tv["dismiss_open_keyboard"](name)
-        until(lambda: tv["name_and_hub_visible"](tree(), name),
-              "exact TV name and household visible after IME", 30)
+        last = None
+        def observation():
+            nonlocal last
+            root = tree()
+            input_dump = adb("shell", "dumpsys", "input", check=False)
+            ime = adb("shell", "dumpsys", "input_method", check=False)
+            display = adb("shell", "dumpsys", "activity", "activities", check=False)
+            for label, raw in (("input", input_dump), ("ime", ime), ("display", display)):
+                record.with_name(name + "-" + label + ".txt").write_text(raw.stdout)
+            if root is not None:
+                record.with_name(name + "-ui.xml").write_bytes(ET.tostring(root, encoding="utf-8"))
+            focus = input_dump.returncode == 0 and input_dispatcher_focus(input_dump.stdout)
+            visibility = owned_editor_ime(ime.stdout, display.stdout) if ime.returncode == display.returncode == 0 else None
+            hub = root is not None and tv["own_household"](root)
+            exact = exact_ready_editor(root, name, center)
+            row = (focus, visibility, hub, exact)
+            if last != row:
+                print("TV release editor (focus, IME, hub, exact enabled editor):", row, flush=True)
+                last = row
+            return row
+
+        previous = None
+        deadline = time.monotonic() + 40
+        admitted = False
+        while time.monotonic() < deadline:
+            current = observation()
+            if current == previous and current[:3] == (True, False, True) and current[3]:
+                admitted = True
+                break
+            if current == previous and current[:3] == (True, True, True):
+                # Re-read owner and visibility immediately before the only Back.
+                if observation()[:3] == (True, True, True):
+                    tv["key"](4)
+                    print("PASS guarded observed TV keyboard dismissal", flush=True)
+                    previous = None
+                    deadline = time.monotonic() + 35
+                    while time.monotonic() < deadline:
+                        current = observation()
+                        if current == previous == (True, False, True, True):
+                            admitted = True
+                            break
+                        previous = current
+                        time.sleep(.35)
+                    break
+            previous = current
+            time.sleep(.35)
+        assert admitted, "Exact owned TV editor, enabled save and closed display IME not observed"
         print("PASS TV exact name before save: " + name, flush=True)
 
     def verify_after_upgrade():
