@@ -226,11 +226,19 @@ class SettingsPagesTest {
     }
 
     @Test
-    fun `picking a theme applies it at once`() {
-        val page = InterfaceSettingsViewModel(context, tree())
-        val theme = page.row<PreferenceSelect>(SettingsR.string.theme)
-
-        assertEquals(SettingsEvent.UpdateTheme("dark"), page.nextEvent { theme.onUpdate("dark") })
-        assertEquals(SettingsEvent.UpdateTheme("system"), page.nextEvent { theme.onUpdate(null) })
+    fun `branded appearance has no legacy theme selector and poster size persists`() {
+        for (variant in AppVariant.entries) {
+            appPreferences.setValue(appPreferences.posterSize, "medium")
+            val page = InterfaceSettingsViewModel(context, tree(variant))
+            // The current branded interface intentionally has no legacy light/system selector.
+            assertTrue(page.rows().none { it.nameStringResource == SettingsR.string.theme })
+            val size = page.row<PreferenceSelect>(SettingsR.string.ce_pref_poster_size)
+            assertEquals("medium", size.value)
+            assertEquals(SettingsR.array.ce_poster_size_values, size.optionValues)
+            page.onAction(SettingsAction.OnUpdate(size.copy(value = "small")))
+            assertEquals("small", appPreferences.getValue(appPreferences.posterSize))
+            val reopened = InterfaceSettingsViewModel(context, tree(variant))
+            assertEquals("small", reopened.row<PreferenceSelect>(SettingsR.string.ce_pref_poster_size).value)
+        }
     }
 }

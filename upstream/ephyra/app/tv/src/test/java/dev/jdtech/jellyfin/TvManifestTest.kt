@@ -45,6 +45,9 @@ class TvManifestTest {
                 "android.permission.ACCESS_LOCAL_NETWORK",
                 // NetworkConnectivityImpl in `device`, and WorkManager's network constraint.
                 "android.permission.ACCESS_NETWORK_STATE",
+                // HouseholdNsdDiscoveryImpl acquires a bounded Wi-Fi multicast lease for DNS-SD
+                // on older Android devices; modern extension versions manage it themselves.
+                "android.permission.CHANGE_WIFI_MULTICAST_STATE",
                 // The Watch Next row.
                 "com.android.providers.tv.permission.WRITE_EPG_DATA",
                 // androidx.core's own permission for receivers that are not exported.
