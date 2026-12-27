@@ -1,0 +1,166 @@
+name: Household qualified components cumulative regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/household-qualified-components.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: d50e411cdb51c0d20bc0d161803f664eaf05274a
+      BASE_SHA: 71a3794ada11909eec49efbd1ba8c811f61e87ad
+    steps:
+      - name: Verify prior gates and exact cumulative twelve paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          for gate in 52096094052:ad5f490c509bee280c667524dffbce4477992519 52094299595:9f6ce9741eb300e6d298a5bd9cd6cb668bed05ed 52098127288:dbca662fc04f0a7d4936ce8ad1de8ea6c0f6c758 52098683271:9bd0cb687e011fbebc016cc1515cd04ab510211d 52099032671:5154f0a2413deaa1af429f1de0cfaf0d2bceea77 52100291319:c16b42c01036ba9b09c930e75cd86eec104847d7; do
+            id="${gate%%:*}"
+            sha="${gate#*:}"
+            gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e --arg sha "$sha" '.head_sha==$sha and .head_branch=="main" and .head_repository.full_name=="decopa-eng/eRKVision" and .status=="completed" and .conclusion=="success"' > "evidence/prerequisite-$id.json"
+          done
+          git init project
+          git -C project fetch --depth=8 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^)" = b2698a4a2585b9a7a7648296768f71b34459ea40
+          test "$(git -C project rev-parse HEAD~7)" = "$BASE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 918b56ee857e654b721e644926085c7388338748
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~7 > evidence/source.txt
+          git -C project diff --name-only HEAD~7 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/port/ProfilePinAttemptStore.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairedStoreTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt
+          upstream/ephyra/core/src/main/res/values-tr/strings_erkvision_household.xml
+          upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml
+          upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStore.kt
+          upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStoreTest.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPeerStateTest.kt
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt')" = bb7812dce36c3ef00557204e4297d0502b52f0b8
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt')" = bb7812dce36c3ef00557204e4297d0502b52f0b8
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/port/ProfilePinAttemptStore.kt')" = c6013ffba5fe2fde7ffc53b04b3fb3ba290dc58a
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt')" = 3ce63cc3935b9fc70ba7616d5cce0869cdfd465b
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairedStoreTest.kt')" = 125fb04d95d40ede4c4561ea2a0da7f68e35f477
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt')" = f4f036a5a415aa9e9e4ffc0e5f40f4a89b96599d
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt')" = ffff62c0c81d18301419cdac6ad440351428314d
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values-tr/strings_erkvision_household.xml')" = 8026459ab1b3fea933b9dde99405ad715b06aee5
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml')" = 99527b47f7a58263ff2cd0542dcc6583d4f529b6
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStore.kt')" = 966bb3ef5a2708af68f64a9cc5da0f66b39286d8
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStoreTest.kt')" = d5e3150da6851c0ea005203d34bcc8d0e3901b7e
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPeerStateTest.kt')" = a6e9713edb2f88b4244c1afd2e276c7dfdccc62d
+      - name: Require branded household Turkish coverage and matching format arguments
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          import json,re,xml.etree.ElementTree as ET
+          root=Path("project/upstream/ephyra/core/src/main/res")
+          names=("erk_audio_preview.xml","erk_pairing.xml","erk_zip_subtitle.xml",
+                 "erk_auto_subtitle.xml","erk_translate.xml","erk_home_cinema.xml",
+                 "strings_erkvision_household.xml","strings_erkvision_tmdb.xml")
+          def read(directory,files):
+              values={}
+              for name in files:
+                  path=root/directory/name
+                  node=ET.parse(path).getroot()
+                  assert node.tag=="resources",path
+                  for item in node.findall("string"):
+                      key=item.attrib["name"]
+                      assert key not in values,(directory,key)
+                      text="".join(item.itertext()).strip()
+                      assert text,(directory,key)
+                      values[key]=(text,item.get("translatable")!="false")
+              return values
+          default=read("values",names)
+          tr=read("values-tr",names[:-1])
+          assert len(default)==313,len(default)
+          expected={key for key,(_,translatable) in default.items() if translatable}
+          assert set(tr)==expected,{"missing":sorted(expected-set(tr)),"unexpected":sorted(set(tr)-expected)}
+          assert len(tr)==86,len(tr)
+          def spec(s):
+              return Counter(re.findall(r"%(?:\d+\$)?[-#+ 0,(<]*\d*(?:\.\d+)?[tT]?[a-zA-Z%]",s))
+          mismatches=[key for key in sorted(expected) if spec(default[key][0])!=spec(tr[key][0])]
+          assert not mismatches,mismatches
+          assert tr["erk_display_mode"][0]=="Bildirilen ekran modu: %1$s"
+          assert tr["erk_display_hdr"][0]=="Bildirilen HDR yetenekleri: %1$s"
+          assert tr["erk_display_hdr_none"][0]=="HDR yeteneği bildirilmedi"
+          for key in ("erk_pair_repair","erk_pair_repair_notice"):
+              assert tr[key][0]==default[key][0],key
+          report={"default_strings":len(default),"explicit_turkish":len(tr),"nontranslatable_default":len(default)-len(tr),"missing":[],"format_mismatches":mismatches,"scope_files":list(names),"scope":"Branded core resources only; nontranslatable defaults are counted structurally, not proof of language quality."}
+          Path("evidence/coverage.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+          print(report)
+          PY
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run cumulative regression and both Android compile targets
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain --continue :domain:test :application:test :data:testDebugUnitTest :core:testLibreDebugUnitTest :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require complete distinct raw outcomes and named security and sync cases
+        if: always()
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,xml.etree.ElementTree as ET
+          req={
+              "domain":("test",468,{"dev.jdtech.jellyfin.domain.profiles.model.HouseholdPeerStateTest":["launchPreferenceWireAndJournalRoundTripRetainsStrictLegacyDefault"]}),
+              "application":("test",524,{"dev.jdtech.jellyfin.application.profiles.service.HouseholdPairedStoreTest":["launchPreferenceSurvivesEncryptedPeerDeliveryAndRetryWithoutChangingOtherProfiles"],"dev.jdtech.jellyfin.application.profiles.service.HouseholdProfileServiceTest":["five wrong PINs limit subsequent attempts for exactly thirty seconds without erasing records","PIN throttling is isolated per profile and also applies to credential removal"]}),
+              "data":("testDebugUnitTest",183,{"dev.jdtech.jellyfin.database.FileProfilePinAttemptStoreTest":["partialAttemptsAndCooldownSurviveRecreatedServiceAndAdapter","malformedRecordFailsClosedWithoutChangingProfiles","profileKeysAreIndependentAndClearingRemovesOnlyTargetRecord","interruptedReservationCannotRefundAttemptOrUnlockProfile","failedReservationOrClearCannotAuthorizeCorrectPin","nonRegularAndOversizedBudgetPathsFailClosedWithoutFollowingLinks"]}),
+              "core":("testLibreDebugUnitTest",321,{}),
+              "architecture":("test",75,{})
+          }
+          rows=[]
+          errors=[]
+          for module,(task,minimum,names) in req.items():
+              paths=sorted(Path(module,"build/test-results",task).glob("TEST-*.xml"))
+              cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
+              ids=[(c.get("classname"),c.get("name","").removesuffix("()")) for c in cases]
+              missing=sorted({(cls,n) for cls,methods in names.items() for n in methods}-set(ids))
+              outcomes={k:sum(bool(c.findall(k)) for c in cases) for k in ("failure","error","skipped")}
+              row={"module":module,"xml_files":len(paths),"distinct":len(set(ids)),"executions":len(ids),"missing":missing,"outcomes":outcomes}
+              rows.append(row)
+              if len(ids)<minimum or len(ids)!=len(set(ids)) or missing or any(outcomes.values()): errors.append(row)
+          Path("../../../evidence/results.json").write_text(json.dumps(rows,indent=2)+"\n")
+          print(rows)
+          assert not errors,errors
+          PY
+      - name: Preserve raw cumulative evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: household-qualified-components-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/domain/build/test-results/test/
+            project/upstream/ephyra/application/build/test-results/test/
+            project/upstream/ephyra/data/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: error
