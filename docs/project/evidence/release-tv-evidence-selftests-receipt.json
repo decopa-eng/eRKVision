@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "revision": 427,
+  "source_sha": "d8ecc0085d6fc920f5957c7f82bb57a0bf74d37d",
+  "tree_sha": "32d0f7caac5d7de64f0cc5bdac0ea71d542b4bf7",
+  "workflow_run": 52106445404,
+  "job_id": 161119209233,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17974363260,
+    "bytes": 866,
+    "sha256": "b60ce5a08967dc2ef02ee3a59f0ea74e9449dfc9414b639f7565bd78f5a43e27",
+    "unique_entries": 3,
+    "crc_ok": true
+  },
+  "prepared_helper_blob": "db60228a7c33ceac0f7294b3337da6deefd49da7",
+  "test_blob": "a4c4887bcf4b22e24fac3910287c82bb1b9fd07f",
+  "tests": [
+    "test_capture_rejects_replaced_process",
+    "test_crash_between_stages_is_not_erased",
+    "test_existing_crash_denies_stage_before_any_clear",
+    "test_foreign_package_and_ambiguous_pid_never_clear",
+    "test_two_stages_clear_only_main_and_keep_crash_evidence"
+  ],
+  "passed": 5,
+  "failures": 0,
+  "limits": "Original ZIP independently opened, three unique files, CRC and SHA256, five unittest outcomes and exact source/test blob checked. Actual helper preparation and compilation, mocked adb only; PASS decoder markers inside these tests are synthetic, not real decoder, session, APK or TV qualification."
+}

@@ -31,6 +31,7 @@ jobs:
           mkdir -p evidence
           gh api repos/decopa-eng/eRKVision/actions/runs/52095308527 | jq -e '.head_sha=="7bf87e60d53abe3ceefaf58ec3a0d6aac2dfe7db" and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > evidence/baseline-prerequisite.json
           gh api repos/decopa-eng/eRKVision/actions/runs/52105067573 | jq -e '.head_sha=="a059c80e2af488d35c69989ff637b67625b0b4e3" and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > evidence/corrected-tv-prerequisite.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52106445404 | jq -e '.head_sha=="d8ecc0085d6fc920f5957c7f82bb57a0bf74d37d" and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > evidence/offline-prerequisite.json
           for dir in project harness; do git init "$dir"; done
           git -C project fetch --depth=11 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
@@ -101,7 +102,9 @@ jobs:
           test "$(git -C harness hash-object ci/jellyfin-cross-device-smoke.py)" = 9399c207d729d4327977e86cf2e0086a5fb06777
           test "$(git -C harness hash-object ci/check-zip-native-apk.py)" = 2fd54746226539e36e264a026c4a3c58c73b6200
           python3 harness/tools/release-continuity.py --self-test
+          test "$(git -C harness hash-object ci/test-release-tv-session-evidence.py)" = a4c4887bcf4b22e24fac3910287c82bb1b9fd07f
           python3 harness/ci/test-jellyfin-decoder-evidence.py
+          python3 harness/ci/test-release-tv-session-evidence.py 2>&1 | tee evidence/prepared-helper-selftests.txt
           python3 harness/ci/release-tv-upgrade-session-evidence-smoke.py prepare --source harness/ci --helper "$RUNNER_TEMP/tv-release-helpers"
           echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-tv-release-server" >> "$GITHUB_ENV"
           mkdir -p evidence
