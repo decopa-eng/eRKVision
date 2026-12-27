@@ -169,7 +169,11 @@ class TmdbCatalog(
             .addQueryParameter("language", "tr-TR").addQueryParameter("include_adult", "false")
             .addQueryParameter("page", "1")
         if (year != null) endpoint.addQueryParameter(if (movie) "year" else "first_air_date_year", year.toString())
-        request(session, endpoint.build()).rows("results").take(20).mapNotNull { match(session, it, kind) }
+        val row = request(session, endpoint.build()) {
+            // A missing or malformed collection is not a genuine empty result.
+            if (it["results"] !is JsonArray) throw TmdbFailure(502)
+        }
+        row.rows("results").take(20).mapNotNull { match(session, it, kind) }
     }
 
     override suspend fun details(id: MetadataId): MetadataDetails = operation { session ->
@@ -201,7 +205,7 @@ class TmdbCatalog(
         require(series.kind == MetadataKind.TV && season in 0..1000)
         val row = request(session, url("tv", series.id.toString(), "season", season.toString())
             .addQueryParameter("language", "tr-TR").build()) {
-            if (it.number("season_number") != season) throw TmdbFailure(502)
+            if (it.number("season_number") != season || it["episodes"] !is JsonArray) throw TmdbFailure(502)
         }
         row.rows("episodes").mapNotNull {
             MetadataEpisode(it.number("episode_number")?.takeIf { n -> n > 0 } ?: return@mapNotNull null,

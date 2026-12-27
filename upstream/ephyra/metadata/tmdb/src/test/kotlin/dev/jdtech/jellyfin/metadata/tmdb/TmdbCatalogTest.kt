@@ -167,6 +167,38 @@ class TmdbCatalogTest {
         assertEquals(3, f.requests.size)
     }
 
+    @Test fun malformedSearchCollectionIsNotAnEmptyCachedResult() = runBlocking {
+        val f = Fixture()
+        val kind = MetadataKind.MOVIE
+        for (invalid in listOf("{}", """{"results":null}""", """{"results":{}}""",
+            """{"results":"[]"}""", """{"results":42}""")) {
+            f.respond = { 200 to invalid }
+            assertEquals(502, assertFailsWith<TmdbFailure> { f.catalog.search("Film", kind) }.code)
+        }
+        f.respond = { 200 to """{"results":[{"id":99,"title":"Correct"}]}""" }
+        repeat(2) { assertEquals(99, f.catalog.search("Film", kind).single().id.id) }
+        assertEquals(6, f.requests.size)
+        f.respond = { 200 to """{"results":[]}""" }
+        repeat(2) { assertTrue(f.catalog.search("Empty", kind).isEmpty()) }
+        assertEquals(7, f.requests.size)
+    }
+
+    @Test fun malformedEpisodeCollectionIsNotAnEmptyCachedSeason() = runBlocking {
+        val f = Fixture()
+        val id = MetadataId(MetadataKind.TV, 42)
+        for (invalid in listOf("""{"season_number":1}""", """{"season_number":1,"episodes":null}""",
+            """{"season_number":1,"episodes":{}}""", """{"season_number":1,"episodes":"[]"}""")) {
+            f.respond = { 200 to invalid }
+            assertEquals(502, assertFailsWith<TmdbFailure> { f.catalog.episodes(id, 1) }.code)
+        }
+        f.respond = { 200 to """{"season_number":1,"episodes":[{"episode_number":3,"name":"Correct"}]}""" }
+        repeat(2) { assertEquals(3, f.catalog.episodes(id, 1).single().number) }
+        assertEquals(5, f.requests.size)
+        f.respond = { 200 to """{"season_number":2,"episodes":[]}""" }
+        repeat(2) { assertTrue(f.catalog.episodes(id, 2).isEmpty()) }
+        assertEquals(6, f.requests.size)
+    }
+
     @Test fun clearedInFlightRequestCannotReturnOrCache() = runBlocking {
         val f = Fixture()
         val entered = CountDownLatch(1)
