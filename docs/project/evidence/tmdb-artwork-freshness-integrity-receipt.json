@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "revision": 433,
+  "source_sha": "a3d2b7f1fa70b821be5b89015f10b0268c88d0b7",
+  "tree_sha": "86e7000076ad97bc7d3446046cd6a26fd95ab761",
+  "parent_sha": "30ae5cbb4147ace9c0663916659f486ef6bce2b5",
+  "workflow_run": 52112149997,
+  "job_id": 161137448160,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17976768217,
+    "bytes": 6625,
+    "sha256": "2f43e326f7a9a7c9a1e632987198d95ed0552521384fb7d791855c7222e4c400",
+    "unique_entries": 10,
+    "crc_ok": true
+  },
+  "regressions": {
+    "raw_xml_files": 3,
+    "distinct": 28,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "named_test": "ambiguousFreshnessHeadersNeverPersistArtwork",
+  "limits": "Original ZIP independently opened, SHA256/CRC, exact source and all three JUnit XML reports verified. One new test covers eight negative freshness variants and one positive scenario. Synthetic interceptor only, no live TMDB, real device, integration or performance claim. Historical counts overlap."
+}
