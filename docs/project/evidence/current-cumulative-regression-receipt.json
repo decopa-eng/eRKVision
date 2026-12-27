@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "revision": 385,
+  "source_sha": "365062d721ccdc7f75df9c9f48d720ac64158376",
+  "tree_sha": "709cd5045e55d6dcee65c66e468f977b6c49ba88",
+  "workflow_run": 52042757945,
+  "job_id": 160915099298,
+  "workflow_commit": "cf7129cca535e706b99dd50d01a16ef12c71f0e7",
+  "conclusion": "success",
+  "artifact": {
+    "id": 17948189977,
+    "bytes": 585486,
+    "sha256": "b3921c5b56c57f2b7ddd12cba24e3d8d1d432dbb72aa3c386ab3cd3a283c9c9b",
+    "unique_entries": 442,
+    "crc_ok": true
+  },
+  "results": {
+    "suites": 13,
+    "modules": 12,
+    "executions": 3169,
+    "distinct_identities": 3107,
+    "passed_executions": 3156,
+    "passed_distinct": 3094,
+    "failures": 0,
+    "errors": 0,
+    "unexpected_skips": 0,
+    "expected_skips": {
+      "capability_not_applicable": 11,
+      "live_fixture_required": 2
+    },
+    "cast_overlap": 62,
+    "suite_counts": [
+      {
+        "module": "domain",
+        "task": "test",
+        "xml_files": 49,
+        "executions": 462,
+        "passed": 462
+      },
+      {
+        "module": "application",
+        "task": "test",
+        "xml_files": 49,
+        "executions": 510,
+        "passed": 510
+      },
+      {
+        "module": "player/local",
+        "task": "testDebugUnitTest",
+        "xml_files": 81,
+        "executions": 637,
+        "passed": 637
+      },
+      {
+        "module": "player/cast",
+        "task": "testLibreDebugUnitTest",
+        "xml_files": 4,
+        "executions": 62,
+        "passed": 62
+      },
+      {
+        "module": "player/cast",
+        "task": "testProprietaryDebugUnitTest",
+        "xml_files": 17,
+        "executions": 192,
+        "passed": 192
+      },
+      {
+        "module": "downloads",
+        "task": "testDebugUnitTest",
+        "xml_files": 16,
+        "executions": 137,
+        "passed": 137
+      },
+      {
+        "module": "architecture",
+        "task": "test",
+        "xml_files": 28,
+        "executions": 75,
+        "passed": 75
+      },
+      {
+        "module": "modes/film",
+        "task": "testDebugUnitTest",
+        "xml_files": 39,
+        "executions": 296,
+        "passed": 296
+      },
+      {
+        "module": "ratings/mdblist",
+        "task": "testDebugUnitTest",
+        "xml_files": 2,
+        "executions": 22,
+        "passed": 22
+      },
+      {
+        "module": "core",
+        "task": "testLibreDebugUnitTest",
+        "xml_files": 56,
+        "executions": 318,
+        "passed": 318
+      },
+      {
+        "module": "settings",
+        "task": "testDebugUnitTest",
+        "xml_files": 9,
+        "executions": 36,
+        "passed": 36
+      },
+      {
+        "module": "metadata/tmdb",
+        "task": "test",
+        "xml_files": 3,
+        "executions": 27,
+        "passed": 27
+      },
+      {
+        "module": "server/jellyfin",
+        "task": "testDebugUnitTest",
+        "xml_files": 59,
+        "executions": 395,
+        "passed": 382
+      }
+    ]
+  },
+  "limits": "Original ZIP independently hashed, CRC checked, XML identities and outcomes independently matched report per suite. Source/tree and BUILD SUCCESSFUL in archive verified. Both live-only tests remain excluded; selected suites, not all repo tests, physical, installed release or full feature acceptance."
+}
