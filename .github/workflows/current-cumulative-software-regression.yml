@@ -121,16 +121,42 @@ jobs:
               ("player/cast","testProprietaryDebugUnitTest",192),
               ("downloads","testDebugUnitTest",137),
               ("architecture","test",75),
-              ("modes/film","testDebugUnitTest",62),
+              ("modes/film","testDebugUnitTest",296),
               ("ratings/mdblist","testDebugUnitTest",22),
-              ("core","testLibreDebugUnitTest",306),
+              ("core","testLibreDebugUnitTest",318),
               ("settings","testDebugUnitTest",36),
-              ("metadata/tmdb","test",1),
-              ("server/jellyfin","testDebugUnitTest",1),
+              ("metadata/tmdb","test",27),
+              ("server/jellyfin","testDebugUnitTest",382),
           ]
           errors=[]
           results=[]
           union=set()
+          passed_union=set()
+          expected_skips={}
+          # Exact offline exclusions, verified against the pinned source assumptions.
+          # Never count these as successful tests or allow arbitrary skipped tests.
+          prefix="dev.jdtech.jellyfin.server.jellyfin.contract."
+          for cls,names in {
+              "JellyfinItemExtrasContractTest":(
+                  "a server without extras gives none",
+                  "a server without similar items gives none",
+                  "a server without item collections gives none",
+                  "a server without theme songs gives none"),
+              "JellyfinPlaybackContractTest":(
+                  "a server without segments gives none",
+                  "a server without the auto-play setting gives none",
+                  "a server without trickplay gives no tile",
+                  "a server without resume thresholds gives none"),
+              "JellyfinServerConnectorContractTest":(
+                  "a server type without public users lists none",
+                  "a server type without Quick Connect says it is off",
+                  "a server type without a login disclaimer gives none")
+          }.items():
+              for name in names:
+                  expected_skips[(prefix+cls,name+"()")]="capability_not_applicable"
+          expected_skips[(prefix+"JellyfinLiveAudioSelectionTest","actualSdkAndApplicationSelectBothTranscodedAudioTracks()")]="live_fixture_required"
+          expected_skips[(prefix+"JellyfinLiveSourceVersionTest","actualServerPreservesTwoExplicitSourceIdentities()")]="live_fixture_required"
+          observed_skips={}
           required={
               ("downloads","testDebugUnitTest"):{
                   "cancelledResponseCannotOverwriteReplacementWithSameId",
@@ -159,13 +185,36 @@ jobs:
               ids=[(c.get("classname"),c.get("name")) for c in cases]
               distinct=set(ids)
               outcomes={kind:sum(bool(c.findall(kind)) for c in cases) for kind in ("failure","error","skipped")}
-              name_set={n.removesuffix("()") for _,n in distinct}
+              passed=set()
+              unexpected=[]
+              for c in cases:
+                  identity=(c.get("classname"),c.get("name"))
+                  skip=c.find("skipped")
+                  if skip is None:
+                      if c.find("failure") is None and c.find("error") is None:
+                          passed.add(identity)
+                      continue
+                  reason=expected_skips.get(identity) if (module,task)==("server/jellyfin","testDebugUnitTest") else None
+                  valid=(reason=="capability_not_applicable"
+                         and skip.get("type")=="org.opentest4j.TestAbortedException"
+                         and skip.get("message")=="org.opentest4j.TestAbortedException: Assumption failed: assumption is not false")
+                  valid=valid or (reason=="live_fixture_required" and not skip.attrib and not (skip.text or "").strip())
+                  if valid:
+                      observed_skips[identity]=reason
+                  else:
+                      unexpected.append(list(identity))
+              name_set={n.removesuffix("()") for _,n in passed}
               missing=sorted(required.get((module,task),set())-name_set)
-              if len(ids)<minimum or len(ids)!=len(distinct) or any(outcomes.values()) or missing:
-                  errors.append({"module":module,"task":task,"minimum":minimum,"executed":len(ids),"duplicates":len(ids)-len(distinct),"outcomes":outcomes,"missing_required":missing})
-              results.append({"module":module,"task":task,"xml_files":len(paths),"executions":len(ids),"distinct":len(distinct),"outcomes":outcomes,"missing_required":missing,"identities":[list(v) for v in sorted(distinct)]})
+              if len(passed)<minimum or len(ids)!=len(distinct) or outcomes["failure"] or outcomes["error"] or unexpected or missing:
+                  errors.append({"module":module,"task":task,"minimum_passed":minimum,"passed":len(passed),"duplicates":len(ids)-len(distinct),"outcomes":outcomes,"unexpected_skips":unexpected,"missing_required":missing})
+              results.append({"module":module,"task":task,"xml_files":len(paths),"executions":len(ids),"distinct":len(distinct),"passed":len(passed),"outcomes":outcomes,"missing_required":missing,"identities":[list(v) for v in sorted(distinct)]})
               union.update(distinct)
-          report={"source":os.environ["SOURCE_SHA"],"suite_count":len(suites),"executions":sum(v["executions"] for v in results),"distinct_identities":len(union),"suites":results,"errors":errors,"limits":"One exact source, selected full unit suites including offline Jellyfin contract recordings; no live credentials, APK assembly, instrumentation or device output acceptance. Cast variant overlaps counted once in union."}
+              passed_union.update(passed)
+          if observed_skips!=expected_skips:
+              errors.append({"missing_expected_offline_skips":[list(i) for i in sorted(expected_skips.keys()-observed_skips.keys())]})
+          if passed_union.intersection(observed_skips):
+              errors.append({"contradictory_outcomes":[list(i) for i in sorted(passed_union.intersection(observed_skips))]})
+          report={"source":os.environ["SOURCE_SHA"],"suite_count":len(suites),"executions":sum(v["executions"] for v in results),"distinct_identities":len(union),"passed_distinct_identities":len(passed_union),"expected_offline_skips":[{"classname":c,"name":n,"reason":reason} for (c,n),reason in sorted(observed_skips.items())],"suites":results,"errors":errors,"limits":"One exact source, selected full unit suites including offline Jellyfin contract recordings; no live credentials, APK assembly, instrumentation or device output acceptance. Cast variant overlaps counted once in union."}
           Path("../../../evidence/results.json").write_text(json.dumps(report,indent=2)+"\n")
           print(json.dumps({k:v for k,v in report.items() if k!="suites"},indent=2))
           assert not errors,errors
