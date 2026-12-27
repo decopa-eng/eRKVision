@@ -1,9 +1,11 @@
 package dev.jdtech.jellyfin.ratings.mdblist
 
 import com.sun.net.httpserver.HttpServer
+import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
 import java.util.Collections
 import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPOutputStream
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
@@ -20,9 +22,11 @@ class FakeMdbList(var respond: (path: String) -> Reply = { Reply(200, TITLE_BODY
         val headers: Map<String, String> = emptyMap(),
         val delayMs: Long = 0,
         val chunked: Boolean = false,
+        val gzip: Boolean = false,
     )
 
     val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    val gzipResponseLengths: MutableList<Int> = Collections.synchronizedList(mutableListOf())
 
     private val server =
         HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
@@ -33,7 +37,12 @@ class FakeMdbList(var respond: (path: String) -> Reply = { Reply(200, TITLE_BODY
                 if (reply.delayMs > 0) Thread.sleep(reply.delayMs)
                 reply.headers.forEach { (name, value) -> exchange.responseHeaders.add(name, value) }
                 exchange.responseHeaders.add("Content-Type", "application/json")
-                val bytes = reply.body.toByteArray()
+                val bytes = if (reply.gzip) {
+                    val buffer = ByteArrayOutputStream()
+                    GZIPOutputStream(buffer).use { it.write(reply.body.toByteArray()) }
+                    exchange.responseHeaders.add("Content-Encoding", "gzip")
+                    buffer.toByteArray().also { gzipResponseLengths.add(it.size) }
+                } else reply.body.toByteArray()
                 try {
                     exchange.sendResponseHeaders(
                         reply.status,

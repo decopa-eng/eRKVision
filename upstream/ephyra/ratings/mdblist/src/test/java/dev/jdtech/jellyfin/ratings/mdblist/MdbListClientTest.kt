@@ -145,6 +145,25 @@ class MdbListClientTest {
     }
 
     @Test
+    fun `gzip metadata limit applies after decompression`() {
+        val prefix = "{\"ratings\":[],\"padding\":\""
+        val suffix = "\"}"
+        val limit = MdbListClient.MAX_RESPONSE_BYTES.toInt()
+        val exact = prefix + "x".repeat(limit - prefix.length - suffix.length) + suffix
+        assertEquals(limit, exact.toByteArray().size)
+        for (chunked in listOf(false, true)) {
+            server.respond = { FakeMdbList.Reply(200, exact, chunked = chunked, gzip = true) }
+            assertEquals(RatingsAnswer.Found(emptyList()), title())
+            server.respond = { FakeMdbList.Reply(200, exact + " ", chunked = chunked, gzip = true) }
+            assertEquals(RatingsAnswer.Failed, title())
+        }
+        assertEquals(4, server.gzipResponseLengths.size)
+        assertTrue(server.gzipResponseLengths.all { it in 1 until limit })
+        server.respond = { FakeMdbList.Reply(200, FakeMdbList.TITLE_BODY, gzip = true) }
+        assertTrue(title() is RatingsAnswer.Found)
+    }
+
+    @Test
     fun `a server error fails`() {
         server.respond = { FakeMdbList.Reply(502, "Bad gateway") }
         assertEquals(RatingsAnswer.Failed, title())
