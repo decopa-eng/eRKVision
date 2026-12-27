@@ -33,19 +33,22 @@ class StillWatchingDialogFragment : DialogFragment() {
     private val viewModel: PlayerViewModel
         get() = (requireActivity() as BasePlayerActivity).viewModel
 
+    val promptId: String get() = arguments?.getString(ARG_ID).orEmpty()
+    private val promptDeadline: Long get() = arguments?.getLong(ARG_DEADLINE) ?: 0L
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         isCancelable = false
         val activity = activity ?: throw IllegalStateException("Activity cannot be null")
-        val endsAtMs = viewModel.uiState.value.stillWatchingEndsAtMs
+        val endsAtMs = promptDeadline
         return MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.still_watching_title)
             .setMessage(message(endsAtMs, SystemClock.elapsedRealtime()))
             .setPositiveButton(R.string.still_watching_continue) { dialog, _ ->
-                viewModel.acknowledgeStillWatching()
+                viewModel.acknowledgeStillWatching(promptId)
                 dialog.dismiss()
             }
             .setNegativeButton(R.string.still_watching_pause) { dialog, _ ->
-                viewModel.dismissStillWatching()
+                viewModel.dismissStillWatching(promptId)
                 dialog.dismiss()
             }
             .create()
@@ -60,8 +63,9 @@ class StillWatchingDialogFragment : DialogFragment() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val alertDialog = dialog as? AlertDialog ?: return@repeatOnLifecycle
                 while (true) {
-                    // Read on every tick: a new prompt while this one is up moves the deadline.
-                    val endsAtMs = viewModel.uiState.value.stillWatchingEndsAtMs
+                    // A restored/stale fragment must never adopt another decision.
+                    if (viewModel.uiState.value.stillWatchingPromptId != promptId) break
+                    val endsAtMs = promptDeadline
                     val nowMs = SystemClock.elapsedRealtime()
                     alertDialog.setMessage(message(endsAtMs, nowMs))
                     // Wake up when the shown number changes.
@@ -78,6 +82,18 @@ class StillWatchingDialogFragment : DialogFragment() {
             // At the deadline the ViewModel closes the dialog; never show "0s" until then.
             StillWatchingTracker.secondsLeft(endsAtMs, nowMs).coerceAtLeast(1),
         )
+
+    companion object {
+        private const val ARG_ID = "prompt_id"
+        private const val ARG_DEADLINE = "prompt_deadline"
+
+        fun newInstance(id: String, endsAtMs: Long) = StillWatchingDialogFragment().apply {
+            arguments = Bundle().apply {
+                putString(ARG_ID, id)
+                putLong(ARG_DEADLINE, endsAtMs)
+            }
+        }
+    }
 
     override fun onDestroy() {
         super.onDestroy()

@@ -33,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -841,11 +842,14 @@ fun TvPlayerScreen(
     // prompt (by default after three episodes in a row) instead of advancing. Without it the TV
     // player sat paused with nothing on screen.
     if (uiState.showStillWatching) {
-        StillWatchingDialog(
-            endsAtMs = uiState.stillWatchingEndsAtMs,
-            onContinue = viewModel::acknowledgeStillWatching,
-            onStop = viewModel::dismissStillWatching,
-        )
+        val promptId = uiState.stillWatchingPromptId
+        key(promptId) {
+            StillWatchingDialog(
+                endsAtMs = uiState.stillWatchingEndsAtMs,
+                onContinue = { viewModel.acknowledgeStillWatching(promptId) },
+                onStop = { viewModel.dismissStillWatching(promptId) },
+            )
+        }
     }
     // Stopped, or timed out: the player stays paused on the finished item, so show the controls.
     var stillWatchingShown by remember { mutableStateOf(false) }

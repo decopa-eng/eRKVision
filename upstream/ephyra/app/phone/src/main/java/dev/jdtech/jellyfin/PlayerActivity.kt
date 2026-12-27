@@ -1029,12 +1029,21 @@ class PlayerActivity : BasePlayerActivity() {
                             // Still watching prompt — show / hide a dialog driven by the
                             // ViewModel. The ViewModel is the source of truth for the timeout;
                             // the dialog is purely a render of the state.
-                            if (showStillWatching && stillWatchingDialog == null) {
-                                val dialog = StillWatchingDialogFragment()
-                                stillWatchingDialog = dialog
-                                dialog.show(supportFragmentManager, "stillwatchingdialog")
-                            } else if (!showStillWatching && stillWatchingDialog != null) {
-                                stillWatchingDialog?.dismissAllowingStateLoss()
+                            val existing = stillWatchingDialog ?: supportFragmentManager
+                                .findFragmentByTag("stillwatchingdialog") as? StillWatchingDialogFragment
+                            if (showStillWatching && stillWatchingPromptId.isNotEmpty()) {
+                                if (existing?.promptId != stillWatchingPromptId) {
+                                    existing?.dismissAllowingStateLoss()
+                                    val dialog = StillWatchingDialogFragment.newInstance(
+                                        stillWatchingPromptId, stillWatchingEndsAtMs,
+                                    )
+                                    stillWatchingDialog = dialog
+                                    dialog.show(supportFragmentManager, "stillwatchingdialog")
+                                } else {
+                                    stillWatchingDialog = existing
+                                }
+                            } else {
+                                existing?.dismissAllowingStateLoss()
                                 stillWatchingDialog = null
                             }
                         }
