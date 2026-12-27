@@ -42,6 +42,33 @@ class SubtitleActivityAlignmentTest {
     }
 
     @Test
+    fun clippedAndOverlappingIntervalsPreserveOffsetAndConfidence() {
+        val base = cues + ActivityInterval(4300, 4800) + ActivityInterval(39900, 42500)
+        // The final cue is clipped at the window boundary. Keep the same evidence
+        // inside the window while shifting the main cues.
+        val delayed = shifted(2300) + ActivityInterval(6600, 7100)
+        val result = SubtitleActivityAlignment.estimate(base, delayed, 40000, 5000)
+        assertEquals(2300, result?.delayMs)
+        val unchanged = SubtitleActivityAlignment.estimate(
+            cues + ActivityInterval(4300, 4800), shifted(2300), 40000, 5000,
+        )
+        assertEquals(1.0, unchanged?.overlapScore)
+        assertEquals(2300, unchanged?.delayMs)
+    }
+
+    @Test
+    fun shortWindowWithWiderSearchDoesNotAccessOutsideRaster() {
+        val short = listOf(
+            ActivityInterval(500, 1500), ActivityInterval(2700, 3900),
+            ActivityInterval(5200, 6800), ActivityInterval(8100, 9100),
+        )
+        val speech = short.map { ActivityInterval(it.startMs + 200, it.endMs + 200) }
+        val result = SubtitleActivityAlignment.estimate(short, speech, 10000, 30000)
+        assertEquals(200, result?.delayMs)
+        assertEquals(1.0, result?.overlapScore)
+    }
+
+    @Test
     fun malformedIntervalIsRejected() {
         assertFailsWith<IllegalArgumentException> {
             SubtitleActivityAlignment.estimate(listOf(ActivityInterval(1000, 0)), cues, 40000, 5000)

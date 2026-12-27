@@ -34,10 +34,18 @@ internal object SubtitleActivityAlignment {
             runs(a) < 3 || runs(b) < 3) return null
         val range = maxShiftMs / STEP_MS
         val scores = DoubleArray(range * 2 + 1)
+        // Visit only occupied subtitle bins. Silent bins can never add overlap.
+        // Reuse a compact primitive array across every tested shift.
+        val active = IntArray(na)
+        var next = 0
+        for (i in a.indices) if (a[i]) active[next++] = i
         for (shift in -range..range) {
             var overlap = 0
-            for (i in maxOf(0, -shift) until minOf(bins, bins - shift)) {
-                if (a[i] && b[i + shift]) overlap++
+            for (i in active) {
+                val j = i + shift
+                if (j < 0) continue
+                if (j >= bins) break
+                if (b[j]) overlap++
             }
             // Fixed denominator penalizes moving evidence outside the window.
             scores[shift + range] = 2.0 * overlap / (na + nb)
