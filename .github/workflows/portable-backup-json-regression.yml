@@ -1,0 +1,107 @@
+name: Portable household backup structural regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/portable-backup-json-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: ce855ec06be22fa072c8482789eeb73e557a07d2
+      BASE_SHA: df03f8a68b6ba8c200529d834b745e5e7c8ca98e
+    steps:
+      - name: Verify exact backup correction source
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = c03286040b07821f753f7b8e828007707a2f0268
+          test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
+          test "$(git -C project rev-parse HEAD~2)" = 365062d721ccdc7f75df9c9f48d720ac64158376
+          mkdir -p evidence
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt')" = abe3ae3dc3365b49a1f191844b0e5251bc00e025
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt')" = b107ad8eb690aad696d472d9cdc1f114b077b9a0
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt')" = 1ba6f997365b22f97d7b0d0c8d724e8893cae48f
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-backup-structure-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run domain application and architecture regressions
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ready=0
+          for attempt in 1 2 3; do
+            if "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' &&
+               test -x "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" &&
+               test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain --continue :domain:test :application:test :architecture:test | tee ../../../evidence/regression.txt
+      - name: Require successful portable backup regressions
+        if: always()
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,xml.etree.ElementTree as ET
+          from pathlib import Path
+          required={
+              "domain":{"deep backup nesting rejected before deserialization","quoted brackets and escaped quotes preserve valid portable backup","mismatched and unfinished backup structures rejected","round trip removes grants and server records without changing source state"},
+              "application":{"deep invalid backup is rejected before household store access","backup restore only writes empty household and preserves original history"},
+              "architecture":set(),
+          }
+          suites=[]
+          errors=[]
+          for module,minimum in (("domain",465),("application",511),("architecture",75)):
+              paths=sorted(Path(module,"build/test-results/test").glob("TEST-*.xml"))
+              cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
+              ids=[(c.get("classname"),c.get("name")) for c in cases]
+              outcomes={k:sum(bool(c.findall(k)) for c in cases) for k in ("failure","error","skipped")}
+              passed={c.get("name","").removesuffix("()") for c in cases if not any(c.findall(k) for k in outcomes)}
+              missing=sorted(required[module]-passed)
+              row={"module":module,"xml_files":len(paths),"executions":len(ids),"distinct":len(set(ids)),"outcomes":outcomes,"missing_required":missing}
+              suites.append(row)
+              if len(ids)<minimum or len(ids)!=len(set(ids)) or any(outcomes.values()) or missing:
+                  errors.append(row)
+          Path("../../../evidence/results.json").write_text(json.dumps({"source":os.environ["SOURCE_SHA"],"suites":suites,"errors":errors},indent=2)+"\n")
+          print(suites)
+          assert not errors,errors
+          PY
+      - name: Preserve regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: portable-backup-json-regression-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/domain/build/test-results/test/
+            project/upstream/ephyra/application/build/test-results/test/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
