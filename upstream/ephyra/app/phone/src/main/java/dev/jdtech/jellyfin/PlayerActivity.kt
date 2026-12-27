@@ -1833,7 +1833,7 @@ class PlayerActivity : BasePlayerActivity() {
     }
 
     override fun onDestroy() {
-        viewModel.unbindPlaybackSurface(binding.playerView)
+        if (::binding.isInitialized) viewModel.unbindPlaybackSurface(binding.playerView)
         viewModel.detachWindow(window)
         // Cancel both trickplay MainScopes so any in-flight tile fetches don't outlive the
         // activity. onDestroy is the right hook here: previewScrubListener and

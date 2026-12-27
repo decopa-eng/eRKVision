@@ -6,18 +6,22 @@ package dev.jdtech.jellyfin.player.local.presentation
  * this registry before destroying its engine; late view destruction cannot detach a newer view.
  */
 internal class PlaybackSurfaceOwner<T : Any> {
-    private class Binding<T>(val owner: Any, val player: T, val apply: (T?) -> Unit)
+    private class Binding<T>(val owner: Any, val player: T, val apply: (T?) -> Unit) {
+        var attached = false
+    }
     private var binding: Binding<T>? = null
     private var closed = false
 
     fun bind(owner: Any, player: T, apply: (T?) -> Unit): Boolean {
         if (closed) return false
         val previous = binding
-        if (previous?.owner === owner && previous.player === player) return true
+        if (previous != null && previous.attached && previous.owner === owner && previous.player === player) return true
         detachCurrent()
         // Retain ownership even if attaching throws after touching the view.
-        binding = Binding(owner, player, apply)
+        val next = Binding(owner, player, apply)
+        binding = next
         apply(player)
+        next.attached = true
         return true
     }
 

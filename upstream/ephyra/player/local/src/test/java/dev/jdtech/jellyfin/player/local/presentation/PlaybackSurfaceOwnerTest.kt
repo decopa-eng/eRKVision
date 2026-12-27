@@ -69,14 +69,18 @@ class PlaybackSurfaceOwnerTest {
     @Test fun partialAttachFailureRetainsCleanupOwnership() {
         val owner = PlaybackSurfaceOwner<Any>()
         val view = Any()
+        val player = Any()
         var detached = 0
         assertFailsWith<IllegalStateException> {
-            owner.bind(view, Any()) {
+            owner.bind(view, player) {
                 if (it != null) error("fixture attach")
                 detached++
             }
         }
+        val events = mutableListOf<Any?>()
+        assertTrue(owner.bind(view, player) { events += it })
         owner.close()
         assertEquals(1, detached)
+        assertEquals(listOf(player, null), events)
     }
 }

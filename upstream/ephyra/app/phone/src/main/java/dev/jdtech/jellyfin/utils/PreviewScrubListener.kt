@@ -37,7 +37,7 @@ class PreviewScrubListener(
     override fun onScrubStart(timeBar: TimeBar, position: Long) {
         Timber.d("Scrubbing started at $position")
 
-        if (currentTrickplay == null) {
+        if (currentTrickplay == null || player() == null) {
             return
         }
 
