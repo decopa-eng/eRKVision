@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "source_sha": "6d477a79467218593ecd949153ecd82a36838a28",
+  "base_sha": "1743f1da0b5297ebbb63a0ed7684d745414c33e9",
+  "workflow_run": 52030129730,
+  "job_id": 160874329185,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17944640323,
+    "bytes": 130411,
+    "sha256": "7af74a69b8fcce33846e0b9d0083dc501c79ce62539b74e58267a26951949ac0",
+    "unique_entries": 116,
+    "crc_ok": true
+  },
+  "results": {
+    "local": {
+      "xml_files": 81,
+      "distinct_cases": 628
+    },
+    "architecture": {
+      "xml_files": 28,
+      "distinct_cases": 75
+    },
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_cases": [
+      "cache allocation budget follows heap and has a ceiling",
+      "oversize bitmap still previews but is not retained",
+      "rapid scrubbing never starts more than two concurrent sheet downloads",
+      "release prevents a held download from publishing a sheet",
+      "retained allocations obey byte budget across multiple sheets"
+    ],
+    "phone_compile": true,
+    "tv_compile": true
+  },
+  "limits": "Original archive SHA256, CRC, raw XML identities and results.json independently checked; both app compilation succeeded, not APK runtime or whole-process measured RAM savings. TV release/cancellation successor not included."
+}
