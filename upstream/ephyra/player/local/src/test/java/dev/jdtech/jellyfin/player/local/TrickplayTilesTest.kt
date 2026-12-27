@@ -76,6 +76,43 @@ class TrickplayTilesTest {
     }
 
     @Test
+    fun `invalid geometry has no sheets or valid cells`() {
+        val invalid = listOf(
+            tiles.copy(width = 0),
+            tiles.copy(height = -1),
+            tiles.copy(tileHeight = 0),
+            tiles.copy(tileWidth = -1),
+            tiles.copy(interval = -1),
+            tiles.copy(tileWidth = 65_536, tileHeight = 65_536, width = 1, height = 1),
+            tiles.copy(width = Int.MAX_VALUE, tileWidth = 2),
+            tiles.copy(height = Int.MAX_VALUE, tileHeight = 2),
+        )
+        for (layout in invalid) {
+            assertEquals(0, layout.sheetCount)
+            assertNull(layout.locate(0))
+            assertNull(layout.locate(Long.MAX_VALUE))
+            assertEquals(emptyList<Int>(), layout.neighbourSheets(0))
+        }
+    }
+
+    @Test
+    fun `maximum representable valid geometry preserves rectangle and sheet arithmetic`() {
+        val layout = TrickplayTiles(1, 1, Int.MAX_VALUE, 1, Int.MAX_VALUE, 1)
+        assertEquals(Int.MAX_VALUE, layout.tilesPerSheet)
+        assertEquals(1, layout.sheetCount)
+        assertEquals(
+            TrickplayTileLocation(Int.MAX_VALUE - 1, 0, Int.MAX_VALUE - 1, 0),
+            layout.locate(Long.MAX_VALUE),
+        )
+        val manySheets = layout.copy(tileWidth = 1)
+        assertEquals(Int.MAX_VALUE, manySheets.sheetCount)
+        assertEquals(listOf(Int.MAX_VALUE - 2), manySheets.neighbourSheets(Int.MAX_VALUE - 1))
+        assertEquals(emptyList<Int>(), manySheets.neighbourSheets(Int.MAX_VALUE))
+        assertEquals(emptyList<Int>(), manySheets.neighbourSheets(-1))
+        assertEquals(1 shl 30, TrickplayTiles.sampleSize(Int.MAX_VALUE, 1))
+    }
+
+    @Test
     fun `the sample size keeps the thumbnail at least as wide as shown`() {
         assertEquals(1, TrickplayTiles.sampleSize(320, 480))
         assertEquals(1, TrickplayTiles.sampleSize(320, 320))

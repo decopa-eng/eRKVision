@@ -1,7 +1,5 @@
 package dev.jdtech.jellyfin.player.local.domain
 
-import kotlin.math.max
-
 /**
  * Where the thumbnail for a playback position sits: which sprite-sheet, and the pixel offset of its
  * cell in that sheet (at full size).
@@ -28,13 +26,23 @@ data class TrickplayTiles(
     val thumbnailCount: Int,
     val interval: Int,
 ) {
-    val tilesPerSheet: Int = max(1, tileWidth * tileHeight)
+    // Metadata comes from the server. Validate the full rectangle in Long arithmetic
+    // before any Int multiplication used by the Android bitmap/Rect APIs.
+    private val validGeometry =
+        width > 0 && height > 0 && tileWidth > 0 && tileHeight > 0 &&
+            tileWidth.toLong() * tileHeight <= Int.MAX_VALUE &&
+            width.toLong() * tileWidth <= Int.MAX_VALUE &&
+            height.toLong() * tileHeight <= Int.MAX_VALUE
 
-    val sheetCount: Int = if (thumbnailCount <= 0) 0 else (thumbnailCount - 1) / tilesPerSheet + 1
+    val tilesPerSheet: Int = if (validGeometry) tileWidth * tileHeight else 1
+
+    val sheetCount: Int =
+        if (!validGeometry || thumbnailCount <= 0 || interval <= 0) 0
+        else (thumbnailCount - 1) / tilesPerSheet + 1
 
     /** The cell for [positionMs], clamped to the first and last thumbnail; null without data. */
     fun locate(positionMs: Long): TrickplayTileLocation? {
-        if (thumbnailCount <= 0 || interval <= 0 || tileWidth <= 0) return null
+        if (sheetCount == 0) return null
         val index =
             (positionMs.coerceAtLeast(0L) / interval)
                 .coerceAtMost((thumbnailCount - 1).toLong())
@@ -50,7 +58,8 @@ data class TrickplayTiles(
 
     /** The sheets before and after [sheetIndex] that exist, for loading ahead while scrubbing. */
     fun neighbourSheets(sheetIndex: Int): List<Int> =
-        listOf(sheetIndex - 1, sheetIndex + 1).filter { it in 0 until sheetCount }
+        if (sheetIndex !in 0 until sheetCount) emptyList()
+        else listOf(sheetIndex - 1, sheetIndex + 1).filter { it in 0 until sheetCount }
 
     companion object {
         /**
@@ -61,7 +70,7 @@ data class TrickplayTiles(
         fun sampleSize(width: Int, targetWidth: Int): Int {
             if (width <= 0 || targetWidth <= 0) return 1
             var sampleSize = 1
-            while (width / (sampleSize * 2) >= targetWidth) sampleSize *= 2
+            while (width / sampleSize / 2 >= targetWidth) sampleSize *= 2
             return sampleSize
         }
     }
