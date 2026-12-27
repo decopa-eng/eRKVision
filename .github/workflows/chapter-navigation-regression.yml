@@ -1,4 +1,4 @@
-name: Chapter identity targeted integration
+name: Chapter identity TV correction
 on:
   push:
     branches: [main]
@@ -12,20 +12,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - name: Verify cumulative six-path candidate
+      - name: Verify exact seven-path candidate and TV-only correction
         run: |
           set -euo pipefail
           mkdir evidence
           git init project
-          git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git 1c1ee848ea92467ca55a1ffb8cd2661389381cae
+          git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git 30c60495fb8aa77035df67af3af782ccf8052f62
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = 1c1ee848ea92467ca55a1ffb8cd2661389381cae
-          test "$(git -C project rev-parse HEAD^{tree})" = 56f21aae733d8651a3c631fc2cf96ac53010a580
-          test "$(git -C project rev-parse HEAD^)" = 1846be329bc0a079c3f5b4234d05768f8c9c66bd
-          test "$(git -C project rev-parse HEAD~2)" = 7fb5b45d778eff869e646290d93ab693ebb4a358
-          test "$(git -C project rev-parse HEAD~3)" = fa951f44b43564c558361b676b69420dde1d4cea
-          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/paths.txt
-          printf '%s\n' 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigation.kt' 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigationTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerAction.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/ChapterListDialogFragment.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt' | LC_ALL=C sort > expected.txt
+          test "$(git -C project rev-parse HEAD)" = 30c60495fb8aa77035df67af3af782ccf8052f62
+          test "$(git -C project rev-parse HEAD^{tree})" = 206623edebff85e5b81f5c9c2d8a1227a5e9221e
+          test "$(git -C project rev-parse HEAD^)" = 1c1ee848ea92467ca55a1ffb8cd2661389381cae
+          test "$(git -C project rev-parse HEAD~2)" = 1846be329bc0a079c3f5b4234d05768f8c9c66bd
+          test "$(git -C project rev-parse HEAD~3)" = 7fb5b45d778eff869e646290d93ab693ebb4a358
+          test "$(git -C project rev-parse HEAD~4)" = fa951f44b43564c558361b676b69420dde1d4cea
+          test "$(git -C project diff --name-only HEAD^ HEAD)" = 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ui/PlayerScreen.kt'
+          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigation.kt' 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigationTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerAction.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/ChapterListDialogFragment.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ui/PlayerScreen.kt' | LC_ALL=C sort > expected.txt
           diff -u expected.txt evidence/paths.txt
           test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigation.kt')" = d6a203bb75c44a728945188c9d1a6c28f09d2f83
           test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigationTest.kt')" = 06235cd9f2e053d2427631ceab4450686c6886a9
@@ -34,7 +36,10 @@ jobs:
           test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/ChapterListDialogFragment.kt')" = ecf227ee076989c8ad4649f13f5f17e6e999b7bb
           test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt')" = 41ca669c6a97afb7cf378cfa081819ca202a1384
           test "$(wc -l < 'project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" -le 2424
-          git -C project rev-parse HEAD HEAD^{tree} HEAD~3 > evidence/source.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ui/PlayerScreen.kt')" = bc462691fa08b325f1c2e2eac1ba514107993ec7
+          git -C project grep -n -E 'PlayerAction\.JumpToChapter\(|viewModel\.chapterImageUrl\(' -- upstream/ephyra > evidence/chapter-callers.txt
+          if git -C project grep -n -E 'PlayerAction\.JumpToChapter\([[:space:]]*[[:alnum:]_]+\)|viewModel\.chapterImageUrl\([[:space:]]*[[:alnum:]_]+\)' -- upstream/ephyra; then exit 1; fi
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~4 > evidence/source.txt
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -42,14 +47,14 @@ jobs:
           key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
           restore-keys: |
             erkvision-gradle-modules-v1-Linux-X64-
-      - name: Run chapter rule and compile affected phone and TV
+      - name: Capture chapter rule results and compile corrected TV only
         working-directory: project/upstream/ephyra
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          ./gradlew --no-daemon --max-workers=2 --console=plain :domain:test --tests dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigationTest :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
-      - name: Require six distinct passing chapter tests and both compile tasks
+          ./gradlew --no-daemon --max-workers=2 --console=plain :domain:test --tests dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigationTest :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require six distinct passing chapter tests and TV compile
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -61,10 +66,10 @@ jobs:
           assert all(not any(c.find(x) is not None for x in ("failure","error","skipped")) for c in cases)
           log=pathlib.Path("evidence/regression.txt").read_text()
           assert "BUILD SUCCESSFUL" in log
-          for task in (":app:phone:compileLibreDebugKotlin",":app:tv:compileLibreDebugKotlin"):
-              assert any(line.startswith("> Task "+task) and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines()), task
+          task=":app:tv:compileLibreDebugKotlin"
+          assert any(line.startswith("> Task "+task) and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines()), task
           shutil.copyfile(path,"evidence/chapter-tests.xml")
-          print("PASS six distinct chapter tests and both compile targets")
+          print("PASS six distinct chapter tests and corrected TV compile")
           PY
       - name: Preserve bounded verification evidence
         if: always()
