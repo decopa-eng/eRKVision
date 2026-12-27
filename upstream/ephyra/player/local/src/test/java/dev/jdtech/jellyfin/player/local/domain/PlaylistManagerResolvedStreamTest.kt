@@ -8,6 +8,8 @@ import dev.jdtech.jellyfin.domain.catalog.model.ItemImages
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
@@ -195,13 +197,14 @@ class PlaylistManagerResolvedStreamTest {
         val settings = caps(wifi = 720_000)
         val manager = playlistManager(sources, settings)
         val first = runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) }!!
-        sources[0] = remote().copy(path = "http://server/new", bitrate = 500_000)
+        sources[0] = remote().copy(path = "http://server/new", bitrate = 500_000,
+            mediaStreams = listOf(stream(MediaStreamType.VIDEO, 0).copy(frameRate = 24f)))
         val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
         val prepared = assertNotNull(runBlocking {
             manager.prepareDirectEngineChangeItem(first, target, 12_345L, null)
         })
         assertEquals(first.copy(mediaSourceUri = "http://server/new", playbackPosition = 12_345L,
-            sourceBitrate = 500_000), prepared)
+            sourceBitrate = 500_000, videoFrameRate = 24f), prepared)
         assertEquals(listOf<Any?>(target, "source", null, 720_000), requests.last())
         assertEquals("http://server/video", first.mediaSourceUri)
         assertEquals(2, requests.size)
@@ -238,21 +241,36 @@ class PlaylistManagerResolvedStreamTest {
             remote().copy(path = "http://server:8080/video"),
             remote().copy(path = "http://user@server/video"),
             remote().copy(path = "file:///video"),
-            remote().copy(id = "other".toMediaSourceId()), download())) {
+            remote().copy(id = "other".toMediaSourceId()), download(),
+            remote().copy(mediaStreams = listOf(stream(MediaStreamType.SUBTITLE, 4)
+                .copy(isExternal = true, path = "http://server/sub.srt"))))) {
             sources[0] = replacement
             assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, 100, null) })
         }
-        assertEquals(10, requests.size)
+        assertEquals(11, requests.size)
     }
 
     @Test
     fun `engine change requires explicit audio intent to exist in refreshed source`() {
-        val manager = playlistManager(listOf(remote()), FakePlayerSettings())
+        val sources = mutableListOf(remote())
+        val manager = playlistManager(sources, FakePlayerSettings())
         val first = runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) }!!
         val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
         assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, 0, 3) })
+        val selected = stream(MediaStreamType.AUDIO, 3)
+        sources[0] = remote().copy(mediaStreams = listOf(selected, selected))
+        assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, 0, 3) })
+        sources[0] = remote().copy(mediaStreams = listOf(selected))
+        assertNotNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, 0, 3) })
         assertEquals(listOf<Any?>(target, "source", 3, null), requests.last())
     }
+
+    private fun stream(type: MediaStreamType, index: Int) = MediaStream(
+        title = "Track", displayTitle = null, language = "eng", type = type,
+        codec = "fixture", profile = null, isExternal = false, path = null,
+        channelLayout = null, videoRangeType = null, height = null, width = null,
+        videoDoViTitle = null, index = index,
+    )
 
     private fun playerItem(
         sources: List<ItemSource>,
