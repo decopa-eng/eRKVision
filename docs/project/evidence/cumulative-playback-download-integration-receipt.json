@@ -1,0 +1,76 @@
+{
+  "source": "701144a55e5041ef9a99327fab1a20c04671c67f",
+  "tree": "d527396a9361b6b8e81907422fbf0af4e53a5d68",
+  "parent": "e97186e12bd8d0535bc277745910b98dd76e2aa9",
+  "baseline": "fa951f44b43564c558361b676b69420dde1d4cea",
+  "run": 52152722335,
+  "job": 161267175238,
+  "conclusion": "success",
+  "scope": {
+    "changed_paths": 32,
+    "prerequisite_runs": [
+      52120826699,
+      52137643867,
+      52138010008,
+      52142203291,
+      52142737949,
+      52148661231,
+      52149596625,
+      52150295015,
+      52151783130
+    ],
+    "prerequisites_successful": true,
+    "size_ceiling_checks_passed": true
+  },
+  "tests": {
+    "distinct_passed": 1534,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "modules": {
+      "domain": {
+        "passed": 487,
+        "reports": 51
+      },
+      "data": {
+        "passed": 184,
+        "reports": 21
+      },
+      "downloads": {
+        "passed": 144,
+        "reports": 17
+      },
+      "player/local": {
+        "passed": 644,
+        "reports": 82
+      },
+      "architecture": {
+        "passed": 75,
+        "reports": 28
+      }
+    }
+  },
+  "compilation": {
+    "tasks": [
+      ":app:phone:compileLibreDebugKotlin",
+      ":app:tv:compileLibreDebugKotlin"
+    ],
+    "build_successful": "4m 24s"
+  },
+  "artifact": {
+    "id": 17993735552,
+    "bytes": 185423,
+    "sha256": "db4e5dbd9aac8b90ab5360dcbe0b3dca7d72c2b99f17f0725590188bf7b7cf5a",
+    "entries": 212,
+    "xml_reports": 199,
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "crc_verified": true,
+    "raw_xml_verified": true
+  },
+  "limits": [
+    "changed/shared module integrated component tests and app Kotlin compilation on exact cumulative source",
+    "counts overlap prior focused and wide gates and must not be added to those totals",
+    "no final APK assembly, current-source installed runtime, physical field acceptance, durable signing or release approval"
+  ]
+}
