@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "revision": 415,
+  "source_sha": "ce855ec06be22fa072c8482789eeb73e557a07d2",
+  "tree_sha": "c03286040b07821f753f7b8e828007707a2f0268",
+  "workflow_run": 52095308527,
+  "job_id": 161083403478,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17970349871,
+    "bytes": 407192,
+    "sha256": "4a2dddfaa795b372d0995e496c95db9b36e3d5b1687119cd1168a9acfa9db30c",
+    "unique_entries": 25,
+    "crc_ok": true
+  },
+  "reported_built_installed_sha256": "a5d223ce952da7004570286313b0c9c1d0eb9ef34aa37b22f6e3e817d3849adf",
+  "profiles": [
+    "SmokeOne",
+    "SmokeTwo"
+  ],
+  "selected": "SmokeOne",
+  "raw_editor_xml_checked": 2,
+  "raw_closed_ime_observations": 2,
+  "postinstall_crash_empty": true,
+  "preinstall_systemui_events": 2,
+  "limits": "Original archive independently opened, raw editor XML and IME/display reports, profile selection report and log, equal reported APK hashes, screenshot 1920x1080, CRC and all paths checked. Two known preinstall SystemUI errors retained; clean buffer after preinstall and strict postinstall gate passed. No independent APK bytes, successor installed or upgrade/decoder acceptance. D-pad traversal after saves took 193.4s and 207.4s, not responsive-navigation qualification."
+}
