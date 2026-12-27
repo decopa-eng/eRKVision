@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "revision": 386,
+  "source_sha": "365062d721ccdc7f75df9c9f48d720ac64158376",
+  "tree_sha": "709cd5045e55d6dcee65c66e468f977b6c49ba88",
+  "workflow_run": 52043661370,
+  "job_id": 160918044558,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17948949648,
+    "bytes": 964,
+    "sha256": "5567269ae00896371558568a2c365ed3b2ce9cc4f15447cd9e8300c7453ad2d6",
+    "unique_entries": 4,
+    "crc_ok": true
+  },
+  "server": {
+    "version": "12.4.0",
+    "image": "jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771",
+    "disposable_loopback": true
+  },
+  "results": {
+    "passed": [
+      "dev.jdtech.jellyfin.server.jellyfin.contract.JellyfinLiveSourceVersionTest.actualServerPreservesTwoExplicitSourceIdentities",
+      "dev.jdtech.jellyfin.server.jellyfin.contract.JellyfinLiveAudioSelectionTest.actualSdkAndApplicationSelectBothTranscodedAudioTracks"
+    ],
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "combined": {
+    "offline_run": 52042757945,
+    "offline_passed_distinct": 3094,
+    "live_additional_distinct": 2,
+    "passed_distinct": 3096,
+    "capability_inapplicable": 11
+  },
+  "limits": "Original four-file sanitized report ZIP locally verified by SHA256/CRC and parsed. Raw live XML not retained; hosted strict named XML/marker gate and cleanup succeeded. Same-source distinct union across two runs, not a single run or device output, actual audio rendering, AVR or release acceptance."
+}
