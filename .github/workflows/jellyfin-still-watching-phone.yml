@@ -5,6 +5,9 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/jellyfin-still-watching-phone.yml]
 permissions:
   contents: read
   actions: read
@@ -13,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   phone:
-    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52120826699 && github.event.workflow_run.head_sha == '6cd37938ef9d6bedab6b59bfb2e754a046099a17' && github.event.workflow_run.conclusion == 'success'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.workflow_run.id == 52120826699 && github.event.workflow_run.head_sha == '6cd37938ef9d6bedab6b59bfb2e754a046099a17' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     env:
@@ -34,7 +37,7 @@ jobs:
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
           git -C harness checkout --detach FETCH_HEAD
           test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git -C harness hash-object ci/jellyfin-still-watching-phone-smoke.py)" = 961bfdb07b88341481398589336e5c3470e2a214
+          test "$(git -C harness hash-object ci/jellyfin-still-watching-phone-smoke.py)" = 96ad855a601c421fd0a54bea6db8c33192b1df4e
           test "$(git -C harness hash-object ci/jellyfin-phone-smoke.py)" = 0254a452a41fbd49e038554a332b3eabdc09c56e
           test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
           git -C project fetch --depth=9 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
@@ -201,7 +204,7 @@ jobs:
       - name: Require real phone timely confirmation and unanswered timeout
         run: |
           set -euo pipefail
-          python3 harness/ci/jellyfin-still-watching-phone-smoke.py | tee evidence/still-watching.txt
+          python3 harness/ci/jellyfin-still-watching-phone-smoke.py 2>&1 | tee evidence/still-watching.txt
           python3 - <<'PY'
           import json
           from pathlib import Path

@@ -63,10 +63,10 @@ def prompt_target(root, center):
         return None
     own = [n for n in root.iter("node") if n.get("package") == PACKAGE]
     titles = [n for n in own if n.get("text") == "Are you still watching?"]
-    yes = [n for n in own if n.get("text") == "Yes, keep playing"
+    yes = [n for n in own if (n.get("text") or "").casefold() == "yes, keep playing"
            and n.get("class") == "android.widget.Button"
            and n.get("enabled") == "true" and n.get("clickable") == "true"]
-    no = [n for n in own if n.get("text") == "Stop"
+    no = [n for n in own if (n.get("text") or "").casefold() == "stop"
           and n.get("class") == "android.widget.Button"
           and n.get("enabled") == "true" and n.get("clickable") == "true"]
     if len(titles) != 1 or len(yes) != 1 or len(no) != 1:
@@ -111,6 +111,23 @@ def seed_preferences(adb):
     observed = adb("exec-out", "run-as", PACKAGE, "cat", path).stdout
     assert ET.tostring(ET.fromstring(observed)) == ET.tostring(root)
     return observed
+
+
+def selected_preferences(raw):
+    """Report only the four synthetic playback preferences, never account tokens."""
+    expected = {
+        "pref_player_still_watching_enabled": ("boolean", "true"),
+        "pref_player_still_watching_after_episodes": ("int", "1"),
+        "pref_player_still_watching_after_minutes": ("int", "0"),
+        "pref_player_still_watching_prompt_timeout_seconds": ("int", "30"),
+    }
+    actual = {}
+    for node in ET.fromstring(raw):
+        key = node.get("name")
+        if key in expected:
+            assert key not in actual, "duplicate still-watching preference"
+            actual[key] = (node.tag, node.get("value"))
+    return actual, expected
 
 
 def self_test():
@@ -167,7 +184,9 @@ def self_test():
                     dialog.replace("Stop", "Cancel"),
                     dialog.replace("</hierarchy>", f'<node package="{PACKAGE}" text="Are you still watching?"/></hierarchy>')):
         assert prompt_target(ET.fromstring(invalid), center) is None
-    print("PASS six exact owned prompt selector cases")
+    assert prompt_target(ET.fromstring(dialog.replace("Yes, keep playing", "YES, KEEP PLAYING").replace("Stop", "STOP")), center) == "[20,40][140,100]"
+    assert prompt_target(ET.fromstring(dialog.replace("Yes, keep playing", "Yes, keep playing now")), center) is None
+    print("PASS eight exact owned prompt selector cases")
     countdown = f'<hierarchy><node package="{PACKAGE}" text="Pausing in 24s if there\'s no response."/></hierarchy>'
     assert prompt_seconds(ET.fromstring(countdown)) == 24
     for invalid in (countdown.replace("24s", "0s"), countdown.replace("24s", "31s"),
@@ -179,6 +198,18 @@ def self_test():
     assert not prompt_absent(ET.fromstring(countdown.replace(PACKAGE, "foreign.app")))
     assert prompt_absent(ET.fromstring(countdown))
     print("PASS nine countdown and owned closure guard cases")
+    raw = '<map><boolean name="pref_player_still_watching_enabled" value="true"/><string name="secret">not exported</string></map>'
+    actual, expected = selected_preferences(raw)
+    assert actual == {"pref_player_still_watching_enabled": ("boolean", "true")}
+    assert actual != expected
+    assert "secret" not in actual
+    try:
+        selected_preferences(raw.replace("</map>", '<int name="pref_player_still_watching_enabled" value="1"/></map>'))
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("duplicate preference admitted")
+    print("PASS scoped preference diagnostic guards")
 
 
 def run():
@@ -242,6 +273,11 @@ def run():
                      "unique app-owned series poster", 90)
         adb("shell", "input", "tap", str(x), str(y))
         print("UI action: exact series poster", flush=True)
+        pref_path = "shared_prefs/" + PACKAGE + "_preferences.xml"
+        raw = adb("exec-out", "run-as", PACKAGE, "cat", pref_path).stdout
+        actual, expected = selected_preferences(raw)
+        Path("evidence", name + "-preplay-preferences.json").write_text(json.dumps(actual, indent=2))
+        assert actual == expected, "seeded playback preferences changed after login"
         tap(("Play", "Oynat", "Play the media", "Medyayı oynat"), seconds=90)
         until(player_foreground, "actual episode PlayerActivity", 60)
         # Handle only the already-reviewed external Android immersive education.
@@ -282,25 +318,45 @@ def run():
         prompt_root = None
         prompt_sample_started = None
         prompt_remaining = None
-        deadline = time.monotonic() + 120
+        observation_started = time.monotonic()
+        deadline = observation_started + 120
+        samples = Path("evidence", name + "-prompt-samples.jsonl")
         while time.monotonic() < deadline:
             current = active_session(get("/Sessions"), uid)
-            if current is not None:
-                assert current[0] == started[0] and current[1] == first["Id"], "advanced before user decision"
+            if current is not None and current[0] == started[0] and current[1] == first["Id"]:
                 last_first = max(last_first, current[2])
-            if last_first >= first["RunTimeTicks"] - 15*TICKS:
-                sample_started = time.monotonic()
-                root = tree()
-                remaining = prompt_seconds(root)
-                if prompt_target(root, helpers["center"]) and remaining is not None:
-                    prompt_root = root
-                    prompt_sample_started = sample_started
-                    prompt_remaining = remaining
-                    break
+            # Observe UI independently of server progress; a stale report must
+            # not hide the dialog. Retain the separate near-end acceptance gate.
+            sample_started = time.monotonic()
+            root = tree()
+            remaining = prompt_seconds(root)
+            target = prompt_target(root, helpers["center"])
+            owned_title = root is not None and any(
+                n.get("package") == PACKAGE and n.get("text") == "Are you still watching?"
+                for n in root.iter("node"))
+            if root is not None:
+                Path("evidence", name + "-last-ui.xml").write_bytes(ET.tostring(root))
+                if owned_title:
+                    Path("evidence", name + "-owned-title.xml").write_bytes(ET.tostring(root))
+            with samples.open("a", encoding="utf-8") as out:
+                out.write(json.dumps({
+                    "elapsed_s": round(sample_started - observation_started, 3),
+                    "session": current, "expected_session": started[0],
+                    "first_id": first["Id"], "first_duration_ticks": first["RunTimeTicks"],
+                    "max_first_ticks": last_first, "owned_title": owned_title,
+                    "ui_available": root is not None,
+                    "target_available": bool(target), "remaining_s": remaining,
+                }) + "\n")
+            assert current is None or (current[0] == started[0] and current[1] == first["Id"]), "advanced before user decision"
+            if target and remaining is not None:
+                prompt_root = root
+                prompt_sample_started = sample_started
+                prompt_remaining = remaining
+                break
             time.sleep(1)
         assert prompt_root is not None and player_foreground(), "no real owned still-watching dialog"
         Path("evidence", name + "-prompt.xml").write_bytes(ET.tostring(prompt_root))
-        assert last_first >= first["RunTimeTicks"] - 15*TICKS
+        assert last_first >= first["RunTimeTicks"] - 15*TICKS, "prompt observed without sufficient near-end server progress"
         # Both cases must have stopped/paused the original server session
         # before any user confirmation; do not accept a second episode.
         def first_stopped():
