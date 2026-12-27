@@ -1,0 +1,97 @@
+name: Profile PIN rejection feedback
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/profile-pin-rejection-feedback.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SOURCE_SHA: b2698a4a2585b9a7a7648296768f71b34459ea40
+      BASE_SHA: 9a9b3405b44a1f643b3b5d8109995630031352e6
+    steps:
+      - name: Verify prior successful fault tests and four-path source delta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52098683271 | jq -e '.head_sha=="9bd0cb687e011fbebc016cc1515cd04ab510211d" and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > evidence/prerequisite.json
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD~2)" = "$BASE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = d1958d460977b9e21e1fcefa646ff005c9808933
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt
+          upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt')" = 3ce63cc3935b9fc70ba7616d5cce0869cdfd465b
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt')" = f4f036a5a415aa9e9e4ffc0e5f40f4a89b96599d
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt')" = ffff62c0c81d18301419cdac6ad440351428314d
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml')" = 99527b47f7a58263ff2cd0542dcc6583d4f529b6
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test exact profile service class
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain :application:test --tests 'dev.jdtech.jellyfin.application.profiles.service.HouseholdProfileServiceTest' 2>&1 | tee ../../../evidence/profile-tests.txt
+      - name: Compile actual Android feedback UI without APK assembly
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :core:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/core-compile.txt
+      - name: Verify named rejection tests and exact localized messages
+        if: always()
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,xml.etree.ElementTree as ET
+          from pathlib import Path
+          cls="dev.jdtech.jellyfin.application.profiles.service.HouseholdProfileServiceTest"
+          cases=ET.parse(Path("application/build/test-results/test/TEST-"+cls+".xml")).getroot().findall("testcase")
+          ids={(c.get("classname"),c.get("name","").removesuffix("()")) for c in cases}
+          expected={(cls,n) for n in ("five wrong PINs limit subsequent attempts for exactly thirty seconds without erasing records","PIN throttling is isolated per profile and also applies to credential removal")}
+          outcomes={k:sum(bool(c.findall(k)) for c in cases) for k in ("failure","error","skipped")}
+          strings=ET.parse("core/src/main/res/values/strings_erkvision_household.xml").getroot()
+          values={n.attrib["name"]:n.text for n in strings.findall("string")}
+          assert values["erk_pin_incorrect"]=="PIN yanlış."
+          assert values["erk_pin_temporarily_limited"]=="PIN deneme sınırına ulaşıldı. Bekleme süresi dolduğunda tekrar deneyin."
+          report={"executions":len(cases),"distinct":len(ids),"missing":sorted(expected-ids),"outcomes":outcomes,"localized_messages":2}
+          Path("../../../evidence/results.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+          print(report)
+          assert len(cases)==len(ids) and not expected-ids and not any(outcomes.values())
+          PY
+      - name: Preserve exact reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profile-pin-rejection-feedback-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/application/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: error
