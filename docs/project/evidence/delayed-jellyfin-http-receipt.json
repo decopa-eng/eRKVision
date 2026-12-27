@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "production_source": "1743f1da0b5297ebbb63a0ed7684d745414c33e9",
+  "test_overlay": "6d35e6461b80ab0fbb48ba9d27be05f85dd0d69d",
+  "workflow_run": 52029484125,
+  "job_id": 160872228614,
+  "workflow_conclusion": "success",
+  "artifact": {
+    "id": 17943567962,
+    "bytes": 209811,
+    "sha256": "9787114dae7668fb40dd30959f7a6dcb75ecf4fd55ec2749c7288d84750aa0f7",
+    "unique_entries": 8,
+    "crc_ok": true
+  },
+  "distinct_cases": 18,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "counts": {
+    "JellyfinServerSessionRequestTest": 9,
+    "DelayedPlaybackHttpTest": 4,
+    "SwitchDuringRequestTest": 3,
+    "TrickplaySheetTimeoutTest": 2
+  },
+  "new_cases": [
+    "delayedFirstSegmentRequestReturnsLastWithoutMixingResponses",
+    "delayedAutoplayFalseReturnsFalse",
+    "delayedAutoplayTrueReturnsTrue",
+    "cancelledSegmentWaiterDoesNotReturnLateValue"
+  ],
+  "limits": "Original ZIP hash, CRC, XML distinct identities and result JSON checked locally. Actual SDK/adapters over loopback fixture, complementary to real ViewModel synthetic-port tests; no actual delayed HTTP player end-to-end or live user server acceptance."
+}
