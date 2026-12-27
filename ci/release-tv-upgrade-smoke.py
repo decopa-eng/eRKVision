@@ -53,7 +53,15 @@ def scenario(stage, helper, record):
 
     def owned_focus(label):
         tv["focus"](label)
-        until(lambda: tv["focused_matches"](tree(), label), "owned TV profile control: " + label, 20)
+        def matches():
+            root = tree()
+            return root is not None and any(
+                n.get("package") == PACKAGE and n.get("focused") == "true"
+                and n.get("enabled") == "true"
+                and n.get("class") != "android.widget.EditText"
+                and any(c.get("package") == PACKAGE and label in (c.get("text"), c.get("content-desc"))
+                        for c in n.iter("node")) for n in root.iter("node"))
+        until(matches, "owned TV profile control: " + label, 20)
 
     def verify():
         # Focus traverses the real D-pad graph; the selected profile's label
@@ -84,7 +92,8 @@ def scenario(stage, helper, record):
         selected = any(n.get("package") == PACKAGE and
                        n.get("text") == "Seçili: " + PROFILES[0] for n in root.iter("node"))
         if not selected:
-            tv["click"](PROFILES[0])
+            owned_focus(PROFILES[0])
+            tv["key"](23)
         record.write_text(json.dumps(verify(), indent=2) + "\n")
         print("PASS optimized TV baseline D-pad profiles and selection", flush=True)
         adb("shell", "am", "force-stop", PACKAGE)
