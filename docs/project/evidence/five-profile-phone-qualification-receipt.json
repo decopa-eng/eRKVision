@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "revision": 402,
+  "source_sha": "fd7b6a5b9d902699ac7fe1ab8feb9e606bd95203",
+  "tree_sha": "ec315c3f7dda81f9712ba86276de5c9c24701ca5",
+  "workflow_run": 52056233150,
+  "job_id": 160958586438,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17955117657,
+    "bytes": 13150,
+    "sha256": "67495aa18cae2e8adb18a7720d5e3daf678f8b8a6d22f33eb1768c01e9e4bcc2",
+    "unique_entries": 26,
+    "crc_ok": true
+  },
+  "apk": {
+    "package": "com.decopa.erkvision.debug",
+    "abi": "x86_64",
+    "reported_built_and_installed_sha256": "25470caeba1d6077bdd8c5c587d41c155e1e1032647ab8a7581a715b9fe65bd0"
+  },
+  "results": {
+    "created_profiles": 5,
+    "same_media_records": 5,
+    "renamed_and_avatar_edited": true,
+    "restart_preserved": true,
+    "remaining_profiles": 4,
+    "remaining_records": 4,
+    "favorite_pattern": [
+      true,
+      false,
+      true,
+      false,
+      true
+    ],
+    "exact_pass_markers": 13,
+    "crash_buffers_empty": true
+  },
+  "limits": "Original ZIP independently hashed, unique path and CRC verified, exact source and raw 13 runtime markers and summary JSON inspected, reported built/installed APK digests equal; APK bytes not downloaded. Five local profiles and same media only on API35 debug phone emulator; not unlimited stress, server watchlists, TV profile acceptance, theme candidate or full F-034–039 closure."
+}
