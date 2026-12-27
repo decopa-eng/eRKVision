@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "revision": 422,
+  "source_sha": "d50e411cdb51c0d20bc0d161803f664eaf05274a",
+  "tree_sha": "918b56ee857e654b721e644926085c7388338748",
+  "base_sha": "71a3794ada11909eec49efbd1ba8c811f61e87ad",
+  "workflow_run": 52101600145,
+  "job_id": 161103605627,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17972573919,
+    "bytes": 241640,
+    "sha256": "3fb83fe9953c9b113881332c46bc068a786036e256d959e65d5c058f46dd857b",
+    "unique_entries": 225,
+    "crc_ok": true
+  },
+  "regressions": {
+    "domain": {
+      "xml": 49,
+      "distinct": 468
+    },
+    "application": {
+      "xml": 51,
+      "distinct": 524
+    },
+    "data": {
+      "xml": 20,
+      "distinct": 183
+    },
+    "core": {
+      "xml": 56,
+      "distinct": 321
+    },
+    "architecture": {
+      "xml": 28,
+      "distinct": 75
+    },
+    "total": 1571,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "resources": {
+    "default_strings": 313,
+    "explicit_turkish": 86,
+    "nontranslatable_default": 227,
+    "missing": [],
+    "format_mismatches": []
+  },
+  "phone_compile": "passed",
+  "tv_compile": "passed",
+  "limits": "Original ZIP independently parsed, 204 raw JUnit XML files, scope report and compile log checked. Counts module-scoped, overlap prior runs. No cumulative installed APK, actual LAN, physical or release acceptance; does not contain TV focus overlay."
+}

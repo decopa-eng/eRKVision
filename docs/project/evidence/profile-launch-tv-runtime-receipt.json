@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "revision": 422,
+  "source_sha": "e6b1f28ba573e1edb32dd98499f5e64eac15f541",
+  "tree_sha": "9324b89e6947b57afd8297d67a7cca1717d6c8f0",
+  "workflow_run": 52099784760,
+  "job_id": 161097763361,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17972702778,
+    "bytes": 603681,
+    "sha256": "0fe9e6a1e3fb2e974686766eda324589bd548b3db4a2508aebd1d58f9e02f0cd",
+    "unique_entries": 123,
+    "crc_ok": true
+  },
+  "regressions": {
+    "core": {
+      "xml": 56,
+      "distinct": 321
+    },
+    "architecture": {
+      "xml": 28,
+      "distinct": 75
+    },
+    "total": 396,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "reported_built_installed_sha256": "8dbe28fa3d9075c00b5aa63df1a125a885e14096209e9611b04ee75ea639ba56",
+  "automatic_focus": {
+    "post_save": 2,
+    "preference_save": 2,
+    "landing_return": 3
+  },
+  "phases": [
+    "tv-first-favorites",
+    "tv-other-progress",
+    "tv-restart-progress",
+    "tv-back-to-hub",
+    "tv-returned-favorites"
+  ],
+  "profiles": 2,
+  "empty_records": true,
+  "preferences_isolated": true,
+  "restart_preserved": true,
+  "dpad_return_and_back": true,
+  "postinstall_crash_empty": true,
+  "limits": "Original ZIP independently parsed, all 84 raw JUnit XML reports, five raw owned UI hierarchies and 1920x1080 PNGs decoded; automatic focus counts from exact successful harness log. Known SystemUI preinstall crash records retained; clean preinstall/postinstall/final buffers. Reported APK hashes equal; no APK bytes independently downloaded. Empty-record API36 x86_64 debug TV, no real record playback, physical or release acceptance."
+}
