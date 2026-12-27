@@ -35,7 +35,7 @@ jobs:
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
           git -C harness checkout --detach FETCH_HEAD
           test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git -C harness hash-object ci/jellyfin-still-watching-tv-smoke.py)" = fa00e6fd71730fff830537cf9dcaa23a47f65a52
+          test "$(git -C harness hash-object ci/jellyfin-still-watching-tv-smoke.py)" = 8c2830424b6ad917d296d70ac8b2971fb034bddd
           test "$(git -C harness hash-object ci/jellyfin-still-watching-phone-smoke.py)" = 96ad855a601c421fd0a54bea6db8c33192b1df4e
           test "$(git -C harness hash-object ci/jellyfin-tv-smoke.py)" = d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10
           test "$(git -C harness hash-object ci/tv-still-watching-guard.py)" = f8fc670db581ec4a85a62eaecee930e26ec69252
@@ -56,6 +56,7 @@ jobs:
           python3 -m py_compile harness/ci/jellyfin-still-watching-tv-smoke.py
           python3 harness/ci/jellyfin-still-watching-tv-smoke.py --self-test | tee evidence/helper-selftest.txt
           grep -Fx 'PASS TV series focus guard' evidence/helper-selftest.txt
+          grep -Fx 'PASS TV household offscreen route guard' evidence/helper-selftest.txt
           echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-episode-server" >> "$GITHUB_ENV"
       - name: Require emulator host PulseAudio library
         run: |
@@ -185,6 +186,7 @@ jobs:
           assert rows[0]["timeout_closed_after_sample_seconds"] is None
           assert rows[1]["timeout_closed_after_sample_seconds"]>=rows[1]["observed_prompt_remaining_seconds"]-2
           lines=(p/"still-watching.txt").read_text().splitlines()
+          assert lines.count("UI action: owned household server route")==2
           assert lines.count("UI action: exact series poster")==2
           for marker in ("PASS owned still-watching dialog before next episode; confirm=true","PASS owned still-watching dialog before next episode; confirm=false","PASS timely actual confirmation advances second episode","PASS unanswered prompt expires without second episode for 45 seconds"):
               assert lines.count(marker)==1,marker

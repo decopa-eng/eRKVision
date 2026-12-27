@@ -1,0 +1,25 @@
+{
+  "feature": "F-091",
+  "source": "4fd12ca708c6575a42edb17e215328244c015ba0",
+  "tree": "1395752e5266c1236329e27a78c653fa6157f3ed",
+  "run": 52142203291,
+  "job": 161233540055,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 6,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_cases": 2
+  },
+  "compile": ":app:phone:compileLibreDebugKotlin",
+  "artifact": {
+    "id": 17989009876,
+    "bytes": 7759,
+    "runner_reported_sha256": "84efcc8ec1b23e9a3d103db71064ccf7ed52fa93dcac01bf090d0b81885f56d7",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "component/compile only, no installed PiP UI or physical qualification"
+  ]
+}

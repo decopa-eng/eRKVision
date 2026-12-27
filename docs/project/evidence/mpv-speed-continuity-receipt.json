@@ -1,0 +1,33 @@
+{
+  "feature": "F-064",
+  "source": "d2207132a5ca41a8d84b2e62ea797dae30cf10f7",
+  "tree": "da63fc7ca316e8e91dea0cb5bb583618688caf3e",
+  "run": 52142737949,
+  "job": 161235245220,
+  "conclusion": "success",
+  "runtime": {
+    "api": 35,
+    "abi": "x86_64",
+    "cases": 1,
+    "stages": [
+      "first_ready",
+      "observed_1_5",
+      "second_retains_speed",
+      "observed_reset_1",
+      "rapid_reset_observed"
+    ],
+    "instrumentation_status_codes": [
+      1,
+      0
+    ]
+  },
+  "artifact": {
+    "id": 17989920618,
+    "bytes": 9122,
+    "runner_reported_sha256": "64e4d086639f3e927ade86f75c7e496039bc8b27793e69d888ccee3d8f771aac",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "native adapter observed speed, null A/V output; no physical pitch or A/V synchronization qualification"
+  ]
+}

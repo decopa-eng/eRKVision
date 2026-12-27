@@ -12,13 +12,16 @@ HERE = Path(__file__).resolve().parent
 common = runpy.run_path(str(HERE / "jellyfin-still-watching-phone-smoke.py"), run_name="shared_fixture")
 guard = runpy.run_path(str(HERE / "tv-still-watching-guard.py"), run_name="tv_prompt_guard")
 PACKAGE, TITLE, CASES, TICKS = (common[k] for k in ("PACKAGE", "TITLE", "CASES", "TICKS"))
+# A strict substring prevents the existing generic focus helper from accepting
+# the equally named editable field as the series result.
+SEARCH_QUERY = "Countdown Fixture"
 episode_pair, active_session, seed_preferences, selected_preferences, prompt_absent = (
     common[k] for k in ("episode_pair", "active_session", "seed_preferences", "selected_preferences", "prompt_absent"))
 prompt_state, dpad_ok_allowed = (guard[k] for k in ("prompt_state", "dpad_ok_allowed"))
 
 
-def series_focus_allowed(root, title):
-    """Reject the equally named editable search field and ambiguous focus."""
+def owned_action_focused(root, title):
+    """Require one owned, enabled, clickable, non-editable focused action."""
     if root is None:
         return False
     focused = [n for n in root.iter("node") if n.get("focused") == "true"]
@@ -29,6 +32,23 @@ def series_focus_allowed(root, title):
             and n.get("clickable") == "true" and n.get("class") != "android.widget.EditText"
             and any(c.get("package") == PACKAGE and c.get("class") != "android.widget.EditText"
                     and title in (c.get("text"), c.get("content-desc")) for c in n.iter("node")))
+
+
+series_focus_allowed = owned_action_focused
+
+
+def select_household_server(tree, focus, key, report=True):
+    # The server action is below the initial viewport of the scrollable hub.
+    # Traverse first; waiting for its label before moving deadlocks on TV.
+    label = "Jellyfin modunu aç"
+    root = tree()
+    assert root is not None and any(n.get("package") == PACKAGE and
+        n.get("text") == "Aile profilleri" for n in root.iter("node")), "not the owned household hub"
+    focus(label)
+    assert owned_action_focused(tree(), label), "server action not uniquely focused"
+    key(23)
+    if report:
+        print("UI action: owned household server route", flush=True)
 
 
 def self_test():
@@ -46,7 +66,28 @@ def self_test():
     ET.SubElement(root, "node", focused="true", package=PACKAGE)
     assert not series_focus_allowed(root, TITLE)
     assert not series_focus_allowed(None, TITLE)
+    for title in (TITLE, TITLE + " (2020)"):
+        assert SEARCH_QUERY in title and SEARCH_QUERY != title
+        field = ET.Element("node", package=PACKAGE, text=SEARCH_QUERY, focused="true",
+                           enabled="true", clickable="true", attrib={"class": "android.widget.EditText"})
+        assert not series_focus_allowed(field, title)
+    hub = ET.fromstring(f'<hierarchy><node package="{PACKAGE}" text="Aile profilleri"/></hierarchy>')
+    server = ET.fromstring(f'<hierarchy><node package="{PACKAGE}" text="Jellyfin modunu aç" focused="true" enabled="true" clickable="true" class="android.widget.Button"/></hierarchy>')
+    events = []
+    views = iter((hub, server))
+    select_household_server(lambda: next(views), lambda label: events.append(label), lambda code: events.append(code), report=False)
+    assert events == ["Jellyfin modunu aç", 23]
+    events.clear()
+    views = iter((hub, hub))
+    try:
+        select_household_server(lambda: next(views), lambda label: events.append(label), lambda code: events.append(code), report=False)
+    except AssertionError as error:
+        assert str(error) == "server action not uniquely focused"
+    else:
+        raise AssertionError("unfocused server action accepted")
+    assert events == ["Jellyfin modunu aç"]
     print("PASS TV series focus guard", flush=True)
+    print("PASS TV household offscreen route guard", flush=True)
 
 
 def run():
@@ -80,7 +121,7 @@ def run():
         assert "Success" in adb("shell", "pm", "clear", PACKAGE).stdout
         Path("evidence", name + "-seed-preferences.xml").write_text(seed_preferences(adb))
         tv["tv"]["launch_tv"]()
-        select(("Jellyfin modunu aç",))
+        select_household_server(lambda: until(tree, "owned household hierarchy"), tv["focus"], key)
         select(("Continue", "Devam et"))
         route = select(("Not now", "Şimdi değil", "Add server", "Sunucu ekle"))
         if route in ("Not now", "Şimdi değil"):
@@ -107,7 +148,8 @@ def run():
             key(4)
             until(lambda: home_or_drawer() == "drawer", "TV drawer opened", 30)
         select(("Search", "Ara"))
-        enter(("Search movies, shows, episodes…", "Filmleri, dizileri, bölümleri arayın…"), TITLE)
+        assert SEARCH_QUERY in series_name and SEARCH_QUERY != series_name
+        enter(("Search movies, shows, episodes…", "Filmleri, dizileri, bölümleri arayın…"), SEARCH_QUERY)
         tv["focus"](series_name)
         root = until(tree, "TV focused series result", 30)
         assert series_focus_allowed(root, series_name), "focused series result is ambiguous or editable"

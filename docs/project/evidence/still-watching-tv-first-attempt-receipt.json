@@ -1,0 +1,23 @@
+{
+  "feature": "F-067",
+  "source": "5ead77e8d425ee36df8b903e5d509d52c60e2eea",
+  "run": 52141506123,
+  "job": 161231371372,
+  "conclusion": "failure",
+  "passed": [
+    "exact source and helper preflight",
+    "TV APK build",
+    "branded x86_64 APK identification",
+    "synthetic fixture",
+    "API36 TV boot",
+    "installed APK digest match"
+  ],
+  "failure": "Timed out waiting for Jellyfin modunu aç before navigation; observed owned initial household viewport, source places button below in scrollable column.",
+  "prompt_cases_observed": 0,
+  "artifact": {
+    "id": 17988823433,
+    "bytes": 16129,
+    "runner_reported_sha256": "15810b0e6f8424d478d4e7d428297ecfc2fdfd600e0c734a288dff048ed5d7f4",
+    "independently_downloaded": false
+  }
+}
