@@ -1,0 +1,27 @@
+{
+  "feature": "F-058",
+  "source": "827788882d69d9db6b972c32b9f5419916b8ec2b",
+  "tree": "7182f1b4bcd538c855ef271b1b532ef40bab7936",
+  "parent": "b743510369c805b40f04531fa54609a1c15d4406",
+  "run": 52166265068,
+  "job": 161310569141,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 6,
+    "new_cases": 6,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 17999415073,
+    "bytes": 6345,
+    "runner_reported_sha256": "03e6d7c70f4fa4e3a38aca32aec40f01fdc151b97b7b3b8e0956e8dbbb85c4de",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "engine lifetime component and current ViewModel wiring compile only; no live engine transition",
+    "cooperative cancellation; no proof of arbitrary native cleanup after factory throw or release failure"
+  ]
+}
