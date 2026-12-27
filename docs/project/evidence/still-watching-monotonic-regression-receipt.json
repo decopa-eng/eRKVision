@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "revision": 437,
+  "source_sha": "545b56a6f9dc3c55b2a0138dac97d9d5ad3e95cb",
+  "tree_sha": "cf825f5f53966245ce16e85bfdb39252a1b40fff",
+  "workflow_run": 52115436779,
+  "job_id": 161147832540,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17978656756,
+    "bytes": 193636,
+    "sha256": "9e6dd1a903caab37f0115f55bef334cfcc684a8957f4017213af1f8053ef858f",
+    "unique_entries": 178,
+    "crc_ok": true
+  },
+  "regressions": {
+    "domain": {
+      "xml": 49,
+      "distinct": 471
+    },
+    "player_local": {
+      "xml": 81,
+      "distinct": 637
+    },
+    "architecture": {
+      "xml": 28,
+      "distinct": 75
+    },
+    "tmdb": {
+      "xml": 3,
+      "distinct": 32
+    },
+    "raw_xml": 161,
+    "distinct": 1215,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "phone_compile": "passed",
+  "tv_compile": "passed",
+  "clock_wiring_observations": 5,
+  "limits": "Original ZIP independently opened; CRC, SHA256, exact source, 161 raw XML reports and five call-site records inspected. Both compile tasks and BUILD SUCCESSFUL observed in job logs. No installed-app dialog, OS clock adjustment, real device, release or later child qualification."
+}

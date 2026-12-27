@@ -1,6 +1,8 @@
-# Current delivery evidence register — revision 436 checkpoint
+# Current delivery evidence register — revision 437 checkpoint
 
 **Wide exact-source software regression:** [52110835797](https://github.com/decopa-eng/eRKVision/actions/runs/52110835797) SUCCESS on 30ae5cbb, [verified receipt](evidence/household-wide-software-regression-receipt.json). 18 suites/17 modules, 4,217 executions, 4,204 passed executions, 4,155 module-qualified distinct identities, 4,142 passed distinct identities, 13 named offline exclusions, zero failures/errors. Cast overlap counted once within module. No live/device or release qualification. New TMDB child a3d2b7f1 and blocked backup JSON child 80e42339 are not included.
+
+**F-067 monotonic playback clock:** [52115436779](https://github.com/decopa-eng/eRKVision/actions/runs/52115436779) SUCCESS on 545b56a6, [verified receipt](evidence/still-watching-monotonic-regression-receipt.json): 1,215 distinct cases and both Android compile targets; five elapsed-clock call sites verified. Component/compile scope, not installed-app dialog behavior. New child 55cfe2f1 adds one-shot prompt identity and deadline validation; qualification pending.
 
 **TMDB catalog cache identity:** [52113373199](https://github.com/decopa-eng/eRKVision/actions/runs/52113373199) SUCCESS on 1336e549, [verified receipt](evidence/tmdb-catalog-cache-identity-receipt.json): 30 distinct module tests, zero failure/error/skip. Both prior artwork and new detail/season rejection and retry recovery tests passed. [Child 13c75691](https://github.com/decopa-eng/eRKVision/actions/runs/52114157879) SUCCESS, [verified receipt](evidence/tmdb-collection-envelope-integrity-receipt.json): 32/32 module cases, both Android compile tasks; malformed collections rejected and valid empty arrays reusable. No installed app or live provider acceptance. Offline synthetic transport only, no live or integrated runtime acceptance.
 
