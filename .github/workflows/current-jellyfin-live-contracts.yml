@@ -1,0 +1,129 @@
+name: Current source live Jellyfin adapter contracts
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/current-jellyfin-live-contracts.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: erkvision-current-live-contracts
+  cancel-in-progress: false
+jobs:
+  versions:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: 365062d721ccdc7f75df9c9f48d720ac64158376
+      EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
+      EPHYRA_TEST_SERVER_PORT: '8096'
+      EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+    steps:
+      - name: Fetch exact current source and synthetic fixture harness
+        run: |
+          set -euo pipefail
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          git init project
+          git -C project fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 709cd5045e55d6dcee65c66e468f977b6c49ba88
+          test "$(git -C project hash-object upstream/ephyra/server/jellyfin/src/test/java/dev/jdtech/jellyfin/server/jellyfin/contract/JellyfinContractTests.kt)" = b9c5da9534a32edb86f1ef52f2339c98644627b6
+          test "$(git -C project hash-object upstream/ephyra/server/jellyfin/src/test/java/dev/jdtech/jellyfin/server/jellyfin/contract/ContractServer.kt)" = d781b34c9e26e4165a712e751ec2efdf4c4173d2
+          test "$(git -C harness hash-object ci/prepare-jellyfin-contract-fixture.py)" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
+          mkdir -p evidence
+          git -C project rev-parse HEAD HEAD^{tree} > evidence/source.txt
+          echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-live-jellyfin" >> "$GITHUB_ENV"
+      - name: Restore existing Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml', 'project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties', 'project/upstream/ephyra/gradle.properties', 'project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+      - name: Prepare and start isolated synthetic Jellyfin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a project/upstream/ephyra/tools/test-server fixture
+          python3 harness/ci/prepare-jellyfin-contract-fixture.py fixture
+          bash -n fixture/setup.sh
+          python3 -m py_compile fixture/configure.py
+          docker pull "$EPHYRA_TEST_SERVER_IMAGE"
+          digest="$(docker image inspect "$EPHYRA_TEST_SERVER_IMAGE" --format '{{index .RepoDigests 0}}')"
+          [[ "$digest" =~ ^jellyfin/jellyfin@sha256:[0-9a-f]{64}$ ]]
+          test "$digest" = "$EPHYRA_TEST_SERVER_IMAGE"
+          printf '%s\n' "$digest" > evidence/server-image.txt
+          export EPHYRA_TEST_SERVER_IMAGE="$digest"
+          echo "Resolved server image: $digest" >> "$GITHUB_STEP_SUMMARY"
+          bash fixture/setup.sh up
+          test "$(docker inspect -f '{{range (index .HostConfig.PortBindings "8096/tcp")}}{{.HostIp}}:{{.HostPort}}{{end}}' "$EPHYRA_TEST_SERVER_NAME")" = '127.0.0.1:8096'
+          python3 fixture/user.py add contract --no-password
+          python3 - <<'PY'
+          import json, os, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=10) as response:
+              info = json.load(response)
+          assert info["StartupWizardCompleted"] is True
+          assert info["ProductName"] == "Jellyfin Server"
+          version = info["Version"]
+          from pathlib import Path
+          Path("evidence/server-version.txt").write_text(version+"\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Jellyfin version: {version}\n")
+          PY
+      - name: Require both real live adapter contracts
+        working-directory: project/upstream/ephyra
+        env:
+          EPHYRA_TEST_SERVER: http://127.0.0.1:8096
+          EPHYRA_TEST_USER: contract
+          EPHYRA_TEST_PASSWORD: ''
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          mkdir -p ../../../evidence
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain -Dcontract.record=false :server:jellyfin:testDebugUnitTest --tests '*JellyfinLiveSourceVersionTest' --tests '*JellyfinLiveAudioSelectionTest' --rerun
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os, xml.etree.ElementTree as ET
+          expected={
+              "dev.jdtech.jellyfin.server.jellyfin.contract.JellyfinLiveSourceVersionTest":"actualServerPreservesTwoExplicitSourceIdentities",
+              "dev.jdtech.jellyfin.server.jellyfin.contract.JellyfinLiveAudioSelectionTest":"actualSdkAndApplicationSelectBothTranscodedAudioTracks"
+          }
+          observed={}
+          for p in Path("server/jellyfin/build/test-results/testDebugUnitTest").glob("TEST-*.xml"):
+              root=ET.parse(p).getroot()
+              cases=root.findall("testcase")
+              assert len(cases)==1 and root.get("tests")=="1"
+              assert all(root.get(k)=="0" for k in ("failures","errors","skipped"))
+              c=cases[0]
+              cls=c.get("classname")
+              name=c.get("name","").removesuffix("()")
+              assert cls in expected and cls not in observed and expected[cls]==name
+              assert not any(c.findall(k) for k in ("failure","error","skipped"))
+              if cls.endswith(".JellyfinLiveAudioSelectionTest"):
+                  assert "PASS actual SDK and application audio selection: two distinct indices, same source and cap, confirmed transcode sessions" in (root.findtext("system-out") or "")
+              observed[cls]=name
+          assert observed==expected,observed
+          # Save only sanitized assertions, never the live contract HTTP logs.
+          Path("../../../evidence/results.json").write_text(json.dumps({"source":os.environ["SOURCE_SHA"],"passed":observed,"failures":0,"errors":0,"skipped":0,"scope":"Actual disposable Jellyfin SDK/mapper and application audio/source selection; no Android audio rendering, physical device or release acceptance."},indent=2)+"\n")
+          print("PASS both exact live Jellyfin contracts")
+          PY
+          git diff --exit-code
+      - name: Stop disposable server
+        if: always()
+        run: |
+          if docker container inspect "$EPHYRA_TEST_SERVER_NAME" >/dev/null 2>&1; then
+            docker rm -f "$EPHYRA_TEST_SERVER_NAME"
+          fi
+          test ! "$(docker ps -a --filter "name=^/$EPHYRA_TEST_SERVER_NAME$" --format '{{.Names}}')"
+      - name: Preserve sanitized qualification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: current-jellyfin-live-contracts-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
