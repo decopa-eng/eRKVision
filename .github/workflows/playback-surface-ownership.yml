@@ -1,0 +1,91 @@
+name: Playback surface ownership
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/playback-surface-ownership.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact nine-path cumulative candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git 3ee7ea0cdeba91da933f2b3a52d8583e12738386
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 3ee7ea0cdeba91da933f2b3a52d8583e12738386
+          test "$(git -C project rev-parse HEAD^{tree})" = 9183775e9a0a76065198f5943fe83d5448af61b3
+          test "$(git -C project rev-parse HEAD^)" = b260a80f9836e0a3f9d2e208d458e3869bdda568
+          test "$(git -C project rev-parse HEAD~2)" = 9da07a45734a98f1916e516239d1eadf6c7a5c45
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackSurfaceOwner.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerMediaSessions.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerOwnershipReleaseTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackSurfaceOwnerTest.kt' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/utils/PreviewScrubListener.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ui/PlayerScreen.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackSurfaceOwner.kt')" = 87bd638b701c9183df957fd82b3e462a1c054ff8
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = fdf46a31874a4976fb07f454d38c0b20e3dc9853
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerMediaSessions.kt')" = adba0ec3eb6fca10ebb93e21a904da2d748a3868
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerOwnershipReleaseTest.kt')" = b2d3b183b36b59cdb184fdc1ee427543be21f65c
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackSurfaceOwnerTest.kt')" = a2b657662b1cced33f8c13dc2109dba55d5251e8
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt')" = 27fb3ee85a2b1f10c5244b3943fba5ba0e5ad22c
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/utils/PreviewScrubListener.kt')" = e6d5ddb8f47eb5ef4d543a815ccb15e2d2cf6173
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt')" = 8109e6cc47f74f92ad325618cb0a743c7a22207a
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ui/PlayerScreen.kt')" = 18b4612ee965b9803e13bba72efdda44478466a5
+          test "$(wc -l < 'project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" -le 2424
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project grep -n -E 'bindPlaybackSurface\(|unbindPlaybackSurface\(|PreviewScrubListener\(|releasePlayerOwnership\(' -- upstream/ephyra > evidence/callers.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test changed ownership and compile both UI targets
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain --continue :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.presentation.PlaybackSurfaceOwnerTest --tests dev.jdtech.jellyfin.player.local.presentation.PlayerOwnershipReleaseTest :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require seven distinct passing cases and both UI compilations
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.player.local.presentation.PlaybackSurfaceOwnerTest":{"replacementDetachesBeforeAttachingAndLateUnbindIsIgnored","sameBindingIsIdempotentAndCloseRejectsLateAttach","sameViewCanBindDifferentPlayerOnlyAfterDetachingOldOne","failedDetachBlocksNewBindingAndAllowsCleanupRetry","partialAttachFailureRetainsCleanupOwnership"},"dev.jdtech.jellyfin.player.local.presentation.PlayerOwnershipReleaseTest":{"controlOwnersAreReleasedBeforeTheEngine","eachCleanupFailureStillReleasesRemainingOwners"}}
+          base=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")
+          for cls,names in expected.items():
+              path=base/("TEST-"+cls+".xml")
+              cases=ET.parse(path).getroot().findall("testcase")
+              assert len(cases)==len(names)
+              assert {c.attrib["name"].removesuffix("()") for c in cases}==names
+              assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":player:local:compileDebugKotlin",":app:phone:compileLibreDebugKotlin",":app:tv:compileLibreDebugKotlin"):
+              assert any(line.startswith("> Task "+task) and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines()),task
+          print("PASS seven distinct surface and teardown cases and both app compilations")
+          PY
+      - name: Preserve raw XML even after failure
+        if: always()
+        run: |
+          mkdir -p evidence
+          for cls in dev.jdtech.jellyfin.player.local.presentation.PlaybackSurfaceOwnerTest dev.jdtech.jellyfin.player.local.presentation.PlayerOwnershipReleaseTest; do
+            report="project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-$cls.xml"
+            if test -f "$report"; then cp "$report" evidence/; fi
+          done
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: playback-surface-ownership-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn

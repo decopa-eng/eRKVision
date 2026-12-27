@@ -1,0 +1,37 @@
+{
+  "feature": "F-058",
+  "source": "9da07a45734a98f1916e516239d1eadf6c7a5c45",
+  "tree": "8bacb1575aa856074d51a23e2ee60dd8cb05575b",
+  "parent": "e54185beac0558d9706d1e847e619e027ac0ff43",
+  "run": 52170364743,
+  "job": 161323840521,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 2,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "combined_state_cases_passed": 6,
+    "prior_unchanged_four": {
+      "source": "e54185beac0558d9706d1e847e619e027ac0ff43",
+      "run": 52169156117,
+      "receipt": "engine-change-playback-state-label-failure-receipt.json"
+    }
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 17999974757,
+    "bytes": 7275,
+    "sha256": "14f3da2e32db5f4bee520ac47ef1e50450beb3884caad91b79d36fe4be6492d0",
+    "entries": 4,
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "crc_verified": true,
+    "raw_xml_verified": true
+  },
+  "limits": [
+    "six state preparation methods accepted across unchanged production source and disjoint fixture methods",
+    "two earlier ownership methods not separately XML-admitted; changed ownership coverage in next gate",
+    "no live switch or real cross-engine track inventory acceptance"
+  ]
+}
