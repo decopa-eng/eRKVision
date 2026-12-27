@@ -221,7 +221,7 @@ class HouseholdProfileService(
         mutate { state ->
             requireAccessible(state, profileId)
             state.copy(profiles = state.profiles.map {
-                if (it.id == profileId) it.copy(presentation = presentation) else it
+                if (it.id == profileId) it.copy(presentation = presentation.copy(theme = it.presentation.theme)) else it
             })
         }
 
