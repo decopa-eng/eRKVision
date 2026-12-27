@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "revision": 413,
+  "source_sha": "71a3794ada11909eec49efbd1ba8c811f61e87ad",
+  "tree_sha": "713f403c6e4541aa3b4ece026fba07c67e0f381e",
+  "workflow_run": 52094827223,
+  "job_id": 161081856646,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17970273555,
+    "bytes": 581183,
+    "sha256": "03f63c1ea3b37dd882cde8b41853c5f87a0a39eeb1c2d75f87584a115a57f68c",
+    "unique_entries": 30,
+    "crc_ok": true
+  },
+  "reported_built_and_installed_sha256": "f868d733e1dbe0085137595d2326e3a70d14542fbbd88ad82c6e3986128318a2",
+  "fixture_sha256": "4fe2309012570b917d77b460648b07eee9fd1ae619ee31f8423d1593231a85e4",
+  "phases": [
+    "other-progress",
+    "first-favorites",
+    "restart-favorites",
+    "back-to-hub",
+    "locked-restart",
+    "unlocked-favorites"
+  ],
+  "profiles": 2,
+  "real_records": 2,
+  "preferences_isolated": true,
+  "restart_preserved": true,
+  "locked_landing_hidden": true,
+  "unlock_restores_landing": true,
+  "back_returns_hub": true,
+  "crash_buffers_empty": true,
+  "limits": "Original ZIP opened independently, hash/CRC and unique paths verified, six raw owned XML hierarchies checked for expected selected disabled filter, exclusive fixture title, hub or PIN lock as appropriate, all six PNGs decoded 1080x1920. Built/installed APK digests match reports, APK bytes not downloaded. State mutation and first-frame assertions from passed exact harness, not independent raw snapshot. API35 x86_64 debug phone with synthetic local media only; no latest TV focus/resource overlay, physical TV, server launch, mixed version or full release acceptance."
+}
