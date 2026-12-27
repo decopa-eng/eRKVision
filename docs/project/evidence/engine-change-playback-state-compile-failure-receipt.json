@@ -1,0 +1,21 @@
+{
+  "feature": "F-058",
+  "source": "482d35547cf5b1afbacc40cd0d923dda76e593b7",
+  "tree": "24916624102693f075da8bc6937dc71add1e1b7e",
+  "run": 52167339350,
+  "job": 161314052228,
+  "conclusion": "failure",
+  "stage": ":player:local:compileDebugKotlin",
+  "errors": [
+    "EngineChangePlaybackState.kt:137:68 unresolved TrackSelectionOverride.trackGroup",
+    "EngineChangePlaybackState.kt:139:39 unresolved TrackSelectionOverride.trackGroup"
+  ],
+  "product_tests_executed": 0,
+  "artifact": {
+    "id": 17998782228,
+    "bytes": 3463,
+    "runner_reported_sha256": "b006bc9761cf662200fc334d3b2925264498215fca40031cbad96fb0df9637cd",
+    "independently_downloaded": false
+  },
+  "correction": "Read TrackSelectionParameters.overrides entries, use key for group identity and value.trackIndices for selection."
+}
