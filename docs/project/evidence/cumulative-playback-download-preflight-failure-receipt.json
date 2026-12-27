@@ -1,0 +1,17 @@
+{
+  "source": "701144a55e5041ef9a99327fab1a20c04671c67f",
+  "run": 52152283447,
+  "job": 161265750229,
+  "conclusion": "failure",
+  "stage": "Verify successful prerequisites and exact cumulative source",
+  "error": "jq: Cannot index boolean with string \"head_sha\"",
+  "cause": "First jq filter emitted a boolean rather than the successful run object",
+  "product_tests_executed": 0,
+  "product_compilation_executed": false,
+  "artifact": {
+    "id": 17992334507,
+    "bytes": 1435,
+    "runner_reported_sha256": "4750c40a896b0d90cb68726a8f099284ef1eb5d04d9b9e28310b5a480480e5df"
+  },
+  "correction": "select retains JSON object and still fails closed; exact source pins and acceptance criteria unchanged"
+}

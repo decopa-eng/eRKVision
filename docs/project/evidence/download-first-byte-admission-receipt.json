@@ -1,0 +1,32 @@
+{
+  "feature": [
+    "F-077",
+    "F-078"
+  ],
+  "source": "701144a55e5041ef9a99327fab1a20c04671c67f",
+  "tree": "d527396a9361b6b8e81907422fbf0af4e53a5d68",
+  "parent": "e97186e12bd8d0535bc277745910b98dd76e2aa9",
+  "run": 52151783130,
+  "job": 161264155426,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 24,
+    "new_methods": 0,
+    "overlap": 24,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "expanded_case": "emptyFullResponsePreservesExistingPartialAndValidator"
+  },
+  "compile": ":downloads:compileDebugKotlin",
+  "artifact": {
+    "id": 17992324447,
+    "bytes": 5817,
+    "runner_reported_sha256": "a6e8c50812fff3d3cacdedcd3f781d5d6fffb1d3d0128f57e64505af391fb8a0",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "first-byte admission and resume behavior only",
+    "no guarantee of preservation after valid first byte or physical storage/content integrity"
+  ]
+}

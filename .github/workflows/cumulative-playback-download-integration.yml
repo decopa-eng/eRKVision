@@ -1,5 +1,8 @@
 name: Cumulative playback and download integration
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cumulative-playback-download-integration.yml']
   workflow_run:
     workflows: ['Download first-byte admission']
     types: [completed]
@@ -13,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'decopa-eng/eRKVision' && ((github.event_name == 'workflow_run' && github.event.workflow_run.id == 52151783130 && github.event.workflow_run.head_sha == 'ae5064a96b8c4991de79a390a828b5bc4f606457' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: github.repository == 'decopa-eng/eRKVision' && ((github.event_name == 'workflow_run' && github.event.workflow_run.id == 52151783130 && github.event.workflow_run.head_sha == 'ae5064a96b8c4991de79a390a828b5bc4f606457' && github.event.workflow_run.conclusion == 'success') || ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -24,7 +27,7 @@ jobs:
           set -euo pipefail
           mkdir evidence
           for id in 52120826699 52137643867 52138010008 52142203291 52142737949 52148661231 52149596625 52150295015 52151783130; do
-            gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e '.head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > "evidence/prerequisite-$id.json"
+            gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e 'select(.head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success")' > "evidence/prerequisite-$id.json"
           done
           jq -e '.head_sha=="ae5064a96b8c4991de79a390a828b5bc4f606457"' evidence/prerequisite-52151783130.json
           git init project
