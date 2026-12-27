@@ -478,9 +478,10 @@ constructor(
             if (code == 200 && contentLength == 0L) {
                 throw IOException("Empty download response")
             }
-            // For unknown-length 200, inspect one buffered byte before truncating the
-            // old partial. Reuse the same source so the lookahead cannot consume data.
-            val prefetchedSource = if (code == 200 && contentLength < 0L) {
+            // Even a positive advertised length can end before the first byte. Inspect
+            // one buffered byte before replacing the partial, regardless of the header.
+            // Reuse the same source so the lookahead cannot consume data.
+            val prefetchedSource = if (code == 200) {
                 body.source().also {
                     if (!it.request(1L)) throw IOException("Empty download response")
                 }
