@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "revision": 440,
+  "source_sha": "158ce2934404e3ba1844d7eb9d2880a35e11abce",
+  "tree_sha": "555fd91c7fd609ec3e67c85a093f592c7303f525",
+  "workflow_run": 52119840434,
+  "job_id": 161161900809,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17980586113,
+    "bytes": 265433,
+    "sha256": "f784cd214b4b9d3dcea46c9ad4ceddfa5f7e8d91bfd452f56fe5ee9d5e3807cd",
+    "unique_entries": 235,
+    "crc_ok": true
+  },
+  "regressions": {
+    "domain": {
+      "xml": 50,
+      "executions": 478,
+      "passed": 478
+    },
+    "application": {
+      "xml": 52,
+      "executions": 529,
+      "passed": 529
+    },
+    "player_local": {
+      "xml": 81,
+      "executions": 637,
+      "passed": 636,
+      "failures": 1
+    },
+    "architecture": {
+      "xml": 28,
+      "executions": 75,
+      "passed": 75
+    },
+    "tmdb": {
+      "xml": 3,
+      "executions": 32,
+      "passed": 32
+    },
+    "raw_xml": 214,
+    "total": 1751,
+    "passed": 1750,
+    "failures": 1,
+    "errors": 0,
+    "skips": 0
+  },
+  "failure": {
+    "class": "dev.jdtech.jellyfin.player.local.PlayerInvariantsTest",
+    "name": "the end of an item is decided by EndOfItemSteps()",
+    "line": 596,
+    "message": "Expected value to be true.",
+    "assertion": "ExoPlayer.STATE_IDLE immediately invalidates endDecisionEpoch before other actions"
+  },
+  "limits": "Raw archive independently parsed. Both compile task markers observed in job log; overall build failed. No installed-app, physical or new source qualification."
+}

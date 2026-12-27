@@ -26,14 +26,14 @@ jobs:
             gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e --arg sha "$sha" '.head_sha==$sha and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > "evidence/prerequisite-$id.json"
           done
           git init project
-          git -C project fetch --depth=8 --no-tags https://github.com/decopa-eng/eRKVision.git 158ce2934404e3ba1844d7eb9d2880a35e11abce
+          git -C project fetch --depth=9 --no-tags https://github.com/decopa-eng/eRKVision.git fa951f44b43564c558361b676b69420dde1d4cea
           git -C project checkout --detach FETCH_HEAD
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~7 > evidence/source.txt
-          test "$(git -C project rev-parse HEAD)" = 158ce2934404e3ba1844d7eb9d2880a35e11abce
-          test "$(git -C project rev-parse HEAD^{tree})" = 555fd91c7fd609ec3e67c85a093f592c7303f525
-          test "$(git -C project rev-parse HEAD^)" = 59d6a08c09394c9c1c2add77e76770bda9d8b2f7
-          test "$(git -C project rev-parse HEAD~7)" = 30ae5cbb4147ace9c0663916659f486ef6bce2b5
-          git -C project diff --name-only HEAD~7 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~8 > evidence/source.txt
+          test "$(git -C project rev-parse HEAD)" = fa951f44b43564c558361b676b69420dde1d4cea
+          test "$(git -C project rev-parse HEAD^{tree})" = 8a436adb30f334338836592ea9f3104b5f006ce4
+          test "$(git -C project rev-parse HEAD^)" = 158ce2934404e3ba1844d7eb9d2880a35e11abce
+          test "$(git -C project rev-parse HEAD~8)" = 30ae5cbb4147ace9c0663916659f486ef6bce2b5
+          git -C project diff --name-only HEAD~8 HEAD | LC_ALL=C sort > evidence/source-delta.txt
           cat > expected.txt <<'PATHS'
           upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt
           upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/StillWatchingDialogFragment.kt
@@ -68,8 +68,8 @@ jobs:
           test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalog.kt')" = 368d6ab1118f4a884600182de534065930c586ed
           test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoaderTest.kt')" = 1bb03fc0c38c7ed80149f91d62654fa5e58987f5
           test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalogTest.kt')" = d3d6a91d3ae4b6bf88980ac3cfd15b7bd94d54a4
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = 4abdc2fc3a21528deb932569f73284d0115e285d
-          git -C project diff --exit-code HEAD~7 HEAD -- upstream/ephyra/architecture
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = ecbcd346bacb64a7379e9f8dbb42e8c557788a27
+          git -C project diff --exit-code HEAD~8 HEAD -- upstream/ephyra/architecture
           python3 - <<'PY'
           from pathlib import Path
           root=Path("project/upstream/ephyra")
@@ -90,6 +90,7 @@ jobs:
           assert len(s.splitlines())<=2424 and "java.util.UUID" not in s and "System.currentTimeMillis()" not in s
           assert s.count("stillWatchingPrompt.invalidate()")==7
           assert "sleepTimer.stopsAtEndOfItem" not in s
+          assert "ExoPlayer.STATE_IDLE -> {\n                endDecisionEpoch++\n                stillWatchingPrompt.invalidate()" in s
           policy=(root/"domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemSteps.kt").read_text()
           assert "if (sleepTimer.isDue(nowMs)) return Confirmation.FireSleepTimer" in policy
           assert "if (sleepTimer.stopsAtEndOfItem) return Confirmation.SleepTimerStops" in policy
