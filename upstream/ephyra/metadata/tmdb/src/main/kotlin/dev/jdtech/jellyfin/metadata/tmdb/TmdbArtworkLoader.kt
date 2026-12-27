@@ -72,13 +72,20 @@ class TmdbArtworkLoader(
         if (!cc.isPublic || cc.isPrivate || cc.noStore || cc.noCache || cc.mustRevalidate ||
             cc.maxAgeSeconds <= 0 || response.header("Vary") != null ||
             response.header("Set-Cookie") != null) return false
+        // A last-value lookup would hide conflicting freshness metadata.
+        // The image may still be delivered, but ambiguous dates or ages
+        // cannot establish permission to retain it on disk.
+        val dateHeader = response.headers.values("Date").singleOrNull() ?: return false
+        val ageHeaders = response.headers.values("Age")
+        if (ageHeaders.size > 1) return false
         val date = try {
-            ZonedDateTime.parse(response.header("Date") ?: return false,
+            ZonedDateTime.parse(dateHeader,
                 DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
         } catch (_: Exception) { return false }
         val now = nowMillis()
         if (date < 0 || now < date) return false
-        val age = response.header("Age")?.let {
+        val age = ageHeaders.singleOrNull()?.let {
+            if (it.isEmpty() || it.any { c -> c !in '0'..'9' }) return false
             it.toLongOrNull()?.takeIf { n -> n in 0..Int.MAX_VALUE.toLong() } ?: return false
         } ?: 0L
         val responseDelay = (response.receivedResponseAtMillis - response.sentRequestAtMillis)

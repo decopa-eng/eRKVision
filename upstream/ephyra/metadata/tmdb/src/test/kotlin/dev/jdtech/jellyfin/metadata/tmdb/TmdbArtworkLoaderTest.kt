@@ -77,6 +77,34 @@ class TmdbArtworkLoaderTest {
         assertEquals(7, requests.size)
     }
 
+    @Test fun ambiguousFreshnessHeadersNeverPersistArtwork() = runBlocking {
+        val l = loader()
+        l.enable()
+        val variants: List<(Response.Builder) -> Response.Builder> = listOf(
+            { it.addHeader("Date", "Fri, 25 Dec 2026 00:00:00 GMT") },
+            { it.removeHeader("Date").addHeader("Date", "Wed, 23 Dec 2026 00:00:00 GMT")
+                .addHeader("Date", "Fri, 25 Dec 2026 00:00:00 GMT") },
+            { it.addHeader("Age", "172799").addHeader("Age", "0") },
+            { it.addHeader("Age", "0").addHeader("Age", "0") },
+            { it.addHeader("Age", "+0") },
+            { it.addHeader("Age", "0, 0") },
+            { it.addHeader("Age", "") },
+            { it.removeHeader("Date") },
+        )
+        for (variant in variants) {
+            respond = { variant(response(it).newBuilder()).build() }
+            assertContentEquals(image, l.load(url))
+            assertNull(cache().read(url))
+        }
+        assertEquals(variants.size, requests.size)
+        // A fresh unambiguous response remains cacheable.
+        respond = { response(it, age = "0") }
+        assertContentEquals(image, l.load(url))
+        assertContentEquals(image, cache().read(url))
+        assertContentEquals(image, l.load(url))
+        assertEquals(variants.size + 1, requests.size)
+    }
+
     @Test fun rejectRedirectWrongMimeOversizeAndBadSignature() = runBlocking {
         val l = loader()
         l.enable()
