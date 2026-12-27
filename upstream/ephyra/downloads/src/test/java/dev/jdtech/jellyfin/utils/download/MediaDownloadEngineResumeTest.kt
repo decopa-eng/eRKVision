@@ -14,6 +14,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -312,7 +314,7 @@ class MediaDownloadEngineResumeTest {
             ID, "http://server.test/$path", dest, allowMetered = true, allowRoaming = true,
         )
         try {
-            engine.start(request("old"))
+            val oldJob = engine.startTracked(request("old"))
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             engine.cancel(ID)
             engine.start(request("new"))
@@ -324,6 +326,7 @@ class MediaDownloadEngineResumeTest {
             assertContentEquals(NEW, dest.readBytes())
             release.countDown()
             assertTrue(closed.await(5, TimeUnit.SECONDS), "stale response was not closed")
+            runBlocking { withTimeout(5_000) { oldJob.join() } }
             assertEquals(0, staleReads.get())
             assertContentEquals(NEW, dest.readBytes())
             assertEquals(ResumeValidator("Tue, 17 Nov 2026 08:00:00 GMT", NEW.size.toLong()), store.get(dest))
@@ -331,6 +334,57 @@ class MediaDownloadEngineResumeTest {
         } finally {
             release.countDown()
             engine.cancel(ID)
+        }
+    }
+
+    @Test
+    fun cancelledGenerationCannotPublishCallAfterSameIdRestart() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val gets = AtomicInteger()
+        val staleRequests = AtomicInteger()
+        dest.writeBytes(OLD.copyOf(CUT))
+        val heldStore = object : ResumeValidatorStore {
+            override fun get(file: File): ResumeValidator? {
+                if (gets.incrementAndGet() == 1) {
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                }
+                return store.get(file)
+            }
+            override fun put(file: File, validator: ResumeValidator?) = store.put(file, validator)
+        }
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val old = chain.request().url.encodedPath == "/old"
+            if (old) staleRequests.incrementAndGet()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").header("Last-Modified", if (old) LAST_MODIFIED else "Tue, 17 Nov 2026 08:00:00 GMT")
+                .body((if (old) OLD else NEW).toResponseBody()).build()
+        }.build()
+        val engine = MediaDownloadEngine(client, Online, heldStore)
+        fun request(path: String) = MediaDownloadEngine.Request(
+            ID, "http://server.test/$path", dest, allowMetered = true, allowRoaming = true,
+        )
+        val old = engine.startTracked(request("old"))
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS), "old generation never reached validator lookup")
+            engine.cancel(ID)
+            val replacement = engine.startTracked(request("new"))
+            runBlocking { withTimeout(5_000) { replacement.join() } }
+            assertEquals(EngineStatus.SUCCEEDED, engine.snapshot(ID)?.status)
+            assertContentEquals(NEW, dest.readBytes())
+            release.countDown()
+            // Observe the exact cancelled generation finishing, not a sleep or new ID lookup.
+            runBlocking { withTimeout(5_000) { old.join() } }
+            assertTrue(old.isCancelled)
+            assertEquals(0, staleRequests.get())
+            assertContentEquals(NEW, dest.readBytes())
+            assertEquals(ResumeValidator("Tue, 17 Nov 2026 08:00:00 GMT", NEW.size.toLong()), store.get(dest))
+            assertEquals(EngineStatus.SUCCEEDED, engine.snapshot(ID)?.status)
+        } finally {
+            release.countDown()
+            engine.cancel(ID)
+            runBlocking { withTimeout(5_000) { old.join() } }
         }
     }
 

@@ -200,8 +200,13 @@ constructor(
      * TERMINAL (SUCCEEDED / FAILED) or absent, (re)starts, picking up from the partial file on
      * disk.
      */
-    @Synchronized
     fun start(request: Request) {
+        startTracked(request)
+    }
+
+    /** Internal completion handle for the exact generation, not a later task with the same ID. */
+    @Synchronized
+    internal fun startTracked(request: Request): Job {
         val existing = registry[request.id]
         if (existing != null) {
             val status = existing.status
@@ -211,7 +216,7 @@ constructor(
                     status == EngineStatus.PAUSED
             ) {
                 // Already active -- idempotent no-op.
-                return
+                return checkNotNull(existing.job)
             }
             // Terminal: cancel/clear old call + job before replacing.
             existing.call?.cancel()
@@ -220,14 +225,14 @@ constructor(
 
         val state = TaskState(request)
         registry[request.id] = state
-        state.job = scope.launch { runTask(state) }
+        return scope.launch { runTask(state) }.also { state.job = it }
     }
 
     /**
      * Abort the in-flight transfer for [id] and remove it from the registry. Does NOT delete the
      * partial file on disk. Safe to call on an unknown or terminal id.
      *
-     * `@Synchronized` (same monitor as [start] and the call-publish block in [httpTransfer]) so a
+     * `@Synchronized` (same monitor as [startTracked] and the call-publish block in [httpTransfer]) so a
      * cancel cannot interleave with task construction: it always observes a fully assigned `job`,
      * and either sees the published `call` (and cancels it) or removes the task before
      * [httpTransfer] publishes the call (which then bails before `execute()`).
