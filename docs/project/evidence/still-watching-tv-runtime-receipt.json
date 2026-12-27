@@ -1,0 +1,51 @@
+{
+  "feature": "F-067",
+  "source": "5ead77e8d425ee36df8b903e5d509d52c60e2eea",
+  "tree": "5426df7bcd0f152fc6c3a081a28cb66596791bd9",
+  "parent": "30c60495fb8aa77035df67af3af782ccf8052f62",
+  "run": 52148101229,
+  "job": 161252412041,
+  "conclusion": "success",
+  "runtime": {
+    "api": 36,
+    "abi": "x86_64",
+    "actual_dpad": true,
+    "installed_and_built_apk_sha256": "d2d77a3f4e0b3f8568fa09c50ef3892d5d269c18384a389a5530273cdbe41654",
+    "cases": [
+      {
+        "confirm": true,
+        "first_last_position_ticks": 428090000,
+        "first_duration_ticks": 450230000,
+        "second_observed_position_ticks": 38480000,
+        "observed_prompt_remaining_seconds": 28,
+        "samples": 16
+      },
+      {
+        "confirm": false,
+        "first_last_position_ticks": 433220000,
+        "first_duration_ticks": 450230000,
+        "second_observed_position_ticks": null,
+        "observed_prompt_remaining_seconds": 29,
+        "timeout_closed_after_sample_seconds": 32.939285844000096,
+        "absence_window_seconds": 45,
+        "samples": 15
+      }
+    ],
+    "preinstall_crash_log_bytes": 41202,
+    "postinstall_crash_log_bytes": 0,
+    "final_crash_log_bytes": 0
+  },
+  "artifact": {
+    "id": 17991444234,
+    "bytes": 23777,
+    "sha256": "61ce9f3d3871d1f2b849a12b249c1672c2e7eff9c91bdef18d26271210d3884d",
+    "entries": 34,
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "crc_verified": true
+  },
+  "limits": [
+    "actual API36 debug TV UI on exact source; synthetic users/preferences",
+    "not settings UI, late callback injection, physical or final cumulative release acceptance"
+  ]
+}

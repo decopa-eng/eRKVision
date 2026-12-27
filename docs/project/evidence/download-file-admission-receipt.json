@@ -1,0 +1,40 @@
+{
+  "feature": "F-077",
+  "source": "bacf6dbc2223b30a610333cebb61db3ad9e9ab3b",
+  "tree": "028dec68f5672d25228feef3bf838d8ce589ced4",
+  "parent": "2c247bc915c30f27579b26b9be345c9780230ba7",
+  "run": 52149596625,
+  "job": 161257162939,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 41,
+    "new_cases": 2,
+    "overlap": 39,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "classes": {
+      "ItemSourceEntityFileSizeTest": 1,
+      "PlaylistManagerResolvedStreamTest": 11,
+      "PlaylistManagerAudioChoiceTest": 25,
+      "PlaylistManagerStreamBitrateTest": 4
+    }
+  },
+  "compiles": [
+    ":data:compileDebugKotlin",
+    ":player:local:compileDebugKotlin"
+  ],
+  "artifact": {
+    "id": 17992680002,
+    "bytes": 7603,
+    "sha256": "29875b41722ecf9bc9794744fb5593f83cb7b5f09a4c134ff785e8c6fad81b78",
+    "entries": 7,
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "crc_verified": true
+  },
+  "limits": [
+    "file regularity/readability/length and stream admission, not arbitrary media byte completeness or full decoding",
+    "no installed playback or physical acceptance"
+  ]
+}
