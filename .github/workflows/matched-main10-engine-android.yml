@@ -1,0 +1,135 @@
+name: Matched HEVC Main10 engine diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/matched-main10-engine-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: erkvision-matched-main10-engine
+  cancel-in-progress: false
+jobs:
+  compare:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Verify exact test-only overlay and trusted harness
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git ee843fe7299ea8871d1b85712e72d2c3956f95b1
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = ee843fe7299ea8871d1b85712e72d2c3956f95b1
+          test "$(git -C project rev-parse HEAD^{tree})" = b72e3c44f24126f14ed84d1438861790f7b7d581
+          test "$(git -C project rev-parse HEAD^)" = 701144a55e5041ef9a99327fab1a20c04671c67f
+          git -C project diff --name-only HEAD^ HEAD > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MatchedEngineInstrumentedTest.kt' > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MatchedEngineInstrumentedTest.kt')" = f417f6e809fefbfe9b891a22961693aa33d428e8
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git ddf1de11cc9f7d21794621c8e7231b504514fa83
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = ddf1de11cc9f7d21794621c8e7231b504514fa83
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Generate one HEVC Main10 SDR fixture
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          mkdir -p player/local/src/androidTest/assets
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          target=player/local/src/androidTest/assets/matched-main10.mp4
+          ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=24 -t 24 -an -pix_fmt yuv420p10le -c:v libx265 -preset ultrafast -profile:v main10 -x265-params 'pools=2:frame-threads=2:log-level=error' -g 48 -bf 0 -tag:v hvc1 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -movflags +faststart "$target"
+          ffprobe -v error -show_streams -show_format -of json "$target" > ../../../evidence/fixture.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=json.loads(Path("../../../evidence/fixture.json").read_text())
+          assert len(p["streams"])==1
+          s=p["streams"][0]
+          assert (s["codec_name"],s["profile"],s["width"],s["height"],s["pix_fmt"],s["avg_frame_rate"],s["nb_frames"],s["color_transfer"],s["color_primaries"])==("hevc","Main 10",1920,1080,"yuv420p10le","24/1","576","bt709","bt709"),s
+          assert abs(float(p["format"]["duration"])-24)<=0.1
+          PY
+          sha256sum "$target" > ../../../evidence/fixture.sha256
+      - name: Assemble only instrumentation APK
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:assembleDebugAndroidTest 2>&1 | tee ../../../evidence/assembly.txt
+      - name: Boot disposable API35 emulator
+        run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-main10-engine
+      - name: Collect six matched outcomes without equating player errors with success
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx x86_64
+          mapfile -d '' apks < <(find player/local/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/test-apk.sha256
+          adb install -t "${apks[0]}"
+          adb logcat -d -b crash > ../../../evidence/pretest-crash.txt
+          adb logcat -b main -c
+          runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell pm list instrumentation | tee ../../../evidence/instrumentation.txt
+          grep -F "instrumentation:$runner" ../../../evidence/instrumentation.txt
+          timeout 480 adb shell am instrument -w -r -e class 'dev.jdtech.jellyfin.player.local.engine.MatchedEngineInstrumentedTest#actualMatchedMain10SurfacePlayback' "$runner" | tr -d '\r' | tee ../../../evidence/runtime.txt
+          adb logcat -d -s eRKVISION.MatchedEngine:I '*:S' > ../../../evidence/window.txt
+          python3 - <<'PY'
+          import json,re
+          from pathlib import Path
+          p=Path("../../../evidence")
+          s=(p/"runtime.txt").read_text()
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)==["actualMatchedMain10SurfacePlayback"]*2
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          t=(p/"window.txt").read_text()
+          rows=[]
+          for row in re.findall(r"PASS trial=(\d+) engine=(exo|mpv) start_ms=(\d+) ready_ms=(\d+) pixels_observed_ms=(\d+) wall_ms=(\d+) process_cpu_ms=(\d+) process_pss_kib=(\d+)",t):
+              trial,engine,start,ready,pixels,wall,cpu,pss=row
+              r=dict(trial=int(trial),engine=engine,outcome="rendered",start_ms=int(start),ready_ms=int(ready),pixels_ms=int(pixels),wall_ms=int(wall),cpu_ms=int(cpu),pss_kib=int(pss))
+              assert r["start_ms"]==(0 if r["trial"]==1 else 4000)
+              assert 0<=r["ready_ms"]<=30000 and r["ready_ms"]<=r["pixels_ms"]<=r["wall_ms"] and r["pss_kib"]>0
+              rows.append(r)
+          for trial,engine,code in re.findall(r"OBSERVED_ERROR trial=(\d+) engine=(exo|mpv) stage=ready code=(\d+)",t):
+              rows.append(dict(trial=int(trial),engine=engine,outcome="player_error_before_ready",code=int(code)))
+          assert "FAIL trial=" not in t
+          assert len(rows)==6 and {(r["trial"],r["engine"]) for r in rows}=={(n,e) for n in range(1,4) for e in ("exo","mpv")}
+          candidate=all(r["outcome"]=="player_error_before_ready" and r["code"] in (4001,4003,4004,4005) for r in rows if r["engine"]=="exo") and all(r["outcome"]=="rendered" for r in rows if r["engine"]=="mpv")
+          result={"trials":rows,"compatibility_gap_candidate":candidate,"limits":"Diagnostic collection only; candidate requires codec log and transport/policy review. No auto-switch, hardware acceleration, HDR, audio or physical acceptance."}
+          (p/"comparison.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS diagnostic collection; rendered trials",sum(r["outcome"]=="rendered" for r in rows),"of 6; compatibility gap candidate",candidate)
+          PY
+      - name: Preserve diagnostics and stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          timeout 25 adb logcat -d -t 4000 > evidence/android-logcat.txt 2>&1 || true
+          cp "$RUNNER_TEMP/emulator.log" evidence/emulator.log 2>/dev/null || true
+          adb emu kill || true
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: matched-main10-engine-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
