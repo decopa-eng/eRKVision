@@ -1663,8 +1663,8 @@ constructor(
         var stateString = "UNKNOWN_STATE             -"
         when (state) {
             ExoPlayer.STATE_IDLE -> {
-                stillWatchingPrompt.invalidate()
                 endDecisionEpoch++
+                stillWatchingPrompt.invalidate()
                 stateString = "ExoPlayer.STATE_IDLE      -"
                 displayRefreshRateManager.reset()
                 clearDisplayRateLog()
