@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 422 checkpoint
+# Current delivery evidence register — revision 424 checkpoint
+
+**F-044 portable backup version:** [52103117736](https://github.com/decopa-eng/eRKVision/actions/runs/52103117736) SUCCESS on b747713e, [verified receipt](evidence/household-backup-version-receipt.json): 470 domain and 17 targeted profile service cases, zero failure/error/skip. Explicit v1 numeric export, legacy omitted-version compatibility, unsupported version rejection, unchanged PIN-protected plaintext restriction and empty-household-only restore. Combined candidate c5e7041b retains both qualified backup blobs and the 13 TV/PIN integration paths; no exact combined-source acceptance yet. Actual current Android document picker round trip with real synthetic viewing metadata remains open.
 
 **Household cumulative component regression — revision 422:** [52101600145](https://github.com/decopa-eng/eRKVision/actions/runs/52101600145) SUCCESS on d50e411c, [verified receipt](evidence/household-qualified-components-receipt.json): 1,571 distinct cases (468 Domain, 524 Application, 183 Data, 321 Core, 75 Architecture), both Android app compiles, 313 scoped strings and zero missing/format mismatches. Exact combined TV+PIN source b7637ce2 is a separate new candidate, not yet accepted. No cumulative physical/release qualification.
 

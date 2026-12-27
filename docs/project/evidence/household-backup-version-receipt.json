@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "revision": 424,
+  "source_sha": "b747713e4538ae8c7eee32ab8cd2aa3429c00ef4",
+  "tree_sha": "f28685e129564dac2dcea9b7dca623aac19b99ea",
+  "base_sha": "d50e411cdb51c0d20bc0d161803f664eaf05274a",
+  "workflow_run": 52103117736,
+  "job_id": 161108474142,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17974016432,
+    "bytes": 64773,
+    "sha256": "cd25fc2a1eeb2ef7ee3f5d99421daed994f8310a3cf966d30cb1f3a09fdec894",
+    "unique_entries": 60,
+    "crc_ok": true
+  },
+  "regressions": {
+    "domain": {
+      "xml": 49,
+      "distinct": 470
+    },
+    "application": {
+      "xml": 1,
+      "distinct": 17
+    },
+    "total": 487,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "named_tests": [
+    "portable export explicitly identifies v1 while legacy version omission remains readable",
+    "unsupported explicit backup schema versions are rejected",
+    "backup restore only writes empty household and preserves original history",
+    "protected profile locks on switch and process restart and blocks mutation and plaintext backup"
+  ],
+  "limits": "Original ZIP independently opened, SHA256, CRC, 50 raw XML reports, source/delta and exact named cases checked. Component software qualification only. Android document picker, final combined-source runtime, memory usage and protected-profile recovery are not covered. Counts overlap earlier suites."
+}
