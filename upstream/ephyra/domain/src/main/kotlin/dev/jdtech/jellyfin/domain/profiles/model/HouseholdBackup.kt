@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.domain.profiles.model
 
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -38,29 +39,53 @@ object HouseholdBackup {
         return state
     }
 
-    /** Reject excessive nesting before deserialization, including unknown fields.
-     * The v1 schema is shallow; quoted and escaped brackets are ordinary text.
+    /** Reject excessive nesting and ambiguous object members before deserialization.
+     * Compare decoded key names, so an escaped spelling cannot hide a duplicate.
+     * Only live object scopes retain key sets; quoted values are not keys.
      * This is a bounded structural preflight, not a replacement for the JSON parser.
      */
     private fun requireBoundedJsonStructure(text: String) {
         val closing = CharArray(MAX_JSON_DEPTH)
+        val members = arrayOfNulls<MutableSet<String>>(MAX_JSON_DEPTH)
         var depth = 0
         var quoted = false
         var escaped = false
-        for (c in text) {
+        var stringStart = 0
+        for (i in text.indices) {
+            val c = text[i]
             if (quoted) {
                 if (escaped) escaped = false
                 else if (c == '\\') escaped = true
-                else if (c == '"') quoted = false
+                else if (c == '"') {
+                    quoted = false
+                    if (depth > 0 && closing[depth - 1] == '}') {
+                        var next = i + 1
+                        while (next < text.length && text[next] in " \t\r\n") next++
+                        if (next < text.length && text[next] == ':') {
+                            val raw = text.substring(stringStart, i + 1)
+                            val key = if ('\\' in raw) Json.decodeFromString(String.serializer(), raw)
+                                else raw.substring(1, raw.length - 1)
+                            require(requireNotNull(members[depth - 1]).add(key)) {
+                                "Duplicate household backup JSON member"
+                            }
+                        }
+                    }
+                }
             } else when (c) {
-                '"' -> quoted = true
+                '"' -> {
+                    quoted = true
+                    stringStart = i
+                }
                 '{', '[' -> {
                     require(depth < MAX_JSON_DEPTH) { "Household backup JSON nesting exceeds inspection limit" }
-                    closing[depth++] = if (c == '{') '}' else ']'
+                    closing[depth] = if (c == '{') '}' else ']'
+                    members[depth] = if (c == '{') mutableSetOf() else null
+                    depth++
                 }
                 '}', ']' -> {
                     require(depth > 0 && closing[depth - 1] == c) { "Invalid household backup JSON structure" }
                     depth--
+                    members[depth] = null
                 }
             }
         }

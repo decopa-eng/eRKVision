@@ -48,6 +48,53 @@ class HouseholdBackupTest {
     }
 
     @Test
+    fun `ambiguous duplicate backup versions including escaped keys are rejected`() {
+        val valid = HouseholdBackup.encode(state).decodeToString()
+        for (prefix in listOf(
+            """{"schemaVersion":2,""",
+            """{"schemaVersion":1,""",
+            """{"schema\u0056ersion":2,""",
+            """{"schema\u0056ersion":1,""",
+        )) {
+            val invalid = prefix + valid.drop(1)
+            val failure = assertFailsWith<IllegalArgumentException> {
+                HouseholdBackup.decode(invalid.encodeToByteArray())
+            }
+            assertEquals("Duplicate household backup JSON member", failure.message)
+        }
+    }
+
+    @Test
+    fun `duplicate nested identity and access fields are rejected before restore`() {
+        val valid = HouseholdBackup.encode(state).decodeToString()
+        val invalid = listOf(
+            valid.replace("\"id\":\"one\"", "\"id\":\"foreign\",\"id\":\"one\""),
+            valid.replace("\"provider\":\"local-document\"", "\"provider\":\"jellyfin\",\"provider\":\"local-document\""),
+            valid.replace("\"favorite\":true", "\"favorite\":false,\"favorite\":true"),
+            valid.replace("\"favorite\":true", "\"favorite\":true,\"reopenAllowed\":true,\"reopenAllowed\":false"),
+            valid.replace("\"favorite\":true", "\"favorite\":true,\"reopenAllowed\":true,\"reopen\\u0041llowed\":false"),
+        )
+        for (text in invalid) {
+            require(text != valid)
+            val failure = assertFailsWith<IllegalArgumentException> {
+                HouseholdBackup.decode(text.encodeToByteArray())
+            }
+            assertEquals("Duplicate household backup JSON member", failure.message)
+        }
+    }
+
+    @Test
+    fun `separate object scopes and escaped key spelling remain compatible`() {
+        val other = HouseholdProfile("two", "Ev: \"id\"")
+        val original = state.copy(profiles = listOf(profile, other),
+            viewing = listOf(local, local.copy(profileId = "two")))
+        val valid = HouseholdBackup.encode(original).decodeToString()
+        val escaped = valid.replace("\"schemaVersion\"", "\"schema\\u0056ersion\"")
+        assertEquals(HouseholdBackup.portable(original), HouseholdBackup.decode(escaped.encodeToByteArray()))
+        assertEquals(HouseholdBackup.portable(original), HouseholdBackup.decode(valid.encodeToByteArray()))
+    }
+
+    @Test
     fun `caption defaults remain compatible and new style survives portable backup`() {
         val restoredDefault = HouseholdBackup.decode(HouseholdBackup.encode(state))
         assertEquals(HouseholdPresentation(), restoredDefault.profiles.single().presentation)
