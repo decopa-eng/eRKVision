@@ -1,0 +1,87 @@
+name: Subtitle sparse correlation regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/subtitle-sparse-correlation-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: 50e5e147563fa60d7d22b6d4602c5d4ec12022a2
+      BASE_SHA: 90cfd04b6c737b829f02d718923d62940e1d58b9
+    steps:
+      - name: Verify exact two-path source scope
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
+          base=upstream/ephyra/player/local/src
+          printf '%s\n' "$base/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignment.kt" "$base/test/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignmentTest.kt" > expected.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > actual.txt
+          diff -u expected.txt actual.txt
+          test "$(git -C project hash-object "$base/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignment.kt")" = f81f2b6201d9fcb6a8a8c38b83907b06b81d9549
+          test "$(git -C project hash-object "$base/test/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignmentTest.kt")" = ea5c567b1b85be5398740316b9d1ce77e9edbd4b
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-subtitle-correlation-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run focused alignment and architecture regressions
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ready=0
+          for attempt in 1 2 3; do
+            if "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' &&
+               test -x "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" &&
+               test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+          mkdir -p ../../../evidence
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests '*SubtitleActivityAlignmentTest' --tests '*SubtitleDriftAlignmentTest' :architecture:test | tee ../../../evidence/regression.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          import json,xml.etree.ElementTree as ET
+          result={}
+          for folder,minimum in (("player/local/build/test-results/testDebugUnitTest",8),("architecture/build/test-results/test",75)):
+              cases=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+              ids=[(c.get("classname"),c.get("name").removesuffix("()")) for c in cases]
+              assert len(ids)>=minimum and len(ids)==len(set(ids)),folder
+              assert all(not c.findall("failure") and not c.findall("error") and not c.findall("skipped") for c in cases),folder
+              if folder.startswith("player/"):
+                  expected={"positiveNegativeAndZeroOffsets","silenceAndSparseActivityAreRejected","ambiguousRepeatedPatternIsRejected","searchBoundaryIsNotAnAcceptedOffset","malformedIntervalIsRejected","clippedAndOverlappingIntervalsPreserveOffsetAndConfidence","shortWindowWithWiderSearchDoesNotAccessOutsideRaster"}
+                  assert Counter(n for c,n in ids if c.endswith(".SubtitleActivityAlignmentTest"))==Counter(expected)
+                  assert any(c.endswith(".SubtitleDriftAlignmentTest") for c,n in ids)
+              result[folder]={"cases":len(ids)}
+          Path("../../../evidence/results.json").write_text(json.dumps(result,indent=2)+"\n")
+          print(result)
+          PY
+      - name: Preserve exact regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: subtitle-sparse-correlation-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
