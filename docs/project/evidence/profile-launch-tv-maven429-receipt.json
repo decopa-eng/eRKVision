@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "revision": 418,
+  "source_sha": "e6b1f28ba573e1edb32dd98499f5e64eac15f541",
+  "tree_sha": "9324b89e6947b57afd8297d67a7cca1717d6c8f0",
+  "workflow_run": 52099318540,
+  "job_id": 161096256164,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17972495493,
+    "bytes": 3106,
+    "sha256": "ac41bcb5a05020fca3a49d191c965e316b790be64aad72177ba025a090f38754",
+    "unique_entries": 10,
+    "crc_ok": true
+  },
+  "observed": {
+    "preflight_passed": true,
+    "gradle_dependency_resolution": "Maven Central HTTP 429 for kotlin-stdlib-common 1.8.22 POM",
+    "failed_task_dependency_graph": ":app:tv:processLibreDebugNavigationResources",
+    "compile_executed": false,
+    "tests_executed": false,
+    "emulator_booted": false
+  },
+  "limits": "Original archive independently opened; stdout assembly log lacks Gradle stderr, exact 429 verified in job log. Final capture attempted without installed adb, not actual runtime evidence. No product code verdict."
+}

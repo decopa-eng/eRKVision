@@ -109,7 +109,27 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
-          ./gradlew --no-daemon --max-workers=2 --console=plain :core:testLibreDebugUnitTest :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:assembleLibreDebug | tee ../../../evidence/assembly.txt
+          # Preserve stderr too. Retry exactly once only for the observed Maven
+          # Central throttling during dependency resolution, never test/compiler failures.
+          gradle_args=(--no-daemon --max-workers=2 --console=plain :core:testLibreDebugUnitTest :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:assembleLibreDebug)
+          if ./gradlew "${gradle_args[@]}" 2>&1 | tee ../../../evidence/assembly-attempt-1.txt; then
+            cp ../../../evidence/assembly-attempt-1.txt ../../../evidence/assembly.txt
+          else
+            status=$?
+            log=../../../evidence/assembly-attempt-1.txt
+            cp "$log" ../../../evidence/assembly.txt
+            if grep -Fq 'Could not determine the dependencies of task' "$log" &&
+               grep -Eq "Could not GET 'https://repo\.maven\.apache\.org/maven2/" "$log" &&
+               grep -Fq 'Received status code 429 from server: Too Many Requests' "$log" &&
+               ! grep -Eq '^> Task .* FAILED|^e: |Compilation error|tests completed, [1-9][0-9]* failed' "$log"; then
+              echo 'Retry once after Maven Central dependency-resolution HTTP 429' | tee ../../../evidence/build-retry-reason.txt
+              sleep 60
+              ./gradlew "${gradle_args[@]}" 2>&1 | tee ../../../evidence/assembly-attempt-2.txt
+              cp ../../../evidence/assembly-attempt-2.txt ../../../evidence/assembly.txt
+            else
+              exit "$status"
+            fi
+          fi
       - name: Verify core and architecture XML regression
         working-directory: project/upstream/ephyra
         run: |
