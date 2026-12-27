@@ -1,7 +1,7 @@
 name: Actual phone still-watching confirmation and timeout
 on:
   workflow_run:
-    workflows: ['Still-watching prompt lifecycle regression']
+    workflows: ['Still-watching confirmation policy regression']
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -13,11 +13,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   phone:
-    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52118202246 && github.event.workflow_run.head_sha == '74bfad8883171f6ac509476edb52edeb126a0f40' && github.event.workflow_run.conclusion == 'success'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52119840434 && github.event.workflow_run.head_sha == 'c67d221530fa02e1cd93f2ca6920386670961085' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     env:
-      SOURCE_SHA: 59d6a08c09394c9c1c2add77e76770bda9d8b2f7
+      SOURCE_SHA: 158ce2934404e3ba1844d7eb9d2880a35e11abce
       EPHYRA_TEST_SERVER_NAME: erkvision-episode-jellyfin
       EPHYRA_TEST_SERVER_PORT: '8096'
       EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p evidence
-          gh api repos/decopa-eng/eRKVision/actions/runs/52118202246 | jq -e '.head_sha=="74bfad8883171f6ac509476edb52edeb126a0f40" and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > evidence/prerequisite.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52119840434 | jq -e '.head_sha=="c67d221530fa02e1cd93f2ca6920386670961085" and .head_repository.full_name=="decopa-eng/eRKVision" and .head_branch=="main" and .status=="completed" and .conclusion=="success"' > evidence/prerequisite.json
           for dir in harness project; do git init "$dir"; done
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
           git -C harness checkout --detach FETCH_HEAD
@@ -37,13 +37,13 @@ jobs:
           test "$(git -C harness hash-object ci/jellyfin-still-watching-phone-smoke.py)" = b171c898ff66cc5cdc38af52643874feebbc9d0a
           test "$(git -C harness hash-object ci/jellyfin-phone-smoke.py)" = 0254a452a41fbd49e038554a332b3eabdc09c56e
           test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
-          git -C project fetch --depth=7 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=8 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = 22dee27a96a12009b4852e49f736ba8845c800ff
-          test "$(git -C project rev-parse HEAD~6)" = 30ae5cbb4147ace9c0663916659f486ef6bce2b5
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~6 > evidence/source.txt
-          git -C project diff --name-only HEAD~6 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          test "$(git -C project rev-parse HEAD^{tree})" = 555fd91c7fd609ec3e67c85a093f592c7303f525
+          test "$(git -C project rev-parse HEAD~7)" = 30ae5cbb4147ace9c0663916659f486ef6bce2b5
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~7 > evidence/source.txt
+          git -C project diff --name-only HEAD~7 HEAD | LC_ALL=C sort > evidence/source-delta.txt
           cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
           upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt
           upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/StillWatchingDialogFragment.kt
@@ -69,17 +69,17 @@ jobs:
           test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/StillWatchingPromptController.kt')" = ee2566f6fbd6e17f54a311dafafe243f7a28830e
           test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/StillWatchingPromptControllerTest.kt')" = b5a76ab94e30ed461e4f23e5db66130dfb928619
           test "$(git -C project hash-object 'upstream/ephyra/docs/architecture/adr/0003-playback-and-download-use-cases.md')" = 2e7a4ce471653cc5432c9c8e409cf10fd71b7786
-          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemSteps.kt')" = 0a2962f9ad87f829bcc2745818383a27a5e160f9
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemSteps.kt')" = 9266ffea2b060961f3b7d57cdc229e0d93c06f02
           test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/StillWatchingPromptGate.kt')" = 63ba8247a2ee91b5db4ffdf35bfc09123761e6a6
           test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/StillWatchingTracker.kt')" = 40ce63ec63af49f12bf5dfd8ed944878a2eb7f98
-          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemStepsTest.kt')" = f3c7c263c76efe53e3f2306d378c5c788b991bc2
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemStepsTest.kt')" = d3f6b0a91fe78f35fbc2ef295538e367670377d5
           test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/StillWatchingPromptGateTest.kt')" = f4256986113561946f46e33052a9569fb8b30d3d
           test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoader.kt')" = d4b0901f114be4ff7d537bdd235f99394959eef7
           test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalog.kt')" = 368d6ab1118f4a884600182de534065930c586ed
           test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkLoaderTest.kt')" = 1bb03fc0c38c7ed80149f91d62654fa5e58987f5
           test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalogTest.kt')" = d3d6a91d3ae4b6bf88980ac3cfd15b7bd94d54a4
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = b344b183b2f38e258f7b514d53262ebb3ef40666
-          git -C project diff --exit-code HEAD~6 HEAD -- upstream/ephyra/architecture
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = 4abdc2fc3a21528deb932569f73284d0115e285d
+          git -C project diff --exit-code HEAD~7 HEAD -- upstream/ephyra/architecture
           python3 harness/ci/jellyfin-still-watching-phone-smoke.py --self-test | tee evidence/helper-selftest.txt
           python3 -m py_compile harness/ci/jellyfin-still-watching-phone-smoke.py
           echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-episode-server" >> "$GITHUB_ENV"
