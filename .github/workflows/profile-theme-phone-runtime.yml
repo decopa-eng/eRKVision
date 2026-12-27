@@ -75,6 +75,24 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends libpulse0
           fi
+      - name: Require screenshot decoder before any APK build
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg
+          ffmpeg -version | sed -n '1p'
+          python3 - <<'PY'
+          import subprocess
+          color=bytes((216,187,131))
+          source=color*32*32
+          png=subprocess.run(["ffmpeg","-v","error","-f","rawvideo","-pixel_format","rgb24","-video_size","32x32","-i","pipe:0","-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"],input=source,capture_output=True,check=True,timeout=25).stdout
+          crop=subprocess.run(["ffmpeg","-v","error","-f","image2pipe","-i","pipe:0","-vf","crop=16:16:8:8","-frames:v","1","-f","rawvideo","-pix_fmt","rgb24","pipe:1"],input=png,capture_output=True,check=True,timeout=25).stdout
+          assert crop==color*16*16
+          print("PASS actual PNG screenshot decoder and exact RGB crop preflight")
+          PY
       - name: Restore Gradle dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
