@@ -1441,9 +1441,12 @@ constructor(
     /** Consume only the active, timely decision. A due sleep timer takes precedence. */
     fun acknowledgeStillWatching(promptId: String) {
         val now = stillWatchingPrompt.confirm(promptId) ?: return
-        if (sleepTimer.isDue(now)) fireSleepTimer()
-        else if (sleepTimer.stopsAtEndOfItem) stopAtSleepTimerEnd(player.currentMediaItem?.mediaId)
-        else if (endOfItem.confirmStillWatching(player.hasNextMediaItem(), now)) autoAdvanceToNextItem()
+        when (endOfItem.confirmStillWatching(player.hasNextMediaItem(), now)) {
+            EndOfItemSteps.Confirmation.FireSleepTimer -> fireSleepTimer()
+            EndOfItemSteps.Confirmation.SleepTimerStops -> stopAtSleepTimerEnd(player.currentMediaItem?.mediaId)
+            EndOfItemSteps.Confirmation.Next -> autoAdvanceToNextItem()
+            EndOfItemSteps.Confirmation.Stay -> Unit
+        }
     }
 
     fun dismissStillWatching(promptId: String) = stillWatchingPrompt.dismiss(promptId)

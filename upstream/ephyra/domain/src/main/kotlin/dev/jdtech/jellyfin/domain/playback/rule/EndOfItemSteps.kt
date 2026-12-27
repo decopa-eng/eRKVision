@@ -65,13 +65,17 @@ class EndOfItemSteps(
             Advance.Next
         }
 
-    /**
-     * The user confirmed the prompt: the tracker starts again, and the player goes on if it can.
+    /** Recheck local timer policy after a timely, consumed prompt decision.
+     * A timer that became due while the dialog was open wins over advancing.
      */
-    fun confirmStillWatching(hasNextItem: Boolean, nowMs: Long): Boolean {
+    fun confirmStillWatching(hasNextItem: Boolean, nowMs: Long): Confirmation {
+        if (sleepTimer.isDue(nowMs)) return Confirmation.FireSleepTimer
+        if (sleepTimer.stopsAtEndOfItem) return Confirmation.SleepTimerStops
         stillWatching.onUserInteraction(nowMs = nowMs)
-        return hasNextItem
+        return if (hasNextItem) Confirmation.Next else Confirmation.Stay
     }
+
+    enum class Confirmation { FireSleepTimer, SleepTimerStops, Next, Stay }
 
     /**
      * The "Up next" card at the current position, a few times a second and at an outro skip. The

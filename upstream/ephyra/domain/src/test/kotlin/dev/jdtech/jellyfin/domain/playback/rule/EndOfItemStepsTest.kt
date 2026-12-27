@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.domain.playback.rule
 
+import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.Confirmation
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.Advance
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AfterAutoPlay
 import dev.jdtech.jellyfin.domain.playback.rule.EndOfItemSteps.AfterOutroUpNext
@@ -295,7 +296,7 @@ class EndOfItemStepsTest {
         val prompt = steps.advance(true, dueAt)
         assertEquals(Advance.AskStillWatching(dueAt + PROMPT_SECONDS * 1000L), prompt)
         val confirmedAt = dueAt + 12_000L
-        assertTrue(steps.confirmStillWatching(true, confirmedAt))
+        assertEquals(Confirmation.Next, steps.confirmStillWatching(true, confirmedAt))
         assertEquals(0, tracker.currentAutoAdvanceCount)
         assertFalse(tracker.shouldPrompt(confirmedAt + HOUR_MS - 1))
         assertTrue(tracker.shouldPrompt(confirmedAt + HOUR_MS))
@@ -308,7 +309,7 @@ class EndOfItemStepsTest {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1, inactivityMs = HOUR_MS)
         steps.advance(true, elapsedStart)
 
-        assertTrue(steps.confirmStillWatching(hasNextItem = true, nowMs = elapsedStart + HOUR_MS))
+        assertEquals(Confirmation.Next, steps.confirmStillWatching(hasNextItem = true, nowMs = elapsedStart + HOUR_MS))
         assertEquals(0, tracker.currentAutoAdvanceCount)
         assertFalse(tracker.shouldPrompt(elapsedStart + 2 * HOUR_MS - 1))
     }
@@ -317,7 +318,36 @@ class EndOfItemStepsTest {
     fun `C2 a confirmed prompt without a next item does not go on`() {
         val (steps, _) = steps()
 
-        assertFalse(steps.confirmStillWatching(hasNextItem = false, nowMs = elapsedStart))
+        assertEquals(Confirmation.Stay, steps.confirmStillWatching(hasNextItem = false, nowMs = elapsedStart))
+    }
+
+    @Test
+    fun `a duration timer due at confirmation takes precedence at the exact boundary`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        steps.advance(true, elapsedStart)
+        sleepTimer.set(SleepTimerOption.Duration(1), elapsedStart, "a")
+        assertEquals(Confirmation.FireSleepTimer, steps.confirmStillWatching(true, elapsedStart + 60_000))
+        assertEquals(1, tracker.currentAutoAdvanceCount)
+    }
+
+    @Test
+    fun `end of item and fired sleep timer holds take precedence at confirmation`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        steps.advance(true, elapsedStart)
+        sleepTimer.set(SleepTimerOption.EndOfItem, elapsedStart, "a")
+        assertEquals(Confirmation.SleepTimerStops, steps.confirmStillWatching(true, elapsedStart))
+        sleepTimer.fire()
+        assertEquals(Confirmation.SleepTimerStops, steps.confirmStillWatching(true, elapsedStart))
+        assertEquals(1, tracker.currentAutoAdvanceCount)
+    }
+
+    @Test
+    fun `a not yet due duration timer does not block timely confirmation`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        steps.advance(true, elapsedStart)
+        sleepTimer.set(SleepTimerOption.Duration(1), elapsedStart, "a")
+        assertEquals(Confirmation.Next, steps.confirmStillWatching(true, elapsedStart + 59_999))
+        assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
     // The "Up next" card: updateUpNext.
