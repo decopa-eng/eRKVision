@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "source_sha": "924dcc13034d9e770b48715d4cb591135cc4164f",
+  "base_sha": "5a8f708a922589c37dbe4797ffc83bb0f4ca2d5d",
+  "workflow_run": 52033081221,
+  "job_id": 160883952696,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17944533699,
+    "bytes": 129089,
+    "sha256": "36126ee647fb7271355760b35624a474887feef4fd4fd4ed1e3276081008ef61",
+    "unique_entries": 101,
+    "crc_ok": true
+  },
+  "results": {
+    "domain": {
+      "xml_files": 49,
+      "distinct_cases": 462
+    },
+    "downloads": {
+      "xml_files": 16,
+      "distinct_cases": 134
+    },
+    "architecture": {
+      "xml_files": 28,
+      "distinct_cases": 75
+    },
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "required_cases": [
+      "invalid layout never requests a sheet",
+      "maximum valid counts do not overflow",
+      "invalid layouts do not request sheets or create a preview directory"
+    ]
+  },
+  "limits": "Original ZIP independently hashed and XML parsed. Focused domain/download/architecture acceptance; no new app compile/installed runtime, comprehensive network resource limit, or measured RAM gain."
+}
