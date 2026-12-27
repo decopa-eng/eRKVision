@@ -104,7 +104,7 @@ class EngineChangePlaybackStateTest {
     @Test fun refusesAmbiguousOrUnidentifiedSourceSelection() {
         for (tracks in listOf(
             Tracks(listOf(group(audio, true), group(audio.buildUpon().setId("duplicate").build()))),
-            Tracks(listOf(group(audio, true), group(audio.buildUpon().setLabel("Other").build(), true))),
+            Tracks(listOf(group(audio, true), group(audio.buildUpon().setLabel("Other").setLabels(emptyList()).build(), true))),
             Tracks(listOf(group(audio, true, false))),
         )) {
             assertNull(EngineChangePlaybackState.capture(player(tracks), identity, 0, true))
@@ -118,8 +118,8 @@ class EngineChangePlaybackStateTest {
             Tracks(listOf(group(audio), group(audio.buildUpon().setId("duplicate").build()))),
             Tracks(listOf(group(audio.buildUpon().setChannelCount(6).build()))),
             Tracks(listOf(group(audio.buildUpon().setId(null).build()))),
-            Tracks(listOf(group(audio), group(audio.buildUpon().setLabel("Different").build()))),
-            Tracks(listOf(Tracks.Group(TrackGroup("adaptive-fixture", audio, audio.buildUpon().setId("other").setLabel("Other").build()),
+            Tracks(listOf(group(audio), group(audio.buildUpon().setLabel("Different").setLabels(emptyList()).build()))),
+            Tracks(listOf(Tracks.Group(TrackGroup("adaptive-fixture", audio, audio.buildUpon().setId("other").setLabel("Other").setLabels(emptyList()).build()),
                 false, intArrayOf(C.FORMAT_HANDLED, C.FORMAT_HANDLED), booleanArrayOf(false, false)))))) {
             assertNull(snapshot.replacementTrackParameters(identity, tracks, defaults, true))
         }
