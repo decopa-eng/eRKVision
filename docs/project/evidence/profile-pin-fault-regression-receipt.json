@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "revision": 417,
+  "source_sha": "9a9b3405b44a1f643b3b5d8109995630031352e6",
+  "tree_sha": "64a3bd9f5d9e6e4794168670d153ab05d7b658ab",
+  "base_sha": "44a729c8045f0766d8bc277f737ee0664fb1309a",
+  "workflow_run": 52098683271,
+  "job_id": 161094242332,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17971467966,
+    "bytes": 3834,
+    "sha256": "8ec32bbfc42abceb73be63bc38f2e390b245c1f128f3b2ad8de1d5b9e5595cd6",
+    "unique_entries": 6,
+    "crc_ok": true
+  },
+  "regressions": {
+    "distinct": 6,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "new_named_tests": [
+      "interruptedReservationCannotRefundAttemptOrUnlockProfile",
+      "failedReservationOrClearCannotAuthorizeCorrectPin",
+      "nonRegularAndOversizedBudgetPathsFailClosedWithoutFollowingLinks"
+    ]
+  },
+  "limits": "Original ZIP and six raw test outcomes independently inspected; three overlapping tests not additive to parent 778. Host fault injection only, not actual Android process death, power loss or root-tamper qualification."
+}
