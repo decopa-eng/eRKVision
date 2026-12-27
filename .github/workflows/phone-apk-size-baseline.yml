@@ -66,6 +66,28 @@ jobs:
           root=Path("project/upstream/ephyra/app/phone/build/outputs/apk")
           abis={"arm64-v8a","armeabi-v7a","x86","x86_64"}
           reports={}
+          notice_errors=[]
+          key="e0deb79316377348046c5a35d1eba645"
+          expected_hash="996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1"
+          expected_refs={f"org.jellyfin.sdk:{name}" for name in ("jellyfin-api","jellyfin-api-jvm","jellyfin-api-okhttp","jellyfin-api-okhttp-jvm","jellyfin-core","jellyfin-core-android","jellyfin-model","jellyfin-model-jvm")}
+          def find_notice(z):
+              # Resource shrinking may rename ZIP paths. Identify actual packaged JSON,
+              # not just a debug-only filename; retain strict content and references.
+              candidates=[]
+              for e in z.infolist():
+                  if e.is_dir() or e.filename.startswith("lib/") or re.fullmatch(r"classes[0-9]*\.dex",e.filename):
+                      continue
+                  with z.open(e) as f:
+                      prefix=f.read(256)
+                      if not prefix.lstrip().startswith(b"{"):
+                          continue
+                      try:
+                          obj=json.loads(prefix+f.read())
+                      except (UnicodeError,ValueError):
+                          continue
+                  if isinstance(obj,dict) and isinstance(obj.get("libraries"),list) and isinstance(obj.get("licenses"),dict):
+                      candidates.append((e.filename,obj))
+              return candidates
           def category(n):
               if re.fullmatch(r"classes[0-9]*\.dex",n): return "dex"
               if n.startswith("lib/"): return "native"
@@ -97,15 +119,26 @@ jobs:
                               libs[e.filename]=e.file_size
                       assert sizes["dex"]["uncompressed"]>0 and libs
                       assert f"lib/{name}/liberkvision_archive_fd.so" in libs
-                      notices=[e.filename for e in entries if e.filename.endswith("/aboutlibraries.json")]
-                      assert len(notices)==1,notices
-                      notice=json.loads(z.read(notices[0]))
-                      key="e0deb79316377348046c5a35d1eba645"
-                      digest=hashlib.sha256(notice["licenses"][key]["content"].encode()).hexdigest()
-                      assert digest=="996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1"
-                      refs=sorted({lib["uniqueId"] for lib in notice["libraries"] if key in lib.get("licenses",[])})
-                      assert len(refs)==8 and all(ref.startswith("org.jellyfin.sdk:") for ref in refs),refs
-                      found[name]={"package":pkg[1],"version_code":pkg[2],"version_name":pkg[3],"bytes":apk.stat().st_size,"sha256":hashlib.file_digest(apk.open("rb"),"sha256").hexdigest(),"entries":len(entries),"components":sizes,"native_libraries":libs,"lgpl_text_sha256":digest,"lgpl_references":refs}
+                      candidates=find_notice(z)
+                      digest=None
+                      refs=[]
+                      notice_path=None
+                      if len(candidates)==1:
+                          notice_path,notice=candidates[0]
+                          license_entry=notice["licenses"].get(key)
+                          content=license_entry.get("content") if isinstance(license_entry,dict) else None
+                          if isinstance(content,str):
+                              digest=hashlib.sha256(content.encode()).hexdigest()
+                          refs=sorted({lib["uniqueId"] for lib in notice["libraries"] if key in lib.get("licenses",[])})
+                      ok=len(candidates)==1 and digest==expected_hash and set(refs)==expected_refs
+                      if not ok:
+                          notice_errors.append({"variant":variant,"abi":name,"paths":[p for p,_ in candidates],"text_sha256":digest,"references":refs})
+                      found[name]={"package":pkg[1],"version_code":pkg[2],"version_name":pkg[3],"bytes":apk.stat().st_size,"sha256":hashlib.file_digest(apk.open("rb"),"sha256").hexdigest(),"entries":len(entries),"components":sizes,"native_libraries":libs,"notice_path":notice_path,"notice_candidates":[p for p,_ in candidates],"notice_verified":ok,"lgpl_text_sha256":digest,"lgpl_references":refs}
+                  # Preserve resource-table clues separately; a missing notice remains a failure.
+                  dump=subprocess.run([os.environ["AAPT"],"dump","resources",str(apk)],capture_output=True,text=True)
+                  lines=dump.stdout.splitlines()
+                  hits=sorted({i for j,line in enumerate(lines) if "aboutlibraries" in line.lower() for i in range(max(0,j-1),min(len(lines),j+5))})
+                  Path(f"evidence/{variant}-{name}-notice-resource.txt").write_text("aapt status="+str(dump.returncode)+"\n"+"\n".join(lines[i] for i in hits)+"\n")
                   Path(f"evidence/{variant}-{name}-badging.txt").write_text(badging)
               assert set(found)==abis,(variant,found.keys())
               reports[variant]=found
@@ -114,9 +147,10 @@ jobs:
               d=reports["debug"][abi]; r=reports["release"][abi]
               assert d["version_code"]==r["version_code"] and d["version_name"]==r["version_name"]
               deltas[abi]={"debug_bytes":d["bytes"],"release_bytes":r["bytes"],"release_minus_debug_bytes":r["bytes"]-d["bytes"],"delta_percent":round(100*(r["bytes"]-d["bytes"])/d["bytes"],3),"dex_uncompressed_delta":r["components"]["dex"]["uncompressed"]-d["components"]["dex"]["uncompressed"],"native_names_added":sorted(set(r["native_libraries"])-set(d["native_libraries"])),"native_names_removed":sorted(set(d["native_libraries"])-set(r["native_libraries"]))}
-          out={"source":os.environ["SOURCE_SHA"],"packages":reports,"deltas":deltas,"limits":"Same-source debug vs R8/resource-shrunk unsigned release; descriptive build-variant comparison, not causal R8-only savings, installed runtime, signed distribution or physical acceptance. APK binaries not uploaded."}
+          out={"source":os.environ["SOURCE_SHA"],"packages":reports,"deltas":deltas,"notice_errors":notice_errors,"limits":"Same-source debug vs R8/resource-shrunk unsigned release; descriptive build-variant comparison, not causal R8-only savings, installed runtime, signed distribution or physical acceptance. APK binaries not uploaded."}
           Path("evidence/apk-size.json").write_text(json.dumps(out,indent=2)+"\n")
           print(json.dumps(deltas,indent=2))
+          assert not notice_errors,notice_errors
           PY
       - name: Preserve measurement reports only
         if: always()
