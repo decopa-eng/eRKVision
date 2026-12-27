@@ -6,9 +6,13 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.fail
 import okhttp3.MediaType
 import okhttp3.OkHttpClient
@@ -268,6 +272,66 @@ class MediaDownloadEngineResumeTest {
         assertEquals(false, dest.exists())
         server.forcePartial = false
         finish()
+    }
+
+    @Test
+    fun cancelledResponseCannotOverwriteReplacementWithSameId() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        val staleReads = AtomicInteger()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val old = chain.request().url.encodedPath == "/old"
+            val body = if (old) {
+                entered.countDown()
+                check(release.await(5, TimeUnit.SECONDS))
+                // A deliberately non-cooperative interceptor returns after Call.cancel().
+                val bytes = Buffer().write(OLD)
+                val tracked = object : ForwardingSource(bytes) {
+                    override fun read(sink: Buffer, byteCount: Long): Long {
+                        staleReads.incrementAndGet()
+                        return super.read(sink, byteCount)
+                    }
+                    override fun close() {
+                        super.close()
+                        closed.countDown()
+                    }
+                }.buffer()
+                object : ResponseBody() {
+                    override fun contentType(): MediaType? = null
+                    override fun contentLength(): Long = OLD.size.toLong()
+                    override fun source(): BufferedSource = tracked
+                }
+            } else NEW.toResponseBody()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").header("Last-Modified", if (old) LAST_MODIFIED else "Tue, 17 Nov 2026 08:00:00 GMT")
+                .body(body).build()
+        }.build()
+        val engine = MediaDownloadEngine(client, Online, store)
+        fun request(path: String) = MediaDownloadEngine.Request(
+            ID, "http://server.test/$path", dest, allowMetered = true, allowRoaming = true,
+        )
+        try {
+            engine.start(request("old"))
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            engine.cancel(ID)
+            engine.start(request("new"))
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (engine.snapshot(ID)?.status != EngineStatus.SUCCEEDED && System.nanoTime() < deadline) {
+                Thread.sleep(10)
+            }
+            assertEquals(EngineStatus.SUCCEEDED, engine.snapshot(ID)?.status)
+            assertContentEquals(NEW, dest.readBytes())
+            release.countDown()
+            assertTrue(closed.await(5, TimeUnit.SECONDS), "stale response was not closed")
+            assertEquals(0, staleReads.get())
+            assertContentEquals(NEW, dest.readBytes())
+            assertEquals(ResumeValidator("Tue, 17 Nov 2026 08:00:00 GMT", NEW.size.toLong()), store.get(dest))
+            assertEquals(EngineStatus.SUCCEEDED, engine.snapshot(ID)?.status)
+        } finally {
+            release.countDown()
+            engine.cancel(ID)
+        }
     }
 
     /** A first attempt that loses the connection after [CUT] bytes, then the app is killed. */

@@ -271,6 +271,13 @@ constructor(
     fun liveTaskPaths(): Set<String> =
         registry.values.map { it.request.destFile.absolutePath }.toSet()
 
+    // A reused numeric ID is not proof that this coroutine still owns the transfer.
+    private fun requireCurrentTask(state: TaskState) {
+        if (registry[state.request.id] !== state) {
+            throw CancellationException("Download ${state.request.id} is no longer current")
+        }
+    }
+
     // Transfer loop ------------------------------------------------------------
 
     /** True when the current network state means the transfer for [req] must wait. */
@@ -288,6 +295,7 @@ constructor(
         val req = state.request
 
         while (true) {
+            requireCurrentTask(state)
             if (pausedForNetwork(req)) {
                 state.status = EngineStatus.PAUSED
                 delay(2_000)
@@ -381,13 +389,12 @@ constructor(
         // run an uninterruptible network transfer to completion as an orphan. If we publish
         // first, a later cancel() sees the call and cancels it.
         synchronized(this) {
-            if (!registry.containsKey(req.id)) {
-                throw CancellationException("Download ${req.id} was cancelled before start")
-            }
+            requireCurrentTask(state)
             state.call = call
         }
         val response = call.execute()
         try {
+            requireCurrentTask(state)
             val code = response.code
             val rangeHeader = response.header("Content-Range")
             val body = response.body
@@ -486,6 +493,7 @@ constructor(
 
                 while (true) {
                     val n = source.read(buf)
+                    requireCurrentTask(state)
                     if (n == -1) break
 
                     val received = state.bytesDownloaded - plan.startByte
