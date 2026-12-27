@@ -431,6 +431,65 @@ class TrickplayLoaderTest {
     }
 
     @Test
+    fun `TV release drains cached decoders after a held request and rejects late tiles`() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val image = sheet(320, 180, 2, 2)
+        fake.answerFor = { index ->
+            if (index == 1) {
+                entered.complete(Unit)
+                runBlocking { gate.await() }
+            }
+            image
+        }
+        val loader = TrickplayRegionLoader(
+            media = fake.repository, itemId = itemId, mediaSourceId = version,
+            tiles = TrickplayTiles(320, 180, 2, 2, 8, 10_000), targetWidth = 320,
+        )
+        try {
+            val first = assertNotNull(loader.tileAt(0))
+            assertEquals(1, loader.retainedDecoderCount())
+            assertEquals(1, loader.retainedThumbnailCount())
+            val held = async { loader.tileAt(40_000) }
+            try {
+                kotlinx.coroutines.withTimeout(5_000) { entered.await() }
+                loader.release()
+                assertEquals(0, loader.retainedThumbnailCount())
+                gate.complete(Unit)
+                assertNull(kotlinx.coroutines.withTimeout(5_000) { held.await() })
+                assertEquals(0, loader.retainedDecoderCount())
+                assertEquals(0, loader.retainedThumbnailCount())
+                assertNull(loader.tileAt(0))
+                loader.prefetch(40_000)
+                assertEquals(2, fake.count())
+                assertTrue(!first.isRecycled)
+            } finally {
+                gate.complete(Unit)
+            }
+        } finally {
+            loader.release()
+        }
+    }
+
+    @Test
+    fun `TV release is idempotent and never opens a new decoder`() = runBlocking {
+        fake.answer = { sheet(320, 180, 2, 2) }
+        val loader = TrickplayRegionLoader(
+            media = fake.repository, itemId = itemId, mediaSourceId = version,
+            tiles = TrickplayTiles(320, 180, 2, 2, 8, 10_000), targetWidth = 320,
+        )
+        val first = assertNotNull(loader.tileAt(0))
+        loader.release()
+        loader.release()
+        assertEquals(0, loader.retainedDecoderCount())
+        assertEquals(0, loader.retainedThumbnailCount())
+        assertNull(loader.tileAt(0))
+        loader.prefetch(40_000)
+        assertEquals(1, fake.count())
+        assertTrue(!first.isRecycled)
+    }
+
+    @Test
     fun `the TV loader asks for the version that plays and leaves a failed sheet alone`() =
         runBlocking {
             val loader =

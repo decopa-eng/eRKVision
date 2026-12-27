@@ -14,7 +14,6 @@ import dev.jdtech.jellyfin.player.core.domain.models.TrickplayTileLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
@@ -50,6 +49,29 @@ class TrickplayRegionLoader(
     // decoder can be recycled without racing a decode. Seeking asks for one thumbnail at a time,
     // so serial work costs nothing.
     private val lock = Mutex()
+    private val lifecycleLock = Any()
+    @Volatile private var released = false
+
+    // Serialize native decoder use. Pair the final closed-state check with unlocking,
+    // so release cannot miss the last owner between its check and unlock.
+    private suspend fun <T> whileOpen(block: suspend () -> T?): T? {
+        if (released) return null
+        lock.lock()
+        try {
+            return if (released) null else block()
+        } finally {
+            synchronized(lifecycleLock) {
+                try {
+                    if (released) decoders.evictAll()
+                } finally {
+                    lock.unlock()
+                }
+            }
+        }
+    }
+
+    internal fun retainedDecoderCount(): Int = decoders.size()
+    internal fun retainedThumbnailCount(): Int = thumbnails.size()
 
     private val decoders =
         object : LruCache<Int, BitmapRegionDecoder>(DECODER_CACHE_SIZE) {
@@ -75,15 +97,17 @@ class TrickplayRegionLoader(
         }
 
     override suspend fun tileAt(positionMs: Long): Bitmap? {
+        if (released) return null
         val location = tiles.locate(positionMs) ?: return null
-        thumbnails.get(location.index)?.let {
-            return it
+        synchronized(lifecycleLock) {
+            if (released) return null
+            thumbnails.get(location.index)?.let { return it }
         }
-        return lock.withLock {
+        return whileOpen {
             thumbnails.get(location.index)?.let {
-                return@withLock it
+                return@whileOpen it
             }
-            val decoder = decoderFor(location.sheetIndex) ?: return@withLock null
+            val decoder = decoderFor(location.sheetIndex) ?: return@whileOpen null
             withContext(Dispatchers.Default) {
                     val rect =
                         Rect(
@@ -110,17 +134,25 @@ class TrickplayRegionLoader(
                         null
                     }
                 }
-                ?.also { thumbnails.put(location.index, it) }
+                ?.let { tile ->
+                    synchronized(lifecycleLock) {
+                        if (released) null else {
+                            thumbnails.put(location.index, tile)
+                            tile
+                        }
+                    }
+                }
         }
     }
 
     /** Fetches the sheet for [positionMs] ahead of time, so the first thumbnail shows quickly. */
     suspend fun prefetch(positionMs: Long) {
         val location = tiles.locate(positionMs) ?: return
-        lock.withLock { decoderFor(location.sheetIndex) }
+        whileOpen { decoderFor(location.sheetIndex) }
     }
 
     private suspend fun decoderFor(sheetIndex: Int): BitmapRegionDecoder? {
+        if (released) return null
         decoders.get(sheetIndex)?.let {
             return it
         }
@@ -133,7 +165,7 @@ class TrickplayRegionLoader(
                     val bytes =
                         media.getTrickplayData(itemId, tiles.width, sheetIndex, mediaSourceId)
                             ?: return@withContext null
-                    newDecoder(bytes)
+                    if (released) null else newDecoder(bytes)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -144,6 +176,10 @@ class TrickplayRegionLoader(
                     null
                 }
             }
+        if (released) {
+            decoder?.recycle()
+            return null
+        }
         if (decoder == null) {
             failures.failed(sheetIndex)
             return null
@@ -154,14 +190,17 @@ class TrickplayRegionLoader(
     }
 
     override fun release() {
-        thumbnails.evictAll()
-        // Called on the main thread. If a decode is running, leave the decoders to the GC
-        // instead of recycling one under it.
-        if (lock.tryLock()) {
-            try {
-                decoders.evictAll()
-            } finally {
-                lock.unlock()
+        synchronized(lifecycleLock) {
+            released = true
+            thumbnails.evictAll()
+            // Never wait for native decode or HTTP on the main thread. If busy,
+            // whileOpen's finalizer recycles decoders before releasing ownership.
+            if (lock.tryLock()) {
+                try {
+                    decoders.evictAll()
+                } finally {
+                    lock.unlock()
+                }
             }
         }
     }
