@@ -63,7 +63,7 @@ class SegmentedVideoInstrumentedTest {
                 }
                 val before = images.get()
                 inst.runOnMainSync {
-                    val factory = buildMediaSourceFactory(context, client) { false }
+                    val factory = buildMediaSourceFactory(context, client, playsDolbyVisionProfile7 = { false })
                     assertTrue(C.CONTENT_TYPE_HLS in factory.supportedTypes)
                     assertTrue(C.CONTENT_TYPE_DASH in factory.supportedTypes)
                     player = ExoPlayer.Builder(context).setMediaSourceFactory(factory).build().apply {
