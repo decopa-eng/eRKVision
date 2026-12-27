@@ -23,10 +23,24 @@
     "id": 17992324447,
     "bytes": 5817,
     "runner_reported_sha256": "a6e8c50812fff3d3cacdedcd3f781d5d6fffb1d3d0128f57e64505af391fb8a0",
-    "independently_downloaded": false
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "crc_verified": true,
+    "entries": 4,
+    "raw_xml_verified": true
   },
   "limits": [
     "first-byte admission and resume behavior only",
     "no guarantee of preservation after valid first byte or physical storage/content integrity"
-  ]
+  ],
+  "independent_verification": {
+    "distinct_passed": 24,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "source_tree_parent_verified": true,
+    "compile_log_verified": true,
+    "build_successful": "3m 44s",
+    "test_class": "dev.jdtech.jellyfin.utils.download.MediaDownloadEngineResumeTest"
+  }
 }
