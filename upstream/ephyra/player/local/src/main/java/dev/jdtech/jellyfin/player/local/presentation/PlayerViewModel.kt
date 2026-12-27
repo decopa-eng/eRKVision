@@ -28,6 +28,7 @@ import dev.jdtech.jellyfin.application.playback.service.PlayQueue
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.application.playback.service.PlaybackReporter
 import dev.jdtech.jellyfin.application.playback.service.ResolvePlayback
+import dev.jdtech.jellyfin.application.playback.service.StillWatchingPromptController
 import dev.jdtech.jellyfin.application.playback.service.StreamSwitches
 import dev.jdtech.jellyfin.application.playback.service.TrackPreferences
 import dev.jdtech.jellyfin.application.playback.service.TrackSelection
@@ -59,7 +60,6 @@ import dev.jdtech.jellyfin.domain.playback.rule.SegmentTracker
 import dev.jdtech.jellyfin.domain.playback.rule.SkipTarget
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimer
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
-import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingPromptGate
 import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
@@ -386,8 +386,10 @@ constructor(
     // OR M minutes without a user touch. Either threshold can be disabled by setting it
     // to 0 in settings.
     private val stillWatchingTracker: StillWatchingTracker
-    private var stillWatchingTimeoutJob: Job? = null
-    private val stillWatchingPrompt = StillWatchingPromptGate()
+    private val stillWatchingPrompt = StillWatchingPromptController(viewModelScope, SystemClock::elapsedRealtime, { prompt ->
+        _uiState.update { it.copy(showStillWatching = prompt != null,
+            stillWatchingEndsAtMs = prompt?.endsAtMs ?: 0L, stillWatchingPromptId = prompt?.id.orEmpty()) }
+    })
 
     /**
      * CE (ADR 0003, P7): the end of an item in steps, over the sleep timer, the "Up next" countdown
@@ -917,7 +919,7 @@ constructor(
     }
 
     private fun releasePlayer() {
-        invalidateStillWatchingPrompt()
+        stillWatchingPrompt.invalidate()
         endDecisionEpoch++
         segmentLoadEpoch++
         segmentTracker.setSegments(emptyList())
@@ -1114,7 +1116,7 @@ constructor(
     fun shouldPollSegments(): Boolean = segmentTracker.isActive
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        invalidateStillWatchingPrompt()
+        stillWatchingPrompt.invalidate()
         endDecisionEpoch++
         val segmentEpoch = ++segmentLoadEpoch
         segmentTracker.setSegments(emptyList())
@@ -1260,6 +1262,7 @@ constructor(
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         val wasPlayWhenReady = lastPlayWhenReady
         lastPlayWhenReady = playWhenReady
+        if (playWhenReady) stillWatchingPrompt.invalidate()
         if (wasPlayWhenReady != playWhenReady) endDecisionEpoch++
         if (isNewEndOfItemReport(wasPlayWhenReady, playWhenReady, reason, player.playbackState)) {
             val epoch = endDecisionEpoch
@@ -1305,7 +1308,7 @@ constructor(
      * runs out during an outro (#272): advance, or ask "Are you still watching?" first.
      */
     private fun advanceOrAskStillWatching() {
-        if (stillWatchingPrompt.active != null) return
+        if (stillWatchingPrompt.hasActive) return
         val now = SystemClock.elapsedRealtime()
         when (val step = endOfItem.advance(player.hasNextMediaItem(), now)) {
             // Paused on the finished item (or, after the "Up next" countdown, in its outro), so no
@@ -1313,12 +1316,11 @@ constructor(
             // and clear the snapshot so the transition after the prompt (confirm, or the user
             // pressing play or next after dismissing it) does not report it again.
             is Advance.AskStillWatching -> {
-                val prompt = stillWatchingPrompt.open(java.util.UUID.randomUUID().toString(), step.promptEndsAtMs)
-                    ?: return
-                player.pause()
-                refreshPlayingSnapshotMovingOn()
-                playbackReporter.takePlaying()?.let { playbackReporter.reportStopped(it) }
-                showStillWatchingPrompt(prompt)
+                stillWatchingPrompt.open(step.promptEndsAtMs) {
+                    player.pause()
+                    refreshPlayingSnapshotMovingOn()
+                    playbackReporter.takePlaying()?.let { playbackReporter.reportStopped(it) }
+                }
             }
             // On the last item the seek does nothing and the player ends (STATE_ENDED).
             Advance.Next -> autoAdvanceToNextItem()
@@ -1436,50 +1438,15 @@ constructor(
         eventsChannel.trySend(PlayerEvents.NavigateBack)
     }
 
-    /** Deadline and confirmation use the same monotonic clock. */
-    private fun showStillWatchingPrompt(prompt: StillWatchingPromptGate.Prompt) {
-        if (stillWatchingPrompt.active != prompt) return
-        Timber.d("Still-watching threshold tripped — prompting user")
-        _uiState.update {
-            it.copy(showStillWatching = true, stillWatchingEndsAtMs = prompt.endsAtMs,
-                stillWatchingPromptId = prompt.id)
-        }
-        stillWatchingTimeoutJob?.cancel()
-        stillWatchingTimeoutJob = viewModelScope.launch {
-            delay((prompt.endsAtMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
-            // A delayed timeout must not dismiss a different prompt.
-            dismissStillWatching(prompt.id)
-        }
-    }
-
-    private fun clearStillWatchingUi() {
-        stillWatchingTimeoutJob?.cancel()
-        stillWatchingTimeoutJob = null
-        _uiState.update { it.copy(showStillWatching = false, stillWatchingEndsAtMs = 0L,
-            stillWatchingPromptId = "") }
-    }
-
-    private fun invalidateStillWatchingPrompt() {
-        if (stillWatchingPrompt.invalidate()) clearStillWatchingUi()
-    }
-
-    /** An old dialog or a late/double click cannot advance playback. */
+    /** Consume only the active, timely decision. A due sleep timer takes precedence. */
     fun acknowledgeStillWatching(promptId: String) {
-        val now = SystemClock.elapsedRealtime()
-        when (stillWatchingPrompt.confirm(promptId, now)) {
-            StillWatchingPromptGate.Confirmation.STALE -> return
-            StillWatchingPromptGate.Confirmation.EXPIRED -> clearStillWatchingUi()
-            StillWatchingPromptGate.Confirmation.ACCEPTED -> {
-                clearStillWatchingUi()
-                if (endOfItem.confirmStillWatching(player.hasNextMediaItem(), now)) autoAdvanceToNextItem()
-            }
-        }
+        val now = stillWatchingPrompt.confirm(promptId) ?: return
+        if (sleepTimer.isDue(now)) fireSleepTimer()
+        else if (sleepTimer.stopsAtEndOfItem) stopAtSleepTimerEnd(player.currentMediaItem?.mediaId)
+        else if (endOfItem.confirmStillWatching(player.hasNextMediaItem(), now)) autoAdvanceToNextItem()
     }
 
-    /** Only the dialog that owns this decision can dismiss it. */
-    fun dismissStillWatching(promptId: String) {
-        if (stillWatchingPrompt.dismiss(promptId)) clearStillWatchingUi()
-    }
+    fun dismissStillWatching(promptId: String) = stillWatchingPrompt.dismiss(promptId)
 
     /** CE (#298): set the sleep timer, from now, or turn it off with [SleepTimerOption.Off]. */
     fun setSleepTimer(option: SleepTimerOption) {
@@ -1527,6 +1494,7 @@ constructor(
      * of an item, where the player is paused already, its caller reports it.
      */
     private fun fireSleepTimer() {
+        stillWatchingPrompt.invalidate()
         Timber.d("Sleep timer fired, pausing")
         sleepTimer.fire()
         sleepTimerJob?.cancel()
@@ -1579,6 +1547,7 @@ constructor(
     fun setZoomMode(enabled: Boolean): Boolean = enginePlayer.setZoomMode(enabled)
 
     override fun onPlayerError(error: PlaybackException) {
+        stillWatchingPrompt.invalidate()
         endDecisionEpoch++
         displayRefreshRateManager.reset()
         clearDisplayRateLog()
@@ -1691,6 +1660,7 @@ constructor(
         var stateString = "UNKNOWN_STATE             -"
         when (state) {
             ExoPlayer.STATE_IDLE -> {
+                stillWatchingPrompt.invalidate()
                 endDecisionEpoch++
                 stateString = "ExoPlayer.STATE_IDLE      -"
                 displayRefreshRateManager.reset()
@@ -2417,7 +2387,7 @@ constructor(
         // advance must not count as a user interaction (that would reset the still-watching counter
         // and refresh the inactivity timer, so the prompt could never fire).
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
-            invalidateStillWatchingPrompt()
+            stillWatchingPrompt.invalidate()
             if (pendingAutoAdvanceSeek) {
                 pendingAutoAdvanceSeek = false
             } else {
