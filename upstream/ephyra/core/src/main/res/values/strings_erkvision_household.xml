@@ -180,4 +180,7 @@
     <string name="erk_auto_sync_notice" translatable="false">Yalnızca uygulama ön plandayken ve bu pencere kapalıyken çalışır. İki cihazda da etkinleştirin. Android 17 başlatıcısında önce eşleştirilmiş cihazı sistem seçicisinden seçin. İstediğiniz zaman kapatabilirsiniz.</string>
     <string name="erk_pair_repair">Yeni cihazla yeniden eşleştir</string>
     <string name="erk_pair_repair_notice">Güncel yerel profiller korunur. Önceki bağlantı anahtarı yeniden kullanılamaz. Yeni davet oluşturun veya güvenilir cihazın yeni davetini girin.</string>
+    <string name="erk_household_theme" translatable="false">Profil teması</string>
+    <string name="erk_theme_champagne" translatable="false">Şampanya</string>
+    <string name="erk_theme_platinum" translatable="false">Platin</string>
 </resources>

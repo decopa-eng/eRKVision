@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R
+import dev.jdtech.jellyfin.domain.profiles.model.HouseholdTheme
 
 /** UI tokens derived from the owner-approved black/platinum/champagne artwork. */
 internal object ErkHouseholdPalette {
@@ -65,9 +66,25 @@ internal object ErkHouseholdPalette {
 }
 
 @Composable
-internal fun ErkHouseholdTheme(content: @Composable () -> Unit) {
-    // Deliberately limited to the local preview, not the upstream server settings/theme.
-    MaterialTheme(colorScheme = ErkHouseholdPalette.scheme, content = content)
+internal fun ErkHouseholdTheme(
+    theme: HouseholdTheme = HouseholdTheme.CHAMPAGNE,
+    content: @Composable () -> Unit,
+) {
+    // Keep the approved dark brand and logo; choose only its primary accent.
+    // Local hub preference does not change upstream server or playback theme.
+    val base = ErkHouseholdPalette.scheme
+    val scheme = when (theme) {
+        HouseholdTheme.CHAMPAGNE -> base
+        HouseholdTheme.PLATINUM -> base.copy(
+            primary = ErkHouseholdPalette.Platinum,
+            onPrimary = ErkHouseholdPalette.Obsidian,
+            primaryContainer = Color(0xFF333437),
+            onPrimaryContainer = ErkHouseholdPalette.Platinum,
+            inversePrimary = Color(0xFF515358),
+            surfaceTint = ErkHouseholdPalette.Platinum,
+        )
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
 }
 
 @Composable

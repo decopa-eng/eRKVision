@@ -14,6 +14,9 @@ enum class HouseholdCaptionPreset { SYSTEM, WHITE_OUTLINE, YELLOW_OUTLINE, WHITE
 @Serializable
 enum class HouseholdCaptionHeight { NORMAL, RAISED, HIGH }
 
+@Serializable
+enum class HouseholdTheme { CHAMPAGNE, PLATINUM }
+
 /** Portable user preferences, not hardware capabilities or audio-output policy. */
 @Serializable
 data class HouseholdPresentation(
@@ -21,4 +24,5 @@ data class HouseholdPresentation(
     val subtitleSize: HouseholdSubtitleSize = HouseholdSubtitleSize.NORMAL,
     val captionPreset: HouseholdCaptionPreset = HouseholdCaptionPreset.SYSTEM,
     val captionHeight: HouseholdCaptionHeight = HouseholdCaptionHeight.NORMAL,
+    val theme: HouseholdTheme = HouseholdTheme.CHAMPAGNE,
 )

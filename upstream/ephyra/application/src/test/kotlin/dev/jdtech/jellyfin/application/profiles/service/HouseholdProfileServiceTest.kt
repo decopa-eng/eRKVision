@@ -207,6 +207,30 @@ class HouseholdProfileServiceTest {
     }
 
     @Test
+    fun `theme changes preserve current playback defaults and other profiles and survive restart and backup`() = runBlocking {
+        val store = Store()
+        var id = 0
+        val service = HouseholdProfileService(store) { (++id).toString() }
+        service.create("One")
+        service.create("Two")
+        service.setPresentation("1", HouseholdPresentation(HouseholdAspect.ZOOM, HouseholdSubtitleSize.LARGE))
+        service.recordPlayback("1", HouseholdMediaKey("local-document", "a".repeat(64)), 42, false)
+        val before = service.snapshot()
+        val chosen = service.setTheme("1", dev.jdtech.jellyfin.domain.profiles.model.HouseholdTheme.PLATINUM)
+        assertEquals(before.profiles.first().presentation.copy(theme = dev.jdtech.jellyfin.domain.profiles.model.HouseholdTheme.PLATINUM), chosen.profiles.first().presentation)
+        assertEquals(before.copy(profiles = listOf(chosen.profiles.first(), before.profiles.last())), chosen)
+        assertEquals(chosen, HouseholdProfileService(store).snapshot())
+        assertEquals(chosen, HouseholdProfileService(Store()).restoreEmptyHousehold(service.exportBackup()))
+        service.changePin("1", null, "123456")
+        service.select("2")
+        val locked = service.snapshot()
+        assertFailsWith<IllegalArgumentException> {
+            service.setTheme("1", dev.jdtech.jellyfin.domain.profiles.model.HouseholdTheme.CHAMPAGNE)
+        }
+        assertEquals(locked, service.snapshot())
+    }
+
+    @Test
     fun `presentation defaults are profile scoped and portable without changing viewing records`() = runBlocking {
         var id = 0
         val service = HouseholdProfileService(Store()) { (++id).toString() }

@@ -48,6 +48,7 @@ import dev.jdtech.jellyfin.application.profiles.service.HouseholdProfileService
 import dev.jdtech.jellyfin.application.profiles.port.HouseholdPeerDiscovery
 import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdProfiles
+import dev.jdtech.jellyfin.domain.profiles.model.HouseholdTheme
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdViewingState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -139,245 +140,254 @@ internal fun HouseholdHome(
     val activeMediaProfile = state?.let { snapshot -> snapshot.profiles.firstOrNull { it.id == snapshot.activeId } }
     val mediaActionsVisible = activeMediaProfile != null &&
         (activeMediaProfile.pin == null || (unlockedId == activeMediaProfile.id && service.isAccessible(activeMediaProfile)))
-    Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ErkHouseholdBrandHeader()
-            Text(stringResource(R.string.erk_household_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.erk_household_notice))
-            if (busy) CircularProgressIndicator()
-            if (grantCleanupFailed) Text(stringResource(R.string.erk_records_grant_cleanup_error), color = MaterialTheme.colorScheme.error)
-            if (pickerError && !mediaActionsVisible) HouseholdPickerError()
-            if (failed) {
-                Text(stringResource(R.string.erk_household_error), color = MaterialTheme.colorScheme.error)
-                Button(enabled = !busy, onClick = { execute { service.snapshot() } }) {
-                    Text(stringResource(R.string.erk_household_retry))
-                }
-            }
-            state?.let { snapshot ->
-                HouseholdBackupControls(service, snapshot, busy, ::execute)
-                if (snapshot.profiles.isEmpty() && metadataUi != null) {
-                    androidx.compose.runtime.key("empty-metadata-recovery") {
-                        TmdbRecoveryPanel(metadataUi, null, enabled = !busy)
+    // Locked profiles do not reveal their private presentation preference.
+    val theme = activeMediaProfile?.presentation?.theme?.takeIf { mediaActionsVisible } ?: HouseholdTheme.CHAMPAGNE
+    ErkHouseholdTheme(theme) {
+        Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ErkHouseholdBrandHeader()
+                Text(stringResource(R.string.erk_household_title), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.erk_household_notice))
+                if (busy) CircularProgressIndicator()
+                if (grantCleanupFailed) Text(stringResource(R.string.erk_records_grant_cleanup_error), color = MaterialTheme.colorScheme.error)
+                if (pickerError && !mediaActionsVisible) HouseholdPickerError()
+                if (failed) {
+                    Text(stringResource(R.string.erk_household_error), color = MaterialTheme.colorScheme.error)
+                    Button(enabled = !busy, onClick = { execute { service.snapshot() } }) {
+                        Text(stringResource(R.string.erk_household_retry))
                     }
                 }
-                if(pairingControls!=null) HouseholdPairingPanel(pairingControls,snapshot,busy,qrScanner,peerDiscovery,discoveryMutex,onManualPairingOpen){execute{service.snapshot()}}
-                for (profile in snapshot.profiles) {
-                    val active = snapshot.activeId == profile.id
-                    Button(
-                        enabled = !busy,
-                        onClick = {
-                            if (service.isAccessible(profile)) execute { service.select(profile.id) }
-                            else pinRequest = HouseholdPinRequest(profile, HouseholdPinAction.UNLOCK)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            HouseholdAvatarBadge(profile)
-                            Text(if (active) stringResource(R.string.erk_household_selected, profile.name) else profile.name)
-                            if (profile.pin != null) Text(stringResource(R.string.erk_pin_protected))
+                state?.let { snapshot ->
+                    HouseholdBackupControls(service, snapshot, busy, ::execute)
+                    if (snapshot.profiles.isEmpty() && metadataUi != null) {
+                        androidx.compose.runtime.key("empty-metadata-recovery") {
+                            TmdbRecoveryPanel(metadataUi, null, enabled = !busy)
                         }
                     }
-                }
-                if (isTv) {
-                    TvHouseholdNameEditor(
-                        name = name,
-                        busy = busy,
-                        editing = renameId != null,
-                        onNameChange = { name = it },
-                        onSave = ::saveName,
-                        onCancel = { renameId = null; name = "" },
-                    )
-                } else {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { if (it.length <= 80) name = it },
-                        label = { Text(stringResource(R.string.erk_household_name)) },
-                        singleLine = true,
-                        enabled = !busy,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = {
-                            keyboard?.hide()
-                            if (!busy && name.isNotBlank()) saveFocus.requestFocus()
-                        }),
-                        modifier = Modifier.fillMaxWidth()
-                            .focusRequester(nameFocus)
-                            .focusProperties {
-                                if (!busy && name.isNotBlank()) {
-                                    down = saveFocus
-                                    next = saveFocus
-                                }
-                            }
-                            .onPreviewKeyEvent { event ->
-                                // Single-line name editing can consume DPAD_DOWN before ordinary
-                                // Compose focus search. Route it to the enabled explicit save action.
-                                if (event.key == Key.DirectionDown && !busy && name.isNotBlank()) {
-                                    if (event.type == KeyEventType.KeyDown) saveFocus.requestFocus()
-                                    true
-                                } else false
-                            },
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if(pairingControls!=null) HouseholdPairingPanel(pairingControls,snapshot,busy,qrScanner,peerDiscovery,discoveryMutex,onManualPairingOpen){execute{service.snapshot()}}
+                    for (profile in snapshot.profiles) {
+                        val active = snapshot.activeId == profile.id
                         Button(
-                            enabled = !busy && name.isNotBlank(),
-                            modifier = Modifier.focusRequester(saveFocus).focusProperties { up = nameFocus },
-                            onClick = ::saveName,
+                            enabled = !busy,
+                            onClick = {
+                                if (service.isAccessible(profile)) execute { service.select(profile.id) }
+                                else pinRequest = HouseholdPinRequest(profile, HouseholdPinAction.UNLOCK)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(stringResource(if (renameId == null) R.string.erk_household_add else R.string.erk_household_save))
-                        }
-                        TextButton(
-                            enabled = !busy && renameId != null,
-                            onClick = { renameId = null; name = "" },
-                        ) { Text(stringResource(R.string.erk_household_cancel)) }
-                    }
-                }
-                val active = snapshot.profiles.firstOrNull { it.id == snapshot.activeId }
-                if (active != null && active.pin != null &&
-                    (unlockedId != active.id || !service.isAccessible(active))) {
-                    Text(stringResource(R.string.erk_pin_locked))
-                    Button(enabled = !busy, onClick = {
-                        pinRequest = HouseholdPinRequest(active, HouseholdPinAction.UNLOCK)
-                    }) { Text(stringResource(R.string.erk_pin_unlock)) }
-                } else if (active != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(enabled = !busy, onClick = {
-                            pinRequest = HouseholdPinRequest(active, HouseholdPinAction.CHANGE)
-                        }) { Text(stringResource(R.string.erk_pin_change)) }
-                        if (active.pin != null) {
-                            TextButton(enabled = !busy, onClick = {
-                                pinRequest = HouseholdPinRequest(active, HouseholdPinAction.REMOVE)
-                            }) { Text(stringResource(R.string.erk_pin_remove)) }
-                            TextButton(enabled = !busy, onClick = { execute { service.lockActive() } }) {
-                                Text(stringResource(R.string.erk_pin_lock))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                HouseholdAvatarBadge(profile)
+                                Text(if (active) stringResource(R.string.erk_household_selected, profile.name) else profile.name)
+                                if (profile.pin != null) Text(stringResource(R.string.erk_pin_protected))
                             }
                         }
                     }
-                    Button(
-                        enabled = !busy,
-                        onClick = { onOpenLocalFile(active.id) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.erk_local_open)) }
-                    Button(enabled = !busy, onClick = { onOpenLocalWithSubtitle(active.id, false) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.erk_sidecar_open))
-                    }
-                    TextButton(enabled = !busy, onClick = { onOpenLocalWithSubtitle(active.id, true) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.erk_sidecar_legacy_tr))
-                    }
-                    if (onOpenLocalWithZip != null) {
-                        Button(enabled = !busy, onClick = { onOpenLocalWithZip(active.id) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.erk_zip_open))
-                        }
-                    }
-                    if (onOpenLocalWithAudio != null) {
-                        Text(stringResource(R.string.erk_audio_preview_limit), Modifier.padding(vertical = 4.dp))
-                        TextButton(enabled = !busy, onClick = { onOpenLocalWithAudio(active.id, LocalAudioChoice.NIGHT) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.erk_audio_preview_night))
-                        }
-                        TextButton(enabled = !busy, onClick = { onOpenLocalWithAudio(active.id, LocalAudioChoice.CENTRE) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.erk_audio_preview_centre))
-                        }
-                    }
-                    if (pickerError) HouseholdPickerError(reveal = true)
-                    HouseholdAvatarControls(active, busy) { avatar ->
-                        execute { service.setAvatar(active.id, avatar) }
-                    }
-                    val viewing = snapshot.viewing.filter { it.profileId == active.id }
-                    var metadataRecord by remember(active.id, unlockedId, syncRefreshGeneration) { mutableStateOf<HouseholdViewingState?>(null) }
-                    val metadataEnabled = metadataUi?.session?.state?.collectAsState()?.value == dev.jdtech.jellyfin.application.metadata.service.TmdbSessionController.State.ENABLED
-                    Text(stringResource(R.string.erk_household_counts, viewing.count { it.favorite }, viewing.count { it.positionMs > 0 || it.watched }))
-                    HouseholdViewingList(
-                        profileId = active.id,
-                        viewing = viewing,
-                        busy = busy,
-                        voiceSearchPermissions = voiceSearchPermissions,
-                        canReopen = { record ->
-                            record.reopenAllowed && runCatching { documentAccess.find(record.media) != null }.getOrDefault(false)
-                        },
-                        onReopen = onReopenLocalFile,
-                        onMetadata = if (metadataEnabled) ({ record -> metadataRecord = record }) else null,
-                        onForget = { record ->
-                            execute {
-                                val next = service.setReopenAllowed(record.profileId, record.media, false)
-                                if (runCatching { documentAccess.releaseIfUnused(record.media, next) }.isFailure) {
-                                    grantCleanupFailed = true
-                                }
-                                next
-                            }
-                        },
-                    )
-                    if (metadataUi != null) {
-                        androidx.compose.runtime.key(active.id) {
-                            TmdbSettingsPanel(metadataUi, enabled = !busy, profileId = active.id)
-                        }
-                        if (metadataEnabled) {
-                            metadataRecord?.takeIf { record -> viewing.any { it.media == record.media } }?.let { record ->
-                                androidx.compose.runtime.key(record.profileId, record.media) {
-                                    TmdbSelectionDialog(metadataUi, dev.jdtech.jellyfin.application.metadata.port.LocalMetadataScope(record.profileId, record.media)) {
-                                        metadataRecord = null
+                    if (isTv) {
+                        TvHouseholdNameEditor(
+                            name = name,
+                            busy = busy,
+                            editing = renameId != null,
+                            onNameChange = { name = it },
+                            onSave = ::saveName,
+                            onCancel = { renameId = null; name = "" },
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { if (it.length <= 80) name = it },
+                            label = { Text(stringResource(R.string.erk_household_name)) },
+                            singleLine = true,
+                            enabled = !busy,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = {
+                                keyboard?.hide()
+                                if (!busy && name.isNotBlank()) saveFocus.requestFocus()
+                            }),
+                            modifier = Modifier.fillMaxWidth()
+                                .focusRequester(nameFocus)
+                                .focusProperties {
+                                    if (!busy && name.isNotBlank()) {
+                                        down = saveFocus
+                                        next = saveFocus
                                     }
                                 }
+                                .onPreviewKeyEvent { event ->
+                                    // Single-line name editing can consume DPAD_DOWN before ordinary
+                                    // Compose focus search. Route it to the enabled explicit save action.
+                                    if (event.key == Key.DirectionDown && !busy && name.isNotBlank()) {
+                                        if (event.type == KeyEventType.KeyDown) saveFocus.requestFocus()
+                                        true
+                                    } else false
+                                },
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                enabled = !busy && name.isNotBlank(),
+                                modifier = Modifier.focusRequester(saveFocus).focusProperties { up = nameFocus },
+                                onClick = ::saveName,
+                            ) {
+                                Text(stringResource(if (renameId == null) R.string.erk_household_add else R.string.erk_household_save))
                             }
-                        } else {
-                            LaunchedEffect(metadataEnabled) { metadataRecord = null }
+                            TextButton(
+                                enabled = !busy && renameId != null,
+                                onClick = { renameId = null; name = "" },
+                            ) { Text(stringResource(R.string.erk_household_cancel)) }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(
+                    val active = snapshot.profiles.firstOrNull { it.id == snapshot.activeId }
+                    if (active != null && active.pin != null &&
+                        (unlockedId != active.id || !service.isAccessible(active))) {
+                        Text(stringResource(R.string.erk_pin_locked))
+                        Button(enabled = !busy, onClick = {
+                            pinRequest = HouseholdPinRequest(active, HouseholdPinAction.UNLOCK)
+                        }) { Text(stringResource(R.string.erk_pin_unlock)) }
+                    } else if (active != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(enabled = !busy, onClick = {
+                                pinRequest = HouseholdPinRequest(active, HouseholdPinAction.CHANGE)
+                            }) { Text(stringResource(R.string.erk_pin_change)) }
+                            if (active.pin != null) {
+                                TextButton(enabled = !busy, onClick = {
+                                    pinRequest = HouseholdPinRequest(active, HouseholdPinAction.REMOVE)
+                                }) { Text(stringResource(R.string.erk_pin_remove)) }
+                                TextButton(enabled = !busy, onClick = { execute { service.lockActive() } }) {
+                                    Text(stringResource(R.string.erk_pin_lock))
+                                }
+                            }
+                        }
+                        Button(
                             enabled = !busy,
-                            onClick = { renameId = active.id; name = active.name },
-                        ) { Text(stringResource(R.string.erk_household_rename)) }
-                        TextButton(
-                            enabled = !busy,
-                            onClick = { deleteId = active.id },
-                        ) { Text(stringResource(R.string.erk_household_delete)) }
+                            onClick = { onOpenLocalFile(active.id) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.erk_local_open)) }
+                        Button(enabled = !busy, onClick = { onOpenLocalWithSubtitle(active.id, false) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.erk_sidecar_open))
+                        }
+                        TextButton(enabled = !busy, onClick = { onOpenLocalWithSubtitle(active.id, true) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.erk_sidecar_legacy_tr))
+                        }
+                        if (onOpenLocalWithZip != null) {
+                            Button(enabled = !busy, onClick = { onOpenLocalWithZip(active.id) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.erk_zip_open))
+                            }
+                        }
+                        if (onOpenLocalWithAudio != null) {
+                            Text(stringResource(R.string.erk_audio_preview_limit), Modifier.padding(vertical = 4.dp))
+                            TextButton(enabled = !busy, onClick = { onOpenLocalWithAudio(active.id, LocalAudioChoice.NIGHT) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.erk_audio_preview_night))
+                            }
+                            TextButton(enabled = !busy, onClick = { onOpenLocalWithAudio(active.id, LocalAudioChoice.CENTRE) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.erk_audio_preview_centre))
+                            }
+                        }
+                        if (pickerError) HouseholdPickerError(reveal = true)
+                        HouseholdAvatarControls(active, busy) { avatar ->
+                            execute { service.setAvatar(active.id, avatar) }
+                        }
+                        androidx.compose.runtime.key(active.id) {
+                            HouseholdThemeControls(active.presentation.theme, busy) { chosen ->
+                                execute { service.setTheme(active.id, chosen) }
+                            }
+                        }
+                        val viewing = snapshot.viewing.filter { it.profileId == active.id }
+                        var metadataRecord by remember(active.id, unlockedId, syncRefreshGeneration) { mutableStateOf<HouseholdViewingState?>(null) }
+                        val metadataEnabled = metadataUi?.session?.state?.collectAsState()?.value == dev.jdtech.jellyfin.application.metadata.service.TmdbSessionController.State.ENABLED
+                        Text(stringResource(R.string.erk_household_counts, viewing.count { it.favorite }, viewing.count { it.positionMs > 0 || it.watched }))
+                        HouseholdViewingList(
+                            profileId = active.id,
+                            viewing = viewing,
+                            busy = busy,
+                            voiceSearchPermissions = voiceSearchPermissions,
+                            canReopen = { record ->
+                                record.reopenAllowed && runCatching { documentAccess.find(record.media) != null }.getOrDefault(false)
+                            },
+                            onReopen = onReopenLocalFile,
+                            onMetadata = if (metadataEnabled) ({ record -> metadataRecord = record }) else null,
+                            onForget = { record ->
+                                execute {
+                                    val next = service.setReopenAllowed(record.profileId, record.media, false)
+                                    if (runCatching { documentAccess.releaseIfUnused(record.media, next) }.isFailure) {
+                                        grantCleanupFailed = true
+                                    }
+                                    next
+                                }
+                            },
+                        )
+                        if (metadataUi != null) {
+                            androidx.compose.runtime.key(active.id) {
+                                TmdbSettingsPanel(metadataUi, enabled = !busy, profileId = active.id)
+                            }
+                            if (metadataEnabled) {
+                                metadataRecord?.takeIf { record -> viewing.any { it.media == record.media } }?.let { record ->
+                                    androidx.compose.runtime.key(record.profileId, record.media) {
+                                        TmdbSelectionDialog(metadataUi, dev.jdtech.jellyfin.application.metadata.port.LocalMetadataScope(record.profileId, record.media)) {
+                                            metadataRecord = null
+                                        }
+                                    }
+                                }
+                            } else {
+                                LaunchedEffect(metadataEnabled) { metadataRecord = null }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(
+                                enabled = !busy,
+                                onClick = { renameId = active.id; name = active.name },
+                            ) { Text(stringResource(R.string.erk_household_rename)) }
+                            TextButton(
+                                enabled = !busy,
+                                onClick = { deleteId = active.id },
+                            ) { Text(stringResource(R.string.erk_household_delete)) }
+                        }
                     }
                 }
-            }
-            Button(enabled = !busy, onClick = onOpenServer, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.erk_household_open_server))
+                Button(enabled = !busy, onClick = onOpenServer, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.erk_household_open_server))
+                }
             }
         }
-    }
 
-    pinRequest?.let { request ->
-        HouseholdPinDialog(request, onDismiss = { pinRequest = null }) { current, replacement ->
-            pinRequest = null
-            execute {
-                when (request.action) {
-                    HouseholdPinAction.UNLOCK -> service.unlockAndSelect(request.profile.id, requireNotNull(current))
-                    HouseholdPinAction.CHANGE, HouseholdPinAction.REMOVE ->
-                        service.changePin(request.profile.id, current, replacement)
+        pinRequest?.let { request ->
+            HouseholdPinDialog(request, onDismiss = { pinRequest = null }) { current, replacement ->
+                pinRequest = null
+                execute {
+                    when (request.action) {
+                        HouseholdPinAction.UNLOCK -> service.unlockAndSelect(request.profile.id, requireNotNull(current))
+                        HouseholdPinAction.CHANGE, HouseholdPinAction.REMOVE ->
+                            service.changePin(request.profile.id, current, replacement)
+                    }
                 }
             }
         }
-    }
-    val target = state?.profiles?.firstOrNull { it.id == deleteId }?.takeIf(service::isAccessible)
-    if (target != null) {
-        AlertDialog(
-            onDismissRequest = { deleteId = null },
-            title = { Text(stringResource(R.string.erk_household_delete)) },
-            text = { Text(stringResource(R.string.erk_household_delete_confirm, target.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleteId = null
-                    execute {
-                        val removed = state?.viewing.orEmpty().filter { it.profileId == target.id && it.reopenAllowed }
-                        val result = service.delete(target.id)
-                        for (record in removed) {
-                            if (runCatching { documentAccess.releaseIfUnused(record.media, result) }.isFailure) {
-                                grantCleanupFailed = true
+        val target = state?.profiles?.firstOrNull { it.id == deleteId }?.takeIf(service::isAccessible)
+        if (target != null) {
+            AlertDialog(
+                onDismissRequest = { deleteId = null },
+                title = { Text(stringResource(R.string.erk_household_delete)) },
+                text = { Text(stringResource(R.string.erk_household_delete_confirm, target.name)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        deleteId = null
+                        execute {
+                            val removed = state?.viewing.orEmpty().filter { it.profileId == target.id && it.reopenAllowed }
+                            val result = service.delete(target.id)
+                            for (record in removed) {
+                                if (runCatching { documentAccess.releaseIfUnused(record.media, result) }.isFailure) {
+                                    grantCleanupFailed = true
+                                }
                             }
+                            if (renameId == target.id) { renameId = null; name = "" }
+                            result
                         }
-                        if (renameId == target.id) { renameId = null; name = "" }
-                        result
-                    }
-                }) { Text(stringResource(R.string.erk_household_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.erk_household_cancel)) }
-            },
-        )
+                    }) { Text(stringResource(R.string.erk_household_delete)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.erk_household_cancel)) }
+                },
+            )
+        }
     }
 }

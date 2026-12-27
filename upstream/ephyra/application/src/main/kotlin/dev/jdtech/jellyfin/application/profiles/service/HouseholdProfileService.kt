@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.domain.profiles.model.HouseholdMediaKey
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdProfile
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdPin
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdPresentation
+import dev.jdtech.jellyfin.domain.profiles.model.HouseholdTheme
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdProfiles
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdViewingState
 import kotlin.uuid.Uuid
@@ -204,6 +205,15 @@ class HouseholdProfileService(
             requireAccessible(state, profileId)
             state.copy(profiles = state.profiles.map {
                 if (it.id == profileId) it.copy(avatar = avatar.key) else it
+            })
+        }
+
+    /** Change only the local hub theme; retain current playback presentation fields. */
+    suspend fun setTheme(profileId: String, theme: HouseholdTheme): HouseholdProfiles =
+        mutate { state ->
+            requireAccessible(state, profileId)
+            state.copy(profiles = state.profiles.map {
+                if (it.id == profileId) it.copy(presentation = it.presentation.copy(theme = theme)) else it
             })
         }
 
