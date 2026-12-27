@@ -1,0 +1,101 @@
+name: Actual MPV speed continuity
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mpv-speed-continuity-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: erkvision-mpv-speed-continuity
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - name: Verify exact candidate and unchanged emulator harness
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          for dir in project harness; do git init "$dir"; done
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git d2207132a5ca41a8d84b2e62ea797dae30cf10f7
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = d2207132a5ca41a8d84b2e62ea797dae30cf10f7
+          test "$(git -C project rev-parse HEAD^{tree})" = da63fc7ca316e8e91dea0cb5bb583618688caf3e
+          test "$(git -C project rev-parse HEAD^)" = 4fd12ca708c6575a42edb17e215328244c015ba0
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvSpeedContinuityInstrumentedTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = 50420ebdfe2ca2c200a02e9b9fc81975fa2a41d7
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvSpeedContinuityInstrumentedTest.kt')" = 9fd9daddab9901aa6a5bdca1ecc2273fa183c470
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git d7b508cd7aa4f27061b36a0afb0c9279f4aa28cc
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile only affected instrumentation APK
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:assembleDebugAndroidTest 2>&1 | tee ../../../evidence/assembly.txt
+      - name: Boot disposable API35 emulator
+        run: |
+          set -euo pipefail
+          bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-mpv-speed-continuity
+      - name: Require actual native speed observations
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx x86_64
+          mapfile -d '' apks < <(find player/local/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/test-apk.sha256
+          adb install -t "${apks[0]}"
+          adb logcat -c
+          runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell pm list instrumentation | grep -F "instrumentation:$runner"
+          timeout 240 adb shell am instrument -w -r -e class dev.jdtech.jellyfin.player.local.engine.MpvSpeedContinuityInstrumentedTest#speedSurvivesItemChangeAndExplicitReset "$runner" | tr -d '\r' | tee ../../../evidence/runtime.txt
+          adb logcat -d -s eRKVISION.MpvSpeed:I '*:S' > ../../../evidence/speed.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p=Path("../../../evidence")
+          s=(p/"runtime.txt").read_text()
+          t=(p/"speed.txt").read_text()
+          assert re.findall(r"PASS stage=(\w+)",t)==["first_ready","observed_1_5","second_retains_speed","observed_reset_1","rapid_reset_observed"]
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)==["speedSurvivesItemChangeAndExplicitReset"]*2
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          print("PASS actual MPV speed continuity and explicit reset")
+          PY
+      - name: Preserve diagnostics and stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          cp "$RUNNER_TEMP/emulator.log" evidence/emulator.log 2>/dev/null || true
+          adb emu kill || true
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mpv-speed-continuity-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
