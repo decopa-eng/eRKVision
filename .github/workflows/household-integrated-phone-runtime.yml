@@ -1,0 +1,242 @@
+name: Integrated household phone runtime
+on:
+  workflow_run:
+    workflows: ['Household qualified components cumulative regression']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-integrated-household-phone
+  cancel-in-progress: false
+jobs:
+  phone:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52101600145 && github.event.workflow_run.head_sha == '295e0cc86955aa93dd9c63bdf38417991a9493a8' && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    env:
+      SOURCE_SHA: d50e411cdb51c0d20bc0d161803f664eaf05274a
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - name: Verify exact cumulative integration candidate and prior component gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          for gate in 52101600145:295e0cc86955aa93dd9c63bdf38417991a9493a8 52094827223:55a01e5ef0736498e03fb473b73ebba8a672090c 52099032671:5154f0a2413deaa1af429f1de0cfaf0d2bceea77; do
+            id="${gate%%:*}"
+            sha="${gate#*:}"
+            gh api "repos/decopa-eng/eRKVision/actions/runs/$id" | jq -e --arg sha "$sha" '.head_sha==$sha and .head_branch=="main" and .head_repository.full_name=="decopa-eng/eRKVision" and .status=="completed" and .conclusion=="success"' > "evidence/prerequisite-$id.json"
+          done
+          for dir in harness project; do git init "$dir"; done
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C project fetch --depth=8 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 918b56ee857e654b721e644926085c7388338748
+          test "$(git -C project rev-parse HEAD^)" = b2698a4a2585b9a7a7648296768f71b34459ea40
+          test "$(git -C project rev-parse HEAD~7)" = 71a3794ada11909eec49efbd1ba8c811f61e87ad
+          git -C project diff --name-only HEAD~7 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > "$RUNNER_TEMP/expected-paths.txt" <<'PATHS'
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/port/ProfilePinAttemptStore.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairedStoreTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt
+          upstream/ephyra/core/src/main/res/values-tr/strings_erkvision_household.xml
+          upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml
+          upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStore.kt
+          upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStoreTest.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPeerStateTest.kt
+          PATHS
+          diff -u "$RUNNER_TEMP/expected-paths.txt" evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt')" = bb7812dce36c3ef00557204e4297d0502b52f0b8
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/di/HouseholdModule.kt')" = bb7812dce36c3ef00557204e4297d0502b52f0b8
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/port/ProfilePinAttemptStore.kt')" = c6013ffba5fe2fde7ffc53b04b3fb3ba290dc58a
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt')" = 3ce63cc3935b9fc70ba7616d5cce0869cdfd465b
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairedStoreTest.kt')" = 125fb04d95d40ede4c4561ea2a0da7f68e35f477
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt')" = f4f036a5a415aa9e9e4ffc0e5f40f4a89b96599d
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt')" = ffff62c0c81d18301419cdac6ad440351428314d
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values-tr/strings_erkvision_household.xml')" = 8026459ab1b3fea933b9dde99405ad715b06aee5
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml')" = 99527b47f7a58263ff2cd0542dcc6583d4f529b6
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStore.kt')" = 966bb3ef5a2708af68f64a9cc5da0f66b39286d8
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/FileProfilePinAttemptStoreTest.kt')" = d5e3150da6851c0ea005203d34bcc8d0e3901b7e
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPeerStateTest.kt')" = a6e9713edb2f88b4244c1afd2e276c7dfdccc62d
+          test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object ci/check-zip-native-apk.py)" = 2fd54746226539e36e264a026c4a3c58c73b6200
+          test "$(git -C harness hash-object ci/profile-launch-phone-retry-smoke.py)" = cd58cb04bc41f6b1af25a3ad840f878a59f67e43
+          python3 -m py_compile harness/ci/profile-launch-phone-retry-smoke.py
+          python3 harness/ci/profile-launch-phone-retry-smoke.py --self-test
+          test "$(git -C harness hash-object ci/profile-pin-restart-phone-feedback-smoke.py)" = f80a79c0573c605062f26e1b108e8fa273f77eb7
+          python3 -m py_compile harness/ci/profile-pin-restart-phone-feedback-smoke.py
+          python3 harness/ci/profile-pin-restart-phone-feedback-smoke.py --self-test
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Require emulator host PulseAudio library
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+      - name: Prepare synthetic local playback fixture
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 180 -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -movflags +faststart "$RUNNER_TEMP/launch-video.mp4"
+          sha256sum "$RUNNER_TEMP/launch-video.mp4" > evidence/local-fixture.sha256
+          echo "SMOKE_VIDEO=$RUNNER_TEMP/launch-video.mp4" >> "$GITHUB_ENV"
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts', 'project/upstream/ephyra/gradle/libs.versions.toml', 'project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties', 'project/upstream/ephyra/gradle.properties', 'project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-48c94b5af7df5dc17e12a62904d4bc0516263bcd5ef7992e35f07e4dd8538fe8
+            erkvision-gradle-modules-v1-Linux-X64-d546410dedeefd36856b10c6cdff6055a80fcaa5917261e9c2342b14ebc7e1bb
+      - name: Assemble bounded phone-only debug test APKs
+        timeout-minutes: 35
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:phone:assembleLibreDebug | tee ../../../evidence/assembly.txt
+      - name: Identify exact branded x86_64 APK
+        run: |
+          set -euo pipefail
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          matches=()
+          while IFS= read -r -d '' apk; do
+            report="$("$aapt" dump badging "$apk")"
+            if grep -q "^package: name='com.decopa.erkvision.debug'" <<< "$report" &&
+               grep -q "^native-code: 'x86_64'" <<< "$report"; then
+              matches+=("$apk")
+            fi
+          done < <(find project/upstream/ephyra/app/phone/build/outputs/apk -type f -name '*.apk' -print0)
+          test "${#matches[@]}" -eq 1
+          printf '%s\n' "${matches[0]}" > "$RUNNER_TEMP/erkvision-apk"
+          "$aapt" dump badging "${matches[0]}" > evidence/phone-badging.txt
+          grep -F "application-label:'eRKVISION Debug'" evidence/phone-badging.txt
+          "$bt/apksigner" verify --print-certs "${matches[0]}" > evidence/phone-signer.txt
+          python3 harness/ci/check-zip-native-apk.py "${matches[0]}" --library liberkvision_archive_fd.so --abi x86_64
+          sha256sum "${matches[0]}" > evidence/phone-apk.sha256
+      - name: Verify exact license metadata inside the audited APK
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,zipfile
+          from pathlib import Path
+          key="e0deb79316377348046c5a35d1eba645"
+          apk=Path(os.environ["RUNNER_TEMP"],"erkvision-apk").read_text().strip()
+          with zipfile.ZipFile(apk) as z:
+              entries=[n for n in z.namelist() if n.endswith("/aboutlibraries.json")]
+              assert len(entries)==1,entries
+              raw=z.read(entries[0])
+              d=json.loads(raw)
+              text=d["licenses"][key]["content"].encode()
+              assert hashlib.sha256(text).hexdigest()=="996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1"
+              refs=sorted({lib["uniqueId"] for lib in d["libraries"] if key in lib.get("licenses",[])})
+              assert refs==["org.jellyfin.sdk:"+n for n in ("jellyfin-api","jellyfin-api-jvm","jellyfin-api-okhttp","jellyfin-api-okhttp-jvm","jellyfin-core","jellyfin-core-android","jellyfin-model","jellyfin-model-jvm")]
+              Path("evidence/apk-lgpl-notice.json").write_text(json.dumps({"entry":entries[0],"metadata_sha256":hashlib.sha256(raw).hexdigest(),"text_sha256":hashlib.sha256(text).hexdigest(),"references":refs},indent=2)+"\n")
+          PY
+      - name: Boot disposable Android 35 x86_64 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-smoke
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb shell input keyevent 82
+          adb shell wm size 1080x1920
+          adb shell wm density 240
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+      - name: Install and verify actual test APK
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          adb install "$(cat "$RUNNER_TEMP/erkvision-apk")"
+          remote="$(adb shell pm path com.decopa.erkvision.debug | tr -d '\r' | sed -n 's/^package://p')"
+          test -n "$remote"
+          test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+          adb pull "$remote" "$RUNNER_TEMP/installed.apk"
+          sha256sum "$RUNNER_TEMP/installed.apk" > evidence/installed-apk.sha256
+          test "$(cut -d ' ' -f1 evidence/phone-apk.sha256)" = "$(cut -d ' ' -f1 evidence/installed-apk.sha256)"
+      - name: Require actual profile launch and media record isolation
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/launch
+          timeout 1800 python3 harness/ci/profile-launch-phone-retry-smoke.py --helper harness/ci/phone-profile-smoke.py --video "$SMOKE_VIDEO" --report evidence/launch/launch.json | tee evidence/launch/runtime.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("evidence/launch")
+          d=json.loads((p/"launch.json").read_text())
+          phases=["other-progress","first-favorites","restart-favorites","back-to-hub","locked-restart","unlocked-favorites"]
+          assert d["phases"]==phases and d["profiles"]==2 and d["real_records"]==2
+          assert all(d[k] is True for k in ("preferences_isolated","restart_preserved","locked_landing_hidden","unlock_restores_landing","back_returns_hub"))
+          for phase in phases:
+              assert (p/(phase+".xml")).stat().st_size>0 and (p/(phase+".png")).stat().st_size>8
+          PY
+          adb logcat -d -b crash > evidence/launch/crash.txt
+          test ! -s evidence/launch/crash.txt
+      - name: Require actual persistent PIN and exact rejection UI
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/pin
+          # The existing helper resets only the disposable debug app before
+          # its independent synthetic scenario; launch reports remain intact.
+          timeout 1200 python3 harness/ci/profile-pin-restart-phone-feedback-smoke.py --helper harness/ci/phone-profile-smoke.py --geometry harness/ci/profile-launch-phone-retry-smoke.py --report evidence/pin/pin-restart.json | tee evidence/pin/runtime.txt
+          python3 - <<'PY'
+          import json,xml.etree.ElementTree as ET
+          from pathlib import Path
+          p=Path("evidence/pin")
+          d=json.loads((p/"pin-restart.json").read_text())
+          phases=["three-wrong","partial-restart","five-wrong","blocked-restart","correct-denied","correct-recovered","cleared-restart"]
+          assert d["phases"]==[{"phase":phase,"count":count} for phase,count in zip(phases,[3,3,5,5,5,0,0])]
+          assert d["profiles"]==2 and d["restarts"]==3 and d["state_unchanged"] is True and d["other_budget_unchanged"] is True
+          assert d["rejections"]==["incorrect"]*5+["limited"]
+          for phase in phases:
+              assert (p/(phase+".xml")).stat().st_size>0 and (p/(phase+".png")).stat().st_size>8
+          messages={"incorrect":"PIN yanlış.","limited":"PIN deneme sınırına ulaşıldı. Bekleme süresi dolduğunda tekrar deneyin."}
+          for i,reason in enumerate(d["rejections"],1):
+              root=ET.parse(p/("rejection-"+str(i)+".xml")).getroot()
+              labels={n.get("text") for n in root.iter("node") if n.get("package")=="com.decopa.erkvision.debug"}
+              assert messages[reason] in labels and messages["limited" if reason=="incorrect" else "incorrect"] not in labels
+          assert (p.parent/"phone-apk.sha256").read_text().split()[0]==(p.parent/"installed-apk.sha256").read_text().split()[0]
+          PY
+          adb logcat -d -b crash > evidence/pin/crash.txt
+          test ! -s evidence/pin/crash.txt
+      - name: Stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 25 adb logcat -d -b crash > evidence/final-crash.txt 2>&1 || true
+          timeout 25 adb shell uiautomator dump /sdcard/erkvision-final.xml || true
+          timeout 15 adb exec-out cat /sdcard/erkvision-final.xml > evidence/final-ui.xml 2>/dev/null || true
+          timeout 15 adb exec-out screencap -p > evidence/final-screen.png 2>/dev/null || true
+          adb emu kill || true
+      - name: Preserve synthetic evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: household-integrated-phone-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
