@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "revision": 390,
+  "source_sha": "ce855ec06be22fa072c8482789eeb73e557a07d2",
+  "tree_sha": "c03286040b07821f753f7b8e828007707a2f0268",
+  "workflow_run": 52047908479,
+  "job_id": 160931781109,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17950379137,
+    "bytes": 149015,
+    "sha256": "ccaa2ed4a2be63fa97b38cfc814da7ae759969ac7e12868d53defa5c499f54f1",
+    "unique_entries": 136,
+    "crc_ok": true
+  },
+  "results": {
+    "domain": 465,
+    "application": 511,
+    "architecture": 75,
+    "distinct_cases": 1051,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_methods": [
+      "deep backup nesting rejected before deserialization",
+      "mismatched and unfinished backup structures rejected",
+      "quoted brackets and escaped quotes preserve valid portable backup",
+      "deep invalid backup is rejected before household store access"
+    ]
+  },
+  "limits": "Actual completed CI and locally verified original archive, raw XML and report/source IDs. Focused backup structural hardening, not a complete security audit, installed runtime or current full-tree regression. Four new cases overlap no earlier method names; prior suite results superseded only for these modules."
+}
