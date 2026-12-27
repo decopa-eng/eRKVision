@@ -134,10 +134,10 @@ internal data class EngineChangePlaybackState private constructor(
             val active = selected.singleOrNull() ?: return null
             val key = active.key ?: return null
             if (!active.group.isTrackSupported(active.index) || all.count { it.key == key } != 1) return null
-            val explicit = parameters.overrides.values.filter { it.trackGroup.type == type }
+            val explicit = parameters.overrides.entries.filter { it.key.type == type }
             if (explicit.isNotEmpty() && (explicit.size != 1 ||
-                    explicit.single().trackGroup != active.group.mediaTrackGroup ||
-                    explicit.single().trackIndices != listOf(active.index))
+                    explicit.single().key != active.group.mediaTrackGroup ||
+                    explicit.single().value.trackIndices != listOf(active.index))
             ) return null
             return TrackIntent.Selected(key)
         }

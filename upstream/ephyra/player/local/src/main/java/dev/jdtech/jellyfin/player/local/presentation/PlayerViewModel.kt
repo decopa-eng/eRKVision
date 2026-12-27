@@ -943,14 +943,15 @@ constructor(
         playWhenReady = false
         playbackPosition = 0L
         currentMediaItemIndex = 0
-        player.removeListener(this)
-        engineLifetime.release()
-
         val released = mediaSession
-        mediaSession?.release()
         mediaSession = null
-        // A newer player may already have handed the service its own session: leave that one.
-        if (isBackgroundAudioEnabled) mediaSessions.stopBackground(released)
+        releasePlayerOwnership(
+            detachListener = { player.removeListener(this) },
+            stopBackground = { if (isBackgroundAudioEnabled && released != null) mediaSessions.stopBackground(released) },
+            releaseSession = { released?.release() },
+            releaseEngine = engineLifetime::release,
+            onFailure = { Timber.e(it, "Playback ownership cleanup failed") },
+        )
 
         playbackEvents.onPlaying(null)
         stopped?.let { playbackReporter.reportStopped(it) }

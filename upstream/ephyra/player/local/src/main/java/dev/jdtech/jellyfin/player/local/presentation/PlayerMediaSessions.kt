@@ -65,3 +65,24 @@ class AndroidPlayerMediaSessions @Inject constructor(private val application: Ap
         }
     }
 }
+
+/**
+ * Remove control-plane ownership before destroying the engine. A failed cleanup step must
+ * not prevent the other owners from releasing their resources or subsequent stop reporting.
+ * All operations are synchronous and must run on the owning player's application thread.
+ */
+internal fun releasePlayerOwnership(
+    detachListener: () -> Unit,
+    stopBackground: () -> Unit,
+    releaseSession: () -> Unit,
+    releaseEngine: () -> Unit,
+    onFailure: (Exception) -> Unit,
+) {
+    for (step in listOf(detachListener, stopBackground, releaseSession, releaseEngine)) {
+        try {
+            step()
+        } catch (error: Exception) {
+            onFailure(error)
+        }
+    }
+}
