@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      SOURCE_SHA: e69509a7363421304adaa11e6ba660811869805f
-      BASE_SHA: 020c5a3a5d819216f5f2b5feac90fd0cd1e93d53
+      SOURCE_SHA: 6ec387112b0efe59727aacebb2c579cec54cf560
+      BASE_SHA: e69509a7363421304adaa11e6ba660811869805f
     steps:
       - name: Verify exact pairing resource correction
         run: |
@@ -22,18 +22,18 @@ jobs:
           git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = 04d3b0b8baee71de47969ae9171d3ed3c6d76093
+          test "$(git -C project rev-parse HEAD^{tree})" = 917564dcd90b6d9964b012ea9a46d67e455cda42
           test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
           mkdir -p evidence
           git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
           git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/source-delta.txt
           cat > expected.txt <<'PATHS'
-          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt
-          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdMigratingStore.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdVaultCancellationTest.kt
           PATHS
           diff -u expected.txt evidence/source-delta.txt
-          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt')" = 58e655af6013e624b620b6a41392329d0561d3f4
-          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt')" = 2ffcaf92e27b7955565b1c6877cd84bf8b4753f8
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdMigratingStore.kt')" = e10caa3384ae7be07e7c361d69158f1304469489
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdVaultCancellationTest.kt')" = c6f79f9b24d8337cb0316919bdae7c1f32d34d02
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -79,10 +79,12 @@ jobs:
           } | {(prefix+"HouseholdEnrollmentTcpTest",n) for n in (
                   "actualNetworkMutualConfirmationDerivesEqualKey",
                   "wrongSecretCannotReleaseEitherKey",
-                  "malformedResponseClosesSession")}
+                  "malformedResponseClosesSession")} | {(prefix+"HouseholdVaultCancellationTest",n) for n in (
+                  "cancelledSingleDeliveryVaultHandoffWipesWireKey",
+                  "cancelledDuplexVaultHandoffWipesWireKey")}
           results=[]
           errors=[]
-          for module,minimum in (("application",516),("architecture",75)):
+          for module,minimum in (("application",518),("architecture",75)):
               paths=sorted(Path(module,"build/test-results/test").glob("TEST-*.xml"))
               cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
               ids=[(c.get("classname"),c.get("name")) for c in cases]
