@@ -1,4 +1,4 @@
-name: Subtitle sparse correlation regression
+name: Subtitle alignment and timestamp safety regression
 on:
   push:
     branches: [main]
@@ -12,23 +12,26 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      SOURCE_SHA: 50e5e147563fa60d7d22b6d4602c5d4ec12022a2
+      SOURCE_SHA: a872de2c02e039de2e947739ee8618cb1e0c73ac
       BASE_SHA: 90cfd04b6c737b829f02d718923d62940e1d58b9
     steps:
-      - name: Verify exact two-path source scope
+      - name: Verify exact four-path source scope
         run: |
           set -euo pipefail
           git init project
-          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
+          test "$(git -C project rev-parse HEAD^)" = 50e5e147563fa60d7d22b6d4602c5d4ec12022a2
+          test "$(git -C project rev-parse HEAD~2)" = "$BASE_SHA"
           base=upstream/ephyra/player/local/src
-          printf '%s\n' "$base/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignment.kt" "$base/test/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignmentTest.kt" > expected.txt
-          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > actual.txt
+          printf '%s\n' "$base/main/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParser.kt" "$base/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignment.kt" "$base/test/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParserTest.kt" "$base/test/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignmentTest.kt" > expected.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > actual.txt
           diff -u expected.txt actual.txt
           test "$(git -C project hash-object "$base/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignment.kt")" = f81f2b6201d9fcb6a8a8c38b83907b06b81d9549
           test "$(git -C project hash-object "$base/test/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignmentTest.kt")" = ea5c567b1b85be5398740316b9d1ce77e9edbd4b
+          test "$(git -C project hash-object "$base/main/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParser.kt")" = b29fc754460a05808ebc7304e5c5cba54292207b
+          test "$(git -C project hash-object "$base/test/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParserTest.kt")" = f890afe71bf0e37c033646a43b31a6ecdc1c70d3
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -36,7 +39,7 @@ jobs:
           key: erkvision-subtitle-correlation-v1-Linux-X64
           restore-keys: |
             erkvision-gradle-modules-v1-Linux-X64-
-      - name: Run focused alignment and architecture regressions
+      - name: Run focused subtitle parsing alignment and architecture regressions
         working-directory: project/upstream/ephyra
         run: |
           set -euo pipefail
@@ -55,13 +58,13 @@ jobs:
           done
           test "$ready" = 1
           mkdir -p ../../../evidence
-          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests '*SubtitleActivityAlignmentTest' --tests '*SubtitleDriftAlignmentTest' :architecture:test | tee ../../../evidence/regression.txt
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests '*SubtitleActivityAlignmentTest' --tests '*SubtitleDriftAlignmentTest' --tests '*AutoSyncSubtitleCueParserTest' :architecture:test | tee ../../../evidence/regression.txt
           python3 - <<'PY'
           from pathlib import Path
           from collections import Counter
           import json,xml.etree.ElementTree as ET
           result={}
-          for folder,minimum in (("player/local/build/test-results/testDebugUnitTest",8),("architecture/build/test-results/test",75)):
+          for folder,minimum in (("player/local/build/test-results/testDebugUnitTest",18),("architecture/build/test-results/test",75)):
               cases=[c for p in Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
               ids=[(c.get("classname"),c.get("name").removesuffix("()")) for c in cases]
               assert len(ids)>=minimum and len(ids)==len(set(ids)),folder
@@ -69,7 +72,9 @@ jobs:
               if folder.startswith("player/"):
                   expected={"positiveNegativeAndZeroOffsets","silenceAndSparseActivityAreRejected","ambiguousRepeatedPatternIsRejected","searchBoundaryIsNotAnAcceptedOffset","malformedIntervalIsRejected","clippedAndOverlappingIntervalsPreserveOffsetAndConfidence","shortWindowWithWiderSearchDoesNotAccessOutsideRaster"}
                   assert Counter(n for c,n in ids if c.endswith(".SubtitleActivityAlignmentTest"))==Counter(expected)
-                  assert any(c.endswith(".SubtitleDriftAlignmentTest") for c,n in ids)
+                  assert sum(c.endswith(".SubtitleDriftAlignmentTest") for c,n in ids)==5
+                  parser_expected={"parseSrtFormat","parseWebVttFormat","parseAssFormat","parseTtmlFormatWithOffsetTimesAndNamespacePrefixes","rejectsOverflowingAndMalformedClockTimesWithoutDroppingValidCue","ttmlRejectsInvalidExplicitEndsAndOverflowButKeepsExactDecimalAndMissingEnd"}
+                  assert Counter(n for c,n in ids if c.endswith(".AutoSyncSubtitleCueParserTest"))==Counter(parser_expected)
               result[folder]={"cases":len(ids)}
           Path("../../../evidence/results.json").write_text(json.dumps(result,indent=2)+"\n")
           print(result)
