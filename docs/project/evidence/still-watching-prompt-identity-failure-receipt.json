@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "revision": 438,
+  "source_sha": "55cfe2f14f282579411fcba79eadb43070d981aa",
+  "tree_sha": "d9ff1fbeeb67fb5db56437b88161cc85b966b6a8",
+  "workflow_run": 52116694566,
+  "job_id": 161151840708,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17979440928,
+    "bytes": 89076,
+    "sha256": "9f71906109c7fcc5d9940d738a20a38d3c2f2e197c088807221ac489e66ac01c",
+    "unique_entries": 92,
+    "crc_ok": true
+  },
+  "regressions": {
+    "domain": {
+      "xml": 50,
+      "executions": 475,
+      "passed": 475
+    },
+    "architecture": {
+      "xml": 28,
+      "executions": 75,
+      "passed": 73,
+      "failures": 2
+    },
+    "player_local": "not completed",
+    "tmdb": "not completed",
+    "android_compiles": "not completed"
+  },
+  "failures": [
+    {
+      "rule": "R24",
+      "observed_lines": 2445,
+      "ceiling": 2424
+    },
+    {
+      "rule": "R10",
+      "observed": "java.util.UUID outside Jellyfin adapter"
+    }
+  ],
+  "limits": "Original ZIP independently opened, SHA256/CRC, source and all 78 raw JUnit XML reports verified. Domain gate tests passed, overall build and result gate failed, no installed or compile integration acceptance."
+}
