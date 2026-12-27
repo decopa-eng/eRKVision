@@ -644,6 +644,27 @@ class PlaybackReporterTest {
     }
 
     @Test
+    fun `stop does not wait forever for a hung progress report`() = test { s ->
+        val player = Player(itemId.asString())
+        s.transition(item())
+        s.loaded()
+        advanceUntilIdle()
+        s.fake.progressDelayMs = 60_000L
+        s.progress(player)
+        testScheduler.runCurrent()
+        s.reporter.updatePosition(300_000L, 600_000L)
+        val stopped = s.reporter.onPlayerReleased()
+        stopped?.let { s.reporter.reportStopped(it) }
+        testScheduler.advanceTimeBy(START_REPORT_WAIT_MS)
+        testScheduler.runCurrent()
+        assertEquals(listOf("0: start $itemId false",
+            "$START_REPORT_WAIT_MS: stop $itemId 3000000000 50"), s.reports)
+        // The existing bounded network-failure policy cannot retract a request already sent.
+        s.owner.cancel()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `replacement stream sends no progress before its own start`() = test { s ->
         val player = Player(itemId.asString())
         s.transition(item())
