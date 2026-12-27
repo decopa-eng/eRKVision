@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "source_sha": "327ab5904a894570166f5cb6bfa23b6c63e8d7d3",
+  "base_sha": "1743f1da0b5297ebbb63a0ed7684d745414c33e9",
+  "workflow_run": 52031075231,
+  "job_id": 160877442173,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17944662534,
+    "bytes": 130030,
+    "sha256": "6d75a2d6fe30185a53b09cf5dbc5c91660c994a79da693abc6db3a7059408548",
+    "unique_entries": 116,
+    "crc_ok": true
+  },
+  "results": {
+    "local": {
+      "xml_files": 81,
+      "distinct_cases": 631
+    },
+    "architecture": {
+      "xml_files": 28,
+      "distinct_cases": 75
+    },
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_cases": [
+      "TV cancelled download leaves no retained decoder and can retry",
+      "TV release drains cached decoders after a held request and rejects late tiles",
+      "TV release is idempotent and never opens a new decoder",
+      "cache allocation budget follows heap and has a ceiling",
+      "oversize bitmap still previews but is not retained",
+      "rapid scrubbing never starts more than two concurrent sheet downloads",
+      "release prevents a held download from publishing a sheet",
+      "retained allocations obey byte budget across multiple sheets"
+    ],
+    "phone_compile": true,
+    "tv_compile": true
+  },
+  "limits": "Original archive locally hashed and CRC/XML independently parsed; all named cases and results.json agree. App call-site compiles, not a new installed APK run or whole-process measured RAM saving. Native ownership cancellation test verifies held request cancellation and retry, not direct observation of allocation exactly at dispatcher return. Geometry successor not included."
+}
