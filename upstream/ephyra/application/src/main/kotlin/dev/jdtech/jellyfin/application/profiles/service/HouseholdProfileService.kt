@@ -22,6 +22,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** Non-sensitive verification outcomes for the local household UI. */
+enum class HouseholdPinRejection { INCORRECT, TEMPORARILY_LIMITED }
+
+class HouseholdPinVerificationException(val reason: HouseholdPinRejection) : IllegalArgumentException(
+    when (reason) {
+        HouseholdPinRejection.INCORRECT -> "Incorrect PIN"
+        HouseholdPinRejection.TEMPORARILY_LIMITED -> "PIN attempts temporarily limited"
+    }
+)
+
 class HouseholdProfileService(
     private val store: HouseholdProfileStore,
     private val pinDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -78,7 +88,7 @@ class HouseholdProfileService(
             // the first verification request. Never depend on wall clock.
             val since = blockedSince.getOrPut(profile.id) { now }
             if (now - since < 30_000_000_000L) {
-                throw IllegalArgumentException("PIN attempts temporarily limited")
+                throw HouseholdPinVerificationException(HouseholdPinRejection.TEMPORARILY_LIMITED)
             }
             0
         } else stored
@@ -90,7 +100,7 @@ class HouseholdProfileService(
         else blockedSince.remove(profile.id)
         if (!withContext(pinDispatcher) { ProfilePinHasher.verify(pin, credential.salt, credential.hash) }) {
             if (next == 5) blockedSince[profile.id] = monotonicNanos()
-            throw IllegalArgumentException("Incorrect PIN")
+            throw HouseholdPinVerificationException(HouseholdPinRejection.INCORRECT)
         }
         clearAttempts(profile.id)
     }

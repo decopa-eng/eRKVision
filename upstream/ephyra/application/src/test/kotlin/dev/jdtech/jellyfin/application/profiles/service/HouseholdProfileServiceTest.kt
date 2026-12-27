@@ -335,10 +335,21 @@ class HouseholdProfileServiceTest {
         service.recordPlayback("one", media, 1234, false)
         service.changePin("one", null, "1234")
         service.lockActive()
-        repeat(5) { assertFailsWith<IllegalArgumentException> { service.unlockAndSelect("one", "0000") } }
-        assertFailsWith<IllegalArgumentException> { service.unlockAndSelect("one", "1234") }
+        repeat(5) {
+            assertEquals(HouseholdPinRejection.INCORRECT,
+                assertFailsWith<HouseholdPinVerificationException> {
+                    service.unlockAndSelect("one", "0000")
+                }.reason)
+        }
+        assertEquals(HouseholdPinRejection.TEMPORARILY_LIMITED,
+            assertFailsWith<HouseholdPinVerificationException> {
+                service.unlockAndSelect("one", "1234")
+            }.reason)
         now += 29_999_999_999L
-        assertFailsWith<IllegalArgumentException> { service.unlockAndSelect("one", "1234") }
+        assertEquals(HouseholdPinRejection.TEMPORARILY_LIMITED,
+            assertFailsWith<HouseholdPinVerificationException> {
+                service.unlockAndSelect("one", "1234")
+            }.reason)
         assertEquals(false, service.canAccess("one"))
         assertEquals("one", service.snapshot().activeId)
         now += 1L
@@ -380,9 +391,11 @@ class HouseholdProfileServiceTest {
         // The other profile remains usable, and its own wrong PIN budget is
         // shared by unlock and removal; a valid PIN is not a throttle bypass.
         repeat(5) {
-            assertFailsWith<IllegalArgumentException> { service.changePin("2", "0000", null) }
+            assertEquals(HouseholdPinRejection.INCORRECT,
+                assertFailsWith<HouseholdPinVerificationException> { service.changePin("2", "0000", null) }.reason)
         }
-        assertFailsWith<IllegalArgumentException> { service.changePin("2", "5678", null) }
+        assertEquals(HouseholdPinRejection.TEMPORARILY_LIMITED,
+            assertFailsWith<HouseholdPinVerificationException> { service.changePin("2", "5678", null) }.reason)
         service.lockActive()
         assertFailsWith<IllegalArgumentException> { service.unlockAndSelect("2", "5678") }
         assertEquals(before, service.snapshot())

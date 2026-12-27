@@ -46,6 +46,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.application.device.port.RuntimePermissions
 import dev.jdtech.jellyfin.application.profiles.service.HouseholdProfileService
+import dev.jdtech.jellyfin.application.profiles.service.HouseholdPinVerificationException
+import dev.jdtech.jellyfin.application.profiles.service.HouseholdPinRejection
 import dev.jdtech.jellyfin.application.profiles.port.HouseholdPeerDiscovery
 import dev.jdtech.jellyfin.core.R
 import dev.jdtech.jellyfin.domain.profiles.model.HouseholdProfiles
@@ -88,6 +90,7 @@ internal fun HouseholdHome(
     var state by remember(service) { mutableStateOf<HouseholdProfiles?>(null) }
     var busy by remember(service) { mutableStateOf(true) }
     var failed by remember(service) { mutableStateOf(false) }
+    var pinRejection by remember(service) { mutableStateOf<HouseholdPinRejection?>(null) }
     var grantCleanupFailed by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var renameId by remember { mutableStateOf<String?>(null) }
@@ -104,11 +107,15 @@ internal fun HouseholdHome(
         if (busy) return
         busy = true
         failed = false
+        pinRejection = null
         scope.launch {
             try {
                 state = action()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: HouseholdPinVerificationException) {
+                pinRejection = e.reason
+                failed = true
             } catch (_: Exception) {
                 failed = true
             } finally {
@@ -186,6 +193,13 @@ internal fun HouseholdHome(
                 if (pickerError && !mediaActionsVisible) HouseholdPickerError()
                 if (failed) {
                     Text(stringResource(R.string.erk_household_error), color = MaterialTheme.colorScheme.error)
+                    pinRejection?.let { reason ->
+                        val message = when (reason) {
+                            HouseholdPinRejection.INCORRECT -> R.string.erk_pin_incorrect
+                            HouseholdPinRejection.TEMPORARILY_LIMITED -> R.string.erk_pin_temporarily_limited
+                        }
+                        Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+                    }
                     Button(enabled = !busy, onClick = { execute { service.snapshot() } }) {
                         Text(stringResource(R.string.erk_household_retry))
                     }

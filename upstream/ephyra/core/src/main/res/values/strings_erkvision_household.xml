@@ -119,6 +119,8 @@
     <string name="erk_pin_new" translatable="false">Yeni PIN</string>
     <string name="erk_pin_confirm" translatable="false">Yeni PIN tekrar</string>
     <string name="erk_pin_limit" translatable="false">4–6 rakam kullanın. Beş denemeden sonra 30 saniye beklenir. Deneme sayacı cihazda saklanır. Bekleme sırasında uygulama yeniden başlatılırsa sonraki denemede 30 saniyelik süre yeniden başlar. Bu koruma cihaz şifrelemesi değildir.</string>
+    <string name="erk_pin_incorrect" translatable="false">PIN yanlış. Tekrar deneyebilirsiniz.</string>
+    <string name="erk_pin_temporarily_limited" translatable="false">PIN deneme sınırına ulaşıldı. Bekleme süresi dolduğunda tekrar deneyin.</string>
     <string name="erk_pin_backup_blocked" translatable="false">PIN korumalı profil varken şifrelenmemiş ev yedeği alınamaz.</string>
     <string name="erk_presentation_current_aspect" translatable="false">Seçili görüntü oranı: %1$s</string>
     <string name="erk_presentation_current_subtitle" translatable="false">Seçili altyazı boyutu: %1$s</string>
