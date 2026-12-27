@@ -1,0 +1,153 @@
+name: Single optimized TV release editor diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tv-release-editor-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: ce855ec06be22fa072c8482789eeb73e557a07d2
+      ANDROID_SERIAL: emulator-5554
+      TV_IMAGE: system-images;android-36;google-tv;x86_64
+      TV_ABI: x86_64
+    steps:
+      - name: Verify exact source and helpers
+        run: |
+          set -euo pipefail
+          for dir in project harness; do git init "$dir"; done
+          git -C project fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = c03286040b07821f753f7b8e828007707a2f0268
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C harness hash-object ci/release-tv-upgrade-smoke.py)" = dfec3777c3bd42f2b4cf727821902e6e7306cbfc
+          test "$(git -C harness hash-object tools/release-continuity.py)" = 355b5081960e5c7930bd06ec33053fd864a3fd5a
+          test "$(git -C harness hash-object ci/jellyfin-version-tv-smoke.py)" = b667c8d763ae77810f9c0f936c827b554fc439e9
+          test "$(git -C harness hash-object ci/jellyfin-tv-smoke.py)" = d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10
+          test "$(git -C harness hash-object ci/jellyfin-phone-smoke.py)" = 0254a452a41fbd49e038554a332b3eabdc09c56e
+          test "$(git -C harness hash-object ci/tv-profile-smoke.py)" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
+          test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object ci/jellyfin-decoder-evidence.py)" = 0d0228935a5202a5e54da3e981e8da9200e62ab9
+          test "$(git -C harness hash-object ci/test-jellyfin-decoder-evidence.py)" = fe909f624ebfff91a485ce64c1f36802f8f71d31
+          test "$(git -C harness hash-object ci/prepare-jellyfin-contract-fixture.py)" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object ci/prepare-tv-emulator.sh)" = 1317e7313f75ebdd482caa155a58216a46f28702
+          test "$(git -C harness hash-object ci/jellyfin-cross-device-smoke.py)" = 9399c207d729d4327977e86cf2e0086a5fb06777
+          test "$(git -C harness hash-object ci/check-zip-native-apk.py)" = 2fd54746226539e36e264a026c4a3c58c73b6200
+          python3 harness/tools/release-continuity.py --self-test
+          python3 harness/ci/test-jellyfin-decoder-evidence.py
+          python3 harness/ci/release-tv-upgrade-smoke.py prepare --source harness/ci --helper "$RUNNER_TEMP/tv-release-helpers"
+          test "$(git -C harness hash-object ci/tv-release-editor-diagnostic.py)" = c6410d6eae23b231667225d4f75ae8ba904ecf24
+          python3 -m py_compile harness/ci/tv-release-editor-diagnostic.py
+          mkdir -p evidence
+          git -C project rev-parse HEAD HEAD^{tree} > evidence/source.txt
+      - name: Restore Gradle dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-tv-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Build and sign one exact baseline release APK
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD BETA_BUILD
+          test ! -e keystore.properties
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          work="$RUNNER_TEMP/release-upgrade"
+          mkdir -m 700 "$work"
+          trap 'rm -f "$work/fixture.p12"' EXIT
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias fixture -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable Upgrade CI" >/dev/null 2>&1
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          build_and_sign() {
+            local stage="$1"
+            ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:assembleLibreRelease | tee "../../../evidence/$stage-build.txt"
+            test -s app/tv/build/outputs/mapping/libreRelease/mapping.txt
+            local -a apks
+            mapfile -t apks < <(find app/tv/build/outputs/apk/libre/release -name '*x86_64*.apk')
+            test "${#apks[@]}" -eq 1
+            "$bt/zipalign" -c -P 16 4 "${apks[0]}"
+            "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/$stage.apk" "${apks[0]}"
+            "$bt/apksigner" verify --verbose --print-certs "$work/$stage.apk" > "../../../evidence/$stage-signature.txt"
+            "$aapt" dump badging "$work/$stage.apk" > "../../../evidence/$stage-badging.txt"
+            sha256sum "$work/$stage.apk" > "../../../evidence/$stage-apk.sha256"
+          }
+          build_and_sign baseline
+      - name: Require emulator host PulseAudio library
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+      - name: Boot an actual Android TV system image
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash harness/ci/boot-android-emulator.sh "$TV_IMAGE" erkvision-tv-smoke
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash -n harness/ci/prepare-tv-emulator.sh
+          bash harness/ci/prepare-tv-emulator.sh
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 36
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = "$TV_ABI"
+          printf '%s\n' "$TV_IMAGE" > evidence/tv-image.txt
+      - name: Capture actual editor focus and IME boundary
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          package=com.decopa.erkvision
+          test -z "$(adb shell pm path "$package" | tr -d '\r')"
+          work="$RUNNER_TEMP/release-upgrade"
+          adb logcat -b crash -d > evidence/preinstall-crash.txt
+          adb install "$work/baseline.apk"
+          remote="$(adb shell pm path "$package" | tr -d '\r' | sed -n 's/^package://p')"
+          test -n "$remote"
+          test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+          adb pull "$remote" "$work/installed.apk"
+          sha256sum "$work/installed.apk" > evidence/baseline-installed.sha256
+          test "$(cut -d ' ' -f1 evidence/baseline-installed.sha256)" = "$(cut -d ' ' -f1 evidence/baseline-apk.sha256)"
+          timeout 600 python3 harness/ci/tv-release-editor-diagnostic.py --helper "$RUNNER_TEMP/tv-release-helpers" --release-helper harness/ci/release-tv-upgrade-smoke.py --directory evidence/editor | tee evidence/diagnostic.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("evidence/editor")
+          d=json.loads((p/"result.json").read_text())
+          assert d["profile_saved"] is False and d["upgrade_tested"] is False
+          assert d["status"] in {"original_guard_rejected","ime_unresolved","exact_name_not_observed","exact_name_observed_without_save"}
+          for stage in ("launched","before-input","after-input","final"):
+              for kind in ("window-windows","input_method","input","activity-activities"):
+                  assert (p/(stage+"-"+kind+".txt")).stat().st_size>0
+              assert (p/(stage+"-ui.xml")).stat().st_size>0
+          assert (p/"guard-window-raw.txt").exists()
+          print("Diagnostic capture complete; no upgrade acceptance inferred:", d)
+          PY
+      - name: Clean disposable emulator and APKs
+        if: always()
+        run: |
+          mkdir -p evidence
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 20 adb logcat -b crash -d > evidence/final-crash.txt 2>&1 || true
+          adb emu kill || true
+          rm -rf "$RUNNER_TEMP/release-upgrade" "$RUNNER_TEMP/tv-release-helpers"
+      - name: Preserve synthetic diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tv-release-editor-diagnostic-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
