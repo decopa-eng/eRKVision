@@ -1,0 +1,128 @@
+name: Profile local theme regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/profile-local-theme-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SOURCE_SHA: bbbad9f7e2c93585e0572dc1b2158e4a7550b404
+      BASE_SHA: fd7b6a5b9d902699ac7fe1ab8feb9e606bd95203
+    steps:
+      - name: Verify exact theme candidate
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 78403a31a50f392a6cbc3d672f42a9e8cc5575d3
+          test "$(git -C project rev-parse HEAD~2)" = "$BASE_SHA"
+          mkdir -p evidence
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/ErkHouseholdTheme.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt
+          upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdThemeControls.kt
+          upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentation.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentationTest.kt
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileService.kt')" = 37ca739f53f38f5978d96f57b3506c6d683eaa7a
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt')" = 8873e41f2be3a166b9018558a658b16249292d0f
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/ErkHouseholdTheme.kt')" = 9d3953fad1aa96ca2c0365d17fa208e874aca6f1
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdHome.kt')" = 0cf4b60e0e693b896f560cb11fd3b86e8ef4fa2f
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/HouseholdThemeControls.kt')" = b85e3b8e47ce75c34357267912a01366feb087e5
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/res/values/strings_erkvision_household.xml')" = 3fa6f181e7d6430d028db595996ae27720cb6656
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentation.kt')" = 854f3f9054da19f8f67403725907259f492f87e6
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPresentationTest.kt')" = aaa903dbca960887d76643011682b8fa532c01ad
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-profile-theme-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run domain application and architecture regressions and compile both app targets
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ready=0
+          for attempt in 1 2 3; do
+            if "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' &&
+               test -x "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" &&
+               test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain --continue :domain:test :application:test :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin | tee ../../../evidence/regression.txt
+      - name: Require new theme and prior ownership cases
+        if: always()
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,os,xml.etree.ElementTree as ET
+          prefix="dev.jdtech.jellyfin.application.profiles.service."
+          required={
+              (prefix+"HouseholdPairingResourceTest",n) for n in (
+                  "cancelledListenerTransferClosesBoundSocket",
+                  "cancelledAcceptedTransferClosesConnectedSocket",
+                  "successfulTransferLeavesResourceOwnedByCaller",
+                  "cancelledSecretTransferWipesDerivedKey",
+                  "successfulSecretTransferPreservesKeyUntilCallerWipesIt",
+                  "cancelledPairedStoreTransferClosesCandidateWithoutChangingSnapshot")
+          } | {(prefix+"HouseholdEnrollmentTcpTest",n) for n in (
+                  "actualNetworkMutualConfirmationDerivesEqualKey",
+                  "wrongSecretCannotReleaseEitherKey",
+                  "malformedResponseClosesSession")} | {(prefix+"HouseholdVaultCancellationTest",n) for n in (
+                  "cancelledSingleDeliveryVaultHandoffWipesWireKey",
+                  "cancelledDuplexVaultHandoffWipesWireKey",
+                  "cancelledActivationCandidateLeavesLegacyAuthoritative")}
+          results=[]
+          errors=[]
+          for module,minimum in (("domain",466),("application",521),("architecture",75)):
+              paths=sorted(Path(module,"build/test-results/test").glob("TEST-*.xml"))
+              cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
+              ids=[(c.get("classname"),c.get("name")) for c in cases]
+              outcomes={k:sum(bool(c.findall(k)) for c in cases) for k in ("failure","error","skipped")}
+              passed={(c.get("classname"),c.get("name","").removesuffix("()")) for c in cases if not any(c.findall(k) for k in outcomes)}
+              expected = required | {(prefix+"HouseholdProfileServiceTest","theme changes preserve current playback defaults and other profiles and survive restart and backup")} if module=="application" else {("dev.jdtech.jellyfin.domain.profiles.model.HouseholdPresentationTest","older presentation defaults to champagne and alternate theme round trips")} if module=="domain" else set()
+              missing=sorted(expected-passed)
+              row={"module":module,"xml_files":len(paths),"executions":len(ids),"distinct":len(set(ids)),"outcomes":outcomes,"missing_required":missing}
+              results.append(row)
+              if len(ids)<minimum or len(ids)!=len(set(ids)) or any(outcomes.values()) or missing:
+                  errors.append(row)
+          Path("../../../evidence/results.json").write_text(json.dumps({"source":os.environ["SOURCE_SHA"],"suites":results,"errors":errors},indent=2)+"\n")
+          print(results)
+          assert not errors,errors
+          PY
+      - name: Preserve exact regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profile-local-theme-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/domain/build/test-results/test/
+            project/upstream/ephyra/application/build/test-results/test/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
