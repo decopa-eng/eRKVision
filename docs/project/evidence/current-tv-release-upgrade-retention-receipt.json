@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "revision": 420,
+  "source_sha": "ce855ec06be22fa072c8482789eeb73e557a07d2",
+  "tree_sha": "c03286040b07821f753f7b8e828007707a2f0268",
+  "workflow_run": 52097639291,
+  "job_id": 161090916712,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17973045463,
+    "bytes": 314318,
+    "sha256": "04b0fd9580a37618f4fef41e642ab42c5223803a84e7718404da662899842474",
+    "unique_entries": 38,
+    "crc_ok": true
+  },
+  "baseline": {
+    "version": "2.11.1",
+    "version_code": 2110101,
+    "reported_built_installed_sha256": "8fa798488df422c288c4e1cb46b343ee1d2e5e1e3ea08a9729e02599862b90de"
+  },
+  "successor": {
+    "version": "2.11.2",
+    "version_code": 2110201,
+    "reported_built_installed_sha256": "c6f39b99864ba9a9db8d26f499916b622a392e10aec1c6d8bf2786e39e18c65d"
+  },
+  "signer_sha256": "0029362228c1f13067e281b1e7999a54354f628920e6a869a4eb43d75d871cb5",
+  "actual_install_success": true,
+  "ui_before_after_equal": true,
+  "profiles": [
+    "SmokeOne",
+    "SmokeTwo"
+  ],
+  "selected": "SmokeOne",
+  "final_crash_empty": true,
+  "final_observed_focus": "SmokeTwo",
+  "failed_stage": "redundant launch_tv household heading predicate before Jellyfin playback",
+  "limits": "Original ZIP independently opened; 38 distinct paths, CRC, raw continuity/patch/signature and before/after equality verified, actual install success and final owned XML confirmed. Reported APK digests not independently downloaded bytes. Profile names and active selection only, not all data or schema migration; no decoder or playback success, physical device or release authorization."
+}

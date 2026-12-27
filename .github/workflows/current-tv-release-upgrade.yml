@@ -2,7 +2,7 @@ name: Current TV optimized release upgrade and playback qualification
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/current-tv-release-upgrade.yml','ci/release-tv-upgrade-form-smoke.py']
+    paths: ['.github/workflows/current-tv-release-upgrade.yml','ci/release-tv-upgrade-retained-hub-smoke.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
           git -C harness checkout --detach FETCH_HEAD
           test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git -C harness hash-object ci/release-tv-upgrade-form-smoke.py)" = f3aa970a664cb378c954f627c64524c62b87a3a9
+          test "$(git -C harness hash-object ci/release-tv-upgrade-retained-hub-smoke.py)" = 29c97b24be4b82d4cfca8f055fe40ba1ea0f231b
           test "$(git -C harness hash-object tools/release-continuity.py)" = 355b5081960e5c7930bd06ec33053fd864a3fd5a
           test "$(git -C harness hash-object ci/jellyfin-version-tv-smoke.py)" = b667c8d763ae77810f9c0f936c827b554fc439e9
           test "$(git -C harness hash-object ci/jellyfin-tv-smoke.py)" = d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10
@@ -53,7 +53,7 @@ jobs:
           test "$(git -C harness hash-object ci/check-zip-native-apk.py)" = 2fd54746226539e36e264a026c4a3c58c73b6200
           python3 harness/tools/release-continuity.py --self-test
           python3 harness/ci/test-jellyfin-decoder-evidence.py
-          python3 harness/ci/release-tv-upgrade-form-smoke.py prepare --source harness/ci --helper "$RUNNER_TEMP/tv-release-helpers"
+          python3 harness/ci/release-tv-upgrade-retained-hub-smoke.py prepare --source harness/ci --helper "$RUNNER_TEMP/tv-release-helpers"
           echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-tv-release-server" >> "$GITHUB_ENV"
           mkdir -p evidence
           git -C project rev-parse HEAD HEAD^{tree} > evidence/source.txt
@@ -264,11 +264,11 @@ jobs:
           test ! -s evidence/preinstall-clean-crash.txt
           adb install "$work/baseline.apk"
           verify_installed baseline
-          timeout 1200 python3 harness/ci/release-tv-upgrade-form-smoke.py before --helper "$RUNNER_TEMP/tv-release-helpers" --record evidence/ui-before.json | tee evidence/before.txt
+          timeout 1200 python3 harness/ci/release-tv-upgrade-retained-hub-smoke.py before --helper "$RUNNER_TEMP/tv-release-helpers" --record evidence/ui-before.json | tee evidence/before.txt
           adb install -r "$work/successor.apk" | tee evidence/upgrade-install.txt
           grep -Fx Success evidence/upgrade-install.txt
           verify_installed successor
-          timeout 1800 python3 harness/ci/release-tv-upgrade-form-smoke.py after --helper "$RUNNER_TEMP/tv-release-helpers" --record evidence/ui-before.json | tee evidence/after.txt
+          timeout 1800 python3 harness/ci/release-tv-upgrade-retained-hub-smoke.py after --helper "$RUNNER_TEMP/tv-release-helpers" --record evidence/ui-before.json | tee evidence/after.txt
           grep -Fx 'PASS optimized TV baseline D-pad profiles and selection' evidence/before.txt
           grep -Fx 'PASS same-signer TV update preserves both profiles and selection' evidence/after.txt
           cmp evidence/ui-before.json evidence/ui-after.json
