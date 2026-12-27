@@ -12,3 +12,14 @@ val NETWORK_ERROR_CODES: Set<Int> =
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
     )
+
+/**
+ * Only the reproduced decoder initialization/decoding failures are eligible candidates.
+ * The engine adapter must independently establish that this is a VIDEO renderer error;
+ * the generic Media3 code is also used by audio decoders.
+ */
+internal fun isEngineChangeDecoderCandidate(errorCode: Int, videoRendererVerified: Boolean): Boolean =
+    videoRendererVerified && errorCode in setOf(
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FAILED,
+    )
