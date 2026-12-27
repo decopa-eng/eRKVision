@@ -45,8 +45,9 @@ jobs:
           python3 harness/tools/release-continuity.py --self-test
           python3 harness/ci/test-jellyfin-decoder-evidence.py
           python3 harness/ci/release-tv-upgrade-smoke.py prepare --source harness/ci --helper "$RUNNER_TEMP/tv-release-helpers"
-          test "$(git -C harness hash-object ci/tv-release-editor-diagnostic.py)" = c6410d6eae23b231667225d4f75ae8ba904ecf24
+          test "$(git -C harness hash-object ci/tv-release-editor-diagnostic.py)" = 5ac42c5fd849331a3ceb917ae44c66e6420b9512
           python3 -m py_compile harness/ci/tv-release-editor-diagnostic.py
+          python3 harness/ci/tv-release-editor-diagnostic.py --self-test
           mkdir -p evidence
           git -C project rev-parse HEAD HEAD^{tree} > evidence/source.txt
       - name: Restore Gradle dependencies
@@ -127,12 +128,14 @@ jobs:
           p=Path("evidence/editor")
           d=json.loads((p/"result.json").read_text())
           assert d["profile_saved"] is False and d["upgrade_tested"] is False
-          assert d["status"] in {"original_guard_rejected","ime_unresolved","exact_name_not_observed","exact_name_observed_without_save"}
+          assert d["status"]=="exact_name_observed_without_save",d
           for stage in ("launched","before-input","after-input","final"):
               for kind in ("window-windows","input_method","input","activity-activities"):
                   assert (p/(stage+"-"+kind+".txt")).stat().st_size>0
               assert (p/(stage+"-ui.xml")).stat().st_size>0
-          assert (p/"guard-window-raw.txt").exists()
+          assert (p/"guard-input-raw.txt").stat().st_size>0 and (p/"guard-ime-raw.txt").stat().st_size>0
+          if d.get("guarded_back"):
+              assert (p/"pre-back-input.txt").stat().st_size>0 and (p/"pre-back-ime.txt").stat().st_size>0
           print("Diagnostic capture complete; no upgrade acceptance inferred:", d)
           PY
       - name: Clean disposable emulator and APKs
