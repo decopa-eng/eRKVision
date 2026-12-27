@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.application.profiles.service
 
 import dev.jdtech.jellyfin.application.profiles.port.HouseholdPairingControls
 import dev.jdtech.jellyfin.domain.profiles.model.*
+import java.io.Closeable
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -13,6 +14,23 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+/** Transfer ownership only when the dispatch back to the caller succeeds.
+ * withContext may discard an acquired resource on prompt cancellation. */
+internal suspend fun <T : Closeable> acquirePairingResource(
+    io: CoroutineDispatcher,
+    acquire: suspend () -> T,
+): T {
+    var acquired: T? = null
+    try {
+        return withContext(io) { acquire().also { acquired = it } }
+    } catch (failure: Throwable) {
+        try { acquired?.close() } catch (closeFailure: Throwable) {
+            if (closeFailure !== failure) failure.addSuppressed(closeFailure)
+        }
+        throw failure
+    }
+}
 
 /** Foreground explicit single-record pairing candidate. No unattended listener.
  * Invitation is a bearer secret: show only to the physically trusted peer.
@@ -40,11 +58,11 @@ class HouseholdPairingController(
         try{bind(InetSocketAddress(address(host,port),port),1);soTimeout=500}
         catch(e:Throwable){close();throw e}
     }
-    private suspend fun accept(server:ServerSocket,deadline:Long):java.net.Socket=withContext(io){
+    private suspend fun accept(server:ServerSocket,deadline:Long):java.net.Socket=acquirePairingResource(io){
         while(true){
             currentCoroutineContext().ensureActive()
             if(clocks.nanoTime()>=deadline)throw SocketTimeoutException("Pairing listener expired")
-            try{return@withContext server.accept()}catch(_:SocketTimeoutException){}
+            try{return@acquirePairingResource server.accept()}catch(_:SocketTimeoutException){}
         }
         error("unreachable")
     }
@@ -95,10 +113,10 @@ class HouseholdPairingController(
             check(!closed&&outstanding===this)
             try {
                 val socket=accept(server,deadline)
-                val wire=withContext(io){
-                    HouseholdEnrollmentTcp.issue(socket,HouseholdEnrollmentFlow.issuer(invite.secret,invite.pair,
+                val wire=socket.use { connection -> withContext(io){
+                    HouseholdEnrollmentTcp.issue(connection,HouseholdEnrollmentFlow.issuer(invite.secret,invite.pair,
                         invite.issuer,invite.joiner,setOf(invite.key),invite.expiry,clocks.wallMs,clocks.monotonicMs),true,clocks.nanoTime)
-                }
+                } }
                 try {
                     currentCoroutineContext().ensureActive()
                     check(!closed)
@@ -128,9 +146,14 @@ class HouseholdPairingController(
             outstanding?.close();outstanding=null
             val key=HouseholdSyncKey(id(),id())
             val bound=binding(profileId,media,key)
-            val server=withContext(io){listener(bindIpv4,port)}
-            val invite=Invite(id(),id(),id(),key,bindIpv4,port,clocks.wallMs()+120000,HouseholdEnrollment.newOutOfBandSecret())
-            LocalOffer(invite,bound,server).also{outstanding=it}
+            val server=acquirePairingResource(io){listener(bindIpv4,port)}
+            try {
+                val invite=Invite(id(),id(),id(),key,bindIpv4,port,clocks.wallMs()+120000,HouseholdEnrollment.newOutOfBandSecret())
+                LocalOffer(invite,bound,server).also{outstanding=it}
+            } catch (failure:Throwable) {
+                runCatching{server.close()}
+                throw failure
+            }
         }
     override suspend fun join(profileId:String,media:HouseholdMediaKey,code:String):Unit=operations.withLock {
         require(status().state!=HouseholdPairingControls.State.ACTIVE)
@@ -213,7 +236,7 @@ class HouseholdPairingController(
     }
     override suspend fun receive(bindIpv4:String,port:Int):Unit=operations.withLock {
         require(status().state==HouseholdPairingControls.State.ACTIVE)
-        val server=withContext(io){listener(bindIpv4,port)}
+        val server=acquirePairingResource(io){listener(bindIpv4,port)}
         server.use{store.receiveOne(accept(it,clocks.nanoTime()+30_000_000_000L),true)}
     }
     /** Explicit foreground batch, not an unattended listener. Each message
@@ -232,7 +255,7 @@ class HouseholdPairingController(
     }
     override suspend fun receivePending(bindIpv4:String,port:Int):Int=operations.withLock {
         require(status().state==HouseholdPairingControls.State.ACTIVE)
-        val server=withContext(io){listener(bindIpv4,port)}
+        val server=acquirePairingResource(io){listener(bindIpv4,port)}
         server.use {
             val deadline=clocks.nanoTime()+30_000_000_000L
             var count=0
