@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "revision": 417,
+  "source_sha": "44a729c8045f0766d8bc277f737ee0664fb1309a",
+  "tree_sha": "cb95b8f14450cd3d62c811177341271290bfc6b1",
+  "base_sha": "977c71137af9077a0752538d59a55c822521bac9",
+  "workflow_run": 52098127288,
+  "job_id": 161092486361,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17972046138,
+    "bytes": 122544,
+    "sha256": "95ef753c44307e86e1fcaf2ea46dc0bc5181326d389a7ff869965de214e51941",
+    "unique_entries": 110,
+    "crc_ok": true
+  },
+  "regressions": {
+    "application": {
+      "xml": 51,
+      "distinct": 523
+    },
+    "data": {
+      "xml": 20,
+      "distinct": 180
+    },
+    "architecture": {
+      "xml": 28,
+      "distinct": 75
+    },
+    "total": 778,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "named_adapter_tests": [
+    "partialAttemptsAndCooldownSurviveRecreatedServiceAndAdapter",
+    "malformedRecordFailsClosedWithoutChangingProfiles",
+    "profileKeysAreIndependentAndClearingRemovesOnlyTargetRecord"
+  ],
+  "phone_compile": "passed",
+  "tv_compile": "passed",
+  "limits": "Original ZIP independently parsed in container; 99 raw XML, exact source and seven-path delta, both Gradle app compile tasks and BUILD SUCCESSFUL confirmed. Host real file/service recreation tests only, not actual installed Android process restart, fault follow-up, power loss, root resistance or physical/release acceptance. Counts overlap earlier application/architecture regressions; do not sum."
+}
