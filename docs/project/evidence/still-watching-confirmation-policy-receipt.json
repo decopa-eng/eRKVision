@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "revision": 441,
+  "source_sha": "fa951f44b43564c558361b676b69420dde1d4cea",
+  "tree_sha": "8a436adb30f334338836592ea9f3104b5f006ce4",
+  "parent_sha": "158ce2934404e3ba1844d7eb9d2880a35e11abce",
+  "workflow_run": 52120826699,
+  "job_id": 161165050098,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17980668771,
+    "bytes": 264013,
+    "sha256": "d1cf70558cb085f5a9d0784f1cef26e3a5111d1a853361f6257de9a4506202cf",
+    "unique_entries": 235,
+    "crc_ok": true
+  },
+  "regressions": {
+    "domain": {
+      "xml": 50,
+      "distinct": 478
+    },
+    "application": {
+      "xml": 52,
+      "distinct": 529
+    },
+    "player_local": {
+      "xml": 81,
+      "distinct": 637
+    },
+    "architecture": {
+      "xml": 28,
+      "distinct": 75
+    },
+    "tmdb": {
+      "xml": 3,
+      "distinct": 32
+    },
+    "raw_xml": 214,
+    "distinct": 1751,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "phone_compile": "passed",
+  "tv_compile": "passed",
+  "architecture": {
+    "view_model_lines": 2418,
+    "unchanged_ceiling": 2424,
+    "invalidations": 7
+  },
+  "limits": "Original ZIP independently opened, SHA256/CRC, exact source and 214 raw JUnit XMLs verified. Named domain gate, application controller and unchanged end-of-item invariant passed. Both Android Kotlin compile task markers and BUILD SUCCESSFUL verified in job log. Static clock and lifecycle wiring only; no installed-app dialog or physical, live provider, release or blocked backup child acceptance. Historical overlapping counts not additive."
+}
