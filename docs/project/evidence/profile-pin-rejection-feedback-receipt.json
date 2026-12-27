@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "revision": 420,
+  "source_sha": "b2698a4a2585b9a7a7648296768f71b34459ea40",
+  "tree_sha": "d1958d460977b9e21e1fcefa646ff005c9808933",
+  "base_sha": "9a9b3405b44a1f643b3b5d8109995630031352e6",
+  "workflow_run": 52100291319,
+  "job_id": 161099384298,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17972533226,
+    "bytes": 7471,
+    "sha256": "3f81b29ad9b656f0cf5d7bee2c0b3c9317c0125245d008d4d2d722325936d682",
+    "unique_entries": 9,
+    "crc_ok": true
+  },
+  "regressions": {
+    "xml_files": 1,
+    "distinct": 17,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "named_tests": [
+    "five wrong PINs limit subsequent attempts for exactly thirty seconds without erasing records",
+    "PIN throttling is isolated per profile and also applies to credential removal"
+  ],
+  "localized_messages": 2,
+  "android_core_compile": "BUILD SUCCESSFUL",
+  "limits": "Original ZIP independently opened, raw 17 distinct XML cases and both build logs, source/delta and results inspected. Scoped exception semantics, resource strings and actual Android core compilation only. No rendered UI or cumulative TV candidate qualification, no additive counting."
+}
