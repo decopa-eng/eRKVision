@@ -124,6 +124,7 @@ class AutoSyncSubtitleCueParserTest {
         val ttml = """
             <tt><body><div>
               <p begin="1s" end="invalid">bad end</p>
+              <p begin="1s" end="">empty attribute</p>
               <p begin="2s" end="1s">reversed</p>
               <p begin="2s" end="2s">empty</p>
               <p begin="1s" end="999999999999999999999999s">overflowing end</p>

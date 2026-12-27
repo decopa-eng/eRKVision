@@ -229,7 +229,7 @@ object AutoSyncSubtitleCueParser {
                             ?.groupValues
                             ?.getOrNull(1) ?: return@mapNotNull null
                     val endRaw =
-                        Regex("""\bend\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                        Regex("""\bend\s*=\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE)
                             .find(attrs)
                             ?.groupValues
                             ?.getOrNull(1)
