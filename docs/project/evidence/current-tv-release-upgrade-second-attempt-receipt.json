@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "revision": 398,
+  "source_sha": "ce855ec06be22fa072c8482789eeb73e557a07d2",
+  "tree_sha": "c03286040b07821f753f7b8e828007707a2f0268",
+  "workflow_run": 52051976386,
+  "job_id": 160944927172,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17953786384,
+    "bytes": 21752,
+    "sha256": "d5e3f6c4a81498a476a0290d705b263f02104dcc03f6e328f6a726d6589337b4",
+    "unique_entries": 20,
+    "crc_ok": true
+  },
+  "static": {
+    "status": "STATIC_CONTINUITY_PASS",
+    "package": "com.decopa.erkvision",
+    "abi": "x86_64",
+    "role": "tv",
+    "signer": "664e41075602b57cbb4837e35c4290612eaf30eac03f2644b2a33c0e1d359f96",
+    "baseline": {
+      "version_code": 2110101,
+      "reported_built_and_installed_sha256": "51f1c5b80faf5e93a08d5e8b1734ac5d3f28fc9c3d7691d56a294fe674b65ae6"
+    },
+    "successor": {
+      "version_code": 2110201,
+      "reported_built_sha256": "308371beb7a4bd07b1918ba8e0becee377c17f814ca5954c1760b52b80cb99fd"
+    },
+    "lgpl_and_jni_gate": "success"
+  },
+  "runtime": {
+    "baseline_installed": true,
+    "created_and_focused": [
+      "Seçili: SmokeOne",
+      "SmokeTwo"
+    ],
+    "baseline_verification_complete": false,
+    "successor_installed": false,
+    "exit_code": 124,
+    "baseline_timeout_seconds": 480,
+    "baseline_started_utc": "2026-12-27T03:53:11.549888Z",
+    "first_profile_observed_utc": "2026-12-27T03:57:00.116286Z",
+    "second_profile_observed_utc": "2026-12-27T04:00:39.307970Z",
+    "timeout_utc": "2026-12-27T04:01:11.350706Z",
+    "preinstall_crash": "com.android.systemui VolumeDialogImpl.initDialog; separately archived before application installation",
+    "preinstall_clean_buffer_empty": true,
+    "final_crash_buffer_empty": true
+  },
+  "correction": {
+    "commit": "b894476a9c184c0c990ecc1c255a43c8a263a8df",
+    "helper_blob": "eef5208b89c51f77ea9b0ffed42e27dbef68e29e",
+    "workflow_blob": "3cfea987bcc1dd0a6e3c0173a28684bfb0197836",
+    "baseline_timeout_seconds": 1200,
+    "successor_timeout_seconds": 1800,
+    "retry_run": 52054694588
+  },
+  "limits": "Original archive independently opened, size/SHA256/CRC and 20 unique paths checked. Reported baseline APK hash agrees with installed report; APK bytes not downloaded. Both created labels actually observed, final selected-profile recheck and update not completed. Prior known preinstall SystemUI crash preserved separately, final crash buffer empty. No successor installation, retained data, playback or publication acceptance."
+}
