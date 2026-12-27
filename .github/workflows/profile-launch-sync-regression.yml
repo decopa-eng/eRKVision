@@ -1,0 +1,91 @@
+name: Profile launch encrypted sync regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/profile-launch-sync-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  regression:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SOURCE_SHA: 7c64fedb209b805fcbed629ce38143bd6dafb6e8
+      BASE_SHA: 71a3794ada11909eec49efbd1ba8c811f61e87ad
+    steps:
+      - name: Verify exact test-only delta and qualified production source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52092523707 | jq -e '.head_sha=="09e799223dd53585c9c56a12db4eed77ae91f0f6" and .head_branch=="main" and .head_repository.full_name=="decopa-eng/eRKVision" and .status=="completed" and .conclusion=="success"' > evidence/prerequisite.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 10612a8ce53851957b25f5aaf34a9c6e7c52b87a
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairedStoreTest.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPeerStateTest.kt
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairedStoreTest.kt)" = 125fb04d95d40ede4c4561ea2a0da7f68e35f477
+          test "$(git -C project hash-object upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdPeerStateTest.kt)" = a6e9713edb2f88b4244c1afd2e276c7dfdccc62d
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-profile-launch-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run domain and application suites without rebuilding APKs
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain --continue :domain:test :application:test | tee ../../../evidence/regression.txt
+      - name: Require new wire and encrypted persistence tests
+        if: always()
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os, xml.etree.ElementTree as ET
+          requirements = {
+              "domain": (468, "dev.jdtech.jellyfin.domain.profiles.model.HouseholdPeerStateTest", "launchPreferenceWireAndJournalRoundTripRetainsStrictLegacyDefault"),
+              "application": (523, "dev.jdtech.jellyfin.application.profiles.service.HouseholdPairedStoreTest", "launchPreferenceSurvivesEncryptedPeerDeliveryAndRetryWithoutChangingOtherProfiles"),
+          }
+          rows, errors = [], []
+          for module, (minimum, cls, name) in requirements.items():
+              paths = sorted(Path(module, "build/test-results/test").glob("TEST-*.xml"))
+              cases = [c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
+              identities = [(c.get("classname"), c.get("name", "").removesuffix("()")) for c in cases]
+              outcomes = {k: sum(bool(c.findall(k)) for c in cases) for k in ("failure","error","skipped")}
+              row = {"module":module,"xml_files":len(paths),"executions":len(cases),"distinct":len(set(identities)),"outcomes":outcomes,"required_present":(cls,name) in identities}
+              rows.append(row)
+              if len(cases)<minimum or len(cases)!=len(set(identities)) or any(outcomes.values()) or not row["required_present"]:
+                  errors.append(row)
+          Path("../../../evidence/results.json").write_text(json.dumps({"source":os.environ["SOURCE_SHA"],"suites":rows,"errors":errors},indent=2)+"\n")
+          print(rows)
+          assert not errors, errors
+          PY
+      - name: Preserve exact XML evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profile-launch-sync-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/domain/build/test-results/test/
+            project/upstream/ephyra/application/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: error
