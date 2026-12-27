@@ -36,22 +36,35 @@ jobs:
           git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 | tee evidence/observed-source.txt
           git -C project ls-tree -r HEAD -- upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt | tee evidence/observed-blobs.txt
           git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort | tee evidence/observed-delta.txt
-          # Never substitute the observed identities for the expected ones.
-          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^)" = 49865dfaeb8e1f3ceb9dc9a1f867e9205be4ae57
-          test "$(git -C project rev-parse HEAD~2)" = "$BASE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = f6daf55cab344fc67f9e7326081db1467145e311
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
-          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/source-delta.txt
-          cat > expected.txt <<'PATHS'
-          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt
-          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt
-          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt
-          PATHS
-          diff -u expected.txt evidence/source-delta.txt
-          test "$(git -C project hash-object upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt)" = 0dee6afe44e191f4b737bb6118f68cd8e53b8260
-          test "$(git -C project hash-object upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt)" = 471d9a06e0e4d693b05bba0ec9200aa5da4e70ef
-          test "$(git -C project hash-object upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt)" = b0d73dfe1382ceb211f5f34658a0ccdcccd71816
+          # Compare the captured immutable identities, never substitute them
+          # for the expected pins. Check actual checkout bytes as well.
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          expected_source=["80e42339689d90e5c74549d715d0a1da7fd4b4","f6daf55cab344fc67f9e7326081db1467145e311","49865dfaeb8e1f3ceb9dc9a1f867e9205be4ae57","30ae5cbb4147ace9c0663916659f486ef6bce2b5"]
+          expected_blobs={
+              "upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt":"b0d73dfe1382ceb211f5f34658a0ccdcccd71816",
+              "upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt":"0dee6afe44e191f4b737bb6118f68cd8e53b8260",
+              "upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt":"471d9a06e0e4d693b05bba0ec9200aa5da4e70ef"
+          }
+          evidence=Path("evidence")
+          actual=(evidence/"observed-source.txt").read_text().splitlines()
+          assert actual==expected_source,("source identities",actual,expected_source)
+          delta=(evidence/"observed-delta.txt").read_text().splitlines()
+          assert delta==sorted(expected_blobs),("source paths",delta)
+          entries=[]
+          for line in (evidence/"observed-blobs.txt").read_text().splitlines():
+              metadata,path=line.split("\t",1)
+              entries.append((path,metadata))
+          assert entries==[(p,"100644 blob "+expected_blobs[p]) for p in sorted(expected_blobs)],("tree blobs",entries)
+          for path,expected in expected_blobs.items():
+              actual=subprocess.check_output(["git","-C","project","hash-object",path],text=True).strip()
+              assert actual==expected,("working tree bytes",path,actual,expected)
+          subprocess.run(["git","-C","project","diff","--exit-code","HEAD","--"],check=True)
+          (evidence/"source.txt").write_text("\n".join(expected_source)+"\n")
+          (evidence/"source-delta.txt").write_text("\n".join(delta)+"\n")
+          print("PASS exact source/tree/ancestors/three paths and checkout bytes")
+          PY
       - name: Restore Gradle dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
