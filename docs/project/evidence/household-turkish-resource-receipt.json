@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "revision": 412,
+  "source_sha": "bd93dd0b7b46c1c79f975b0eaafc59180622b4c6",
+  "tree_sha": "6f0258e4f30ec6349d6d948715bb9932fc9c2348",
+  "base_sha": "71a3794ada11909eec49efbd1ba8c811f61e87ad",
+  "workflow_run": 52096094052,
+  "job_id": 161085930231,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17971235706,
+    "bytes": 2097,
+    "sha256": "37f9ea18e2a1a2ac6d3854f6df14bba2731d9067408a1e875ddf9bc9922c5cd0",
+    "unique_entries": 4,
+    "crc_ok": true
+  },
+  "coverage": {
+    "default_strings": 311,
+    "explicit_turkish": 86,
+    "nontranslatable_default": 225,
+    "missing": [],
+    "format_mismatches": [],
+    "scope_files": [
+      "erk_audio_preview.xml",
+      "erk_pairing.xml",
+      "erk_zip_subtitle.xml",
+      "erk_auto_subtitle.xml",
+      "erk_translate.xml",
+      "erk_home_cinema.xml",
+      "strings_erkvision_household.xml",
+      "strings_erkvision_tmdb.xml"
+    ]
+  },
+  "android_resource_compile": {
+    "task": ":core:compileLibreDebugLibraryResources",
+    "result": "BUILD SUCCESSFUL",
+    "executed_tasks": 9
+  },
+  "limits": "Original ZIP independently downloaded, SHA256/CRC/unique paths and all four reports checked. Structural coverage of eight branded resource files and actual AAPT library resource compilation only. Nontranslatable defaults are not linguistic quality proof; no installed APK, full-app Turkish locale runtime or visual acceptance. Gradle deprecation warning recorded."
+}
