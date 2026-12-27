@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      SOURCE_SHA: 6ec387112b0efe59727aacebb2c579cec54cf560
-      BASE_SHA: e69509a7363421304adaa11e6ba660811869805f
+      SOURCE_SHA: fd7b6a5b9d902699ac7fe1ab8feb9e606bd95203
+      BASE_SHA: 6ec387112b0efe59727aacebb2c579cec54cf560
     steps:
       - name: Verify exact pairing resource correction
         run: |
@@ -22,18 +22,22 @@ jobs:
           git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
           git -C project checkout --detach FETCH_HEAD
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = 917564dcd90b6d9964b012ea9a46d67e455cda42
+          test "$(git -C project rev-parse HEAD^{tree})" = ec315c3f7dda81f9712ba86276de5c9c24701ca5
           test "$(git -C project rev-parse HEAD^)" = "$BASE_SHA"
           mkdir -p evidence
           git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
           git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/source-delta.txt
           cat > expected.txt <<'PATHS'
           upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdMigratingStore.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt
           upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdVaultCancellationTest.kt
           PATHS
           diff -u expected.txt evidence/source-delta.txt
-          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdMigratingStore.kt')" = e10caa3384ae7be07e7c361d69158f1304469489
-          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdVaultCancellationTest.kt')" = c6f79f9b24d8337cb0316919bdae7c1f32d34d02
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdMigratingStore.kt')" = b60881a3eec4febc88b282c6af135b65e33136b2
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingController.kt')" = 58d57ed16eb4ff06f96da705d61e1ad6e01de916
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdPairingResourceTest.kt')" = 89d89760e9bb09fdae39e94e0cede4dd8cbd3197
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdVaultCancellationTest.kt')" = 6465fd046b40837f7cf5657c8cacffd0f61a06f8
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -75,16 +79,18 @@ jobs:
                   "cancelledAcceptedTransferClosesConnectedSocket",
                   "successfulTransferLeavesResourceOwnedByCaller",
                   "cancelledSecretTransferWipesDerivedKey",
-                  "successfulSecretTransferPreservesKeyUntilCallerWipesIt")
+                  "successfulSecretTransferPreservesKeyUntilCallerWipesIt",
+                  "cancelledPairedStoreTransferClosesCandidateWithoutChangingSnapshot")
           } | {(prefix+"HouseholdEnrollmentTcpTest",n) for n in (
                   "actualNetworkMutualConfirmationDerivesEqualKey",
                   "wrongSecretCannotReleaseEitherKey",
                   "malformedResponseClosesSession")} | {(prefix+"HouseholdVaultCancellationTest",n) for n in (
                   "cancelledSingleDeliveryVaultHandoffWipesWireKey",
-                  "cancelledDuplexVaultHandoffWipesWireKey")}
+                  "cancelledDuplexVaultHandoffWipesWireKey",
+                  "cancelledActivationCandidateLeavesLegacyAuthoritative")}
           results=[]
           errors=[]
-          for module,minimum in (("application",518),("architecture",75)):
+          for module,minimum in (("application",520),("architecture",75)):
               paths=sorted(Path(module,"build/test-results/test").glob("TEST-*.xml"))
               cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
               ids=[(c.get("classname"),c.get("name")) for c in cases]
