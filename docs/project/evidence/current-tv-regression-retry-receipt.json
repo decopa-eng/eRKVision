@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "revision": 389,
+  "production_source": "365062d721ccdc7f75df9c9f48d720ac64158376",
+  "test_only_source": "df03f8a68b6ba8c200529d834b745e5e7c8ca98e",
+  "tree": "c16d56e32ec17bdeee8ccbec086157c87c4151ea",
+  "workflow_run": 52047146701,
+  "job_id": 160929339756,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17950828683,
+    "bytes": 79839,
+    "sha256": "fa6f93bf74b3b2b692043ff31d9cac16e2bf9969ad1eab12902dad752ba80f4f",
+    "unique_entries": 67,
+    "crc_ok": true
+  },
+  "tv": {
+    "xml_files": 61,
+    "passed": 359,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "required": [
+      "dev.jdtech.jellyfin.TvManifestTest.the app asks only for the permissions it uses()",
+      "dev.jdtech.jellyfin.ce.presentation.settings.SettingsPagesTest.branded appearance has no legacy theme selector and poster size persists()"
+    ]
+  },
+  "complementary": {
+    "previous_run": 52045887007,
+    "previous_artifact": 17950667377,
+    "unaffected_suites": {
+      "phone": 341,
+      "data": 177,
+      "setup": 130,
+      "device": 7
+    },
+    "tv_replaced_not_added": 359,
+    "total_passed": 1014
+  },
+  "combined": {
+    "offline_live_passed": 3096,
+    "complementary_module_qualified_passed": 1014,
+    "total": 4110
+  },
+  "limits": "Both original report ZIPs independently reopened, hashes, CRC, unique entries and raw outcomes checked. TV test-only source has exact two test path changes; production source identical. Replaces previous TV suite result; does not count stale failed legacy theme case as a pass. F-034 full profile theme personalization remains open. Combined result across multiple runs, not single run, complete repository coverage or field acceptance."
+}
