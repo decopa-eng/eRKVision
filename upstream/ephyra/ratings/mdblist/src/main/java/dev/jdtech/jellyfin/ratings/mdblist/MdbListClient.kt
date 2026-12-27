@@ -83,11 +83,22 @@ class MdbListClient(
         return try {
             httpClient.newCall(request).await().use { response ->
                 when (response.code) {
-                    200 ->
-                        onSuccess(response.body.string())
-                            ?: RatingsAnswer.Failed.also {
-                                Timber.w("MDBList: unexpected response body")
-                            }
+                    200 -> {
+                        val body = response.body
+                        // Limit decoded bytes, including chunked and transparent gzip responses.
+                        // A title or key-check response is small metadata, not a media download.
+                        if (body.contentLength() > MAX_RESPONSE_BYTES ||
+                            body.source().request(MAX_RESPONSE_BYTES + 1)
+                        ) {
+                            Timber.w("MDBList: response exceeds metadata size limit")
+                            RatingsAnswer.Failed
+                        } else {
+                            onSuccess(body.string())
+                                ?: RatingsAnswer.Failed.also {
+                                    Timber.w("MDBList: unexpected response body")
+                                }
+                        }
+                    }
                     401,
                     403 -> RatingsAnswer.InvalidKey
                     404 -> RatingsAnswer.NotFound
@@ -111,6 +122,7 @@ class MdbListClient(
     companion object {
         const val DEFAULT_BASE_URL = "https://api.mdblist.com/"
         private const val TIMEOUT_SECONDS = 10L
+        internal const val MAX_RESPONSE_BYTES = 1024L * 1024
 
         private val json = Json { ignoreUnknownKeys = true }
 

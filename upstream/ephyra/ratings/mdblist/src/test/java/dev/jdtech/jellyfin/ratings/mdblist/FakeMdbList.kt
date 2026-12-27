@@ -19,6 +19,7 @@ class FakeMdbList(var respond: (path: String) -> Reply = { Reply(200, TITLE_BODY
         val body: String = "",
         val headers: Map<String, String> = emptyMap(),
         val delayMs: Long = 0,
+        val chunked: Boolean = false,
     )
 
     val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -36,7 +37,7 @@ class FakeMdbList(var respond: (path: String) -> Reply = { Reply(200, TITLE_BODY
                 try {
                     exchange.sendResponseHeaders(
                         reply.status,
-                        if (bytes.isEmpty()) -1 else bytes.size.toLong(),
+                        if (bytes.isEmpty()) -1 else if (reply.chunked) 0 else bytes.size.toLong(),
                     )
                     if (bytes.isNotEmpty()) exchange.responseBody.use { it.write(bytes) }
                 } catch (_: Exception) {

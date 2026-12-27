@@ -118,6 +118,33 @@ class MdbListClientTest {
     }
 
     @Test
+    fun `metadata body limit accepts the exact boundary and rejects one extra byte`() {
+        val prefix = """{"ratings":[],"padding":""" + "\""
+        val suffix = "\"}"
+        val length = MdbListClient.MAX_RESPONSE_BYTES.toInt()
+        val exact = prefix + "x".repeat(length - prefix.length - suffix.length) + suffix
+        assertEquals(length, exact.toByteArray().size)
+        for (chunked in listOf(false, true)) {
+            server.respond = { FakeMdbList.Reply(200, exact, chunked = chunked) }
+            assertEquals(RatingsAnswer.Found(emptyList()), title())
+            server.respond = { FakeMdbList.Reply(200, exact + " ", chunked = chunked) }
+            assertEquals(RatingsAnswer.Failed, title())
+        }
+        server.respond = { FakeMdbList.Reply(200, FakeMdbList.TITLE_BODY) }
+        assertTrue(title() is RatingsAnswer.Found)
+    }
+
+    @Test
+    fun `key check rejects oversized chunked metadata and recovers`() {
+        val body = """{"padding":""" + "\"" + "x".repeat(MdbListClient.MAX_RESPONSE_BYTES.toInt()) + "\"}"
+        server.respond = { FakeMdbList.Reply(200, body, chunked = true) }
+        val client = server.client()
+        assertEquals(RatingsAnswer.Failed, runBlocking { client.checkKey("secret-key") })
+        server.respond = { FakeMdbList.Reply(200, """{"user_id":1}""") }
+        assertEquals(RatingsAnswer.Found(emptyList()), runBlocking { client.checkKey("secret-key") })
+    }
+
+    @Test
     fun `a server error fails`() {
         server.respond = { FakeMdbList.Reply(502, "Bad gateway") }
         assertEquals(RatingsAnswer.Failed, title())
