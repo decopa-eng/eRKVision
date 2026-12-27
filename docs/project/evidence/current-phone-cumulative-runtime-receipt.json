@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "source_sha": "365062d721ccdc7f75df9c9f48d720ac64158376",
+  "workflow_run": 52040460338,
+  "job_id": 160907720048,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17949065610,
+    "bytes": 14421,
+    "sha256": "f08cf7eae4aeb766aed5cdb669b326766dd9e53fc2451b13bd01bfd9155c3942",
+    "unique_entries": 24,
+    "crc_ok": true
+  },
+  "apk": {
+    "built_and_installed_reported_sha256": "5b2830b31dec5a533d9b508bfb73242cef2ccda06fd4dbe66edb27bfa09d55b4",
+    "abi": "x86_64",
+    "lgpl_text_sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+    "lgpl_sdk_references": 8
+  },
+  "results": {
+    "episode_cases": [
+      {
+        "autoplay": true,
+        "first_last_position_ticks": 441450000,
+        "first_duration_ticks": 450230000,
+        "second_observed_position_ticks": 38040000
+      },
+      {
+        "autoplay": false,
+        "first_last_position_ticks": 437130000,
+        "first_duration_ticks": 450230000,
+        "second_observed_position_ticks": null
+      }
+    ],
+    "local_markers": [
+      "PASS reported first rendered frame and 640x360 video size",
+      "PASS profile favorite preserves checkpoint",
+      "PASS local video playback checkpoint persisted for selected profile",
+      "PASS favorite removal preserves resumed checkpoint",
+      "PASS local video resume and profile-scoped history",
+      "PASS viewing records display selected document name"
+    ],
+    "crash_log_empty": true
+  },
+  "limits": "Original report ZIP independently hashed and CRC checked; JSON, logs and reported APK digests reconciled. APK bytes not uploaded. Eight bounded synthetic Android 35 x86_64 runtime scenarios, not full feature, field or release acceptance."
+}
