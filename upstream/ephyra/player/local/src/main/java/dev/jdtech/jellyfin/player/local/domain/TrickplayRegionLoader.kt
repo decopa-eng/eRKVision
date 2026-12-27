@@ -13,6 +13,8 @@ import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.player.core.domain.models.TrickplayTileLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -159,34 +161,39 @@ class TrickplayRegionLoader(
         if (sheetIndex < 0 || sheetIndex >= tiles.sheetCount) return null
         // A sheet that failed a moment ago would fail again: every seek step asked anew (#860).
         if (!failures.mayTry(sheetIndex)) return null
-        val decoder =
+        // A dispatcher return may be cancelled after native allocation. Keep ownership
+        // in this coroutine until the cache takes it, so that path also recycles it.
+        var unowned: BitmapRegionDecoder? = null
+        try {
             withContext(Dispatchers.IO) {
                 try {
                     val bytes =
                         media.getTrickplayData(itemId, tiles.width, sheetIndex, mediaSourceId)
-                            ?: return@withContext null
-                    if (released) null else newDecoder(bytes)
+                            ?: return@withContext
+                    currentCoroutineContext().ensureActive()
+                    if (!released) unowned = newDecoder(bytes)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Timber.e(e, "Failed to load trickplay sheet $sheetIndex")
-                    null
                 } catch (e: OutOfMemoryError) {
                     Timber.e(e, "No memory for trickplay sheet $sheetIndex")
-                    null
                 }
             }
-        if (released) {
-            decoder?.recycle()
-            return null
+            currentCoroutineContext().ensureActive()
+            if (released) return null
+            val decoder = unowned
+            if (decoder == null) {
+                failures.failed(sheetIndex)
+                return null
+            }
+            failures.loaded(sheetIndex)
+            decoders.put(sheetIndex, decoder)
+            unowned = null
+            return decoder
+        } finally {
+            unowned?.recycle()
         }
-        if (decoder == null) {
-            failures.failed(sheetIndex)
-            return null
-        }
-        failures.loaded(sheetIndex)
-        decoders.put(sheetIndex, decoder)
-        return decoder
     }
 
     override fun release() {

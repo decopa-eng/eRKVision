@@ -17,6 +17,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -467,6 +468,42 @@ class TrickplayLoaderTest {
                 gate.complete(Unit)
             }
         } finally {
+            loader.release()
+        }
+    }
+
+    @Test
+    fun `TV cancelled download leaves no retained decoder and can retry`() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val image = sheet(320, 180, 2, 2)
+        val calls = AtomicInteger()
+        fake.answer = {
+            if (calls.incrementAndGet() == 1) {
+                entered.complete(Unit)
+                // Deliberately emulate a transport that finishes after cancellation.
+                runBlocking { gate.await() }
+            }
+            image
+        }
+        val loader = TrickplayRegionLoader(
+            media = fake.repository, itemId = itemId, mediaSourceId = version,
+            tiles = TrickplayTiles(320, 180, 2, 2, 4, 10_000), targetWidth = 320,
+        )
+        val pending = async { loader.tileAt(0) }
+        try {
+            kotlinx.coroutines.withTimeout(5_000) { entered.await() }
+            pending.cancel()
+            gate.complete(Unit)
+            kotlinx.coroutines.withTimeout(5_000) { pending.cancelAndJoin() }
+            assertTrue(pending.isCancelled)
+            assertEquals(0, loader.retainedDecoderCount())
+            assertEquals(0, loader.retainedThumbnailCount())
+            assertNotNull(loader.tileAt(0))
+            assertEquals(2, fake.count())
+            assertEquals(1, loader.retainedDecoderCount())
+        } finally {
+            gate.complete(Unit)
             loader.release()
         }
     }
