@@ -37,6 +37,39 @@ def capture(tv, directory, stage):
     return root
 
 
+def focused_app(input_dump):
+    # InputDispatcher's actual display-0 focus, not WindowManager's optional
+    # mCurrentFocus field (absent in the captured API36 windows dump).
+    block = re.search(r"(?m)^  FocusedWindows:\s*\n((?:    [^\n]+\n)+)", input_dump)
+    if not block:
+        return False
+    rows = re.findall(r"(?m)^    displayId=0, name='([^']+)'$", block.group(1))
+    return len(rows)==1 and re.fullmatch(r"[0-9a-f]+ "+re.escape(PACKAGE)+r"/dev\.jdtech\.jellyfin\.MainActivity",rows[0]) is not None
+
+
+def editor_ime(input_method):
+    editors=re.findall(r"(?m)^  mCurrentEditorInfo:\s*\n    packageName=([^\s]+)",input_method)
+    service=re.findall(r"(?m)^      mInputShown=(true|false)\b",input_method)
+    view=re.findall(r"(?m)^  mIsInputViewShown=(true|false)\b",input_method)
+    if editors!=[PACKAGE] or len(service)!=1 or len(view)!=1 or service!=view:
+        return None
+    return service[0]=="true"
+
+
+def self_test():
+    focus="  FocusedWindows:\n    displayId=0, name='1581f8f "+PACKAGE+"/dev.jdtech.jellyfin.MainActivity'\n  FocusRequests:\n"
+    shown="  mCurrentEditorInfo:\n    packageName="+PACKAGE+" fieldId=1\n      mInputShown=true\n  mIsInputViewShown=true mStatusIcon=0\n"
+    assert focused_app(focus)
+    assert not focused_app(focus.replace(PACKAGE,"foreign"))
+    assert not focused_app(focus.replace("displayId=0","displayId=1"))
+    assert not focused_app(focus.replace("  FocusRequests:","    displayId=0, name='123 foreign/.Other'\n  FocusRequests:"))
+    assert editor_ime(shown) is True
+    assert editor_ime(shown.replace("=true","=false")) is False
+    assert editor_ime(shown.replace("mInputShown=true","mInputShown=false")) is None
+    assert editor_ime(shown.replace(PACKAGE,"foreign")) is None
+    print("PASS input dispatcher focus and current editor IME self-test",flush=True)
+
+
 def scenario(helper, release_helper, directory):
     assert os.environ.get("CI") == "true"
     assert os.environ.get("ANDROID_SERIAL") == "emulator-5554"
@@ -59,31 +92,51 @@ def scenario(helper, release_helper, directory):
         root = capture(tv,directory,"before-input")
         assert release["focused_editor"](root,tv["phone"]["center"]),"Unique owned editor missing before input"
         adb("shell","input","text",NAME)
-        # Reproduce the failing guard using the exact same release helper.
-        state = tv["stable_ime_state"](tv["ime_state"])
-        root = tv["tree"]()
-        hub = tv["own_household"](root)
-        exact = tv["name_and_hub_visible"](root,NAME)
-        window = adb("shell","dumpsys","window","windows",check=False)
-        (directory/"guard-window-raw.txt").write_text(window.stdout)
-        guard = window.returncode==0 and release["app_owns_window_focus"](window.stdout)
-        result.update(ime=state,household_visible=hub,exact_name_visible=exact,
-                      window_command_status=window.returncode,original_window_guard=guard)
+        # A false reading immediately after input may precede the opening
+        # animation. Poll raw current-editor state and exact UI together.
+        deadline=time.monotonic()+35
+        previous=None
+        admitted=False
+        while time.monotonic()<deadline:
+            root=tv["tree"]()
+            hub=tv["own_household"](root)
+            exact=tv["name_and_hub_visible"](root,NAME)
+            inp=adb("shell","dumpsys","input",check=False)
+            ime=adb("shell","dumpsys","input_method",check=False)
+            (directory/"guard-input-raw.txt").write_text(inp.stdout)
+            (directory/"guard-ime-raw.txt").write_text(ime.stdout)
+            focus=inp.returncode==0 and focused_app(inp.stdout)
+            state=editor_ime(ime.stdout) if ime.returncode==0 else None
+            result.update(ime=state,household_visible=hub,exact_name_visible=exact,input_focus=focus)
+            observation=(focus,hub,state,exact)
+            if observation==previous and focus and hub:
+                if state is True:
+                    # Re-read both owners immediately before the sole Back.
+                    now_input=adb("shell","dumpsys","input",check=False)
+                    now_ime=adb("shell","dumpsys","input_method",check=False)
+                    (directory/"pre-back-input.txt").write_text(now_input.stdout)
+                    (directory/"pre-back-ime.txt").write_text(now_ime.stdout)
+                    if now_input.returncode==0 and now_ime.returncode==0 and focused_app(now_input.stdout) and editor_ime(now_ime.stdout) is True:
+                        tv["key"](4)
+                        result["guarded_back"]=True
+                        admitted=True
+                        break
+                elif state is False and exact:
+                    admitted=True
+                    break
+            previous=observation
+            time.sleep(.35)
         capture(tv,directory,"after-input")
-        # No input action from an unknown foreground owner or unknown IME.
-        if state is True and not exact:
-            if not hub or not guard:
-                result["status"]="original_guard_rejected"
-                print("DIAGNOSTIC original guard rejected; raw dumps retained; no Back",flush=True)
-                return
-            tv["key"](4)
-            tv["until"](lambda:tv["stable_ime_state"](tv["ime_state"]) is False,
-                        "observed keyboard closed",25)
-        elif state is True and exact:
-            tv["dismiss_open_keyboard"](NAME)
-        elif state is None:
-            result["status"]="ime_unresolved"
+        if not admitted:
+            result["status"]="guard_or_name_unresolved"
             return
+        def exact_hidden():
+            root=tv["tree"]()
+            inp=adb("shell","dumpsys","input",check=False)
+            ime=adb("shell","dumpsys","input_method",check=False)
+            return (inp.returncode==0 and ime.returncode==0 and focused_app(inp.stdout)
+                    and editor_ime(ime.stdout) is False and tv["name_and_hub_visible"](root,NAME))
+        tv["until"](exact_hidden,"exact name, owned focus and closed IME",35)
         root = capture(tv,directory,"after-ime")
         if not tv["name_and_hub_visible"](root,NAME):
             result["status"]="exact_name_not_observed"
@@ -97,11 +150,16 @@ def scenario(helper, release_helper, directory):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--helper",type=Path,required=True)
-    p.add_argument("--release-helper",type=Path,required=True)
-    p.add_argument("--directory",type=Path,required=True)
+    p.add_argument("--self-test",action="store_true")
+    p.add_argument("--helper",type=Path)
+    p.add_argument("--release-helper",type=Path)
+    p.add_argument("--directory",type=Path)
     a=p.parse_args()
-    scenario(a.helper,a.release_helper,a.directory)
+    if a.self_test:
+        self_test()
+    else:
+        assert a.helper and a.release_helper and a.directory
+        scenario(a.helper,a.release_helper,a.directory)
 
 
 if __name__=="__main__":
