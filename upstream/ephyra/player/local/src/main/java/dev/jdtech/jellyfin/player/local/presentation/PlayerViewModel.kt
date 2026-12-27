@@ -669,7 +669,7 @@ constructor(
                     if (!enabled || minutes <= 0) StillWatchingTracker.OFF_MS
                     else minutes * 60_000L,
             )
-        stillWatchingTracker.reset(nowMs = System.currentTimeMillis())
+        stillWatchingTracker.reset(nowMs = SystemClock.elapsedRealtime())
         val promptTimeoutSeconds = stillWatchingSettings.promptTimeoutSeconds.coerceAtLeast(5)
         _uiState.update { it.copy(stillWatchingTimeoutSeconds = promptTimeoutSeconds) }
         endOfItem =
@@ -1300,9 +1300,8 @@ constructor(
      * runs out during an outro (#272): advance, or ask "Are you still watching?" first.
      */
     private fun advanceOrAskStillWatching() {
-        val wallNow = System.currentTimeMillis()
         val now = SystemClock.elapsedRealtime()
-        when (val step = endOfItem.advance(player.hasNextMediaItem(), wallNow, now)) {
+        when (val step = endOfItem.advance(player.hasNextMediaItem(), now)) {
             // Paused on the finished item (or, after the "Up next" countdown, in its outro), so no
             // transition happens yet. Report the stop now so the server knows the item finished,
             // and clear the snapshot so the transition after the prompt (confirm, or the user
@@ -1345,7 +1344,7 @@ constructor(
                 cardTurnedOn = playerSettings.upNextCard,
                 isPlaying = player.isPlaying,
             )
-        val decision = endOfItem.upNext(facts, autoPlay, System.currentTimeMillis())
+        val decision = endOfItem.upNext(facts, autoPlay, SystemClock.elapsedRealtime())
         when (decision) {
             UpNextDecision.Hidden -> _upNext.value = null
             is UpNextDecision.Show ->
@@ -1449,7 +1448,7 @@ constructor(
         stillWatchingTimeoutJob?.cancel()
         stillWatchingTimeoutJob = null
         val advance =
-            endOfItem.confirmStillWatching(player.hasNextMediaItem(), System.currentTimeMillis())
+            endOfItem.confirmStillWatching(player.hasNextMediaItem(), SystemClock.elapsedRealtime())
         _uiState.update { it.copy(showStillWatching = false) }
         if (advance) autoAdvanceToNextItem()
     }
@@ -1548,7 +1547,7 @@ constructor(
      * button presses, dialog choices.
      */
     fun markUserInteraction() {
-        stillWatchingTracker.onUserInteraction(nowMs = System.currentTimeMillis())
+        stillWatchingTracker.onUserInteraction(nowMs = SystemClock.elapsedRealtime())
     }
 
     /**

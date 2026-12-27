@@ -371,8 +371,10 @@ Line numbers are those of `main` at `41de995ad`. "VM" is `PlayerViewModel.kt`.
     may have moved on.
   - `StillWatchingTracker.onAutoAdvance` changes its counters (VM 1294). It runs only when an
     advance is reached, and decides there whether to ask.
-  - There are two clocks: wall time for still watching (1294, 1331, 1443, 1534) and
-    `elapsedRealtime` for the sleep timer and the prompt's deadline (1426, 1461 to 1481).
+  - Historically there were two clocks: wall time for still watching and `elapsedRealtime`
+    for the sleep timer and the prompt's deadline. F-067 correction: inactivity, its reset,
+    the advance decision and the prompt deadline now use one monotonic elapsed clock.
+    Calendar-clock adjustments must not change elapsed viewing inactivity.
 - **Decision: a rule in `domain`, the end of an item, in steps.** The first step takes what is known
   at once (a next item, the sleep timer at the end of the item, the up next card cancelled) and
   returns one of: stay paused for the timer, end without advancing, the last item (the normal path
@@ -394,10 +396,10 @@ Line numbers are those of `main` at `41de995ad`. "VM" is `PlayerViewModel.kt`.
     remember the item, report progress), `EndWithoutAdvancing`, `LastItem`
     (`autoAdvanceToNextItem` with no next item) or `NeedsAutoPlay(item)`. After the wait,
     `afterAutoPlay(ended, current, autoPlay)` returns `ItemLeft`, `EndWithoutAdvancing` or `GoOn`.
-    `GoOn` and the countdown's `Advance` call `advance(hasNext, wallNow, monotonicNow)`, which
+    `GoOn` and the countdown's `Advance` call `advance(hasNext, elapsedNow)`, which
     returns `AskStillWatching(promptEndsAt)` or `Next`.
-  - The prompt confirmed: `confirmStillWatching(hasNext, wallNow)`, true to advance.
-  - The card: `upNext(facts, autoPlay, wallNow)`, with autoplay awaited first, returns
+  - The prompt confirmed: `confirmStillWatching(hasNext, elapsedNow)`, true to advance.
+  - The card: `upNext(facts, autoPlay, elapsedNow)`, with autoplay awaited first, returns
     `UpNextDecision`.
   - The outro skip: `atOutroSkip(target)` returns `Skip(target)`, `SleepTimerStops` or
     `UpdateUpNextFirst`. After the card, `afterOutroUpNext(card, current)` returns

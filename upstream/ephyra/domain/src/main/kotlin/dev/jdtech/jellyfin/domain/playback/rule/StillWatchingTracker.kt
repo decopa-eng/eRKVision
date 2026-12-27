@@ -5,11 +5,11 @@ package dev.jdtech.jellyfin.domain.playback.rule
  *
  * Two independent triggers:
  * - [autoAdvanceThreshold]: N consecutive episodes auto-played without a user touch
- * - [inactivityThresholdMs]: M milliseconds of wall-clock time since the last user touch
+ * - [inactivityThresholdMs]: M milliseconds of monotonic elapsed time since the last user touch
  *
  * Either threshold trips the prompt. A value of [OFF] for either disables that axis.
  *
- * Pure: no Android, no media3, no coroutines. Drives off whatever wall-clock the caller passes in
+ * Pure: no Android, no media3, no coroutines. Drives off the monotonic elapsed clock the caller passes in
  * so tests can advance it manually.
  */
 class StillWatchingTracker(val autoAdvanceThreshold: Int, val inactivityThresholdMs: Long) {

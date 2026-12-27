@@ -14,8 +14,8 @@ package dev.jdtech.jellyfin.domain.playback.rule
  * awaiting autoplay. Other historical rows remain covered by the named tests. The local player's
  * view model carries their results out (step 12 of the ADR).
  *
- * Two clocks come in as parameters: wall time for the still-watching tracker, and a monotonic clock
- * for the prompt's deadline.
+ * All inactivity timestamps and prompt deadlines use the same monotonic elapsed clock.
+ * Changes to the calendar clock must not affect a playback session.
  *
  * @param promptTimeoutSeconds how long the still-watching prompt waits for an answer.
  */
@@ -55,12 +55,12 @@ class EndOfItemSteps(
 
     /**
      * The automatic move to the next item: ask "Are you still watching?" first, or go on. With a
-     * next item this counts the advance in the tracker, at [wallNowMs]; without one nothing is
-     * counted. The prompt's deadline is on the monotonic clock, from [monotonicNowMs].
+     * next item this counts the advance in the tracker, at [nowMs]; without one nothing is
+     * counted. The prompt's deadline uses that same monotonic timestamp.
      */
-    fun advance(hasNextItem: Boolean, wallNowMs: Long, monotonicNowMs: Long): Advance =
-        if (hasNextItem && stillWatching.onAutoAdvance(nowMs = wallNowMs)) {
-            Advance.AskStillWatching(promptEndsAtMs = monotonicNowMs + promptTimeoutSeconds * 1000L)
+    fun advance(hasNextItem: Boolean, nowMs: Long): Advance =
+        if (hasNextItem && stillWatching.onAutoAdvance(nowMs = nowMs)) {
+            Advance.AskStillWatching(promptEndsAtMs = nowMs + promptTimeoutSeconds * 1000L)
         } else {
             Advance.Next
         }
@@ -68,8 +68,8 @@ class EndOfItemSteps(
     /**
      * The user confirmed the prompt: the tracker starts again, and the player goes on if it can.
      */
-    fun confirmStillWatching(hasNextItem: Boolean, wallNowMs: Long): Boolean {
-        stillWatching.onUserInteraction(nowMs = wallNowMs)
+    fun confirmStillWatching(hasNextItem: Boolean, nowMs: Long): Boolean {
+        stillWatching.onUserInteraction(nowMs = nowMs)
         return hasNextItem
     }
 
@@ -82,7 +82,7 @@ class EndOfItemSteps(
      * down: the item plays to its end, where [atEnd] goes on as autoplay says, and an outro skip
      * goes on through [afterOutroUpNext] as when there is no card.
      */
-    fun upNext(facts: UpNextFacts, autoPlay: Boolean, wallNowMs: Long): UpNextDecision {
+    fun upNext(facts: UpNextFacts, autoPlay: Boolean, nowMs: Long): UpNextDecision {
         val eligible =
             facts.cardTurnedOn &&
                 facts.isEpisode &&
@@ -91,7 +91,7 @@ class EndOfItemSteps(
                 !facts.idleOrEnded &&
                 !sleepTimer.stopsAtEndOfItem &&
                 !facts.stillWatchingShown &&
-                !(autoPlay && stillWatching.wouldPromptOnAutoAdvance(wallNowMs))
+                !(autoPlay && stillWatching.wouldPromptOnAutoAdvance(nowMs))
         return upNextCountdown.update(
             itemId = facts.itemId,
             positionMs = facts.positionMs,

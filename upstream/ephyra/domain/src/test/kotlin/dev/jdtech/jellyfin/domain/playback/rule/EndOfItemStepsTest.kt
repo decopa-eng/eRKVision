@@ -20,16 +20,15 @@ class EndOfItemStepsTest {
     private val sleepTimer = SleepTimer()
     private val upNext = UpNextCountdown()
 
-    // Wall time and the monotonic clock far apart, so a test shows which one a step reads.
-    private val wallStart = 1_700_000_000_000L
-    private val monotonicNow = 5_000L
+    // One monotonic clock for both inactivity and the prompt deadline.
+    private val elapsedStart = 5_000L
 
     private fun steps(
         autoAdvanceThreshold: Int = StillWatchingTracker.OFF,
         inactivityMs: Long = StillWatchingTracker.OFF_MS,
     ): Pair<EndOfItemSteps, StillWatchingTracker> {
         val tracker = StillWatchingTracker(autoAdvanceThreshold, inactivityMs)
-        tracker.reset(nowMs = wallStart)
+        tracker.reset(nowMs = elapsedStart)
         return EndOfItemSteps(sleepTimer, upNext, tracker, PROMPT_SECONDS) to tracker
     }
 
@@ -63,14 +62,14 @@ class EndOfItemStepsTest {
     fun `paused up next does not consume the automatic advance`() {
         val (steps, tracker) = steps()
         val outro = facts(outroStartMs = 60_000L, positionMs = 60_000L)
-        assertEquals(UpNextDecision.Show(15, 1f), steps.upNext(outro, true, wallStart))
+        assertEquals(UpNextDecision.Show(15, 1f), steps.upNext(outro, true, elapsedStart))
         val paused = outro.copy(positionMs = 80_000L, isPlaying = false)
         repeat(2) {
-            assertEquals(UpNextDecision.Show(0, 0f), steps.upNext(paused, true, wallStart))
+            assertEquals(UpNextDecision.Show(0, 0f), steps.upNext(paused, true, elapsedStart))
         }
         assertEquals(0, tracker.currentAutoAdvanceCount)
-        assertEquals(UpNextDecision.Advance, steps.upNext(paused.copy(isPlaying = true), true, wallStart))
-        assertEquals(UpNextDecision.Hidden, steps.upNext(paused.copy(isPlaying = true), true, wallStart))
+        assertEquals(UpNextDecision.Advance, steps.upNext(paused.copy(isPlaying = true), true, elapsedStart))
+        assertEquals(UpNextDecision.Hidden, steps.upNext(paused.copy(isPlaying = true), true, elapsedStart))
     }
 
     // The end of an item: onPlayWhenReadyChanged, then advanceOrAskStillWatching.
@@ -249,7 +248,7 @@ class EndOfItemStepsTest {
     fun `E13 below both thresholds the advance goes on and is counted`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 3)
 
-        assertEquals(Advance.Next, steps.advance(true, wallStart, monotonicNow))
+        assertEquals(Advance.Next, steps.advance(true, elapsedStart))
         assertEquals(1, tracker.currentAutoAdvanceCount)
     }
 
@@ -257,24 +256,24 @@ class EndOfItemStepsTest {
     fun `E14 the count threshold asks, with the deadline on the monotonic clock`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 3)
 
-        assertEquals(Advance.Next, steps.advance(true, wallStart, monotonicNow))
-        assertEquals(Advance.Next, steps.advance(true, wallStart, monotonicNow))
+        assertEquals(Advance.Next, steps.advance(true, elapsedStart))
+        assertEquals(Advance.Next, steps.advance(true, elapsedStart))
         assertEquals(
-            Advance.AskStillWatching(promptEndsAtMs = monotonicNow + PROMPT_SECONDS * 1000L),
-            steps.advance(true, wallStart, monotonicNow),
+            Advance.AskStillWatching(promptEndsAtMs = elapsedStart + PROMPT_SECONDS * 1000L),
+            steps.advance(true, elapsedStart),
         )
         assertEquals(3, tracker.currentAutoAdvanceCount)
     }
 
     @Test
-    fun `E15 inactivity is measured on the wall clock, the deadline on the monotonic one`() {
+    fun `E15 inactivity and the prompt deadline share a monotonic clock`() {
         val (steps, _) = steps(inactivityMs = HOUR_MS)
 
-        assertEquals(Advance.Next, steps.advance(true, wallStart + HOUR_MS - 1, monotonicNow))
-        // A slow answer: the hour ran out on the wall clock during the wait.
+        assertEquals(Advance.Next, steps.advance(true, elapsedStart + HOUR_MS - 1))
+        // The same elapsed clock reaches the hour and starts the prompt.
         assertEquals(
-            Advance.AskStillWatching(promptEndsAtMs = 10_000L + PROMPT_SECONDS * 1000L),
-            steps.advance(true, wallStart + HOUR_MS, monotonicNowMs = 10_000L),
+            Advance.AskStillWatching(promptEndsAtMs = elapsedStart + HOUR_MS + PROMPT_SECONDS * 1000L),
+            steps.advance(true, elapsedStart + HOUR_MS),
         )
     }
 
@@ -282,27 +281,43 @@ class EndOfItemStepsTest {
     fun `E16 without a next item the advance is not counted`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1, inactivityMs = 1L)
 
-        assertEquals(Advance.Next, steps.advance(false, wallStart + HOUR_MS, monotonicNow))
+        assertEquals(Advance.Next, steps.advance(false, elapsedStart + HOUR_MS))
         assertEquals(0, tracker.currentAutoAdvanceCount)
+    }
+
+    @Test
+    fun `elapsed threshold card and confirmation agree on the same timeline`() {
+        val (steps, tracker) = steps(inactivityMs = HOUR_MS)
+        val dueAt = elapsedStart + HOUR_MS
+        assertTrue(steps.upNext(facts(), true, dueAt - 1) is UpNextDecision.Show)
+        assertEquals(UpNextDecision.Hidden, steps.upNext(facts(), true, dueAt))
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+        val prompt = steps.advance(true, dueAt)
+        assertEquals(Advance.AskStillWatching(dueAt + PROMPT_SECONDS * 1000L), prompt)
+        val confirmedAt = dueAt + 12_000L
+        assertTrue(steps.confirmStillWatching(true, confirmedAt))
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+        assertFalse(tracker.shouldPrompt(confirmedAt + HOUR_MS - 1))
+        assertTrue(tracker.shouldPrompt(confirmedAt + HOUR_MS))
     }
 
     // The prompt confirmed: acknowledgeStillWatching.
 
     @Test
-    fun `C1 a confirmed prompt starts the tracker again at wall time and goes on`() {
+    fun `C1 a confirmed prompt starts the tracker again at elapsed time and goes on`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1, inactivityMs = HOUR_MS)
-        steps.advance(true, wallStart, monotonicNow)
+        steps.advance(true, elapsedStart)
 
-        assertTrue(steps.confirmStillWatching(hasNextItem = true, wallNowMs = wallStart + HOUR_MS))
+        assertTrue(steps.confirmStillWatching(hasNextItem = true, nowMs = elapsedStart + HOUR_MS))
         assertEquals(0, tracker.currentAutoAdvanceCount)
-        assertFalse(tracker.shouldPrompt(wallStart + 2 * HOUR_MS - 1))
+        assertFalse(tracker.shouldPrompt(elapsedStart + 2 * HOUR_MS - 1))
     }
 
     @Test
     fun `C2 a confirmed prompt without a next item does not go on`() {
         val (steps, _) = steps()
 
-        assertFalse(steps.confirmStillWatching(hasNextItem = false, wallNowMs = wallStart))
+        assertFalse(steps.confirmStillWatching(hasNextItem = false, nowMs = elapsedStart))
     }
 
     // The "Up next" card: updateUpNext.
@@ -313,7 +328,7 @@ class EndOfItemStepsTest {
 
         assertEquals(
             UpNextDecision.Show(secondsLeft = 10, fractionLeft = 10_000f / 15_000f),
-            steps.upNext(facts(), autoPlay = true, wallNowMs = wallStart),
+            steps.upNext(facts(), autoPlay = true, nowMs = elapsedStart),
         )
     }
 
@@ -323,7 +338,7 @@ class EndOfItemStepsTest {
 
         assertEquals(
             UpNextDecision.Show(secondsLeft = null, fractionLeft = null),
-            steps.upNext(facts(), autoPlay = false, wallNowMs = wallStart),
+            steps.upNext(facts(), autoPlay = false, nowMs = elapsedStart),
         )
     }
 
@@ -331,7 +346,7 @@ class EndOfItemStepsTest {
     fun `U3 not an episode, no card`() {
         val (steps, _) = steps()
 
-        assertEquals(UpNextDecision.Hidden, steps.upNext(facts(isEpisode = false), true, wallStart))
+        assertEquals(UpNextDecision.Hidden, steps.upNext(facts(isEpisode = false), true, elapsedStart))
     }
 
     @Test
@@ -340,11 +355,11 @@ class EndOfItemStepsTest {
 
         assertEquals(
             UpNextDecision.Hidden,
-            steps.upNext(facts(nextInQueue = false), true, wallStart),
+            steps.upNext(facts(nextInQueue = false), true, elapsedStart),
         )
         assertEquals(
             UpNextDecision.Hidden,
-            steps.upNext(facts(hasNextItem = false), true, wallStart),
+            steps.upNext(facts(hasNextItem = false), true, elapsedStart),
         )
     }
 
@@ -354,7 +369,7 @@ class EndOfItemStepsTest {
 
         assertEquals(
             UpNextDecision.Hidden,
-            steps.upNext(facts(idleOrEnded = true), true, wallStart),
+            steps.upNext(facts(idleOrEnded = true), true, elapsedStart),
         )
     }
 
@@ -363,7 +378,7 @@ class EndOfItemStepsTest {
         val (steps, _) = steps()
         sleepTimer.set(SleepTimerOption.EndOfItem, nowMs = 0L, itemId = "a")
 
-        assertEquals(UpNextDecision.Hidden, steps.upNext(facts(), true, wallStart))
+        assertEquals(UpNextDecision.Hidden, steps.upNext(facts(), true, elapsedStart))
     }
 
     @Test
@@ -372,18 +387,18 @@ class EndOfItemStepsTest {
 
         assertEquals(
             UpNextDecision.Hidden,
-            steps.upNext(facts(stillWatchingShown = true), true, wallStart),
+            steps.upNext(facts(stillWatchingShown = true), true, elapsedStart),
         )
     }
 
     @Test
-    fun `U8 with autoplay, a prompt due at the next advance hides the card, on the wall clock`() {
+    fun `U8 with autoplay, a prompt due at the next advance hides the card, on the elapsed clock`() {
         val (steps, tracker) = steps(inactivityMs = HOUR_MS)
 
-        assertEquals(UpNextDecision.Hidden, steps.upNext(facts(), true, wallStart + HOUR_MS))
+        assertEquals(UpNextDecision.Hidden, steps.upNext(facts(), true, elapsedStart + HOUR_MS))
         assertEquals(0, tracker.currentAutoAdvanceCount)
         val (fresh, _) = steps(inactivityMs = HOUR_MS)
-        assertTrue(fresh.upNext(facts(), true, wallStart + HOUR_MS - 1) is UpNextDecision.Show)
+        assertTrue(fresh.upNext(facts(), true, elapsedStart + HOUR_MS - 1) is UpNextDecision.Show)
     }
 
     @Test
@@ -392,7 +407,7 @@ class EndOfItemStepsTest {
 
         assertEquals(
             UpNextDecision.Show(secondsLeft = null, fractionLeft = null),
-            steps.upNext(facts(), autoPlay = false, wallNowMs = wallStart),
+            steps.upNext(facts(), autoPlay = false, nowMs = elapsedStart),
         )
     }
 
@@ -400,7 +415,7 @@ class EndOfItemStepsTest {
     fun `U10 an unknown duration, no card`() {
         val (steps, _) = steps()
 
-        assertEquals(UpNextDecision.Hidden, steps.upNext(facts(durationMs = null), true, wallStart))
+        assertEquals(UpNextDecision.Hidden, steps.upNext(facts(durationMs = null), true, elapsedStart))
     }
 
     @Test
@@ -411,20 +426,20 @@ class EndOfItemStepsTest {
 
         assertEquals(
             UpNextDecision.Show(secondsLeft = 15, fractionLeft = 1f),
-            steps.upNext(outro.copy(positionMs = 60_000L), true, wallStart),
+            steps.upNext(outro.copy(positionMs = 60_000L), true, elapsedStart),
         )
         assertEquals(
             UpNextDecision.Advance,
-            steps.upNext(outro.copy(positionMs = 75_000L), true, wallStart),
+            steps.upNext(outro.copy(positionMs = 75_000L), true, elapsedStart),
         )
         assertEquals(
             UpNextDecision.Hidden,
-            steps.upNext(outro.copy(positionMs = 76_000L), true, wallStart),
+            steps.upNext(outro.copy(positionMs = 76_000L), true, elapsedStart),
         )
         // The caller then calls advance, which may ask: here the hour ran out meanwhile.
         assertEquals(
-            Advance.AskStillWatching(monotonicNow + PROMPT_SECONDS * 1000L),
-            steps.advance(true, wallStart + HOUR_MS, monotonicNow),
+            Advance.AskStillWatching(elapsedStart + HOUR_MS + PROMPT_SECONDS * 1000L),
+            steps.advance(true, elapsedStart + HOUR_MS),
         )
         assertEquals(1, tracker.currentAutoAdvanceCount)
     }
@@ -437,13 +452,13 @@ class EndOfItemStepsTest {
         for (autoPlay in listOf(true, false)) {
             assertEquals(
                 UpNextDecision.Hidden,
-                steps.upNext(facts().copy(cardTurnedOn = false), autoPlay, wallStart),
+                steps.upNext(facts().copy(cardTurnedOn = false), autoPlay, elapsedStart),
             )
         }
         // In an outro the countdown would have run out here; turned off, it never advances.
         assertEquals(
             UpNextDecision.Hidden,
-            steps.upNext(outro.copy(positionMs = 75_000L, cardTurnedOn = false), true, wallStart),
+            steps.upNext(outro.copy(positionMs = 75_000L, cardTurnedOn = false), true, elapsedStart),
         )
         // The end of the item goes on as autoplay says.
         assertEquals(AtEnd.NeedsAutoPlay(endedItemId = "a"), steps.atEnd("a", hasNextItem = true))
@@ -456,7 +471,7 @@ class EndOfItemStepsTest {
             steps.upNext(
                 facts(outroStartMs = 60_000L, positionMs = 60_000L).copy(cardTurnedOn = false),
                 true,
-                wallStart,
+                elapsedStart,
             )
 
         assertEquals(AfterOutroUpNext.AdvanceThroughPolicy, steps.afterOutroUpNext(card, "a", true))
@@ -494,7 +509,7 @@ class EndOfItemStepsTest {
     fun `O4 a card that counts down takes the outro over`() {
         val (steps, _) = steps()
         val card =
-            steps.upNext(facts(outroStartMs = 60_000L, positionMs = 60_000L), true, wallStart)
+            steps.upNext(facts(outroStartMs = 60_000L, positionMs = 60_000L), true, elapsedStart)
 
         assertEquals(AfterOutroUpNext.CountdownTakesOver, steps.afterOutroUpNext(card, "a", true))
     }
@@ -503,7 +518,7 @@ class EndOfItemStepsTest {
     fun `O5 a card without a countdown leaves the skip to autoplay, which is off`() {
         val (steps, _) = steps()
         val card =
-            steps.upNext(facts(outroStartMs = 60_000L, positionMs = 60_000L), false, wallStart)
+            steps.upNext(facts(outroStartMs = 60_000L, positionMs = 60_000L), false, elapsedStart)
 
         assertEquals(AfterOutroUpNext.Skip(SkipTarget.EndItem), steps.afterOutroUpNext(card, "a", false))
     }
@@ -513,7 +528,7 @@ class EndOfItemStepsTest {
         val (steps, _) = steps()
         upNext.cancel("a")
         val card =
-            steps.upNext(facts(outroStartMs = 60_000L, positionMs = 60_000L), true, wallStart)
+            steps.upNext(facts(outroStartMs = 60_000L, positionMs = 60_000L), true, elapsedStart)
 
         assertEquals(UpNextDecision.Hidden, card)
         assertEquals(
@@ -526,20 +541,20 @@ class EndOfItemStepsTest {
     fun `O7 automatic outro routes through the still watching policy`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1)
         val card =
-            steps.upNext(facts(outroStartMs = 60_000L, positionMs = 60_000L), true, wallStart)
+            steps.upNext(facts(outroStartMs = 60_000L, positionMs = 60_000L), true, elapsedStart)
 
         assertEquals(UpNextDecision.Hidden, card)
         assertEquals(AfterOutroUpNext.AdvanceThroughPolicy, steps.afterOutroUpNext(card, "a", true))
         assertEquals(0, tracker.currentAutoAdvanceCount)
-        assertEquals(Advance.AskStillWatching(monotonicNow + PROMPT_SECONDS * 1000L),
-            steps.advance(true, wallStart, monotonicNow))
+        assertEquals(Advance.AskStillWatching(elapsedStart + PROMPT_SECONDS * 1000L),
+            steps.advance(true, elapsedStart))
         assertEquals(1, tracker.currentAutoAdvanceCount)
     }
 
     @Test
     fun `O8 a countdown advance must not be handled twice`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 3)
-        assertEquals(Advance.Next, steps.advance(true, wallStart, monotonicNow))
+        assertEquals(Advance.Next, steps.advance(true, elapsedStart))
         for (autoPlay in listOf(true, false)) {
             assertEquals(AfterOutroUpNext.AdvanceHandled,
                 steps.afterOutroUpNext(UpNextDecision.Advance, "a", autoPlay))
