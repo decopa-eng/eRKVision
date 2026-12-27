@@ -1,0 +1,194 @@
+name: Current cumulative software regression
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/current-cumulative-software-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      SOURCE_SHA: 365062d721ccdc7f75df9c9f48d720ac64158376
+      BASE_SHA: 1743f1da0b5297ebbb63a0ed7684d745414c33e9
+    steps:
+      - name: Verify exact cumulative source
+        run: |
+          set -euo pipefail
+          git init project
+          git -C project fetch --depth=18 --no-tags https://github.com/decopa-eng/eRKVision.git "$SOURCE_SHA"
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 709cd5045e55d6dcee65c66e468f977b6c49ba88
+          test "$(git -C project rev-parse HEAD~17)" = "$BASE_SHA"
+          mkdir -p evidence
+          git -C project rev-parse HEAD HEAD^{tree} > evidence/source.txt
+          git -C project diff --name-only HEAD~17 HEAD | LC_ALL=C sort > evidence/source-delta.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheets.kt
+          upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheetCountTest.kt
+          upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt
+          upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt
+          upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/TrickplayDownloadTest.kt
+          upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngineResumeTest.kt
+          upstream/ephyra/modes/film/build.gradle.kts
+          upstream/ephyra/modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/home/HomeCache.kt
+          upstream/ephyra/modes/film/src/test/java/dev/jdtech/jellyfin/film/presentation/home/HomeCacheDiskTest.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParser.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignment.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoader.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayRegionLoader.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayTiles.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/TrickplayTilesTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParserTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignmentTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoaderTest.kt
+          upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCache.kt
+          upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/MdbListClient.kt
+          upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FakeMdbList.kt
+          upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCacheTest.kt
+          upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/MdbListClientTest.kt
+          PATHS
+          diff -u expected.txt evidence/source-delta.txt
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheets.kt')" = e4e8f13f6f557eb476446c048ff76026009dbb80
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/downloads/rule/TrickplaySheetCountTest.kt')" = b19ec91d769fb3fb7c3ae8c0d396408e8df6ce63
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt')" = 4dd653e4f4638f53e63409686b87546c8fd6a397
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngine.kt')" = c2e67194e5dadb8f0431498e710d908b7cf1e5d2
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/TrickplayDownloadTest.kt')" = 0c74110f44d17e3de3e13e731b65db9dc63c681f
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/download/MediaDownloadEngineResumeTest.kt')" = 08053eb6b278e1280e061c4a0bdfdebd9eead173
+          test "$(git -C project hash-object 'upstream/ephyra/modes/film/build.gradle.kts')" = e720fd5a6c19a38529b53372fd206dd6cfe7927f
+          test "$(git -C project hash-object 'upstream/ephyra/modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/home/HomeCache.kt')" = 4f5eb3f32357475e0e5fbd8134a6478a309edd13
+          test "$(git -C project hash-object 'upstream/ephyra/modes/film/src/test/java/dev/jdtech/jellyfin/film/presentation/home/HomeCacheDiskTest.kt')" = 89369de100eb14049cb8546f047d2c7c3eda9d21
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParser.kt')" = 0a291d2f41077fb9ab0da17212e646ecf775b43b
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignment.kt')" = f81f2b6201d9fcb6a8a8c38b83907b06b81d9549
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoader.kt')" = f1775e157f5fa9b9d1dc91b5fa6c274ac9366ab7
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayRegionLoader.kt')" = 5f30b47c0c4d435d7f909271b0badfc328879f8e
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/TrickplayTiles.kt')" = df8bd307af4abfd7bd8d6e2d09fb55f4172faeab
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/TrickplayTilesTest.kt')" = 202d117e313c1c9d60b9809aa706edc8cd105766
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/AutoSyncSubtitleCueParserTest.kt')" = 8f1860267bf856b82dbb76362c776eed6dd28039
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/SubtitleActivityAlignmentTest.kt')" = ea5c567b1b85be5398740316b9d1ce77e9edbd4b
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/TrickplayLoaderTest.kt')" = b97247bf74768eae8510c0cc27640023f83157e5
+          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCache.kt')" = b9a91839ac0cc39cafb8ebb3fab09dbf5ec6a87b
+          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/MdbListClient.kt')" = caf8efd1e0727df5e0054e13bd30cb282e6c88b8
+          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FakeMdbList.kt')" = 4317e21072e67bb5b432d11bd386d8962ea9ed58
+          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCacheTest.kt')" = 881f8e125014f277d5d87b6a83b17f0b922b588f
+          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/MdbListClientTest.kt')" = c8623154cf8d9519486b493addb5aec68c548ab1
+          git -C project diff --exit-code HEAD~17 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-current-cumulative-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Execute cumulative JVM and Android unit suites
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset EPHYRA_TEST_SERVER EPHYRA_TEST_USER EPHYRA_TEST_PASSWORD
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ready=0
+          for attempt in 1 2 3; do
+            if "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' &&
+               test -x "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" &&
+               test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --console=plain --continue :domain:test :application:test :player:local:testDebugUnitTest :player:cast:testLibreDebugUnitTest :player:cast:testProprietaryDebugUnitTest :downloads:testDebugUnitTest :architecture:test :modes:film:testDebugUnitTest :ratings:mdblist:testDebugUnitTest :core:testLibreDebugUnitTest :settings:testDebugUnitTest :metadata:tmdb:test :server:jellyfin:testDebugUnitTest | tee ../../../evidence/regression.txt
+      - name: Reconcile raw test identities across suites
+        if: always()
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          mkdir -p ../../../evidence
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,os,xml.etree.ElementTree as ET
+          suites=[
+              ("domain","test",462),
+              ("application","test",510),
+              ("player/local","testDebugUnitTest",637),
+              ("player/cast","testLibreDebugUnitTest",62),
+              ("player/cast","testProprietaryDebugUnitTest",192),
+              ("downloads","testDebugUnitTest",137),
+              ("architecture","test",75),
+              ("modes/film","testDebugUnitTest",62),
+              ("ratings/mdblist","testDebugUnitTest",22),
+              ("core","testLibreDebugUnitTest",306),
+              ("settings","testDebugUnitTest",36),
+              ("metadata/tmdb","test",1),
+              ("server/jellyfin","testDebugUnitTest",1),
+          ]
+          errors=[]
+          results=[]
+          union=set()
+          required={
+              ("downloads","testDebugUnitTest"):{
+                  "cancelledResponseCannotOverwriteReplacementWithSameId",
+                  "cancelledGenerationCannotPublishCallAfterSameIdRestart",
+                  "cancelledResponseCannotTruncateReplacementAfterHeaderAdmission",
+                  "invalid layouts do not request sheets or create a preview directory"},
+              ("player/local","testDebugUnitTest"):{
+                  "invalid geometry has no sheets or valid cells",
+                  "maximum representable valid geometry preserves rectangle and sheet arithmetic",
+                  "TV cancelled download leaves no retained decoder and can retry",
+                  "rejectsOverflowingAndMalformedClockTimesWithoutDroppingValidCue",
+                  "ttmlRejectsInvalidExplicitEndsAndOverflowButKeepsExactDecimalAndMissingEnd"},
+              ("ratings/mdblist","testDebugUnitTest"):{
+                  "concurrent corrupt entry recovery preserves valid writes and independent keys",
+                  "metadata body limit accepts the exact boundary and rejects one extra byte",
+                  "key check rejects oversized chunked metadata and recovers",
+                  "gzip metadata limit applies after decompression"},
+              ("modes/film","testDebugUnitTest"):{
+                  "concurrent refreshes preserve complete account records and no temporary files",
+                  "failed replacement removes its temporary file and allows a subsequent write"}
+          }
+          for module,task,minimum in suites:
+              folder=Path(module,"build/test-results",task)
+              paths=sorted(folder.glob("TEST-*.xml"))
+              cases=[c for p in paths for c in ET.parse(p).getroot().findall("testcase")]
+              ids=[(c.get("classname"),c.get("name")) for c in cases]
+              distinct=set(ids)
+              outcomes={kind:sum(bool(c.findall(kind)) for c in cases) for kind in ("failure","error","skipped")}
+              name_set={n.removesuffix("()") for _,n in distinct}
+              missing=sorted(required.get((module,task),set())-name_set)
+              if len(ids)<minimum or len(ids)!=len(distinct) or any(outcomes.values()) or missing:
+                  errors.append({"module":module,"task":task,"minimum":minimum,"executed":len(ids),"duplicates":len(ids)-len(distinct),"outcomes":outcomes,"missing_required":missing})
+              results.append({"module":module,"task":task,"xml_files":len(paths),"executions":len(ids),"distinct":len(distinct),"outcomes":outcomes,"missing_required":missing,"identities":[list(v) for v in sorted(distinct)]})
+              union.update(distinct)
+          report={"source":os.environ["SOURCE_SHA"],"suite_count":len(suites),"executions":sum(v["executions"] for v in results),"distinct_identities":len(union),"suites":results,"errors":errors,"limits":"One exact source, selected full unit suites including offline Jellyfin contract recordings; no live credentials, APK assembly, instrumentation or device output acceptance. Cast variant overlaps counted once in union."}
+          Path("../../../evidence/results.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps({k:v for k,v in report.items() if k!="suites"},indent=2))
+          assert not errors,errors
+          PY
+      - name: Preserve current regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: current-cumulative-software-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/domain/build/test-results/test/
+            project/upstream/ephyra/application/build/test-results/test/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/player/cast/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/player/cast/build/test-results/testProprietaryDebugUnitTest/
+            project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+            project/upstream/ephyra/modes/film/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/ratings/mdblist/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/settings/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/metadata/tmdb/build/test-results/test/
+            project/upstream/ephyra/server/jellyfin/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
