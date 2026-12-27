@@ -152,6 +152,17 @@ class DownloadFinalizeFailureTest {
     }
 
     @Test
+    fun `existing final file is preserved and the completed partial remains for retry`() {
+        val source = downloadingSource()
+        transfer(source)
+        val existing = File(final(source)).apply { writeText("existing media") }
+
+        assertFalse(runBlocking { downloader().finalizeDownload(VIDEO_ID) })
+        assertKeptForRetry(source)
+        assertEquals("existing media", existing.readText())
+    }
+
+    @Test
     fun `a failed Room write puts the file back under its download name`() {
         val source = downloadingSource()
         transfer(source)

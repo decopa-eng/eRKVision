@@ -71,6 +71,7 @@ import dev.jdtech.jellyfin.domain.downloads.rule.transferPercent
 import dev.jdtech.jellyfin.domain.downloads.rule.trickplaySheetCount
 import dev.jdtech.jellyfin.domain.downloads.rule.versionLike
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
+import dev.jdtech.jellyfin.utils.download.moveCompletedDownload
 import dev.jdtech.jellyfin.work.ImagesDownloaderWorker
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -1226,7 +1227,7 @@ class DownloaderImpl(
         val finalFile = File(DownloadFiles.finalPath(path))
         return FinalizeFacts(
             partial = DownloadFiles.isPartial(path),
-            renamedAlready = finalFile.exists() && finalFile.length() > 0 && !downloadFile.exists(),
+            renamedAlready = finalFile.isFile && finalFile.canRead() && finalFile.length() > 0 && !downloadFile.exists(),
             transferSucceeded = isDownloadSuccessful(downloadId),
         )
     }
@@ -1423,26 +1424,8 @@ class DownloaderImpl(
         return engine.snapshot(downloadId)?.status == EngineStatus.SUCCEEDED
     }
 
-    /**
-     * Renames `<fromPath>` to `<toPath>`. Falls back to copy+delete because renameTo can fail
-     * across some external storage filesystems (FAT32/exFAT).
-     */
-    private fun renameDownloadFile(fromPath: String, toPath: String): Boolean {
-        val src = File(fromPath)
-        val dst = File(toPath)
-        if (src.renameTo(dst)) return true
-        return try {
-            src.copyTo(dst, overwrite = true)
-            src.delete()
-            true
-        } catch (e: Exception) {
-            Timber.e(e, "copyTo fallback also failed: $fromPath -> $toPath")
-            // CE (#848): a copy that ran out of space leaves part of the file: only the source
-            // is complete.
-            if (src.exists() && dst.isFile) dst.delete()
-            false
-        }
-    }
+    private fun renameDownloadFile(fromPath: String, toPath: String): Boolean =
+        moveCompletedDownload(File(fromPath), File(toPath))
 
     private suspend fun cleanupOrphanSource(itemId: ItemId, userId: UserId) {
         val item: Item? =
