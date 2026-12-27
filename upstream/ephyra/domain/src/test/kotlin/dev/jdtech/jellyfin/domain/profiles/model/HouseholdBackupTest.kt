@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.domain.profiles.model
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 
 class HouseholdBackupTest {
     private val profile = HouseholdProfile("one", "Ev")
@@ -27,6 +28,32 @@ class HouseholdBackupTest {
         val styled = state.copy(profiles = listOf(profile.copy(presentation = chosen)))
         assertEquals(chosen, HouseholdBackup.decode(HouseholdBackup.encode(styled)).profiles.single().presentation)
         assertEquals(HouseholdPresentation(), state.profiles.single().presentation)
+    }
+
+    @Test
+    fun `deep backup nesting rejected before deserialization`() {
+        for (depth in listOf(32, 100_000)) {
+            val nested = "[".repeat(depth) + "0" + "]".repeat(depth)
+            val input = """{"profiles":$nested}""".encodeToByteArray()
+            val failure = assertFailsWith<IllegalArgumentException> { HouseholdBackup.decode(input) }
+            assertEquals("Household backup JSON nesting exceeds inspection limit", failure.message)
+        }
+        val unknown = """{"future":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}""".encodeToByteArray()
+        val failure = assertFailsWith<IllegalArgumentException> { HouseholdBackup.decode(unknown) }
+        assertEquals("Household backup JSON nesting exceeds inspection limit", failure.message)
+    }
+
+    @Test
+    fun `quoted brackets and escaped quotes preserve valid portable backup`() {
+        val named = state.copy(profiles = listOf(profile.copy(name = "[".repeat(40) + "\"\\{}")))
+        assertEquals(HouseholdBackup.portable(named), HouseholdBackup.decode(HouseholdBackup.encode(named)))
+    }
+
+    @Test
+    fun `mismatched and unfinished backup structures rejected`() {
+        for (bad in listOf("{]", "[}", """{"profiles": [}""", """{"profiles": [""", "{\"name\":\"unfinished")) {
+            assertFailsWith<IllegalArgumentException> { HouseholdBackup.decode(bad.encodeToByteArray()) }
+        }
     }
 
     @Test
