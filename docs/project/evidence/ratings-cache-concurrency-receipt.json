@@ -1,0 +1,27 @@
+{
+  "revision": 373,
+  "source": "1d729db021719eb594adddcd751017f8779adefd",
+  "run_id": 52034919394,
+  "job_id": 160889965493,
+  "conclusion": "success",
+  "artifact": {
+    "id": 17946430153,
+    "bytes": 29567,
+    "sha256": "edf03d01db59b9e3a62bbe8e71e944a270aa2567824a9dc0b8d2463a9e22ad85",
+    "unique_entries": 36,
+    "crc_valid": true
+  },
+  "tests": {
+    "ratings": 19,
+    "architecture": 75,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "cache_cases": [
+      "reads back what it stored, and drops a broken file",
+      "a site it no longer knows is left out",
+      "concurrent corrupt entry recovery preserves valid writes and independent keys"
+    ]
+  },
+  "scope": "Focused ratings cache and architecture regression; no installed app, physical device, field or full release acceptance."
+}
