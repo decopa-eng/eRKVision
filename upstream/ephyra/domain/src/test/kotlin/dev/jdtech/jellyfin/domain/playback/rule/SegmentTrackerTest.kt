@@ -80,6 +80,36 @@ class SegmentTrackerTest {
         assertTrue(next.inButtonWindow, message = "entering the second segment opens a new window")
     }
 
+    // --- manual skip admission -------------------------------------------------------------
+
+    @Test
+    fun `manual skip only accepts a currently active displayed marker`() {
+        val t = tracker()
+        assertEquals(SkipTarget.SeekTo(intro.endTicks), t.manualSkipTarget(intro, 60_000L, duration, true))
+        assertNull(t.manualSkipTarget(intro, 59_999L, duration, true))
+        assertNull(t.manualSkipTarget(intro, 149_900L, duration, true))
+        assertNull(t.manualSkipTarget(intro, 150_000L, duration, true))
+        assertNull(t.manualSkipTarget(intro, 1_350_000L, duration, true))
+    }
+
+    @Test
+    fun `manual skip rejects old equal markers after item replacement`() {
+        val t = tracker()
+        val newIntro = intro.copy()
+        t.setSegments(emptyList())
+        assertNull(t.manualSkipTarget(intro, 70_000L, duration, true))
+        t.setSegments(listOf(newIntro))
+        assertNull(t.manualSkipTarget(intro, 70_000L, duration, true))
+        assertEquals(SkipTarget.SeekTo(newIntro.endTicks), t.manualSkipTarget(newIntro, 70_000L, duration, true))
+    }
+
+    @Test
+    fun `manual outro skip retains current queue semantics`() {
+        val t = tracker()
+        assertEquals(SkipTarget.NextItem, t.manualSkipTarget(outro, 1_350_000L, duration, true))
+        assertEquals(SkipTarget.SeekTo(outro.endTicks), t.manualSkipTarget(outro, 1_350_000L, duration, false))
+    }
+
     // --- actions ----------------------------------------------------------------------------
 
     @Test

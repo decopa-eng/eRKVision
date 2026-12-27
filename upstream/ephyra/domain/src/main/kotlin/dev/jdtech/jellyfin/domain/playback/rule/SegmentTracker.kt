@@ -94,6 +94,19 @@ class SegmentTracker(
         }
     }
 
+    /**
+     * Revalidate a displayed skip marker at click time. An equal marker from another item is
+     * not the same marker, and a delayed click after seeking or leaving the range is ignored.
+     */
+    fun manualSkipTarget(
+        displayed: Segment,
+        positionMs: Long,
+        durationMs: Long,
+        hasNextItem: Boolean,
+    ): SkipTarget? =
+        if (activeSegment(positionMs) === displayed) skipTarget(displayed, durationMs, hasNextItem)
+        else null
+
     /** Release only this exact unexecuted decision; a newer entry must remain reserved. */
     fun retryAutoSkip(decision: SegmentDecision.AutoSkip) {
         if (autoSkipped === decision) autoSkipped = null

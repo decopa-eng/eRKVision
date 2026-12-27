@@ -2197,8 +2197,14 @@ constructor(
 
     /** The skip button was pressed for [segment]. */
     fun skipSegment(segment: Segment) {
+        val state = uiState.value
+        val itemId = state.currentItemId?.asString() ?: return
+        if (itemId != player.currentMediaItem?.mediaId || state.currentSegment !== segment) return
+        val target = segmentTracker.manualSkipTarget(
+            segment, player.currentPosition, player.duration, player.hasNextMediaItem(),
+        ) ?: return
         markUserInteraction()
-        skipTo(segmentTracker.skipTarget(segment, player.duration, player.hasNextMediaItem()))
+        skipTo(target)
     }
 
     private fun skipTo(target: SkipTarget) {
