@@ -17,20 +17,32 @@ import kotlinx.coroutines.sync.withLock
 
 /** Transfer ownership only when the dispatch back to the caller succeeds.
  * withContext may discard an acquired resource on prompt cancellation. */
-internal suspend fun <T : Closeable> acquirePairingResource(
+private suspend fun <T : Any> transferPairingValue(
     io: CoroutineDispatcher,
+    discard: (T) -> Unit,
     acquire: suspend () -> T,
 ): T {
     var acquired: T? = null
     try {
         return withContext(io) { acquire().also { acquired = it } }
     } catch (failure: Throwable) {
-        try { acquired?.close() } catch (closeFailure: Throwable) {
-            if (closeFailure !== failure) failure.addSuppressed(closeFailure)
+        try { acquired?.let(discard) } catch (cleanupFailure: Throwable) {
+            if (cleanupFailure !== failure) failure.addSuppressed(cleanupFailure)
         }
         throw failure
     }
 }
+
+internal suspend fun <T : Closeable> acquirePairingResource(
+    io: CoroutineDispatcher,
+    acquire: suspend () -> T,
+): T = transferPairingValue(io, { it.close() }, acquire)
+
+/** A derived wire key discarded by prompt cancellation still needs wiping. */
+internal suspend fun acquirePairingSecret(
+    io: CoroutineDispatcher,
+    acquire: suspend () -> ByteArray,
+): ByteArray = transferPairingValue(io, { it.fill(0) }, acquire)
 
 /** Foreground explicit single-record pairing candidate. No unattended listener.
  * Invitation is a bearer secret: show only to the physically trusted peer.
@@ -113,7 +125,7 @@ class HouseholdPairingController(
             check(!closed&&outstanding===this)
             try {
                 val socket=accept(server,deadline)
-                val wire=socket.use { connection -> withContext(io){
+                val wire=socket.use { connection -> acquirePairingSecret(io){
                     HouseholdEnrollmentTcp.issue(connection,HouseholdEnrollmentFlow.issuer(invite.secret,invite.pair,
                         invite.issuer,invite.joiner,setOf(invite.key),invite.expiry,clocks.wallMs,clocks.monotonicMs),true,clocks.nanoTime)
                 } }
@@ -160,7 +172,7 @@ class HouseholdPairingController(
         outstanding?.close();outstanding=null
         Invite.decode(code,clocks.wallMs()).use{invite->
             val bound=binding(profileId,media,invite.key)
-            val wire=withContext(io){
+            val wire=acquirePairingSecret(io){
                 HouseholdEnrollmentTcp.join(HouseholdTcpDelivery.Endpoint.privateIpv4(invite.host,invite.port),
                     HouseholdEnrollmentFlow.joiner(invite.secret,invite.pair,invite.joiner,invite.issuer,setOf(invite.key),invite.expiry,clocks.wallMs,clocks.monotonicMs),true,clocks.nanoTime)
             }

@@ -57,6 +57,47 @@ class HouseholdPairingResourceTest {
     }
 
     @Test
+    fun cancelledSecretTransferWipesDerivedKey() = runBlocking {
+        val secret = ByteArray(32) { 42 }
+        val created = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val job = launch {
+            acquirePairingSecret(Dispatchers.IO) {
+                created.complete(Unit)
+                check(release.await(5, TimeUnit.SECONDS))
+                secret
+            }
+            error("Cancelled secret must not reach its caller")
+        }
+        try {
+            withTimeout(5_000) { created.await() }
+            assertTrue(secret.all { it == 42.toByte() })
+            job.cancel()
+            release.countDown()
+            withTimeout(5_000) { job.join() }
+            assertTrue(job.isCancelled)
+            assertTrue(secret.all { it == 0.toByte() })
+        } finally {
+            release.countDown()
+            job.cancelAndJoin()
+            secret.fill(0)
+        }
+    }
+
+    @Test
+    fun successfulSecretTransferPreservesKeyUntilCallerWipesIt() = runBlocking {
+        val secret = ByteArray(32) { 42 }
+        val result = acquirePairingSecret(Dispatchers.IO) { secret }
+        try {
+            assertSame(secret, result)
+            assertTrue(result.all { it == 42.toByte() })
+        } finally {
+            result.fill(0)
+        }
+        assertTrue(secret.all { it == 0.toByte() })
+    }
+
+    @Test
     fun successfulTransferLeavesResourceOwnedByCaller() = runBlocking {
         val listener = acquirePairingResource(Dispatchers.IO) { ServerSocket(0, 1, loopback) }
         listener.use { assertFalse(it.isClosed); assertTrue(it.isBound) }
