@@ -31,6 +31,12 @@ jobs:
           git init project
           git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/household-backup-unambiguous-json
           git -C project checkout --detach FETCH_HEAD
+          # Record the runner's actual immutable object identities before
+          # assertions so checkout inconsistencies remain diagnosable.
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 | tee evidence/observed-source.txt
+          git -C project ls-tree -r HEAD -- upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt | tee evidence/observed-blobs.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort | tee evidence/observed-delta.txt
+          # Never substitute the observed identities for the expected ones.
           test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(git -C project rev-parse HEAD^)" = 49865dfaeb8e1f3ceb9dc9a1f867e9205be4ae57
           test "$(git -C project rev-parse HEAD~2)" = "$BASE_SHA"
