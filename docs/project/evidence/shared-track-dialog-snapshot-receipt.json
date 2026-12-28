@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "scope": "Relocated shared track dialog admission and both application compiles",
+  "qualification": "SOFTWARE_QUALIFIED (bounded component and compile)",
+  "source": "74b14d0cc6c53c74111b49a03d8b1cf9d720c9f0",
+  "tree": "d05e3af56df5574a589f5341f2bdea748cb8ac14",
+  "parent": "90847e1292695877417015d9948423a34dea4b82",
+  "workflow_head": "312b589d4cbf475a5462d486cabc569acf315176",
+  "run_id": 52334522560,
+  "job_id": 161861817508,
+  "artifact_id": 18065868162,
+  "archive_bytes": 10156,
+  "archive_entries": 9,
+  "archive_sha256": "589e72493a5e9daee3e7aa9dbe323245ede727dbfe7272ffc2cb46d047daf218",
+  "archive_crc_valid": true,
+  "xml_sha256": "31dbb6c1cf0536ecb91605e8a830eacd0e2aba15405f7104daa729874e6d1654",
+  "cases": 3,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 36s",
+  "compile_tasks": [
+    ":app:phone:compileLibreDebugKotlin",
+    ":app:tv:compileLibreDebugKotlin"
+  ],
+  "paths": [
+    "upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogFragment.kt",
+    "upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/TrackSelectionDialogFragment.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvTrackDialogSnapshot.kt",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvTrackDialogSnapshotTest.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/mapping/TrackDialogSnapshot.kt"
+  ],
+  "limits": [
+    "Same three relocated predicate cases, not new distinct cases",
+    "Not installed UI or actual stale click acceptance"
+  ]
+}
