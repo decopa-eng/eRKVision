@@ -17,6 +17,35 @@ ACTIVITY = PACKAGE + "/dev.jdtech.jellyfin.MainActivity"
 ACTION = "nl.midasvo.findroid.ce.action.WATCH_NEXT_PLAY"
 evidence = Path("evidence")
 
+def owned_action_focused(root, title):
+    """Require one owned, enabled, clickable, non-editable focused action."""
+    if root is None:
+        return False
+    focused = [n for n in root.iter("node") if n.get("focused") == "true"]
+    if len(focused) != 1:
+        return False
+    n = focused[0]
+    return (n.get("package") == PACKAGE and n.get("enabled") == "true"
+            and n.get("clickable") == "true" and n.get("class") != "android.widget.EditText"
+            and any(c.get("package") == PACKAGE and c.get("class") != "android.widget.EditText"
+                    and title in (c.get("text"), c.get("content-desc")) for c in n.iter("node")))
+
+
+
+def select_household_server(tree, focus, key, report=True):
+    # The server action is below the initial viewport of the scrollable hub.
+    # Traverse first; waiting for its label before moving deadlocks on TV.
+    label = "Jellyfin modunu aç"
+    root = tree()
+    assert root is not None and any(n.get("package") == PACKAGE and
+        n.get("text") == "Aile profilleri" for n in root.iter("node")), "not the owned household hub"
+    focus(label)
+    assert owned_action_focused(tree(), label), "server action not uniquely focused"
+    key(23)
+    if report:
+        print("UI action: owned household server route", flush=True)
+
+
 def launch(item, user, server):
     args = ["shell", "am", "start", "-n", ACTIVITY, "-a", ACTION, "-f", "0x10008000",
             "--es", "watch_next_item_id", item, "--es", "watch_next_item_type", "MOVIE",
@@ -43,7 +72,7 @@ def run():
     peer.write(raw_item, PlaybackPositionTicks=target, Played=False)
     assert peer.state(raw_item) == (target, False, False)
     h["tv"]["launch_tv"]()
-    select(("Jellyfin modunu aç",))
+    select_household_server(lambda: until(tree, "owned household hierarchy"), h["focus"], h["key"])
     select(("Continue", "Devam et"))
     route = select(("Not now", "Şimdi değil", "Add server", "Sunucu ekle"))
     if route in ("Not now", "Şimdi değil"):
@@ -78,7 +107,7 @@ def run():
         no_playback()
         # Enter the already configured server normally. Prove the account is still usable
         # and the rejected link has not been retained for deferred playback.
-        select(("Jellyfin modunu aç",))
+        select_household_server(lambda: until(tree, "owned household hierarchy"), h["focus"], h["key"])
         root = until(lambda: (lambda x: x if h["catalog_drawer_state"](x) else None)(tree()),
                      "authenticated home after ordinary server selection " + label, seconds=90)
         (evidence / (label + "-home.xml")).write_bytes(ET.tostring(root, encoding="utf-8"))

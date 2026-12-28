@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "scope": "Optimized installed TV Watch Next attempt",
+  "status": "TESTING_FAILED_BEFORE_AUTHENTICATION",
+  "source": "33797e1b722e2f9cf772b0118ae95fc41bb0534e",
+  "tree": "7bafb091a17cc871056bb1e393cbfbbde2a95611",
+  "workflow_head": "719c6f791bf8b6dc839a4fbaa5745d063e65b218",
+  "run_id": 52272531531,
+  "job_id": 161652791654,
+  "artifact_id": 18041682451,
+  "archive_bytes": 20080,
+  "archive_sha256": "cc781a9162d4419a860a70e70ac8d14d58c0efbd21e4754aa107c7284424a08d",
+  "archive_entries": 15,
+  "crc_valid": true,
+  "build": "BUILD SUCCESSFUL in 7m 12s",
+  "unsigned_apk_sha256": "1fb266435daaeb2c6c891a5685d3a9744b0cf80973257b17df3d0c31847fc8e4",
+  "signed_and_installed_apk_sha256": "2b23d0e0a30e3128bedde074c784de521d2d83fdfa1292ee5f72088acacd041b",
+  "r8_mapping_sha256": "fd0ef7275ba6e518f6d63a14e6a230e8453be8e1ac9fad548f64de5d516f1870",
+  "tv_image": "system-images;android-36;google-tv;x86_64",
+  "server_image": "jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771",
+  "completed": [
+    "exact cumulative preflight",
+    "optimized TV assembly and disposable signing",
+    "synthetic Jellyfin setup",
+    "TV boot and installed digest equality",
+    "application household screen launched"
+  ],
+  "failure": "Timeout waiting for offscreen app-owned Jellyfin modunu aç control before D-pad traversal; visible household content and app focus confirmed",
+  "app_crash_observed": false,
+  "systemui_crash_observed": true,
+  "watch_next_cases_executed": 0,
+  "limits": [
+    "only report archive independently downloaded; APK bytes not retained",
+    "no account or playback result; system UI exceptions recorded, causality not established",
+    "no physical, release or full product acceptance"
+  ]
+}
