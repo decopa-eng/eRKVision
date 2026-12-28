@@ -1,0 +1,52 @@
+{
+  "revision": 505,
+  "scope": "cumulative playback ownership integration",
+  "source": "df0e6c07f265a863771c79bfe428f56ad38ef17e",
+  "tree": "404a8b56d255cf1b202e8ae5f181fbc7ff9fe6f9",
+  "baseline": "701144a55e5041ef9a99327fab1a20c04671c67f",
+  "workflow_head": "b3a078f4ce4a69499031ed50c4e18d66c5c1106d",
+  "run": 52244704255,
+  "job": 161561985934,
+  "conclusion": "failure",
+  "source_gate": "pass",
+  "architecture": {
+    "executed": 75,
+    "passed": 74,
+    "failed": 1,
+    "errors": 0,
+    "skipped": 0,
+    "failed_class": "dev.jdtech.jellyfin.architecture.StringIdsTest",
+    "failed_case": "R10 no production signature outside the adapter types a server or source id as String()",
+    "file": "player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmission.kt"
+  },
+  "application_compile": "observed",
+  "application_test": "not completed",
+  "player_test": "not completed",
+  "phone_tv_compile": "not reached",
+  "artifact": {
+    "id": 18028868248,
+    "bytes": 31935,
+    "sha256": "0cbe4f9fc7898e53624a1ed54e42fd0ce10e62f877b06f3fd959ae721b2cee66",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "zip_integrity_verified": true,
+    "failed_xml_sha256": "b5ffa17b2f12f57309adb765d497c5aac1ad2f68d1cd2524909a8a61203752f0"
+  },
+  "corrected_source": "482f9c41bed75474d935ed0acc75818759185c42",
+  "corrected_tree": "4a0f2cf47fc9577653110ab1226567f671613712",
+  "corrected_paths": [
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmission.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeLive.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeTransaction.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmissionTest.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackStateTest.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt"
+  ],
+  "limits": [
+    "No architecture waiver; 74 passed cases not full integrated acceptance",
+    "Existing native success is for prior production parent df0e6c07, not exact typed-ID child; no changed native decoder/focus logic",
+    "Only incomplete integration gate rerun; no separate redundant native run"
+  ]
+}

@@ -1,9 +1,8 @@
 name: Cumulative playback ownership integration
 on:
-  workflow_run:
-    workflows: ["MPV focus interruption runtime"]
-    types: [completed]
+  push:
     branches: [main]
+    paths: ['.github/workflows/cumulative-playback-ownership.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52243439013 && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == '9a9c6a45699d6100294264daf4aef7248a728610'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -30,12 +29,12 @@ jobs:
           assert p["head_sha"]=="9a9c6a45699d6100294264daf4aef7248a728610" and p["status"]=="completed" and p["conclusion"]=="success"
           PY
           git init project
-          git -C project fetch --depth=52 --no-tags https://github.com/decopa-eng/eRKVision.git df0e6c07f265a863771c79bfe428f56ad38ef17e
+          git -C project fetch --depth=53 --no-tags https://github.com/decopa-eng/eRKVision.git 482f9c41bed75474d935ed0acc75818759185c42
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = df0e6c07f265a863771c79bfe428f56ad38ef17e
-          test "$(git -C project rev-parse HEAD^{tree})" = 404a8b56d255cf1b202e8ae5f181fbc7ff9fe6f9
-          test "$(git -C project rev-parse HEAD~51)" = 701144a55e5041ef9a99327fab1a20c04671c67f
-          test "$(git -C project rev-list --count 701144a55e5041ef9a99327fab1a20c04671c67f..HEAD)" = 51
+          test "$(git -C project rev-parse HEAD)" = 482f9c41bed75474d935ed0acc75818759185c42
+          test "$(git -C project rev-parse HEAD^{tree})" = 4a0f2cf47fc9577653110ab1226567f671613712
+          test "$(git -C project rev-parse HEAD~52)" = 701144a55e5041ef9a99327fab1a20c04671c67f
+          test "$(git -C project rev-list --count 701144a55e5041ef9a99327fab1a20c04671c67f..HEAD)" = 52
           git -C project diff --name-only 701144a55e5041ef9a99327fab1a20c04671c67f HEAD | LC_ALL=C sort > evidence/paths.txt
           cat > expected.txt <<'PATHS'
           upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt
@@ -107,7 +106,19 @@ jobs:
           PATHS
           diff -u expected.txt evidence/paths.txt
           git -C project diff --exit-code 701144a55e5041ef9a99327fab1a20c04671c67f HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
-          git -C project rev-parse HEAD HEAD^{tree} HEAD~51 > evidence/source.txt
+          test "$(git -C project rev-parse HEAD^)" = df0e6c07f265a863771c79bfe428f56ad38ef17e
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/correction-paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmission.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeLive.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeTransaction.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmissionTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackStateTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt' | LC_ALL=C sort > expected-correction.txt
+          diff -u expected-correction.txt evidence/correction-paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmission.kt')" = 72f87733f8c5099bce889245a9944b3a54dfead0
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt')" = fcb7f127cf8fab9aa1dfaa13fbe1e781d9aa815c
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt')" = 7feac218f076992c9873b710d4ebae50c52f62dc
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeLive.kt')" = 7fb455c9d69d96ff49953e147076f4e9872644fc
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeTransaction.kt')" = 2548ed5e21c5ffdbacd5c4df66e952b3f730768e
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmissionTest.kt')" = 9773b6f907aaafc001f80615eb5f502700b8e416
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackStateTest.kt')" = 52353804dddfda1023e5f679af44124d9e380444
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt')" = 0ae2fd10e09b38499906b211461e03a6357c661b
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~52 > evidence/source.txt
           git -C project log --format='%H %s' 701144a55e5041ef9a99327fab1a20c04671c67f..HEAD > evidence/commits.txt
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -116,7 +127,7 @@ jobs:
           key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
           restore-keys: |
             erkvision-gradle-modules-v1-Linux-X64-
-      - name: Execute affected module regressions and compile both actual apps
+      - name: Execute affected module regressions and compile both actual apps after typed ID correction
         working-directory: project/upstream/ephyra
         run: |
           set -euo pipefail
