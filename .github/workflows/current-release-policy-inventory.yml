@@ -1,0 +1,142 @@
+name: Current LibreRelease policy inventory
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/current-release-policy-inventory.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-current-release-policy-inventory
+  cancel-in-progress: false
+jobs:
+  inventory:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Pin qualified cumulative source and evidence
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52370958489 | jq -e '.id==52370958489 and .head_sha=="7dba6e55fab4e9253a2737f56a9227ad4ca6b3c3" and .path==".github/workflows/subtitle-privacy-integration.yml" and .status=="completed" and .conclusion=="success"' > evidence/integration-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/subtitle-privacy-integration.yml?ref=7dba6e55fab4e9253a2737f56a9227ad4ca6b3c3' | jq -e '.sha=="067d9eb9855b67efd25b8ef14475e08fd60101d5"' > evidence/integration-workflow.json
+          git init project
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-privacy-integration
+          test "$(git -C project rev-parse FETCH_HEAD)" = cfd486f59eb651c87762074b5980d73e11713764
+          timeout 90 git -C project checkout --detach cfd486f59eb651c87762074b5980d73e11713764
+          test "$(git -C project rev-parse HEAD^{tree})" = 81a99c72959ede109e1bad451b52647a591ed66e
+          git -C project rev-parse HEAD HEAD^{tree} > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Resolve exact production graphs and merge manifests without compiling or packaging
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          export POLICY_EVIDENCE="$(realpath ../../../evidence)"
+          cat > "$RUNNER_TEMP/policy-inventory.init.gradle" <<'GRADLE'
+          import groovy.json.JsonOutput
+          import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+          import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+          import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+          gradle.projectsEvaluated {
+              gradle.rootProject.tasks.register('erkvisionPolicyInventory') {
+                  dependsOn(':app:phone:processLibreReleaseMainManifest', ':app:tv:processLibreReleaseMainManifest')
+                  doLast {
+                      ['phone','tv'].each { role ->
+                          def p = gradle.rootProject.project(":app:" + role)
+                          def cfg = p.configurations.getByName('libreReleaseRuntimeClasspath')
+                          def result = cfg.incoming.resolutionResult
+                          def unresolved = result.allDependencies.findAll { it instanceof UnresolvedDependencyResult }
+                          if (!unresolved.isEmpty()) throw new GradleException("Unresolved production dependencies: " + unresolved.collect { it.requested.displayName })
+                          def modules = result.allComponents.collect { it.id }.findAll { it instanceof ModuleComponentIdentifier }.collect { [group:it.group, module:it.module, version:it.version] }.unique().sort { a,b -> (a.group+':'+a.module+':'+a.version) <=> (b.group+':'+b.module+':'+b.version) }
+                          def projects = result.allComponents.collect { it.id }.findAll { it instanceof ProjectComponentIdentifier }.collect { it.projectPath }.unique().sort()
+                          if (modules.isEmpty()) throw new GradleException("Empty runtime graph for " + role)
+                          def out = new File(System.getenv('POLICY_EVIDENCE'), role+'-runtime-graph.json')
+                          out.text = JsonOutput.prettyPrint(JsonOutput.toJson([role:role,configuration:cfg.name,modules:modules,projects:projects,unresolved:0])) + '\n'
+                      }
+                  }
+              }
+          }
+          GRADLE
+          ./gradlew --no-daemon --no-configuration-cache --max-workers=2 --console=plain -I "$RUNNER_TEMP/policy-inventory.init.gradle" erkvisionPolicyInventory 2>&1 | tee ../../../evidence/gradle.txt
+      - name: Inspect effective permissions, known prohibited SDKs and first-party browser references
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,re,xml.etree.ElementTree as ET
+          out=pathlib.Path("../../../evidence")
+          ns="{http://schemas.android.com/apk/res/android}"
+          tv_permissions={
+            "android.permission.INTERNET","android.permission.ACCESS_LOCAL_NETWORK",
+            "android.permission.ACCESS_NETWORK_STATE","android.permission.CHANGE_WIFI_MULTICAST_STATE",
+            "com.android.providers.tv.permission.WRITE_EPG_DATA",
+            "com.decopa.erkvision.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+          }
+          forbidden_permissions={"com.google.android.gms.permission.AD_ID","android.permission.ACCESS_ADSERVICES_AD_ID","android.permission.ACCESS_ADSERVICES_ATTRIBUTION","android.permission.ACCESS_ADSERVICES_TOPICS","android.permission.MANAGE_EXTERNAL_STORAGE","android.permission.QUERY_ALL_PACKAGES"}
+          findings=[]
+          reports={}
+          for role in ("phone","tv"):
+              graph=json.loads((out/f"{role}-runtime-graph.json").read_text())
+              assert graph["configuration"]=="libreReleaseRuntimeClasspath" and graph["unresolved"]==0 and graph["modules"]
+              modules=[m["group"]+":"+m["module"] for m in graph["modules"]]
+              forbidden_modules=[m for m in modules if re.search(r"^(com\.google\.android\.gms:play-services-ads(?:-|$)|com\.google\.firebase:firebase-analytics(?:-|$)|com\.facebook\.android:audience-network-sdk(?:-|$)|com\.applovin:|com\.ironsource\.|com\.unity3d\.ads:|com\.google\.ads\.mediation:)",m)]
+              browser_modules=[m for m in modules if m.startswith(("androidx.webkit:","androidx.browser:"))]
+              manifest=pathlib.Path(f"app/{role}/build/intermediates/merged_manifest/libreRelease/processLibreReleaseMainManifest/AndroidManifest.xml")
+              if not manifest.is_file():
+                  candidates=list(pathlib.Path(f"app/{role}/build/intermediates").glob("**/processLibreReleaseMainManifest/AndroidManifest.xml"))
+                  assert len(candidates)==1,(role,candidates)
+                  manifest=candidates[0]
+              raw=manifest.read_bytes()
+              (out/f"{role}-merged-manifest.xml").write_bytes(raw)
+              root=ET.fromstring(raw)
+              perms={n.attrib[ns+"name"] for n in root if n.tag in ("uses-permission","uses-permission-sdk-23","uses-permission-sdk-m")}
+              app=root.find("application")
+              assert app is not None
+              components=[{"kind":n.tag,"name":n.get(ns+"name"),"permission":n.get(ns+"permission")} for n in app if n.tag in ("activity","activity-alias","service","receiver","provider") and n.get(ns+"exported")=="true"]
+              denied=sorted(perms & forbidden_permissions)
+              extra_tv=sorted(perms-tv_permissions) if role=="tv" else []
+              missing_tv=sorted(tv_permissions-perms) if role=="tv" else []
+              if forbidden_modules or denied or extra_tv or missing_tv:
+                  findings.append({"role":role,"known_prohibited_modules":forbidden_modules,"prohibited_permissions":denied,"extra_tv_permissions":extra_tv,"missing_tv_permissions":missing_tv})
+              reports[role]={"module_count":len(modules),"project_count":len(graph["projects"]),"permissions":sorted(perms),"exported_components":components,"browser_dependency_review":browser_modules,"known_prohibited_modules":forbidden_modules,"prohibited_permissions":denied,"extra_tv_permissions":extra_tv,"missing_tv_permissions":missing_tv}
+          # Source-level candidates only. Report, rather than assuming every textual reference
+          # is executable or that no match proves there is no browser code in third-party binaries.
+          pattern=re.compile(r"\bandroid\.webkit\.|\bWebView\b|\bWebViewClient\b|\bWebChromeClient\b|<iframe\b|\bevaluateJavascript\b",re.I)
+          hits=[]
+          scanned=0
+          for file in pathlib.Path(".").rglob("*"):
+              if not file.is_file() or file.suffix not in (".kt",".java",".xml",".html",".js"): continue
+              parts=file.parts
+              if "src" not in parts: continue
+              i=parts.index("src")
+              if i+1>=len(parts) or parts[i+1] not in ("main","libre","libreRelease","release"): continue
+              if any(x in parts for x in ("build",".gradle")): continue
+              scanned+=1
+              for number,line in enumerate(file.read_text(encoding="utf-8",errors="replace").splitlines(),1):
+                  if pattern.search(line): hits.append({"path":str(file),"line":number,"text":line.strip()[:240]})
+          report={"scope":"resolved LibreRelease runtime graph and merged main manifest; first-party source text candidates, not binary-wide or live runtime proof","source":"cfd486f59eb651c87762074b5980d73e11713764","roles":reports,"first_party_files_scanned":scanned,"browser_source_review":hits,"policy_findings":findings}
+          assert scanned>0
+          (out/"policy-inventory.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n")
+          print(json.dumps({"roles":{r:{"modules":v["module_count"],"permissions":len(v["permissions"])} for r,v in reports.items()},"browser_source_candidates":len(hits),"policy_findings":len(findings)},indent=2))
+          assert not findings,findings
+          PY
+      - name: Preserve inventory evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: current-release-policy-inventory-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
