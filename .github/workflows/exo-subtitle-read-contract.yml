@@ -1,0 +1,80 @@
+name: Exo subtitle read contract
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/exo-subtitle-read-contract.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-exo-subtitle-read-contract
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified component predecessor and exact Exo successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52356883853 | jq -e '.id==52356883853 and .head_sha=="bc862208ea81f28c3fd5fa63889a4e23acf361ef" and .path==".github/workflows/mpv-subtitle-failure-publication.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/mpv-subtitle-failure-publication.yml?ref=bc862208ea81f28c3fd5fa63889a4e23acf361ef' | jq -e '.sha=="9eaf0b2be1e1485ed7eff8c859fc5fa05668e6f5"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/exo-subtitle-read-contract
+          test "$(git -C project rev-parse FETCH_HEAD)" = 06317a3c095315dca5f6c5405eba2b8e71e2a55b
+          git -C project checkout --detach 06317a3c095315dca5f6c5405eba2b8e71e2a55b
+          test "$(git -C project rev-parse HEAD^{tree})" = 0e0e45e1da003115935d2fe077a211c01ddb8160
+          test "$(git -C project rev-parse HEAD^)" = 8d6f34a633b716f22cc323163c4eeb496873e785
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaSource.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaPeriodTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaSource.kt')" = 4a0609cf94ffbd905324c60c7a090b8142e29047
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaPeriodTest.kt')" = 72eef739d96a9511051e1c46d48510984fc31a51
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify affected Exo subtitle read and retry contract
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.exo.SubtitleFileMediaPeriodTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 18 exact Exo subtitle cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.player.local.engine.exo.SubtitleFileMediaPeriodTest"
+          expected=set(["nothing is loaded before the track is selected","a file that is still loading holds nothing up","the video goes on loading while the file loads","a child that waits where playback started holds the video back","the cue that is due shows once the file is there, without selecting it again","a seek before the file is there starts at the cue for the new position","a seek after the file is there goes back to the cue for that position","the stream ends after the last cue","a read that times out is tried again, up to the limit, then the track has no cues","a file that is not there leaves the track without cues, and picking it again retries","only errors that can pass are tried again","the real loader starts a new load after a timeout and delivers the cues","the real loader gives up after the limit, and the track ends without cues","releasing the period ends a load that waits for the server","a read gets the whole file, and stops when the load is canceled","invalid source read counts close the source and do not retry","the first cue for a position includes a long one that still shows","a file is parsed into its cues in time order, with their text"])
+          folder=pathlib.Path("player/local/build/test-results/testDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==18
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:testDebugUnitTest") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"06317a3c095315dca5f6c5405eba2b8e71e2a55b","cases":18,"failures":0,"errors":0,"skips":0},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: exo-subtitle-read-contract-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
