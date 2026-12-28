@@ -95,6 +95,8 @@ class ServerDatabaseMigrationTest {
         helper.createDatabase(27).use { connection ->
             connection.insertRows(27)
             connection.insertSecondServer()
+            connection.execSQL("INSERT INTO users (id, name, serverId) VALUES ('$NEW_USER', 'No token', '$SERVER')")
+            connection.execSQL("UPDATE users SET accessToken = 'erkv-jellyfin-v1:legacy' WHERE id = '$SECOND_USER'")
             connection.execSQL(
                 "CREATE TRIGGER reject_second_token BEFORE UPDATE OF accessToken ON users " +
                     "WHEN OLD.id = '$SECOND_USER' BEGIN SELECT RAISE(ABORT, 'synthetic rejection'); END",
@@ -112,7 +114,8 @@ class ServerDatabaseMigrationTest {
         AndroidSQLiteDriver().open(dbFile.path).use { connection ->
             assertEquals(27L, connection.long("PRAGMA user_version"))
             assertEquals(TOKEN, connection.text("SELECT accessToken FROM users WHERE id = '$USER'"))
-            assertEquals(SECOND_TOKEN, connection.text("SELECT accessToken FROM users WHERE id = '$SECOND_USER'"))
+            assertEquals("erkv-jellyfin-v1:legacy", connection.text("SELECT accessToken FROM users WHERE id = '$SECOND_USER'"))
+            assertNull(connection.text("SELECT accessToken FROM users WHERE id = '$NEW_USER'"))
             connection.execSQL("DROP TRIGGER reject_second_token")
         }
         val retry = Room.databaseBuilder(context, ServerDatabase::class.java, dbFile.path)
@@ -122,9 +125,68 @@ class ServerDatabaseMigrationTest {
         try {
             val store = RoomServerStore(retry.getServerDatabaseDao(), CIPHER)
             assertEquals(TOKEN, store.user(USER.toUserId())!!.accessToken)
-            assertEquals(SECOND_TOKEN, store.user(SECOND_USER.toUserId())!!.accessToken)
+            assertEquals("erkv-jellyfin-v1:legacy", store.user(SECOND_USER.toUserId())!!.accessToken)
+            assertNull(store.user(NEW_USER.toUserId())!!.accessToken)
         } finally {
             retry.close()
+        }
+    }
+
+    @Test
+    fun `fresh key admission never provisions again when reopening an existing database`() = runBlocking {
+        val name = "credential-admission-test"
+        context.deleteDatabase(name)
+        val file = context.getDatabasePath(name)
+        var provisions = 0
+        var available = false
+        val callback = jellyfinCredentialAdmission(
+            provision = { provisions++; available = true },
+            requireExisting = { check(available) },
+        )
+        fun open() = Room.databaseBuilder(context, ServerDatabase::class.java, file.path)
+            .setDriver(AndroidSQLiteDriver())
+            .addMigrations(*MIGRATIONS.toTypedArray())
+            .addCallback(callback)
+            .build()
+        try {
+            val fresh = open()
+            try {
+                assertTrue(fresh.getServerDatabaseDao().getServers().isEmpty())
+                assertEquals(1, provisions)
+            } finally {
+                fresh.close()
+            }
+            val envelope = checkNotNull(CIPHER.encrypt(SERVER, USER, TOKEN))
+            AndroidSQLiteDriver().open(file.path).use { connection ->
+                connection.insertRows(28)
+                connection.prepare("UPDATE users SET accessToken = ? WHERE id = ?").use {
+                    it.bindText(1, envelope)
+                    it.bindText(2, USER)
+                    check(!it.step())
+                }
+            }
+            available = false
+            val unavailable = open()
+            try {
+                assertTrue(runCatching { unavailable.getServerDatabaseDao().getServers() }.isFailure)
+                assertEquals(1, provisions)
+            } finally {
+                unavailable.close()
+            }
+            AndroidSQLiteDriver().open(file.path).use { connection ->
+                assertEquals(28L, connection.long("PRAGMA user_version"))
+                assertEquals(envelope, connection.text("SELECT accessToken FROM users WHERE id = '$USER'"))
+            }
+            available = true
+            val reopened = open()
+            try {
+                assertEquals(TOKEN, RoomServerStore(reopened.getServerDatabaseDao(), CIPHER).user(USER.toUserId())!!.accessToken)
+                assertEquals(1, provisions)
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
         }
     }
 
@@ -182,7 +244,7 @@ class ServerDatabaseMigrationTest {
                 assertEquals(
                     listOf(USER to TOKEN, SECOND_USER to SECOND_TOKEN),
                     rows("SELECT id, accessToken FROM users ORDER BY id").map { (id, envelope) ->
-                        id to CIPHER.decrypt(if (id == USER) SERVER else SECOND_SERVER, id, envelope)
+                        id to CIPHER.decrypt(if (id == USER) SERVER else SECOND_SERVER, checkNotNull(id), envelope)
                     },
                 )
                 assertEquals(
