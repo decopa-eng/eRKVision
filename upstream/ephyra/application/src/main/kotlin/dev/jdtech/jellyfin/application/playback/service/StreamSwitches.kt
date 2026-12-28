@@ -97,6 +97,7 @@ class StreamSwitches<T>(
     private var pendingAudio: AudioPick? = null
     private var job: Job? = null
     private var queueGeneration = 0L
+    private var closed = false
     /** CE (#837): the item [itemPlays] looked at last. */
     private var itemLookedAt: ItemId? = null
 
@@ -105,6 +106,7 @@ class StreamSwitches<T>(
      * network in use when it is made, and stored as that network's setting.
      */
     fun selectBitrate(bitrate: Int) {
+        if (closed) return
         val network = resolvePlayback.qualityNetwork()
         if (bitrate == wantedBitrate) {
             // CE (#837): no new streams, but the pick is stored: the network in use may have
@@ -140,6 +142,7 @@ class StreamSwitches<T>(
      * Returns the cap the queue is asked for again under, or null when it is not.
      */
     fun itemPlays(itemId: ItemId, streamCap: Int?): Int? {
+        if (closed) return null
         if (itemId == itemLookedAt) return null
         itemLookedAt = itemId
         val cap = streamCap ?: return null
@@ -159,6 +162,7 @@ class StreamSwitches<T>(
      * it fails.
      */
     internal fun followBitrate(bitrate: Int) {
+        if (closed) return
         // That switch is on its way already.
         if (bitrate == wantedBitrate && job?.isActive == true) return
         // A pick this cancels stays stored: it was the user's choice for its network.
@@ -174,6 +178,7 @@ class StreamSwitches<T>(
      * follows it unless a switch is on its way, which decides that.
      */
     internal fun playingAt(bitrate: Int) {
+        if (closed) return
         playingBitrate = bitrate
         if (job?.isActive == true || wantedBitrate == bitrate) return
         wantedBitrate = bitrate
@@ -190,6 +195,7 @@ class StreamSwitches<T>(
         playingIndex: Int?,
         before: suspend () -> Unit = {},
     ) {
+        if (closed) return
         val pending = pendingAudio?.takeIf { it.itemId == itemId }
         // Back to the track that plays: only a pick on its way has to be undone.
         if (streamIndex == playingIndex && pending == null) return
@@ -204,6 +210,7 @@ class StreamSwitches<T>(
      * Call on the application thread before publishing the replacement playlist.
      */
     fun onQueueReplaced(streamCap: Int?) {
+        if (closed) return
         queueGeneration++
         val old = job
         job = null
@@ -216,7 +223,21 @@ class StreamSwitches<T>(
         host.showBitrate(playingBitrate)
     }
 
+    /** Retire all pending work before the owning player is released, even if its scope lives on. */
+    fun close() {
+        if (closed) return
+        closed = true
+        queueGeneration++
+        val old = job
+        job = null
+        pendingAudio = null
+        undoStores.clear()
+        itemLookedAt = null
+        old?.cancel()
+    }
+
     private fun restart() {
+        if (closed) return
         job?.cancel()
         val bitrate = wantedBitrate
         val audio = pendingAudio
