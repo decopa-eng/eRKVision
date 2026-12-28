@@ -1,0 +1,29 @@
+{
+  "name": "tv-subtitle-document-handler",
+  "scope": "actual TV compile and shared document handler policy",
+  "run_id": 52320003100,
+  "job_id": 161812027419,
+  "artifact_id": 18061405593,
+  "archive_bytes": 7956,
+  "archive_sha256": "0a5584bf9ccb9c6601fcd26b4ff17c8c3d0de110d1d0aa53ef85c4fcee1a416d",
+  "xml_sha256": "f3ca292855cf4dfedae01928e1dcd0c64967cef1917cbf3d17accaf34f53a779",
+  "source": "f5b326a3a694eac3c9d6d44241bdfd893de03aad",
+  "tree": "e732b1c61bbdda051caccf3e26169e40473364ac",
+  "parent": "62567f6d74b3e548eaff22c4624d1468594f0a75",
+  "paths": [
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt",
+    "upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/ZipDocumentHandler.kt"
+  ],
+  "cases": 2,
+  "build": "BUILD SUCCESSFUL in 3m 48s",
+  "compile_task": ":app:tv:compileLibreDebugKotlin",
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "qualification": "SOFTWARE_QUALIFIED (bounded compile/component)",
+  "limitations": [
+    "Not installed runtime, physical devices, cue rendering, full feature or release acceptance"
+  ]
+}

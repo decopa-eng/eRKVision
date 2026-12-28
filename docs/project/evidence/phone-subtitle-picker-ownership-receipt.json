@@ -1,0 +1,31 @@
+{
+  "name": "phone-subtitle-picker-ownership",
+  "scope": "actual phone compile and shared picker admission",
+  "run_id": 52319477057,
+  "job_id": 161810219893,
+  "artifact_id": 18061161717,
+  "archive_bytes": 9888,
+  "archive_sha256": "cf5bc1be3c74cf448014efe978d60cb4bb8c63d70ef6c7b0bb0c92803414cacb",
+  "xml_sha256": "cd34a9637ddbace1fbe4ec602e9a76fe4d9a8752737a3b38918490f2b695b9b2",
+  "source": "62567f6d74b3e548eaff22c4624d1468594f0a75",
+  "tree": "52f437f2e7208649b7bf43db4df43e5f989c8478",
+  "parent": "e422e7d0124a99353074302c4e9a8e2b821fe8b3",
+  "paths": [
+    "upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracksTest.kt"
+  ],
+  "cases": 15,
+  "build": "BUILD SUCCESSFUL in 6m 17s",
+  "compile_task": ":app:phone:compileLibreDebugKotlin",
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "qualification": "SOFTWARE_QUALIFIED (bounded compile/component)",
+  "limitations": [
+    "Not installed runtime, physical devices, cue rendering, full feature or release acceptance"
+  ]
+}
