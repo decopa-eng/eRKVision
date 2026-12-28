@@ -85,12 +85,16 @@ class EngineChangeLiveTest {
     @Test fun cancelledRecoveryReportsCurrentErrorOnceAfterCleanup() = runTest {
         val live = EngineChangeLive(this, StandardTestDispatcher(testScheduler))
         val order = mutableListOf<String>()
-        assertTrue(live.launchRecovery(failure(), { true }, { order += "report" }) {
+        val intercepted = failure()
+        assertTrue(live.launchRecovery(intercepted, { true }, { order += "report" }) {
             try { awaitCancellation() } finally { order += "cleanup" }
         })
         runCurrent()
         live.invalidate()
         live.invalidate()
+        assertFalse(live.launchRecovery(intercepted, { true }, { order += "duplicate" }) {
+            error("Duplicate recovery must not start")
+        })
         runCurrent()
         assertEquals(listOf("cleanup", "report"), order)
         live.close()
