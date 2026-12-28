@@ -1,0 +1,141 @@
+name: MPV actual native language selection
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mpv-native-language-runtime.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-mpv-native-language-runtime
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - name: Verify qualified native options and exact test-only successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52344086525 | jq -e '.id==52344086525 and .head_sha=="dd89eb08fb065c4e255945b9f6c3767675512e08" and .path==".github/workflows/mpv-native-language-options.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/mpv-native-language-options.yml?ref=dd89eb08fb065c4e255945b9f6c3767675512e08' | jq -e '.sha=="cfbb5a72b6326924627f5e4142c68021403ff025"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/verification/mpv-native-language-runtime
+          test "$(git -C project rev-parse FETCH_HEAD)" = 5e302768b95ca51b49d2c8cd98e770f3771fc507
+          git -C project checkout --detach 5e302768b95ca51b49d2c8cd98e770f3771fc507
+          test "$(git -C project rev-parse HEAD^{tree})" = 9c0caf28f0eafd7633d6ca34232f7147117812f6
+          test "$(git -C project rev-parse HEAD^)" = 93b7804e05f8469c4c1f441e1f1f5eef8f993ddf
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvLanguageSelectionInstrumentedTest.kt' > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvLanguageSelectionInstrumentedTest.kt')" = fa39ea79edc15bf88c6225c5f26914d7bfdf0638
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git ddf1de11cc9f7d21794621c8e7231b504514fa83
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = ddf1de11cc9f7d21794621c8e7231b504514fa83
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Generate synthetic dual-language MKV and verify track metadata
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || { sudo apt-get update; sudo apt-get install -y --no-install-recommends ffmpeg; }
+          mkdir -p player/local/src/androidTest/assets
+          printf '1\n00:00:00,000 --> 00:00:35,000\nEnglish synthetic cue\n' > "$RUNNER_TEMP/english.srt"
+          printf '1\n00:00:00,000 --> 00:00:35,000\nİstanbul ışık ŞĞÜÖÇ\n' > "$RUNNER_TEMP/turkish.srt"
+          file=player/local/src/androidTest/assets/mpv-language.mkv
+          ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x180:rate=24 -f lavfi -i sine=frequency=997:sample_rate=48000 -f lavfi -i sine=frequency=503:sample_rate=48000 -i "$RUNNER_TEMP/english.srt" -i "$RUNNER_TEMP/turkish.srt" -map 0:v -map 1:a -map 2:a -map 3:s -map 4:s -t 35 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -ac 2 -c:s srt -metadata:s:a:0 language=eng -metadata:s:a:1 language=tur -metadata:s:s:0 language=eng -metadata:s:s:1 language=tur -disposition:a:0 default -disposition:a:1 0 -disposition:s:0 default -disposition:s:1 0 "$file"
+          ffprobe -v error -show_streams -show_format -of json "$file" > ../../../evidence/fixture.json
+          sha256sum "$file" > ../../../evidence/fixture.sha256
+          python3 - <<'PY'
+          import json
+          p=json.load(open("../../../evidence/fixture.json"))
+          assert len(p["streams"])==5
+          v,*tracks=p["streams"]
+          assert (v["codec_name"],v["width"],v["height"],v["pix_fmt"])==("h264",320,180,"yuv420p")
+          assert [(s["codec_type"],s["codec_name"],s["tags"]["language"],s["disposition"]["default"],s["disposition"]["forced"]) for s in tracks]==[("audio","aac","eng",1,0),("audio","aac","tur",0,0),("subtitle","subrip","eng",1,0),("subtitle","subrip","tur",0,0)]
+          assert float(p["format"]["duration"])>=34
+          PY
+      - name: Assemble only diagnostic Android test APK
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:assembleDebugAndroidTest 2>&1 | tee ../../../evidence/assembly.txt
+          grep -Fx '> Task :player:local:compileDebugKotlin' ../../../evidence/assembly.txt
+          grep -F 'BUILD SUCCESSFUL' ../../../evidence/assembly.txt
+      - name: Provision API35 emulator
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install platform-tools emulator "system-images;android-35;google_apis;x86_64"
+      - name: Boot disposable API35 emulator
+        run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-mpv-language
+      - name: Verify actual embedded Turkish selection and manual subtitle off
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx x86_64
+          mapfile -d '' apks < <(find player/local/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/test-apk.sha256
+          adb install -t "${apks[0]}"
+          adb logcat -d -b crash > ../../../evidence/pretest-crash.txt
+          adb logcat -b main -c
+          runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell pm list instrumentation | tee ../../../evidence/instrumentation.txt
+          grep -F "instrumentation:$runner" ../../../evidence/instrumentation.txt
+          set +e
+          timeout 240 adb shell am instrument -w -r -e class 'dev.jdtech.jellyfin.player.local.engine.MpvLanguageSelectionInstrumentedTest#actualRegionalTurkishSelectionAndManualOff' "$runner" | tr -d '\r' | tee ../../../evidence/runtime.txt
+          instrument_rc=$?
+          set -e
+          adb logcat -d -s eRKVISION.MpvLanguage:I '*:S' > ../../../evidence/language.txt
+          test "$instrument_rc" -eq 0
+          python3 - <<'PY'
+          import json,re
+          from pathlib import Path
+          p=Path("../../../evidence")
+          s=(p/"runtime.txt").read_text()
+          t=(p/"language.txt").read_text()
+          name="actualRegionalTurkishSelectionAndManualOff"
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)==[name,name]
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          markers=["PASS actual embedded audio and subtitle inventory eng,tur","PASS regional preference selected native Turkish audio and subtitles","PASS manual subtitle off retained Turkish audio and advancing same item"]
+          assert all(t.count(m)==1 for m in markers)
+          assert [t.index(m) for m in markers]==sorted(t.index(m) for m in markers)
+          (p/"language-runtime.json").write_text(json.dumps({"source":"5e302768b95ca51b49d2c8cd98e770f3771fc507","production_parent":"93b7804e05f8469c4c1f441e1f1f5eef8f993ddf","methods":1,"markers":markers,"scope":"actual native embedded track selection and same-item playback, not rendered subtitle pixels or physical output"},indent=2)+"\n")
+          PY
+      - name: Preserve diagnostics and stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          timeout 25 adb logcat -d -t 4000 > evidence/android-logcat.txt 2>&1 || true
+          cp "$RUNNER_TEMP/emulator.log" evidence/emulator.log 2>/dev/null || true
+          adb emu kill || true
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mpv-native-language-runtime-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn

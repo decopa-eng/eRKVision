@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "scope": "MPV native language option mapping",
+  "qualification": "SOFTWARE_QUALIFIED (bounded player component)",
+  "source": "93b7804e05f8469c4c1f441e1f1f5eef8f993ddf",
+  "tree": "16ecf0599f3722ea4f7a2464d980d263a495191e",
+  "parent": "7f53537619f3a221c42a8c06ad30d0321e44d4ab",
+  "workflow_head": "dd89eb08fb065c4e255945b9f6c3767675512e08",
+  "run_id": 52344086525,
+  "job_id": 161894591236,
+  "artifact_id": 18068674635,
+  "archive_bytes": 6605,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "7af72fa59f3834f289df7ac50525507dc2d2c64e8cc3acdb182a6ecd8b3f88d4",
+  "xml_sha256": "c519394425ff2ba690d2e251fc7e09f3886071fa6165d86ee482c609545bd850",
+  "paths": [
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvLanguageOptions.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvLanguageOptionsTest.kt"
+  ],
+  "cases": 3,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 56s",
+  "limits": [
+    "Component mapping tests, not actual native playback",
+    "Existing Gradle/compiler deprecation warnings retained"
+  ]
+}
