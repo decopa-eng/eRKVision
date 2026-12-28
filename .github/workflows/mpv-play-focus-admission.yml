@@ -1,0 +1,86 @@
+name: MPV play focus admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mpv-play-focus-admission.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact candidate and prior native success
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52234246016 > evidence/parent-run.json
+          python3 - <<'PY'
+          import json
+          p=json.load(open("evidence/parent-run.json"))
+          assert p["head_sha"]=="0208f24f16b895ade7d798ba430db2eed05e7400" and p["status"]=="completed" and p["conclusion"]=="success"
+          PY
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git 482f0608480cb1c248f1bf4ae68d67e8b2854058
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 482f0608480cb1c248f1bf4ae68d67e8b2854058
+          test "$(git -C project rev-parse HEAD^{tree})" = e4b268e048c1c5d7a9991bc86bda13f24d8b71c9
+          test "$(git -C project rev-parse HEAD^)" = 3c618f66c39e982863e7e93849bae048caedd921
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvPlayRequest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvPlayRequestTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = 890ad74ad12c66f74fd27b74ff83fcbd46744f58
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvPlayRequest.kt')" = 67df6aabd5fedccc16de24d4ac3d68ddd13f7f88
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvPlayRequestTest.kt')" = 06aeb99b6513e495fc904f6f5a930c5742974617
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test explicit focus admission and compile actual player
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.mpv.MpvPlayRequestTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require five distinct passing focus request cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.player.local.engine.mpv.MpvPlayRequestTest"
+          path=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-"+cls+".xml")
+          names=["deniedFocusRemainsPausedAndCanRetry","deniedBeforePreparationNeverPublishesPlayIntent","grantedBeforePreparationPublishesIntentWithoutPrematureUnpause","pauseDoesNotRequestFocusAndQueuesBeforePublication","duplicateAndRetiredRequestsDoNothing"]
+          cases=ET.parse(path).getroot().findall("testcase")
+          assert len(cases)==len(names)
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==set(names)
+          assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert "> Task :player:local:compileDebugKotlin" in log.splitlines()
+          print("PASS five explicit focus admission cases and actual shared player compile")
+          PY
+      - name: Preserve raw XML even after failure
+        if: always()
+        run: |
+          mkdir -p evidence
+          report='project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-dev.jdtech.jellyfin.player.local.engine.mpv.MpvPlayRequestTest.xml'
+          if test -f "$report"; then cp "$report" evidence/; fi
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mpv-play-focus-admission-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn

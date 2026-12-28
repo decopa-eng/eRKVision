@@ -1,8 +1,6 @@
 name: Native display handoff
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/native-staging-surface.yml']
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read

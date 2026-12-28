@@ -1,0 +1,36 @@
+{
+  "feature": "F-058",
+  "revision": 500,
+  "source": "7df1abcb6e4bdc2327eebac6b2c3b1c793fd59c3",
+  "tree": "507d00bcef8e13b31c0959aef2bd88619fd0e1c6",
+  "production_parent": "3c618f66c39e982863e7e93849bae048caedd921",
+  "workflow_head": "0208f24f16b895ade7d798ba430db2eed05e7400",
+  "run": 52234246016,
+  "job": 161528799218,
+  "conclusion": "success",
+  "compile": {
+    "task": ":player:local:compileDebugKotlin",
+    "assembly": "BUILD SUCCESSFUL in 3m 59s"
+  },
+  "native": {
+    "executed": 1,
+    "failed": 0,
+    "scope": "API35 x86_64 synthetic loopback HTTP HEVC Main10 SDR silent 1080p24",
+    "markers_required_and_validated": [
+      "primary decoder and inventory admission",
+      "native paused staging and readback",
+      "same session token and paused publication",
+      "explicit play advances and renders replacement"
+    ]
+  },
+  "artifact": {
+    "id": 18024359077,
+    "bytes": 39576,
+    "sha256": "872ebecd7d837182a78b223d37608c8838bb17e8bb5b9791134aa92756e1510d",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "Job logs, step conclusions and artifact API inspected; raw ZIP not independently downloaded",
+    "No real device, audio/AVR/HDR, full ViewModel/Jellyfin, production automatic switching or new focus-candidate acceptance"
+  ]
+}
