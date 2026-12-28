@@ -1,0 +1,62 @@
+{
+  "revision": 518,
+  "scope": "actual OS AppOps focus denial and explicit retry on exact native handoff",
+  "source": "e2183a8637dd3ba710257a4f7e5b8cbc8a4eed6c",
+  "tree": "1f3464f4fbd27b067de546a08f8cd86b8b35a609",
+  "production_parent": "6f15689cc3898ef89fdd17f054b3cb62a2273d07",
+  "workflow_head": "7ec6ba66006ddc405f4c4a0000c43afd1e7ab2d6",
+  "run": 52255138331,
+  "job": 161595340420,
+  "conclusion": "success",
+  "build": "BUILD SUCCESSFUL in 3m 18s",
+  "instrumentation": {
+    "sdk": 35,
+    "abi": "x86_64",
+    "tests": 1,
+    "failures": 0,
+    "status_codes": [
+      1,
+      0
+    ],
+    "final_code": -1,
+    "primary_error": 4003,
+    "focus_results": [
+      0,
+      1
+    ],
+    "original_policy": "foreground",
+    "restored_policy": "foreground",
+    "baseline_public_position_ms": 4000,
+    "denied_public_position_ms": 4000,
+    "resume_observed_position_ms": 4041,
+    "passed_markers": [
+      "primary decoder and inventory admission",
+      "native paused staging and readback",
+      "same session token and paused publication",
+      "baseline platform focus granted",
+      "baseline native paused readback after surface handoff",
+      "real platform focus probe denied",
+      "denied explicit play preserves native pause and public intent",
+      "original focus AppOps mode restored",
+      "explicit play advances and renders replacement"
+    ]
+  },
+  "artifact": {
+    "id": 18034076398,
+    "bytes": 39798,
+    "sha256": "f8bc3567c2e6a5596be7e8315c15430661dd98938fe8291b609b586323af92d7",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "zip_integrity_verified": true,
+    "entries": 16,
+    "handoff_sha256": "cfc67ba3d3bd9040f95b8dbc46045d2dc4586cee212fe62eab2c922ec7478aa9",
+    "runtime_sha256": "f23961cc1f3a25c867b69c454f67ecfd5b8109dcb4a1a74d2e293d9529d7f2ca",
+    "android_crash_bytes": 0,
+    "pretest_crash_bytes": 0
+  },
+  "limits": [
+    "One synthetic silent Main10 SDR native handoff on API35 emulator, not full PlayerViewModel/Jellyfin failure composition",
+    "Actual AppOps denial and successful explicit retry, not every OS denial reason",
+    "No physical audio, AVR/HDR or release acceptance; production automatic switch remains disabled"
+  ]
+}
