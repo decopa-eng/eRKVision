@@ -3,6 +3,10 @@ package dev.jdtech.jellyfin.ce.watchnext
 import android.content.Context
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -14,10 +18,17 @@ import javax.inject.Singleton
 class WatchNextStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences("watch_next", Context.MODE_PRIVATE)
 
-    /** The user whose items the programs show. */
-    var ownerUserId: String?
-        get() = prefs.getString(KEY_OWNER, null)
-        set(value) = prefs.edit { putString(KEY_OWNER, value) }
+    /** The account whose items the programs show. Legacy user-only ownership is unknown. */
+    var ownerAccount: AccountKey?
+        get() {
+            val server = prefs.getString(KEY_OWNER_SERVER, null)?.takeIf { it.isNotBlank() } ?: return null
+            val user = prefs.getString(KEY_OWNER, null)?.takeIf { it.isNotBlank() } ?: return null
+            return AccountKey(server.toServerId(), user.toUserId())
+        }
+        set(value) = prefs.edit {
+            putString(KEY_OWNER_SERVER, value?.serverId?.asString())
+            putString(KEY_OWNER, value?.userId?.asString())
+        }
 
     /** Program id per item id. */
     var programs: Map<String, Long>
@@ -78,6 +89,7 @@ class WatchNextStore @Inject constructor(@ApplicationContext context: Context) {
 
     private companion object {
         const val KEY_OWNER = "owner_user_id"
+        const val KEY_OWNER_SERVER = "owner_server_id"
         const val KEY_PROGRAMS = "programs"
         const val KEY_DISMISSED = "dismissed"
         const val SEPARATOR = "="

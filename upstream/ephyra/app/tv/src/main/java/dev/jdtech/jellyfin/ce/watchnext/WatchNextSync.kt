@@ -20,7 +20,7 @@ import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.database.ServerDatabaseStartup
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
-import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.util.concurrent.TimeUnit
@@ -129,20 +129,22 @@ constructor(
 
     private suspend fun sync(): Result {
         val session = activeServer.value
-        val userId = session.userId?.asString()
+        val account = session.account?.takeIf {
+            it.serverId.value.isNotBlank() && it.userId.value.isNotBlank()
+        }
         val hideSpoilers = appPreferences.getValue(appPreferences.hideSpoilers)
         val isCurrent = {
             activeServer.value === session &&
                 appPreferences.getValue(appPreferences.tvWatchNext) &&
                 appPreferences.getValue(appPreferences.hideSpoilers) == hideSpoilers
         }
-        if (!appPreferences.getValue(appPreferences.tvWatchNext) || userId == null) {
+        if (!appPreferences.getValue(appPreferences.tvWatchNext) || account == null) {
             if (!resetWatchNextOwner(publisher, store, null)) return cleanupFailure()
             return Result.success()
         }
-        if (store.ownerUserId != userId) {
+        if (store.ownerAccount != account) {
             // Another user's items must not stay on the launcher.
-            if (!resetWatchNextOwner(publisher, store, userId)) return cleanupFailure()
+            if (!resetWatchNextOwner(publisher, store, account)) return cleanupFailure()
         }
         val published = publisher.readPublished() ?: return Result.success()
 
@@ -176,7 +178,7 @@ constructor(
         val publishedCurrent =
             try {
                 publishCurrentWatchNext(isCurrent) {
-                    store.programs = publisher.apply(plan, published, userId)
+                    store.programs = publisher.apply(plan, published, account)
                     store.updateDismissed(before = dismissedBefore, after = plan.dismissed)
                 }
             } catch (e: CancellationException) {
@@ -211,11 +213,11 @@ private const val RECOVERY_CLEANUP = "recovery_cleanup"
 internal fun resetWatchNextOwner(
     publisher: WatchNextPublisher,
     store: WatchNextStore,
-    ownerUserId: String?,
+    ownerAccount: AccountKey?,
 ): Boolean {
     if (!publisher.clear()) return false
     store.clear()
-    if (ownerUserId != null) store.ownerUserId = ownerUserId
+    if (ownerAccount != null) store.ownerAccount = ownerAccount
     return true
 }
 

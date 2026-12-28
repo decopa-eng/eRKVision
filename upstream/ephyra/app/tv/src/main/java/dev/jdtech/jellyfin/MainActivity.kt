@@ -31,7 +31,7 @@ import dev.jdtech.jellyfin.core.presentation.posters.LocalPosterSize
 import dev.jdtech.jellyfin.core.presentation.session.LocalServerSession
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
 import dev.jdtech.jellyfin.core.presentation.spoiler.Spoilers
-import dev.jdtech.jellyfin.domain.common.model.asString
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.domain.server.port.ServerSession
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.setup.presentation.localnetwork.LocalNetworkBlockViewModel
@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
     private val localNetworkBlockViewModel: LocalNetworkBlockViewModel by viewModels()
 
     @Inject lateinit var serverSession: Lazy<ServerSession>
+
+    @Inject lateinit var activeServer: ActiveServerHolder
 
     @Inject lateinit var householdProfiles: HouseholdProfileService
     @Inject lateinit var tmdbUi: dev.jdtech.jellyfin.core.presentation.household.TmdbUiAccess
@@ -77,7 +79,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             databaseReady = (application as BaseApplication).databaseReady.await()
             if (databaseReady) {
-                watchNextLink = pendingWatchNextLink?.takeIf(::isCurrentUserLink)
+                watchNextLink = pendingWatchNextLink?.takeIf(::isCurrentAccountLink)
                 pendingWatchNextLink = null
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                     localNetworkBlockViewModel.refresh()
@@ -147,6 +149,7 @@ class MainActivity : ComponentActivity() {
                             askUserOnStart = state.askUserOnStart,
                             profileLocked = state.profileLocked,
                             watchNextLink = watchNextLink,
+                            isCurrentWatchNextLink = ::isCurrentAccountLink,
                             onWatchNextLinkOpened = { watchNextLink = null },
                         )
                     }
@@ -180,7 +183,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         val link = WatchNextLink.fromIntent(intent) ?: return
         if (databaseReady) {
-            if (isCurrentUserLink(link)) watchNextLink = link
+            if (isCurrentAccountLink(link)) watchNextLink = link
         } else {
             pendingWatchNextLink = link
         }
@@ -192,9 +195,9 @@ class MainActivity : ComponentActivity() {
         if (databaseReady) watchNextSync.requestSync()
     }
 
-    /** A link for another user than the current one opens the app without playing it. */
-    private fun isCurrentUserLink(link: WatchNextLink): Boolean =
-        link.userId == serverSession.get().userId?.asString()
+    /** A stale or foreign account link opens the app without playing it. */
+    private fun isCurrentAccountLink(link: WatchNextLink): Boolean =
+        link.matchesAccount(activeServer.value.account)
 
     private companion object {
         const val PENDING_WATCH_NEXT = "pending_watch_next"

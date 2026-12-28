@@ -60,6 +60,7 @@ fun NavigationRoot(
     askUserOnStart: Boolean = false,
     profileLocked: Boolean = false,
     watchNextLink: WatchNextLink? = null,
+    isCurrentWatchNextLink: (WatchNextLink) -> Boolean = { false },
     onWatchNextLinkOpened: () -> Unit = {},
 ) {
     val setupComplete = hasServers && hasCurrentServer && hasCurrentUser
@@ -97,9 +98,11 @@ fun NavigationRoot(
     // page (an episode's season, #130), and from there to Home.
     if (setupComplete && watchNextLink != null) {
         LaunchedEffect(watchNextLink) {
-            backStack.clear()
-            backStack.add(MainRoute)
-            backStack.addAll(watchNextRoutes(watchNextLink))
+            if (isCurrentWatchNextLink(watchNextLink)) {
+                backStack.clear()
+                backStack.add(MainRoute)
+                backStack.addAll(watchNextRoutes(watchNextLink))
+            }
             onWatchNextLinkOpened()
         }
     }

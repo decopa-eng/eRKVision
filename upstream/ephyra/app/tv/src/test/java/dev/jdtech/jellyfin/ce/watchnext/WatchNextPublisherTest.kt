@@ -6,6 +6,9 @@ import android.content.ContentValues
 import android.database.MatrixCursor
 import android.net.Uri
 import androidx.tvprovider.media.tv.TvContractCompat
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -118,21 +121,23 @@ class WatchNextPublisherTest {
         val publisher = WatchNextPublisher(context)
         val store = WatchNextStore(context)
         store.clear()
-        store.ownerUserId = "old"
+        val old = AccountKey("old-server".toServerId(), "same-user".toUserId())
+        val new = AccountKey("new-server".toServerId(), "same-user".toUserId())
+        store.ownerAccount = old
         store.programs = mapOf("old-item" to 12L)
         store.dismissed = mapOf("old-item" to 100L)
 
         repeat(3) {
-            assertFalse(resetWatchNextOwner(publisher, store, "new"))
-            assertEquals("old", store.ownerUserId)
+            assertFalse(resetWatchNextOwner(publisher, store, new))
+            assertEquals(old, store.ownerAccount)
             assertEquals(mapOf("old-item" to 12L), store.programs)
             assertEquals(mapOf("old-item" to 100L), store.dismissed)
         }
-        assertTrue(resetWatchNextOwner(publisher, store, "new"))
-        assertEquals("new", store.ownerUserId)
+        assertTrue(resetWatchNextOwner(publisher, store, new))
+        assertEquals(new, store.ownerAccount)
         assertTrue(store.programs.isEmpty())
         assertTrue(store.dismissed.isEmpty())
         assertTrue(resetWatchNextOwner(publisher, store, null))
-        assertEquals(null, store.ownerUserId)
+        assertEquals(null, store.ownerAccount)
     }
 }

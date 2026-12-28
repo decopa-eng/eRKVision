@@ -8,6 +8,7 @@ import androidx.tvprovider.media.tv.PreviewChannelHelper
 import androidx.tvprovider.media.tv.TvContractCompat
 import androidx.tvprovider.media.tv.WatchNextProgram
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
@@ -59,7 +60,7 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
     fun apply(
         plan: WatchNextPlan,
         published: List<PublishedProgram>,
-        userId: String,
+        account: AccountKey,
     ): Map<String, Long> {
         val programs =
             published
@@ -68,10 +69,10 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
                 .toMutableMap()
         for (programId in plan.deletes) deleteProgram(programId)
         for ((programId, entry) in plan.updates) {
-            helper.updateWatchNextProgram(entry.toProgram(userId), programId)
+            helper.updateWatchNextProgram(entry.toProgram(account), programId)
         }
         for (entry in plan.inserts) {
-            val programId = helper.publishWatchNextProgram(entry.toProgram(userId))
+            val programId = helper.publishWatchNextProgram(entry.toProgram(account))
             if (programId > 0) programs[entry.itemId] = programId
         }
         return programs
@@ -127,7 +128,7 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
         }
 
     @SuppressLint("RestrictedApi")
-    private fun WatchNextEntry.toProgram(userId: String): WatchNextProgram {
+    private fun WatchNextEntry.toProgram(account: AccountKey): WatchNextProgram {
         val builder =
             WatchNextProgram.Builder()
                 .setWatchNextType(
@@ -144,7 +145,7 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
                 .setDurationMillis(durationMs.toIntMillis())
                 .setIntentUri(
                     Uri.parse(
-                        WatchNextLink(itemId, itemType, userId)
+                        WatchNextLink(itemId, itemType, account)
                             .toIntent(context)
                             .toUri(Intent.URI_INTENT_SCHEME),
                     ),
