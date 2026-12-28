@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "scope": "MPV previous-item subtitle state retirement",
+  "qualification": "SOFTWARE_QUALIFIED (bounded player component)",
+  "source": "7b628542a1e7134613e15f70a41a280cf6dcd534",
+  "tree": "9ebff33f6ee3db28af0468158fb94b37e108f58b",
+  "parent": "ec9720248071eaeb30a3744367ef6db66178d8d2",
+  "workflow_head": "42ea728551db47dea2b6ca5585d626a921bdc9d4",
+  "run_id": 52358994099,
+  "job_id": 161945755153,
+  "artifact_id": 18077721187,
+  "archive_bytes": 8203,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "9a68f294dd61f5b5fd2c059c8cb8d0173c44a520a05a46fb13e4c3083fdc4ec7",
+  "xml_sha256": "4789e84d2d859f8221a8cc0db0ab4ca0714660c703807587315bb9db4f47af0f",
+  "paths": [
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFiles.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFilesTest.kt"
+  ],
+  "cases": 26,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 3m 47s",
+  "limits": [
+    "24 overlapping cases, two new; no measured RAM savings",
+    "No real transport, installed product or physical acceptance"
+  ]
+}

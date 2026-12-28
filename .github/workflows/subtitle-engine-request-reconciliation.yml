@@ -1,0 +1,95 @@
+name: Subtitle engine request reconciliation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/subtitle-engine-request-reconciliation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-subtitle-engine-request-reconciliation
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify both qualified components and exact reconciled successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52358994099 | jq -e '.id==52358994099 and .head_sha=="42ea728551db47dea2b6ca5585d626a921bdc9d4" and .path==".github/workflows/mpv-subtitle-retired-state.yml" and .status=="completed" and .conclusion=="success"' > evidence/mpv-predecessor-gate.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52359116214 | jq -e '.id==52359116214 and .head_sha=="f8c1c03b0bf24c315cbfe0e2e209fe216ae3e0c9" and .path==".github/workflows/exo-subtitle-read-contract.yml" and .status=="completed" and .conclusion=="success"' > evidence/exo-predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/mpv-subtitle-retired-state.yml?ref=42ea728551db47dea2b6ca5585d626a921bdc9d4' | jq -e '.sha=="c517d545aad3d32e7ca338e6c38a7b192600e075"' > evidence/mpv-predecessor-workflow.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/exo-subtitle-read-contract.yml?ref=f8c1c03b0bf24c315cbfe0e2e209fe216ae3e0c9' | jq -e '.sha=="fe7ae17e36529e12fcbfa5085fea81c4b4f9c533"' > evidence/exo-predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-engine-request-reconciliation
+          test "$(git -C project rev-parse FETCH_HEAD)" = 826d731c5fda837ce95a09052eab76696ee7936f
+          git -C project checkout --detach 826d731c5fda837ce95a09052eab76696ee7936f
+          test "$(git -C project rev-parse HEAD^{tree})" = d9cb409013d87f2d299451550a6179965990d1f8
+          test "$(git -C project rev-parse HEAD^)" = 693d991832ad75d4f947a0d50821777a9389fca3
+          test "$(git -C project rev-parse HEAD~1^{tree})" = 2af74ed3db6ac355fb9ef5ca040da94ad9067ec1
+          test "$(git -C project rev-parse HEAD~1^1)" = 7b628542a1e7134613e15f70a41a280cf6dcd534
+          test "$(git -C project rev-parse HEAD~1^2)" = 06317a3c095315dca5f6c5405eba2b8e71e2a55b
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~1^1 HEAD~1^2 > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleRequestTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          git -C project diff --name-only HEAD~1^1 HEAD^ | LC_ALL=C sort > evidence/merge-exo-paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaSource.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaPeriodTest.kt' | LC_ALL=C sort > expected-exo.txt
+          diff -u expected-exo.txt evidence/merge-exo-paths.txt
+          git -C project diff --name-only HEAD~1^2 HEAD^ | LC_ALL=C sort > evidence/merge-mpv-paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFiles.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFilesTest.kt' | LC_ALL=C sort > expected-mpv.txt
+          diff -u expected-mpv.txt evidence/merge-mpv-paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaSource.kt')" = 4a0609cf94ffbd905324c60c7a090b8142e29047
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaPeriodTest.kt')" = 72eef739d96a9511051e1c46d48510984fc31a51
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFiles.kt')" = 7340d229b14bc632f32dcb3bbd95d4d4fbf9171f
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFilesTest.kt')" = 0cfacbb582e46a1e38ddc1f37b4718f26b75919e
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = 45383ebfb7f9361182f30057989ebc0bc122393e
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleRequestTest.kt')" = f800512ffd0b4e2199e9504543025cfcff591910
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify new MPV request admission on reconciled source
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleRequestTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require two exact request admission cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleRequestTest"
+          expected=set(["invalid remote URLs terminate without leaving a pending download","valid request preserves its URL and becomes in flight only after admission"])
+          folder=pathlib.Path("player/local/build/test-results/testDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==2
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:testDebugUnitTest") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"826d731c5fda837ce95a09052eab76696ee7936f","cases":2,"failures":0,"errors":0,"skips":0},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: subtitle-engine-request-reconciliation-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "scope": "ExoPlayer external subtitle source read contract",
+  "qualification": "SOFTWARE_QUALIFIED (bounded player component)",
+  "source": "06317a3c095315dca5f6c5405eba2b8e71e2a55b",
+  "tree": "0e0e45e1da003115935d2fe077a211c01ddb8160",
+  "parent": "8d6f34a633b716f22cc323163c4eeb496873e785",
+  "workflow_head": "f8c1c03b0bf24c315cbfe0e2e209fe216ae3e0c9",
+  "run_id": 52359116214,
+  "job_id": 161946178985,
+  "artifact_id": 18077765741,
+  "archive_bytes": 7645,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "c8c642fa11efa0742ac80ae4e4bc759c3a5385ba215ababf0059cd1d5133f3aa",
+  "xml_sha256": "19ba9f11252e6e6c5e94b31edaa41cd84d26ae696428c5a920850be1314810ed",
+  "paths": [
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaSource.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaPeriodTest.kt"
+  ],
+  "cases": 18,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 3m 45s",
+  "limits": [
+    "17 overlapping cases, one new with three invalid counts",
+    "No server file-size policy or product acceptance"
+  ]
+}
