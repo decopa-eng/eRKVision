@@ -83,4 +83,49 @@ class PlaybackSurfaceOwnerTest {
         assertEquals(1, detached)
         assertEquals(listOf(player, null), events)
     }
+
+    @Test fun engineHandoffKeepsViewOwnerAndRejectsStalePlayer() {
+        val owner = PlaybackSurfaceOwner<Any>()
+        val view = Any()
+        val old = Any()
+        val next = Any()
+        val events = mutableListOf<Any?>()
+        owner.bind(view, old) { events += it }
+        assertFalse(owner.rebindPlayer(Any(), next))
+        assertTrue(owner.rebindPlayer(old, old))
+        assertTrue(owner.rebindPlayer(old, next))
+        assertFalse(owner.rebindPlayer(old, Any()))
+        owner.unbind(Any())
+        owner.unbind(view)
+        assertEquals(listOf(old, null, next, null), events)
+    }
+
+    @Test fun backgroundHandoffIsAllowedButClosedOwnerIsNot() {
+        val owner = PlaybackSurfaceOwner<Any>()
+        assertTrue(owner.rebindPlayer(Any(), Any()))
+        owner.close()
+        assertFalse(owner.rebindPlayer(Any(), Any()))
+    }
+
+    @Test fun engineHandoffFailureRetainsCleanupAndRefusesPartialBinding() {
+        val owner = PlaybackSurfaceOwner<Any>()
+        val view = Any()
+        val old = Any()
+        val next = Any()
+        val events = mutableListOf<Any?>()
+        var failDetach = true
+        owner.bind(view, old) {
+            events += it
+            if (it == null && failDetach) error("detach")
+            if (it === next) error("attach")
+        }
+        assertFailsWith<IllegalStateException> { owner.rebindPlayer(old, next) }
+        assertEquals(listOf(old, null), events)
+        failDetach = false
+        assertFailsWith<IllegalStateException> { owner.rebindPlayer(old, next) }
+        assertFalse(owner.rebindPlayer(old, Any()))
+        assertFalse(owner.rebindPlayer(next, Any()))
+        owner.close()
+        assertEquals(listOf(old, null, null, next, null), events)
+    }
 }

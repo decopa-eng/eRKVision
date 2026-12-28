@@ -25,6 +25,17 @@ internal class PlaybackSurfaceOwner<T : Any> {
         return true
     }
 
+    /** Transfer the existing view callback to a replacement player without changing its owner.
+     * A missing view is a valid background state; stale or partial bindings are not.
+     * On failure retain the binding that still needs cleanup. Caller must abort the handoff.
+     */
+    fun rebindPlayer(expected: T, replacement: T): Boolean {
+        if (closed) return false
+        val current = binding ?: return true
+        if (!current.attached || current.player !== expected) return false
+        return bind(current.owner, replacement, current.apply)
+    }
+
     fun unbind(owner: Any) {
         if (binding?.owner === owner) detachCurrent()
     }
