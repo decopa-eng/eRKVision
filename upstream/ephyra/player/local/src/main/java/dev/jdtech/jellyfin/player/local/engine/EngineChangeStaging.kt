@@ -46,9 +46,13 @@ internal class EngineChangeStaging(
     ): EngineLifetime? {
         var lifetime: EngineLifetime? = null
         var transferred = false
+        var claimed = false
         fun owns(): Boolean = observed()?.let { admission.isPending(attempt, it) } == true
         try {
             currentCoroutineContext().ensureActive()
+            val initial = observed() ?: return null
+            if (!admission.beginPreparation(attempt, initial)) return null
+            claimed = true
             val configuration = expected.localConfiguration ?: return null
             val uri = configuration.uri
             if (!owns() || snapshot.identity != attempt.identity ||
@@ -116,7 +120,7 @@ internal class EngineChangeStaging(
             return candidate
         } finally {
             if (!transferred) {
-                admission.cancel(attempt)
+                if (claimed) admission.cancel(attempt)
                 try {
                     lifetime?.release()
                 } catch (error: Exception) {

@@ -26,6 +26,7 @@ internal class EngineChangeAdmission {
     private var current: Identity? = null
     private var lastGeneration: Long? = null
     private var attempted = false
+    private var preparationStarted = false
     private var pending: Attempt? = null
     private var closed = false
 
@@ -54,6 +55,13 @@ internal class EngineChangeAdmission {
     /** Non-consuming ownership check for suspended candidate preparation. */
     fun isPending(attempt: Attempt, observed: Identity): Boolean =
         !closed && pending === attempt && current == observed && attempt.identity == observed
+
+    /** Exactly one candidate may be allocated for the reserved attempt. */
+    fun beginPreparation(attempt: Attempt, observed: Identity): Boolean {
+        if (preparationStarted || !isPending(attempt, observed)) return false
+        preparationStarted = true
+        return true
+    }
 
     /** Recheck ownership immediately before the caller performs the irreversible handoff. */
     fun consume(attempt: Attempt, observed: Identity): Boolean {

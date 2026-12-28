@@ -200,4 +200,22 @@ class EngineChangeStagingTest {
         assertNull(stage(this, local, b, y, expected = item.buildUpon().setUri("file:///video").build()))
         assertEquals(0, local.created)
     }
+
+    @Test fun duplicatePreparationCannotAllocateOrCancelTheFirstCandidate() = runTest {
+        val (admission, attempt) = admission()
+        val first = Fixture(item, off).apply { respond = false }
+        val second = Fixture(item, off)
+        val sessionScope = this
+        val job = async { stage(sessionScope, first, admission, attempt) }
+        runCurrent()
+        assertEquals(1, first.requests)
+        assertNull(stage(this, second, admission, attempt))
+        assertEquals(0, second.created)
+        assertTrue(admission.isPending(attempt, identity))
+        first.pending?.invoke(first.native())
+        val lifetime = assertNotNull(job.await())
+        assertTrue(admission.consume(attempt, identity))
+        lifetime.release()
+        assertEquals(1, first.released)
+    }
 }
