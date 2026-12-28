@@ -15,6 +15,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
 import dev.jdtech.jellyfin.domain.catalog.model.Playable
+import dev.jdtech.jellyfin.domain.catalog.model.VideoRangeType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
@@ -408,6 +409,6 @@ private fun ItemSource.isSilentMain10Sdr(): Boolean {
     val video = mediaStreams.singleOrNull() ?: return false
     return video.type == MediaStreamType.VIDEO && !video.isExternal &&
         video.codec.equals("hevc", ignoreCase = true) && video.profile.equals("Main 10", ignoreCase = true) &&
-        video.videoRangeType?.name == "SDR" && video.bitDepth == 10 &&
+        video.videoRangeType == VideoRangeType.SDR && video.bitDepth == 10 &&
         video.width == 1920 && video.height == 1080 && video.frameRate == 24f
 }

@@ -1548,7 +1548,7 @@ constructor(
         val replacement = engines[PlayerEngineId.MPV] ?: return false
         return engineChange.start(error, engineOwner, item, session, replacement, engineConfig(),
             subtitleDelayMs, playlistManager, playbackCallbacks, playbackSurface, mediaSessions,
-            stillCurrent = { mediaSession === session && player === original && items.singleOrNull() === item },
+            stillCurrent = { !navigation.isActive && mediaSession === session && player === original && items.singleOrNull() === item },
             buildItem = { it.buildPlaybackMediaItem(it.artworkUri?.let(::resolveArtworkUri), emptyList()) },
             refresh = { next ->
                 streamSwitches.onQueueReplaced(next.streamCap)

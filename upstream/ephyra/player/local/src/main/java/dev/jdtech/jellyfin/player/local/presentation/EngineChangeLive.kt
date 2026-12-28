@@ -16,6 +16,7 @@ import dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackState
 import dev.jdtech.jellyfin.player.local.engine.EngineChangeStaging
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngine
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +99,8 @@ internal class EngineChangeLive(private val scope: CoroutineScope) {
         val observed = { identity.takeIf { owns() } }
         val nextJob = scope.launch(Dispatchers.Main, start = CoroutineStart.LAZY) {
             var nextItem: PlayerItem? = null
-            val outcome = EngineChangeTransaction(admission).execute(
+            val outcome = try {
+                EngineChangeTransaction(admission).execute(
                 original, snapshot, EngineChangeAdmission.Eligibility(
                     PlayerEngineId.EXOPLAYER, true, true, true, true, true, true, false,
                 ), observed, ::owns,
@@ -119,7 +121,14 @@ internal class EngineChangeLive(private val scope: CoroutineScope) {
                 // resume automatically in this diagnostic; the user explicitly presses Play.
                 canResume = { false },
                 closeSession = closeSession,
-            )
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Timber.e("Engine diagnostic preflight failed: %s", error.javaClass.simpleName)
+                if (owns()) failed()
+                return@launch
+            }
             if (outcome == EngineChangeTransaction.Outcome.Failed ||
                 outcome == EngineChangeTransaction.Outcome.Rejected
             ) {

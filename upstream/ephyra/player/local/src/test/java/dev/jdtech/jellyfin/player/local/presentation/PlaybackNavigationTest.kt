@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.player.local.presentation
 
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
@@ -14,16 +16,19 @@ class PlaybackNavigationTest {
         val nav = PlaybackNavigation(this)
         val pending = CompletableDeferred<Unit>()
         val published = mutableListOf<String>()
+        assertFalse(nav.isActive)
         nav.launch {
             pending.await()
             ensureActive()
             published += "old"
         }
         runCurrent()
+        assertTrue(nav.isActive)
         nav.launch { published += "new" }
         pending.complete(Unit)
         runCurrent()
         assertEquals(listOf("new"), published)
+        assertFalse(nav.isActive)
         nav.close()
     }
 
@@ -56,5 +61,6 @@ class PlaybackNavigationTest {
         pending.complete(Unit)
         runCurrent()
         assertEquals(emptyList(), published)
+        assertFalse(nav.isActive)
     }
 }
