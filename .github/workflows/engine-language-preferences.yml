@@ -1,0 +1,122 @@
+name: Persisted engine language preferences
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/engine-language-preferences.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-engine-language-preferences
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - name: Verify both qualified engine runtimes and exact settings diagnostic
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52345683921 | jq -e '.id==52345683921 and .head_sha=="dcad903738c3eb46078c2054b3c1a2a8c94d5fc0" and .path==".github/workflows/mpv-native-language-runtime.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/mpv-native-language-runtime.yml?ref=dcad903738c3eb46078c2054b3c1a2a8c94d5fc0' | jq -e '.sha=="49eb93ef6a58d85cbd38102b275db146f9e05e99"' > evidence/predecessor-workflow.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52347909737 | jq -e '.id==52347909737 and .head_sha=="7de8c03a713565263612f2e39b16835d0d2541ed" and .path==".github/workflows/exo-native-language-runtime.yml" and .status=="completed" and .conclusion=="success"' > evidence/exo-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/exo-native-language-runtime.yml?ref=7de8c03a713565263612f2e39b16835d0d2541ed' | jq -e '.sha=="f23ddb2acc99847bd6ac9753803b114f48d0031c"' > evidence/exo-workflow.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/verification/engine-language-preferences
+          test "$(git -C project rev-parse FETCH_HEAD)" = b1c621b0f5756254803fac31740fc1fbeb95a7f4
+          git -C project checkout --detach b1c621b0f5756254803fac31740fc1fbeb95a7f4
+          test "$(git -C project rev-parse HEAD^{tree})" = 269e180464efbc9e9ac83f2b581bef27096713a2
+          test "$(git -C project rev-parse HEAD^)" = 93b7804e05f8469c4c1f441e1f1f5eef8f993ddf
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineLanguagePreferencesInstrumentedTest.kt' > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineLanguagePreferencesInstrumentedTest.kt')" = 7382757b1dc8ea68dceeff17cc8ac8dca29b6360
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git ddf1de11cc9f7d21794621c8e7231b504514fa83
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = ddf1de11cc9f7d21794621c8e7231b504514fa83
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Assemble only diagnostic Android test APK
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:assembleDebugAndroidTest 2>&1 | tee ../../../evidence/assembly.txt
+          grep -Fx '> Task :player:local:compileDebugKotlin' ../../../evidence/assembly.txt
+          grep -F 'BUILD SUCCESSFUL' ../../../evidence/assembly.txt
+      - name: Provision API35 emulator
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install platform-tools emulator "system-images;android-35;google_apis;x86_64"
+      - name: Boot disposable API35 emulator
+        run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-engine-language
+      - name: Verify actual factories consume persisted and cleared language settings
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx x86_64
+          mapfile -d '' apks < <(find player/local/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/test-apk.sha256
+          adb install -t "${apks[0]}"
+          adb logcat -d -b crash > ../../../evidence/pretest-crash.txt
+          adb logcat -b main -c
+          runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell pm list instrumentation | tee ../../../evidence/instrumentation.txt
+          grep -F "instrumentation:$runner" ../../../evidence/instrumentation.txt
+          set +e
+          timeout 240 adb shell am instrument -w -r -e class 'dev.jdtech.jellyfin.player.local.engine.EngineLanguagePreferencesInstrumentedTest#persistedLanguageSettingsReachBothFactories' "$runner" | tr -d '\r' | tee ../../../evidence/runtime.txt
+          instrument_rc=$?
+          set -e
+          adb logcat -d -s eRKVISION.EngineLanguage:I '*:S' > ../../../evidence/language.txt
+          test "$instrument_rc" -eq 0
+          python3 - <<'PY'
+          import json,re
+          from pathlib import Path
+          p=Path("../../../evidence")
+          s=(p/"runtime.txt").read_text()
+          t=(p/"language.txt").read_text()
+          name="persistedLanguageSettingsReachBothFactories"
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)==[name,name]
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          markers=["PASS EXOPLAYER persisted Turkish audio and text","PASS MPV persisted Turkish audio and text","PASS EXOPLAYER original audio and changed English text","PASS MPV original audio and changed English text","PASS EXOPLAYER cleared preferences on new engine","PASS MPV cleared preferences on new engine"]
+          assert all(t.count(m)==1 for m in markers)
+          assert [t.index(m) for m in markers]==sorted(t.index(m) for m in markers)
+          (p/"language-runtime.json").write_text(json.dumps({"source":"b1c621b0f5756254803fac31740fc1fbeb95a7f4","production_parent":"93b7804e05f8469c4c1f441e1f1f5eef8f993ddf","methods":1,"markers":markers,"scope":"actual production factory preference propagation on new engine creation; no playback, settings UI or physical acceptance"},indent=2)+"\n")
+          PY
+      - name: Preserve diagnostics and stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          timeout 25 adb logcat -d -t 4000 > evidence/android-logcat.txt 2>&1 || true
+          cp "$RUNNER_TEMP/emulator.log" evidence/emulator.log 2>/dev/null || true
+          adb emu kill || true
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: engine-language-preferences-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
