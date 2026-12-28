@@ -1,0 +1,87 @@
+name: Watch Next server account isolation
+on:
+  workflow_run:
+    workflows: ["Watch Next active session guard"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-watch-next-account-isolation
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.id == 52264678805 && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify exact successful session parent and eight-file account correction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52264678805 | jq -e '.head_sha=="077a26dc3683711c635b08abf04d296be433c954" and .path==".github/workflows/watch-next-session-guard.yml" and .status=="completed" and .conclusion=="success"' > evidence/parent-run.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/watch-next-account-isolation
+          test "$(git -C project rev-parse FETCH_HEAD)" = 96dbaffa23531739470e714c4a062700ce5cde04
+          git -C project checkout --detach 96dbaffa23531739470e714c4a062700ce5cde04
+          test "$(git -C project rev-parse HEAD^{tree})" = 4ac6aae3f92531ff013e021d45dac2a93843444c
+          test "$(git -C project rev-parse HEAD^)" = 771699e4098a2e2a7ce730ef252170cf01878e03
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/MainActivity.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/NavigationRoot.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextLink.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisher.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStore.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextAccountTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisherTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/MainActivity.kt')" = b998fe33e34f0d070ccb144dfc58a18d4cba9855
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/NavigationRoot.kt')" = 8f58fff03a223cf59e72ebc78670272ee2350595
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextLink.kt')" = 1f9e5573aba94a601f4c371fcb2aacc66a0fbcf7
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisher.kt')" = cfac99fd20737563a18b137e2028dffa10319aa0
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStore.kt')" = 83fbca78417aa62d7ae233264c8b7fda64591324
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt')" = ae78ad1c5eb79de08c699b0eff319023bc726f7a
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextAccountTest.kt')" = aee4a457a419a0de96b59215a7b22c616ab053d3
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisherTest.kt')" = 0b9414d6b44aa9f608703b41c8de83596294cf04
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile actual TV app and run only account isolation and provider transition cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.watchnext.WatchNextAccountTest --tests 'dev.jdtech.jellyfin.ce.watchnext.WatchNextPublisherTest.owner transition preserves old reconciliation state until provider is empty' 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require four distinct account and provider transition cases and zero nonpass
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          prefix="dev.jdtech.jellyfin.ce.watchnext."
+          names={(prefix+"WatchNextAccountTest",n) for n in ["intent round trip rejects same user on another server","legacy and blank server intents cannot authorize playback","legacy owner is unknown until both identities are stored"]}
+          names.add((prefix+"WatchNextPublisherTest","owner transition preserves old reconciliation state until provider is empty"))
+          folder=pathlib.Path("app/tv/build/test-results/testLibreDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==len(names)==4
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}==names
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
+          result={"source":"96dbaffa23531739470e714c4a062700ce5cde04","cases":4,"failures":0,"errors":0,"skips":0}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS exact Watch Next account isolation",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: watch-next-account-isolation-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
