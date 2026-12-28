@@ -1,0 +1,26 @@
+{
+  "feature": "F-058",
+  "source": "ea8063e98024c7def11c5e7067b3d85fdcf95d8b",
+  "tree": "d45ac6c4a1e6aec5d289460078d8a8f37411c3eb",
+  "parent": "aea3f9618b23d8583a2707e111cfe2be961e76a8",
+  "run": 52172980649,
+  "job": 161332214064,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 5,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 18001153213,
+    "bytes": 5360,
+    "runner_reported_sha256": "fac32cfa05fc08d162a50e21e6cf0411f4f9fb3a0422ac451b1a42bf9b8398c8",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "Robolectric Exo-to-Exo session identity and pure registration tests; no Android service lifecycle or MPV handoff",
+    "no live switch"
+  ]
+}
