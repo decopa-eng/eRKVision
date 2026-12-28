@@ -35,7 +35,10 @@ android {
     testOptions { unitTests { isIncludeAndroidResources = true } }
 
     // CE (#380): MigrationTestHelper reads the exported schemas from the test assets.
-    sourceSets { named("test") { assets.directories.add("$projectDir/schemas") } }
+    sourceSets {
+        named("test") { assets.directories.add("$projectDir/schemas") }
+        named("androidTest") { assets.directories.add("$projectDir/schemas") }
+    }
 }
 
 room3 { schemaDirectory("$projectDir/schemas") }
