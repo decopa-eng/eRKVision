@@ -72,8 +72,8 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
     val detailCollections = Preference("pref_detail_collections", true)
     val detailSimilar = Preference("pref_detail_similar", true)
     // CE (#331): scores from MDBList on the movie and show pages, with the user's own key. Off by
-    // default; while off, nothing is ever sent to MDBList. The key is kept here like the session's
-    // The key itself is stored through the device credential port, not this settings model.
+    // default; while off, nothing is ever sent to MDBList. The key itself is stored through
+    // the device credential port, not this settings model.
     val externalRatings = Preference("pref_external_ratings", false)
     // CE (#618): an unwatched episode's still, title and overview are hidden until held.
     val hideSpoilers = Preference("pref_hide_spoilers", false)

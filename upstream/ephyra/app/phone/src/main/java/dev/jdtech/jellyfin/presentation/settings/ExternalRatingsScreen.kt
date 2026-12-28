@@ -156,6 +156,9 @@ private fun ExternalRatingsScreenLayout(
                             stringResource(SettingsR.string.ce_external_ratings_storage_error),
                             color = MaterialTheme.colorScheme.error,
                         )
+                        TextButton(onClick = { onAction(ExternalRatingsSettingsAction.SetApiKey("")) }) {
+                            Text(stringResource(SettingsR.string.ce_external_ratings_clear_key))
+                        }
                     }
                     TextButton(
                         onClick = {

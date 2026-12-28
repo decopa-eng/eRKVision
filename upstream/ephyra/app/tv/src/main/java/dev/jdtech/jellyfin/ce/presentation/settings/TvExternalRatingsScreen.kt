@@ -145,6 +145,9 @@ private fun TvExternalRatingsScreenLayout(
                     stringResource(SettingsR.string.ce_external_ratings_storage_error),
                     color = MaterialTheme.colorScheme.error,
                 )
+                Button(onClick = { onAction(ExternalRatingsSettingsAction.SetApiKey("")) }, border = ephyraButtonBorder()) {
+                    Text(stringResource(SettingsR.string.ce_external_ratings_clear_key))
+                }
             }
             Spacer(Modifier.height(MaterialTheme.spacings.small))
             Text(
