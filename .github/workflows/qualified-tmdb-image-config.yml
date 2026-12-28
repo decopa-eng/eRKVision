@@ -1,0 +1,80 @@
+name: Qualified TMDB image configuration recovery
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/qualified-tmdb-image-config.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-qualified-tmdb-image-config
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Verify exact qualified backup parent and two-file TMDB correction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52252653338 | jq -e '.head_sha=="c4883a58ba1e007a765bfcdfbd4c580b2b9aff45" and .status=="completed" and .conclusion=="success"' > evidence/parent-run.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/qualified-tmdb-image-config
+          test "$(git -C project rev-parse FETCH_HEAD)" = fc4a0c16d1777ad1a5621810564885f214671d81
+          git -C project checkout --detach fc4a0c16d1777ad1a5621810564885f214671d81
+          test "$(git -C project rev-parse HEAD)" = fc4a0c16d1777ad1a5621810564885f214671d81
+          test "$(git -C project rev-parse HEAD^{tree})" = 0fc2902bcf8810c4ffc0da9c02d2a0d337914e26
+          test "$(git -C project rev-parse HEAD^)" = 0413c1be3b9c993e4ecc81ad65668ddee04b1e58
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalog.kt' 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalogTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalog.kt')" = a0a96f77afdb0cb5fe5391f426e4df6264380b77
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalogTest.kt')" = 4e0f3894d403a26d80811bfcb094ba8b2fc2016d
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run only affected TMDB catalog class
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :metadata:tmdb:test --tests dev.jdtech.jellyfin.metadata.tmdb.TmdbCatalogTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require all twenty distinct catalog cases and zero nonpass
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.metadata.tmdb.TmdbCatalogTest"
+          names=set(["movieSearchAndImageConfiguration","tvSearchUsesFirstAirDateYear","noTokenNoNetwork","malformedTokenNoNetwork","unsafeImageAndAdultResultsRejected","detailsAndRecommendations","seasonEpisodeImages","failureIsNotCachedOrLeaked","cacheExpiresAndClearsWhenTokenChanges","oversizedAndWrongIdentityRejected","rejectedDetailIdentityDoesNotPoisonRetryOrFetchArtwork","rejectedSeasonIdentityDoesNotPoisonRetry","malformedSearchCollectionIsNotAnEmptyCachedResult","malformedEpisodeCollectionIsNotAnEmptyCachedSeason","clearedInFlightRequestCannotReturnOrCache","tokenChangeDuringMultiRequestCannotMixCredentials","cancellationCancelsActualTransportCall","invalidArtworkConfigurationDoesNotPoisonRetryOrRepeatWithinOperation","partialArtworkConfigurationIsUsableButNotRetainedAcrossOperations","conservativeUniqueMatch"])
+          folder=pathlib.Path("metadata/tmdb/build/test-results/test")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==len(names)==20
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==names
+          assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
+          result={"source":"fc4a0c16d1777ad1a5621810564885f214671d81","cases":20,"failures":0,"errors":0,"skips":0}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS exact TMDB configuration recovery",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: qualified-tmdb-image-config-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/metadata/tmdb/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
