@@ -153,12 +153,12 @@ internal class MpvSubtitleFiles {
      */
     fun isWaitingFor(index: Int): Boolean =
         when (val current = selection) {
-            is Selection.File -> current.index == index && !current.shown
+            is Selection.File -> current.index == index && !current.shown && canRetry(files[index].url)
             Selection.Auto ->
                 index == defaultFile &&
                     !defaultShown &&
                     index !in trackIds &&
-                    (failures[files[index].url] ?: 0) < MAX_AUTOMATIC_RETRIES
+                    canRetry(files[index].url)
             else -> false
         }
 
@@ -170,11 +170,14 @@ internal class MpvSubtitleFiles {
             else -> null
         }
 
-    /** The file to fetch now, see [wantedFile], when it is not there or on its way. */
+    private fun canRetry(url: String): Boolean =
+        (failures[url] ?: 0) < MAX_AUTOMATIC_RETRIES
+
+    /** The wanted file, unless already available, in flight, or awaiting an explicit retry. */
     fun toFetch(): List<String> =
         listOfNotNull(wantedFile())
             .map { files[it].url }
-            .filter { it !in paths && it !in downloading }
+            .filter { it !in paths && it !in downloading && canRetry(it) }
 
     fun downloadStarted(url: String) {
         downloading += url

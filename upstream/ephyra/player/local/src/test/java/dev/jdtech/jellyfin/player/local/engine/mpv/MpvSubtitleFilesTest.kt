@@ -273,6 +273,9 @@ class MpvSubtitleFilesTest {
 
         assertEquals(MpvSubtitleFiles.MAX_AUTOMATIC_RETRIES - 1, retries.count { it }, "retries")
         assertFalse(files.isWaitingFor(0), "no longer listed as coming")
+        assertEquals(emptyList(), files.toFetch(), "a later fetch event must respect the limit")
+        files.select("auto")
+        assertEquals(emptyList(), files.toFetch(), "automatic selection must not restart exhausted retries")
         files.select(files.id(0))
         assertEquals(listOf(pgs.url), files.toFetch(), "picking it again fetches it again")
     }
@@ -380,8 +383,33 @@ class MpvSubtitleFilesTest {
 
         assertFalse(files.downloadFailed(pgs.url, retriable = false), "a 4xx: no retry")
         assertFalse(files.isWaitingFor(0), "no longer listed as coming")
+        assertEquals(emptyList(), files.toFetch(), "subsequent automatic events do not retry a 4xx")
         files.select(files.id(0))
         assertEquals(listOf(pgs.url), files.toFetch(), "picking it again fetches it again")
+    }
+
+    @Test
+    fun `a failed manual pick stops waiting until an explicit retry`() {
+        val files = files(pgs, srt)
+        assertEquals("no", files.select(files.id(1)))
+        assertTrue(files.isWaitingFor(1))
+        files.downloadStarted(srt.url)
+        assertFalse(files.downloadFailed(srt.url, retriable = false))
+        assertFalse(files.isWaitingFor(1), "failed manual selection is not pending")
+        assertEquals(emptyList(), files.toFetch())
+        // Unrelated selection updates must not re-admit the failed request.
+        files.select("auto")
+        assertEquals(listOf(pgs.url), files.toFetch(), "other default remains eligible")
+        assertEquals("no", files.select(files.id(1)))
+        assertTrue(files.isWaitingFor(1))
+        assertEquals(listOf(srt.url), files.toFetch())
+        files.downloadStarted(srt.url)
+        files.downloaded(srt.url, "/cache/retry.srt")
+        val selected = files.onTrackList(
+            mpvTracks(trackList(subtitle(9, "/cache/retry.srt", "nld", "subrip", false))),
+        )
+        assertEquals("9", selected, "successful explicit retry shows the requested file")
+        assertFalse(files.isWaitingFor(1))
     }
 
     @Test
