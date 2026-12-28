@@ -9,15 +9,22 @@ import android.net.Uri
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.tvprovider.media.tv.TvContractCompat
+import androidx.work.Configuration
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import dagger.Lazy
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.catalog.port.ItemLists
 import dev.jdtech.jellyfin.application.catalog.port.ItemsResult
+import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseStartup
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
@@ -34,6 +41,7 @@ import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.testing.ContractLibrary
+import java.util.concurrent.TimeUnit
 import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -42,6 +50,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -52,6 +61,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.junit.jupiter.RobolectricExtension
 import org.robolectric.shadows.ShadowContentResolver
+import org.robolectric.shadows.ShadowLooper
 
 /**
  * Actual worker entrypoint with a real Room startup gate, settings and reconciliation store.
@@ -88,18 +98,20 @@ class WatchNextWorkerRunTest {
     @AfterEach
     fun close() = room.close()
 
+    private val workerFactory = object : WorkerFactory() {
+        override fun createWorker(
+            appContext: Context, workerClassName: String, workerParameters: WorkerParameters,
+        ) = WatchNextSyncWorker(
+            appContext, workerParameters, preferences, Lazy { holder }, startup,
+            Provider { lists }, Provider { catalog }, publisher, store,
+        )
+    }
+
     private fun worker(privacy: Boolean = false, attempt: Int = 0): WatchNextSyncWorker =
         TestListenableWorkerBuilder<WatchNextSyncWorker>(context)
             .setInputData(workDataOf("privacy_cleanup" to privacy))
             .setRunAttemptCount(attempt)
-            .setWorkerFactory(object : WorkerFactory() {
-                override fun createWorker(
-                    appContext: Context, workerClassName: String, workerParameters: WorkerParameters,
-                ) = WatchNextSyncWorker(
-                    appContext, workerParameters, preferences, Lazy { holder }, startup,
-                    Provider { lists }, Provider { catalog }, publisher, store,
-                )
-            })
+            .setWorkerFactory(workerFactory)
             .build()
 
     @Test
@@ -157,6 +169,56 @@ class WatchNextWorkerRunTest {
         assertEquals(3, provider.inserts)
         assertEquals(4, resumeCalls)
         assertEquals(4, nextCalls)
+    }
+
+    @Test
+    fun `WorkManager runs local cleanup while connected sync remains constrained`() = runBlocking {
+        assertTrue(startup.canOpen())
+        provider.seed(12L, assertNotNull(movie.toWatchNextEntry(WatchNextKind.CONTINUE)))
+        store.programs = mapOf(itemId to 12L)
+        holder.switchTo(second)
+
+        // TestScheduler starts work without constraints, but waits for TestDriver to
+        // explicitly satisfy CONNECTED. Never release that constraint in this case.
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            context,
+            Configuration.Builder()
+                .setExecutor(SynchronousExecutor())
+                .setTaskExecutor(SynchronousExecutor())
+                .setWorkerFactory(workerFactory)
+                .build(),
+        )
+        val manager = WorkManager.getInstance(context)
+        assertNotNull(WorkManagerTestInitHelper.getTestDriver(context))
+        try {
+            val scheduler = WatchNextSync(manager, PlaybackEvents(), Lazy { holder }, preferences)
+            scheduler.requestSync()
+            val privacy = watchNextPrivacyCleanupRequest()
+            manager.enqueueUniqueWork("watch_next_privacy_cleanup", ExistingWorkPolicy.APPEND_OR_REPLACE, privacy)
+                .result.get(5, TimeUnit.SECONDS)
+            withTimeout(10_000) {
+                while (true) {
+                    ShadowLooper.idleMainLooper()
+                    val state = manager.getWorkInfoById(privacy.id).get(5, TimeUnit.SECONDS)?.state
+                    if (state == WorkInfo.State.SUCCEEDED) break
+                    check(state == null || !state.isFinished) { "privacy worker ended in $state" }
+                    delay(20)
+                }
+            }
+            val network = manager.getWorkInfosForUniqueWork("watch_next_sync").get(5, TimeUnit.SECONDS).single()
+            assertEquals(WorkInfo.State.ENQUEUED, network.state)
+            assertEquals(0, network.runAttemptCount)
+            assertEquals(0, resumeCalls)
+            assertEquals(0, nextCalls)
+            assertEquals(0, provider.inserts)
+            assertEquals(second.account, store.ownerAccount)
+            assertTrue(store.programs.isEmpty())
+            assertTrue(publisher.readPublished()!!.isEmpty())
+        } finally {
+            manager.cancelAllWork().result.get(5, TimeUnit.SECONDS)
+            ShadowLooper.idleMainLooper()
+            WorkManagerTestInitHelper.closeWorkDatabase()
+        }
     }
 
     private val lists = object : ItemLists {
