@@ -105,18 +105,21 @@ sealed interface TracksChoice {
         private val start: List<TrackPick> = emptyList(),
         private val noAudioPickSince: () -> Boolean = { true },
         private val noSubtitlePickSince: () -> Boolean = { true },
+        private val stillCurrent: () -> Boolean = { true },
     ) : TracksChoice {
         val ready: Boolean = series?.isCompleted ?: true
+        val isCurrent: Boolean get() = stillCurrent()
 
         /**
          * The series' saved choice, read back from the store, or the picks of this session; then
          * the item's start language (#1215) for a kind neither has a pick of. When audio was picked
          * by hand (or turned off) while the series' choice was read, no audio pick: the one by hand
          * is in place already, and the choice read is the one from before it.
-     * The same independent protection applies to subtitles, including None and device files.
+         * The same independent protection applies to subtitles, including None and device files.
          */
         suspend fun picks(): List<TrackPick> {
             val picks = series?.await()?.mapNotNull { it.toTrackPick() } ?: session
+            if (!isCurrent) return emptyList()
             return (picks + start.filter { pick -> picks.none { it.kind == pick.kind } })
                 .filter { pick ->
                     when (pick.kind) {
@@ -182,6 +185,15 @@ class TrackPreferences(
      * of those found nothing to select when it was applied to the first list only.
      */
     private var appliedKey: String? = null
+    private var decisionEpoch = 0L
+    private var observedMediaId: String? = null
+
+    /** A different item visit invalidates pending decisions even before its tracks arrive. */
+    fun onItemTransition(mediaId: String?) {
+        if (mediaId == observedMediaId) return
+        observedMediaId = mediaId
+        tracksReplaced()
+    }
 
     /**
      * CE (#296): the playing series' saved audio and subtitle choice, read from the store while its
@@ -214,9 +226,11 @@ class TrackPreferences(
      * what the result says.
      */
     fun onTracks(mediaId: String, selectableTracks: Int, item: TrackedItem?): TracksChoice? {
+        onItemTransition(mediaId)
         val key = trackPreferenceKey(mediaId, selectableTracks)
         if (key == appliedKey) return null
         appliedKey = key
+        val epoch = ++decisionEpoch
         val preferences = item?.seriesId?.let { seriesChoice(it) }
         // CE (#596): an item without a series has the picks of this session instead.
         val session =
@@ -231,7 +245,8 @@ class TrackPreferences(
         val subtitlePicksNow = subtitlePicks
         return TracksChoice.Apply(preferences, session, start,
             noAudioPickSince = { audioPicks == audioPicksNow },
-            noSubtitlePickSince = { subtitlePicks == subtitlePicksNow })
+            noSubtitlePickSince = { subtitlePicks == subtitlePicksNow },
+            stillCurrent = { decisionEpoch == epoch })
     }
 
     /**
@@ -239,6 +254,7 @@ class TrackPreferences(
      */
     fun tracksReplaced() {
         appliedKey = null
+        decisionEpoch++
     }
 
     /**

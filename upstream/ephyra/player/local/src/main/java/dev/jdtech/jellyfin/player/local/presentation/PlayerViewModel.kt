@@ -1129,6 +1129,7 @@ constructor(
 
         // Report the departed item stopped.
         val newId = mediaItem?.mediaId?.takeIf { it.isNotEmpty() }?.toItemId()
+        trackPreferences.onItemTransition(mediaItem?.mediaId)
         deviceSubtitles.onItemTransition(newId)
         // CE (#853): the same stream with another subtitle file is no new start.
         val transition =
@@ -1836,7 +1837,7 @@ constructor(
         if (!ready) player.trackSelectionParameters = reset
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             val picks = choice.picks()
-            if (player.currentMediaItem?.mediaId != itemId) return@launch
+            if (!choice.isCurrent || player.currentMediaItem?.mediaId != itemId) return@launch
 
             var applied = (if (ready) reset else player.trackSelectionParameters).buildUpon()
             for (selection in trackSelections(picks) { playerCandidates(it.trackType) }) {

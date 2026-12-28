@@ -572,5 +572,39 @@ class TrackPreferencesTest {
         assertEquals(listOf(TrackPick(TrackKind.SUBTITLE, StoredChoice("tur", null, 0))), next.picks())
     }
 
+    @Test
+    fun `leaving and returning before tracks arrive retires the older pending decision`() = runTest {
+        store.rows += saved(TrackKind.SUBTITLE, "tur", null, 0)
+        store.readGate = CompletableDeferred()
+        val preferences = preferences()
+        val mediaId = episode.itemId.toString()
+        val old = assertIs<TracksChoice.Apply>(preferences.onTracks(mediaId, 2, episode))
+        val oldPicks = async { old.picks() }
+        preferences.onItemTransition(nextEpisode.itemId.toString())
+        preferences.onItemTransition(mediaId)
+        val fresh = assertIs<TracksChoice.Apply>(preferences.onTracks(mediaId, 2, episode))
+        assertFalse(old.isCurrent)
+        assertTrue(fresh.isCurrent)
+        store.readGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(emptyList(), oldPicks.await())
+        assertEquals(listOf(TrackPick(TrackKind.SUBTITLE, StoredChoice("tur", null, 0))), fresh.picks())
+    }
+
+    @Test
+    fun `a newer track set or same-item stream replacement retires the previous decision`() = runTest {
+        val preferences = preferences()
+        val mediaId = episode.itemId.toString()
+        val old = assertIs<TracksChoice.Apply>(preferences.onTracks(mediaId, 2, episode))
+        preferences.onItemTransition(mediaId)
+        assertTrue(old.isCurrent, "same-ID transition alone does not retire")
+        val newer = assertIs<TracksChoice.Apply>(preferences.onTracks(mediaId, 3, episode))
+        assertFalse(old.isCurrent)
+        assertTrue(newer.isCurrent)
+        preferences.tracksReplaced()
+        assertFalse(newer.isCurrent)
+        assertEquals(emptyList(), newer.picks())
+    }
+
     private fun id() = UUID.randomUUID().toString().toItemId()
 }
