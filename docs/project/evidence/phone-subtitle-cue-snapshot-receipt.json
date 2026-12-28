@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "scope": "Phone subtitle sync sheet refresh and explicit encoding actions",
+  "qualification": "SOFTWARE_QUALIFIED (bounded Compose JVM)",
+  "source": "78ff5231f3e0c7fa4a8781902f7ed0f9dfd0268a",
+  "tree": "47a9ac0ae5acdee241175d90080f84e5c8d7551b",
+  "parent": "fba7e05237168be7d39f5f90736be163ac5b5022",
+  "workflow_head": "85441c7a2762df007b79750e6c7e802667c114bd",
+  "run_id": 52331493063,
+  "job_id": 161851484800,
+  "artifact_id": 18065417247,
+  "archive_bytes": 9838,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "fa0808686586f92f971fbb7efc1eb69c68c38cb5fde68ce1495219db548a5041",
+  "xml_sha256": "e9a8ad9127e6f06de7c617353aaff9fa054efa90973c985c319f04b0e0a2392b",
+  "cases": 6,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 53s",
+  "paths": [
+    "upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogFragment.kt",
+    "upstream/ephyra/app/phone/src/test/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogTest.kt"
+  ],
+  "limits": [
+    "Compose effect and callback test, not installed successor or same-index actual engine transition",
+    "Prior installed Turkish candidate fba7e052 still testing"
+  ]
+}
