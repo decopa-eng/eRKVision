@@ -6,7 +6,9 @@ import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.jdtech.jellyfin.core.session.FakeServerSession
 import dev.jdtech.jellyfin.core.session.FakeServerSession.Use
-import dev.jdtech.jellyfin.database.RoomServerStore
+import dev.jdtech.jellyfin.application.server.port.StoredServers
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.server.model.ServerWithAddressAndUser
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.common.model.UserId
@@ -16,7 +18,7 @@ import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
-import dev.jdtech.jellyfin.models.UserEntity
+import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -29,13 +31,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.junit.jupiter.RobolectricExtension
 
-/**
- * #763: the session the client starts with, as the Hilt provider of the client set it up before it
- * moved into [SavedSessionRestorer]: the copy in preferences when it is for the current server,
- * else one read of Room, both before [SavedSessionRestorer.restore] returns; then one correction
- * from Room when the copy was behind and nothing changed the session meanwhile, and the copy
- * follows Room.
- */
+/** The old preference token must never be restored or written back after schema 28. */
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34], application = Application::class)
 class SavedSessionRestorerTest {
@@ -48,7 +44,8 @@ class SavedSessionRestorerTest {
     private val preferences =
         AppPreferences(context.getSharedPreferences("session-restorer", Context.MODE_PRIVATE))
     private val session = FakeServerSession()
-    private val restorer = SavedSessionRestorer(preferences, RoomServerStore(database))
+    private val store = testServerStore(database)
+    private val restorer = SavedSessionRestorer(preferences, store)
 
     @AfterEach fun close() = room.close()
 
@@ -63,8 +60,8 @@ class SavedSessionRestorerTest {
             ),
         )
         database.insertServerAddress(ServerAddressEntity(ADDRESS_ID, SERVER.toServerId(), ADDRESS))
-        database.insertUser(
-            UserEntity(
+        store.insertUser(
+            User(
                 id = USER_ID,
                 name = "User",
                 serverId = SERVER.toServerId(),
@@ -83,115 +80,115 @@ class SavedSessionRestorerTest {
         }
     }
 
+    private fun legacyCopy(token: String) {
+        preferences.sharedPreferences.edit().putString("pref_session_access_token", token).commit()
+    }
+
+    private fun assertNoLegacyToken() {
+        assertTrue(!preferences.sharedPreferences.contains("pref_session_access_token"))
+    }
+
     @Test
-    fun `the copy in preferences is used before restore returns`() {
-        storeServer()
+    fun `authoritative Room session replaces a stale plaintext preference before return`() {
+        storeServer(token = "new-token")
         preferences.saveApiSession(ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID))
-
+        legacyCopy(TOKEN)
         restorer.restore(session.active)
-
-        assertEquals(Use(ADDRESS, TOKEN, USER_ID), session.uses.first())
-        // Room says the same: nothing to correct.
+        assertEquals(listOf(Use(ADDRESS, "new-token", USER_ID)), session.uses.toList())
+        assertEquals(ApiSession(SERVER.toServerId(), ADDRESS, null, USER_ID), preferences.savedApiSession())
+        assertNoLegacyToken()
         Thread.sleep(200)
         assertEquals(1, session.uses.size)
+        assertNoLegacyToken()
     }
 
     @Test
-    fun `without a copy for this server Room is read before restore returns`() {
+    fun `without metadata Room still restores the session before return`() {
         storeServer()
-        preferences.saveApiSession(
-            ApiSession("other-server".toServerId(), "http://other", "x", null),
-        )
-
         restorer.restore(session.active)
-
         assertEquals(listOf(Use(ADDRESS, TOKEN, USER_ID)), session.uses.toList())
-        eventually { preferences.savedApiSession()?.serverId?.asString() == SERVER }
-        assertEquals(
-            ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID),
-            preferences.savedApiSession(),
-        )
+        assertEquals(ApiSession(SERVER.toServerId(), ADDRESS, null, USER_ID), preferences.savedApiSession())
+        assertNoLegacyToken()
     }
 
     @Test
-    fun `a copy that is behind is corrected once from Room`() {
-        storeServer(token = "new-token")
-        preferences.saveApiSession(ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID))
-
+    fun `metadata for another server is replaced without copying its credential`() {
+        storeServer()
+        preferences.saveApiSession(ApiSession("other".toServerId(), "http://other", "old", null))
+        legacyCopy("old")
         restorer.restore(session.active)
-
-        assertEquals(Use(ADDRESS, TOKEN, USER_ID), session.uses.first())
-        eventually { session.uses.size == 2 }
-        assertEquals(Use(ADDRESS, "new-token", USER_ID), session.uses[1])
-        eventually { preferences.savedApiSession()?.accessToken == "new-token" }
-    }
-
-    @Test
-    fun `no correction when the session changed after the copy was applied`() {
-        storeServer(token = "new-token")
-        preferences.saveApiSession(ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID))
-        // A login or a switch right after the start, before Room was first read.
-        session.afterUse = { if (session.uses.size == 1) session.accessToken = "switched" }
-
-        restorer.restore(session.active)
-
-        eventually { preferences.savedApiSession()?.accessToken == "new-token" }
         assertEquals(listOf(Use(ADDRESS, TOKEN, USER_ID)), session.uses.toList())
+        assertEquals(SERVER, preferences.savedApiSession()?.serverId?.asString())
+        assertNoLegacyToken()
     }
 
     @Test
-    fun `no current server, nothing is put on the session and the copy is cleared`() {
+    fun `database failure never authenticates with the legacy preference token`() {
+        storeServer()
         preferences.saveApiSession(ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID))
+        legacyCopy(TOKEN)
+        val unavailable = object : StoredServers by store {
+            override suspend fun serverWithAddressAndUser(id: ServerId): ServerWithAddressAndUser? =
+                error("synthetic storage failure")
+        }
+        SavedSessionRestorer(preferences, unavailable).restore(session.active)
+        assertTrue(session.uses.isEmpty())
+        assertNull(session.active.value.accessToken)
+        assertNoLegacyToken()
+    }
 
+    @Test
+    fun `no current server clears metadata and the obsolete token`() {
+        preferences.saveApiSession(ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID))
+        legacyCopy(TOKEN)
         restorer.restore(session.active)
-
-        eventually { preferences.savedApiSession() == null }
+        assertNull(preferences.savedApiSession())
         assertTrue(session.uses.isEmpty())
         assertNull(session.active.value.type)
+        assertNoLegacyToken()
     }
 
     @Test
-    fun `the server type comes with the copy, before restore returns`() {
-        // CE (#770): any stored type, also one this build has no adapter for.
+    fun `server type is restored from Room not stale metadata`() {
         storeServer(type = "emby")
-        preferences.saveApiSession(ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID, "emby"))
-
+        preferences.saveApiSession(ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID, "jellyfin"))
         restorer.restore(session.active)
-
         assertEquals("emby", session.active.value.type)
+        assertEquals("emby", preferences.savedApiSession()?.serverType)
+        assertNoLegacyToken()
     }
 
     @Test
-    fun `without a copy for this server the type is read from Room and copied`() {
-        storeServer(type = "emby")
-        preferences.saveApiSession(
-            ApiSession("other-server".toServerId(), "http://other", "x", null),
-        )
-
-        restorer.restore(session.active)
-
-        assertEquals("emby", session.active.value.type)
-        eventually { preferences.savedApiSession()?.serverId?.asString() == SERVER }
-        assertEquals(
-            ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID, "emby"),
-            preferences.savedApiSession(),
-        )
-    }
-
-    @Test
-    fun `a copy saved before servers had a type is a Jellyfin server's`() {
+    fun `first Room observation corrects a changed token without persisting it`() {
         storeServer()
-        preferences.saveApiSession(ApiSession(SERVER.toServerId(), ADDRESS, TOKEN, USER_ID))
-        // As a version before #770 left it: no type at all.
-        preferences.sharedPreferences
-            .edit()
-            .remove(preferences.sessionServerType.backendName)
-            .commit()
-
+        session.afterUse = {
+            if (session.uses.size == 1) runBlocking {
+                store.insertUser(checkNotNull(store.user(USER_ID)).copy(accessToken = "new-token"))
+            }
+        }
         restorer.restore(session.active)
+        eventually { session.uses.size == 2 }
+        assertEquals(Use(ADDRESS, "new-token", USER_ID), session.uses[1])
+        assertNull(preferences.savedApiSession()?.accessToken)
+        assertNoLegacyToken()
+    }
 
-        assertEquals("jellyfin", session.active.value.type)
-        assertEquals(listOf(Use(ADDRESS, TOKEN, USER_ID)), session.uses.toList())
+    @Test
+    fun `first observation does not overwrite a concurrent active session switch`() {
+        storeServer()
+        session.afterUse = {
+            if (session.uses.size == 1) {
+                runBlocking { store.insertUser(checkNotNull(store.user(USER_ID)).copy(accessToken = "new-token")) }
+                session.accessToken = "switched"
+            }
+        }
+        restorer.restore(session.active)
+        // A metadata change observed through Room proves the mirror was active.
+        runBlocking { store.insertUser(checkNotNull(store.user(USER_ID)).copy(accessToken = "new-token")) }
+        Thread.sleep(200)
+        assertEquals("switched", session.accessToken)
+        assertNull(preferences.savedApiSession()?.accessToken)
+        assertNoLegacyToken()
     }
 
     private companion object {

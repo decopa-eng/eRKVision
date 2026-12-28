@@ -6,7 +6,8 @@ import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
-import dev.jdtech.jellyfin.database.RoomPendingUserDataStore
+import dev.jdtech.jellyfin.di.testPendingUserDataStore
+import dev.jdtech.jellyfin.di.testServerStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.common.model.ItemId
@@ -26,7 +27,7 @@ import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
-import dev.jdtech.jellyfin.models.UserEntity
+import dev.jdtech.jellyfin.domain.server.model.User
 import java.util.Collections
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -74,7 +75,7 @@ class UserDataPushListenerTest {
             session.active,
             dataChanges,
             playbackEvents,
-            RoomPendingUserDataStore(database),
+            testPendingUserDataStore(database),
         )
 
     init {
@@ -302,8 +303,8 @@ class UserDataPushListenerTest {
             ),
         )
         database.insertServerAddress(ServerAddressEntity(ADDRESS_ID, SERVER_ID, ADDRESS))
-        database.insertUser(
-            UserEntity(id = USER_ID, name = "User", serverId = SERVER_ID, accessToken = TOKEN),
+        testServerStore(database).insertUser(
+            User(id = USER_ID, name = "User", serverId = SERVER_ID, accessToken = TOKEN),
         )
     }
 

@@ -17,10 +17,9 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
     // Server
     val currentServer = Preference<String?>("pref_current_server", null)
     // CE (#250): the session the API client starts with, a copy of what the database says for
-    // [currentServer], so the client is built without waiting for Room. Not a user setting.
+    // [currentServer], metadata only. The access token is read from encrypted Room storage.
     val sessionServerId = Preference<String?>("pref_session_server_id", null)
     val sessionBaseUrl = Preference<String?>("pref_session_base_url", null)
-    val sessionAccessToken = Preference<String?>("pref_session_access_token", null)
     val sessionUserId = Preference<String?>("pref_session_user_id", null)
     // CE (#770): the server's stored type. A copy without it was saved before servers had a type,
     // when every server was a Jellyfin server.
@@ -442,6 +441,15 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
     /** [currentServerId] and every change of it. */
     fun observeCurrentServerId(): Flow<ServerId?> = observe(currentServer).map { it?.toServerId() }
 
+    /**
+     * Remove the obsolete plaintext token copy before restoring any authenticated session.
+     * Commit synchronously: a failed cleanup must not be mistaken for durable removal.
+     * No token is read, migrated from preferences, or written here.
+     */
+    fun removeLegacySessionAccessToken(): Boolean =
+        !sharedPreferences.contains(LEGACY_SESSION_ACCESS_TOKEN) ||
+            sharedPreferences.edit().remove(LEGACY_SESSION_ACCESS_TOKEN).commit()
+
     /** Makes [id] the current server, or none. */
     fun setCurrentServerId(id: ServerId?) = setValue(currentServer, id?.asString())
 
@@ -511,6 +519,7 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
     companion object {
         /** The key the Offline Mode setting was stored under, see [removeOfflineMode]. */
         private const val OFFLINE_MODE_KEY = "pref_offline_mode"
+        private const val LEGACY_SESSION_ACCESS_TOKEN = "pref_session_access_token"
 
         /**
          * CE (#1215): [preferredAudioLanguage] for the language each item was made in. The value

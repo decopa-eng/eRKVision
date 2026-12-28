@@ -8,7 +8,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
-import dev.jdtech.jellyfin.database.RoomServerStore
+import dev.jdtech.jellyfin.di.testServerStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.common.model.UserId
@@ -19,7 +19,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.model.ServerException
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
-import dev.jdtech.jellyfin.models.UserEntity
+import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.time.Duration
 import kotlin.test.assertEquals
@@ -68,8 +68,8 @@ class ServerSessionKeeperTest {
             context,
             session,
             preferences,
-            RoomServerStore(database),
-            RoomServerStore(database),
+            testServerStore(database),
+            testServerStore(database),
             { capabilities },
             session.active,
         )
@@ -104,8 +104,8 @@ class ServerSessionKeeperTest {
             ),
         )
         database.insertServerAddress(ServerAddressEntity(ADDRESS_ID, SERVER.toServerId(), ADDRESS))
-        database.insertUser(
-            UserEntity(
+        testServerStore(database).insertUser(
+            User(
                 id = USER_ID,
                 name = "User",
                 serverId = SERVER.toServerId(),
@@ -198,8 +198,8 @@ class ServerSessionKeeperTest {
     @Test
     fun `no sign-out when Room has another current user meanwhile`() = runBlocking {
         val other = "00000000-0000-0000-0000-000000000002".toUserId()
-        database.insertUser(
-            UserEntity(
+        testServerStore(database).insertUser(
+            User(
                 id = other,
                 name = "Other",
                 serverId = SERVER.toServerId(),

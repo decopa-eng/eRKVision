@@ -11,6 +11,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerWithAddressAndUser
 import dev.jdtech.jellyfin.domain.server.port.ActiveServer
 import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,72 +61,73 @@ internal fun ApiSession.toActiveServer(): ActiveServer =
     )
 
 /**
- * #763: what the Hilt provider of the client did itself before. CE (#250): the session comes from
- * the copy in preferences, which are already in memory, so whichever thread first asks for the
- * client (often Main, through HomeViewModel) does not wait for Room to open. Then
- * [mirrorApiSession] keeps that copy up to date.
- *
- * #899: it puts the session on the [ActiveServerHolder] as one value, type included, before the
- * holder is handed to anything (`ApiModule`).
+ * Restore credentials only from the authoritative encrypted Room store.
+ * Preferences hold metadata for UI observers, never an authentication token.
+ * A missing key or unavailable database must not revive a cached credential.
  */
 internal class SavedSessionRestorer(
     private val appPreferences: AppPreferences,
     private val storedServers: StoredServers,
 ) {
     fun restore(active: ActiveServerHolder) {
-        val serverId = appPreferences.currentServerId()
-        val saved = appPreferences.savedApiSession()
-        val initial =
-            when {
-                serverId == null -> null
-                saved?.serverId == serverId -> saved
-                // No copy for this server yet: the first start after updating to a version that
-                // keeps one, or the app was stopped between a server switch and the copy. Read Room
-                // once, as every start used to.
-                else ->
-                    runBlocking {
-                        storedServers.serverWithAddressAndUser(serverId).toApiSession(serverId)
-                    }
+        val initial = try {
+            // The old cache is not a second credential authority. Remove it even when
+            // no server is selected, and refuse authentication if removal fails.
+            if (!appPreferences.removeLegacySessionAccessToken()) {
+                Timber.w("Could not remove obsolete session credential")
+                return
             }
+            val serverId = appPreferences.currentServerId()
+            serverId?.let {
+                runBlocking(Dispatchers.IO) {
+                    storedServers.serverWithAddressAndUser(it).toApiSession(it)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Database startup/recovery owns the error UI. Do not log credential or
+            // provider diagnostics, and do not restore from stale preferences.
+            Timber.w("Could not restore authenticated session from storage")
+            return
+        }
         initial?.let { active.switchTo(it.toActiveServer()) }
-
+        appPreferences.saveApiSession(initial)
         mirrorApiSession(active, appPreferences, storedServers, initial)
     }
 }
 
-/** The copy of the session kept in preferences, read without touching Room. */
+/** Non-credential metadata used by UI observers; not an authentication source. */
 internal fun AppPreferences.savedApiSession(): ApiSession? {
     val serverId = getValue(sessionServerId)?.toServerId() ?: return null
     val userId = getValue(sessionUserId)?.toUserId()
     return ApiSession(
         serverId,
         getValue(sessionBaseUrl),
-        getValue(sessionAccessToken),
+        null,
         userId,
-        // CE (#770): a copy from before servers had a type is a Jellyfin server's.
         getValue(sessionServerType) ?: ServerType.JELLYFIN.value,
     )
 }
 
 internal fun AppPreferences.saveApiSession(session: ApiSession?) {
-    if (savedApiSession() == session) return
+    if (savedApiSession() == session?.copy(accessToken = null)) return
     sharedPreferences
         .edit()
         .putString(sessionServerId.backendName, session?.serverId?.asString())
         .putString(sessionBaseUrl.backendName, session?.baseUrl)
-        .putString(sessionAccessToken.backendName, session?.accessToken)
         .putString(sessionUserId.backendName, session?.userId?.asString())
         .putString(sessionServerType.backendName, session?.serverType)
         .apply()
 }
 
 /**
- * Keeps the copy in preferences equal to what the database says for the current server, whatever
+ * Keeps non-credential metadata in preferences equal to what the database says, whatever
  * changes it: a login, a server, user or address switch, a deleted user or server. Every one of
  * those writes Room, so watching Room covers them all from one place.
  *
- * The client itself is only corrected once, at the first reading: the copy can be behind when the
- * app was stopped right after a change. Later changes are applied to the client by the code that
+ * The client itself is only corrected once, at the first observation: Room may change between
+ * the initial authoritative read and the first observation. Later changes are applied to the client by the code that
  * makes them (SetupRepositoryImpl), as before. The correction is skipped when that code has already
  * changed the client since [initial] was applied.
  *

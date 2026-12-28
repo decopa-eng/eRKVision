@@ -18,9 +18,9 @@ import javax.inject.Singleton
 object ApiModule {
     /**
      * #899: the one [ActiveServerHolder], with the saved server, user and token already on it (from
-     * preferences, or else from Room once, [SavedSessionRestorer]). Whatever injects it, the
+     * the authoritative encrypted Room store, [SavedSessionRestorer]). Whatever injects it, the
      * adapter's client and the selector included, gets it signed in (#250, #763), so nothing reads
-     * it before the saved session is there.
+     * it before restoration succeeds. Failed storage admission leaves it unauthenticated.
      */
     @Singleton
     @Provides

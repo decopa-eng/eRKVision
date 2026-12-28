@@ -11,7 +11,8 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import dev.jdtech.jellyfin.application.catalog.service.DataChangeEvents
 import dev.jdtech.jellyfin.application.downloads.port.SmartDownloadChecker
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
-import dev.jdtech.jellyfin.database.RoomPendingUserDataStore
+import dev.jdtech.jellyfin.di.testPendingUserDataStore
+import dev.jdtech.jellyfin.di.testServerStore
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.common.model.ItemId
@@ -30,7 +31,7 @@ import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.models.ServerAddressEntity
 import dev.jdtech.jellyfin.models.ServerEntity
 import dev.jdtech.jellyfin.models.UserDataEntity
-import dev.jdtech.jellyfin.models.UserEntity
+import dev.jdtech.jellyfin.domain.server.model.User
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
@@ -79,8 +80,8 @@ class SyncWorkerRunTest {
             ),
         )
         database.insertServerAddress(ServerAddressEntity(ADDRESS_ID, SERVER.toServerId(), ADDRESS))
-        database.insertUser(
-            UserEntity(
+        testServerStore(database).insertUser(
+            User(
                 id = USER_ID,
                 name = "User",
                 serverId = SERVER.toServerId(),
@@ -156,7 +157,7 @@ class SyncWorkerRunTest {
                             SyncWorker(
                                 appContext,
                                 workerParameters,
-                                RoomPendingUserDataStore(database),
+                                testPendingUserDataStore(database),
                                 mapOf(ServerType.JELLYFIN to ports),
                                 SmartDownloadChecker.None,
                                 PlaybackEvents(),
