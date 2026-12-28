@@ -11,6 +11,9 @@
             domain="database"
             path="servers-shm" />
         <exclude
+            domain="database"
+            path="servers-journal" />
+        <exclude
             domain="sharedpref"
             path="." />
         <!--
@@ -48,6 +51,9 @@
         <exclude
             domain="database"
             path="servers-shm" />
+        <exclude
+            domain="database"
+            path="servers-journal" />
         <exclude
             domain="sharedpref"
             path="." />

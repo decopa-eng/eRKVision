@@ -72,6 +72,7 @@ class DeviceTransferRulesTest {
                 "database" to "servers",
                 "database" to "servers-wal",
                 "database" to "servers-shm",
+                "database" to "servers-journal",
                 "sharedpref" to ".",
             )) {
             assertTrue(rule in excluded, message = "$rule must not be transferred")
