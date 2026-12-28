@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "scope": "Optimized installed TV unavailable system document handler; D-pad dialog/focus retention and same playback",
+  "qualification": "SOFTWARE_QUALIFIED (bounded installed scenario)",
+  "source": "f5b326a3a694eac3c9d6d44241bdfd893de03aad",
+  "tree": "e732b1c61bbdda051caccf3e26169e40473364ac",
+  "parent": "62567f6d74b3e548eaff22c4624d1468594f0a75",
+  "installed_base": "e68b0eecee9946ddeb773d71ab698d9db59aca1e",
+  "workflow_head": "1a58287f61617e4a3b3e3538582928fdd3bb1ecf",
+  "run_id": 52323040400,
+  "job_id": 161822361428,
+  "artifact_id": 18063740539,
+  "archive_bytes": 19630,
+  "archive_entries": 28,
+  "archive_sha256": "1a960cf96dbc45b609fd6caf8feddef53580ba9a71d2922b096b2b0424a9fabb",
+  "archive_crc_valid": true,
+  "cumulative_paths": 9,
+  "all_six_prerequisite_booleans": true,
+  "build": "BUILD SUCCESSFUL in 7m 6s",
+  "package": "com.decopa.erkvision",
+  "version_code": 2110101,
+  "version_name": "2.11.1",
+  "abi": "x86_64",
+  "image": "system-images;android-36;google-tv;x86_64",
+  "unsigned_apk_sha256": "7405531a744de98f45036b399b9fd14c0b16842f6c6067f46e83ac0671527198",
+  "signed_installed_apk_sha256": "d8c35a409d31f1f9648842a6983fb7f564a33cfc11ce240ede151df7859d22bc",
+  "r8_mapping_sha256": "51feb12923407d6e4433a1e61913a6ff082fe1b95c62dd6981b06ffa1226bdd7",
+  "signer_certificate_sha256": "c39187a132d1ff06efad0b752f448c1a93a51aa8f994377f668cb9bd33801704",
+  "handler_component": "com.android.tv.frameworkpackagestubs/.Stubs$DocumentsStub",
+  "preflight_and_installed_resolver_identical": true,
+  "runtime": {
+    "handler": "known_stub",
+    "rejection_attempts": 2,
+    "dialog_focus_retained": true,
+    "same_paused_session": true,
+    "advance_ticks": 32380000
+  },
+  "ui_xml_before_and_both_after_sha256": "e1005ff904306640026bfa0ce22a86cf8bf2877c70201bcb7bc9f3887b4aa508",
+  "crash_processes": [
+    "com.android.systemui",
+    "com.android.systemui"
+  ],
+  "limits": [
+    "APK bytes not retained; equality reported in CI hashes",
+    "Shell resolver is not app visibility; focus retained, not proof of callback execution or toast delivery",
+    "Not successful picker/import, rendered cues or physical device",
+    "External SystemUI crash retained, no tested app process in crash buffer",
+    "Disposable signing, no release"
+  ]
+}

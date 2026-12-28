@@ -1,0 +1,97 @@
+name: Device subtitle Turkish encoding
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/device-subtitle-turkish-encoding.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-device-subtitle-turkish-encoding
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified installed TV and exact encoding successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52323040400 | jq -e '.id==52323040400 and .head_sha=="1a58287f61617e4a3b3e3538582928fdd3bb1ecf" and .path==".github/workflows/optimized-tv-subtitle-picker-unavailable.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/optimized-tv-subtitle-picker-unavailable.yml?ref=1a58287f61617e4a3b3e3538582928fdd3bb1ecf' | jq -e '.sha=="58b89f93d05e4616cc403a1560bf14e6bfb2659b"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/device-subtitle-turkish-encoding
+          test "$(git -C project rev-parse FETCH_HEAD)" = 02b17903cc3e2dbbfc74c65d8969756923d108b9
+          git -C project checkout --detach 02b17903cc3e2dbbfc74c65d8969756923d108b9
+          test "$(git -C project rev-parse HEAD^{tree})" = bb82ee544b33427916dd051b7ad1b5f4881c3bf9
+          test "$(git -C project rev-parse HEAD^)" = 6654de1687f9d57a83a251eeb33e7ff8b7f93baf
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialog.kt' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogFragment.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitleDialog.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/DeviceSubtitleFiles.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCache.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/player/local/src/main/res/values-tr/strings_ce.xml' 'upstream/ephyra/player/local/src/main/res/values/strings.xml' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCacheTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracksTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt')" = d70323ca66cbfd6e0011cd51db200e5fa42b6423
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialog.kt')" = 5aa669c03ec5727e155184d694fbd2a2b8b78eff
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogFragment.kt')" = ba2993a94def59ebcae5358c344fb2250a995af3
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt')" = e60a605f80de953bfde8977c596ee418ef3abf9a
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitleDialog.kt')" = 42f6fb6e242bc677a6d77f9fe2d03de7807fb734
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt')" = a22518a393b69899573c7bb1ae0e9cef74140d3e
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt')" = e91fea80136f18d63350404d41b7e0554545499d
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/DeviceSubtitleFiles.kt')" = 79852f6a8498e96efa4e01efaae89b37ab5bd3c5
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCache.kt')" = a63d9888e956fc460291f1115f34be41cf0018d9
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt')" = 3cdbeaa8b7fe03243ae08ac503b204d6f41f167d
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = 11857d46bd3fac0612e1340915b992abf87cc512
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/res/values-tr/strings_ce.xml')" = 42e5ea4de75681985a9625a3050891554e1c827b
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/res/values/strings.xml')" = a9e57c41a8155b25220eb4f259f57d5a7d2f24fe
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCacheTest.kt')" = 4014a44e7eca11eed50d02b6f52b7acdc7fe39f1
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracksTest.kt')" = 6e4211657f1629a9f26be01682817c0f922d24cd
+          test "$(wc -l < project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt)" -eq 2412
+          git -C project diff --exit-code HEAD^ HEAD -- upstream/ephyra/architecture/size-ceilings.txt
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile both actual apps and verify affected picker and cache contracts
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.presentation.DeviceSubtitleTracksTest --tests dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleSessionCacheTest :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.presentation.player.TvSubtitlePickerAdmissionTest :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 24 exact passing affected cases and both compiles
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.ce.presentation.player.TvSubtitlePickerAdmissionTest":["single pending request admits only the original playing item once","cancel or changed playing item discards result and permits another request","new screen does not accept a result from a previous screen","transition invalidates pending request even when the original item returns","explicit encoding belongs to one admitted picker request"],"dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleSessionCacheTest":["same content in two sessions has separate lifetimes","retirement during blocked import cannot publish or recreate cache after cleanup","explicit Turkish decoding travels through the session cache without replacing normal copy"],"dev.jdtech.jellyfin.player.local.presentation.DeviceSubtitleTracksTest":["a new file becomes a track of the item and is selected","the same file again is the same track, selected again","a pick of a device track is not remembered for the series","the device file is selected again after a reload or the series' choice","a pick of the item's own track ends the device file's hold","a file read while the player moved on is not added, and the user hears so","without an item a file is refused as unreadable, and not read","a file that fails is reported with its reason","close retires only its own session and is idempotent","late copy after close never attaches or reports failure","copy from an item left and revisited cannot attach to the new visit","same item reload does not retire a pending copy","picker reserves one request and consumes its result once","picker result after leaving and revisiting item is refused before copy","picker cannot start without item or attach after close","picker retains explicit Turkish fallback only for its own result"]}
+          folders=[pathlib.Path("player/local/build/test-results/testDebugUnitTest"),pathlib.Path("app/tv/build/test-results/testLibreDebugUnitTest")]
+          cases=[c for folder in folders for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==24
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for cls,names in expected.items() for n in names}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for module in ("phone","tv"):
+              assert any(line.startswith(f"> Task :app:{module}:compileLibreDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          result={"source":"02b17903cc3e2dbbfc74c65d8969756923d108b9","cases":24,"failures":0,"errors":0,"skips":0,"vm_lines":2412}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: device-subtitle-turkish-encoding-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
