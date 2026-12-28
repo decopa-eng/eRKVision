@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "scope": "Bounded multiline playback diagnostic retention privacy",
+  "qualification": "SOFTWARE_QUALIFIED (JVM log retention and sanitizer)",
+  "source": "a52275eb01307fa1ffe9495b250ec48151551a6c",
+  "tree": "16c851dc278d4b6ed9b5a420990081f3370a0ada",
+  "parent": "21f0a5d27523529e94f5f4f1b627297a1e47e3d0",
+  "workflow_head": "ae6ed8ae431d4d2f2014378d4cd723cff9e5a85b",
+  "workflow_blob": "8a954c41d33bdc1f9657542eac4e916aa5f75d5e",
+  "run_id": 52404301655,
+  "job_id": 162100315983,
+  "artifact_id": 18095691988,
+  "archive_bytes": 5731,
+  "archive_entries": 10,
+  "archive_crc_valid": true,
+  "archive_sha256": "ec2e5c238df25994ea9ccbba1c182ddee0d655614aa3f8589d55b2e4822bcfde",
+  "xml_sha256": "8c5e559291f19c17e862f0c79a39c6c95b3d84f19768d3dc03cb5b2987a4306e",
+  "prerequisite_booleans": 3,
+  "cases": 16,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "test_seconds": 0.156,
+  "build": "BUILD SUCCESSFUL in 2m 46s",
+  "limits": [
+    "No actual native error path runtime or universal secret-flow coverage",
+    "One bounded logical line per diagnostic; multiline formatting changed",
+    "Compiler opt-in and Gradle deprecation warnings observed; build successful"
+  ]
+}

@@ -1,0 +1,84 @@
+name: Watch Next dismissal admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/watch-next-dismissal-admission.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-watch-next-dismissal-admission
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified multiline predecessor and exact Watch Next successor
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52404301655 | jq -e '.id==52404301655 and .head_sha=="ae6ed8ae431d4d2f2014378d4cd723cff9e5a85b" and .path==".github/workflows/playback-log-multiline-privacy.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/playback-log-multiline-privacy.yml?ref=ae6ed8ae431d4d2f2014378d4cd723cff9e5a85b' | jq -e '.sha=="8a954c41d33bdc1f9657542eac4e916aa5f75d5e"' > evidence/predecessor-workflow.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52404301655/artifacts | jq -e 'any(.artifacts[]; .id==18095691988 and .size_in_bytes==5731 and .digest=="sha256:ec2e5c238df25994ea9ccbba1c182ddee0d655614aa3f8589d55b2e4822bcfde")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/watch-next-dismissal-admission
+          test "$(git -C project rev-parse FETCH_HEAD)" = 9afe32c84b7edeaf3c4aa3c93de82e5bba4fb623
+          git -C project checkout --detach 9afe32c84b7edeaf3c4aa3c93de82e5bba4fb623
+          test "$(git -C project rev-parse HEAD^{tree})" = 4040956bfb772e4bdd79a50b895510d3c825de96
+          test "$(git -C project rev-parse HEAD^)" = a52275eb01307fa1ffe9495b250ec48151551a6c
+          test "$(git -C project rev-parse HEAD^^{tree})" = 16c851dc278d4b6ed9b5a420990081f3370a0ada
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextRemovedReceiver.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStore.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStoreTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextRemovedReceiver.kt')" = f8dca0573567a1bf9911de7ef5aeedb79ce1a19a
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStore.kt')" = 991f816729f0e6e74548047085ea341106cebbdf
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStoreTest.kt')" = b913a685d28d797fc37c92dca84b824ea57616a5
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile TV and exercise affected dismissal and reconciliation cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.watchnext.WatchNextStoreTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require five exact passing cases and actual TV test task
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.ce.watchnext.WatchNextStoreTest"
+          expected=set(["broadcast hint cannot dismiss visible missing ambiguous or mismatched provider rows","dismissal observation cannot cross account or program mapping changes","newer dismissal of a previously dismissed item survives stale plan removal","launcher dismissal takes precedence over planned hidden row position","unchanged entries follow plan and unrelated new dismissals survive"])
+          folder=pathlib.Path("app/tv/build/test-results/testLibreDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==5
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.strip()=="> Task :app:tv:testLibreDebugUnitTest" for line in log.splitlines())
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"9afe32c84b7edeaf3c4aa3c93de82e5bba4fb623","cases":5,"failures":0,"errors":0,"skips":0,"limits":"Robolectric preferences and injected provider observations; not system-broadcast sender authentication or actual launcher runtime"},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: watch-next-dismissal-admission-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
