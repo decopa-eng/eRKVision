@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.erkvision.ci.watchnextreader">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS"/>
+    <queries><provider android:authorities="android.media.tv"/></queries>
+    <application android:label="Disposable Watch Next CI reader" android:hasCode="true"/>
+    <instrumentation android:name=".ReadRows"
+        android:targetPackage="dev.erkvision.ci.watchnextreader"
+        android:functionalTest="true"/>
+</manifest>

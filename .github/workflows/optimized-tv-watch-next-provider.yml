@@ -1,0 +1,225 @@
+name: Optimized TV Watch Next provider runtime
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/optimized-tv-watch-next-provider.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-optimized-tv-watch-next-provider
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      SOURCE_SHA: e68b0eecee9946ddeb773d71ab698d9db59aca1e
+      ANDROID_SERIAL: emulator-5554
+      EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
+      EPHYRA_TEST_SERVER_PORT: '8096'
+      EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin:12.4
+    steps:
+      - name: Verify successful component and scheduler gates and exact TV successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52276077421 | jq -e '.id==52276077421 and .head_sha=="bfcb22e68139cfd8fd3ba02ce321e7a5d7a31073" and .path==".github/workflows/optimized-tv-watch-next.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52276077421.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52283665897 | jq -e '.id==52283665897 and .head_sha=="b6baa9d4a7395d86eea131648902cb008eff89f4" and .path==".github/workflows/watch-next-cleanup-lock.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52283665897.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52284594132 | jq -e '.id==52284594132 and .head_sha=="869ce7e46362221c4bde53586db4f5c73599d8ed" and .path==".github/workflows/watch-next-publication-readback.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52284594132.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52286753743 | jq -e '.id==52286753743 and .head_sha=="1c3d17ffc4c1921ad3154870ded576c42aaa889c" and .path==".github/workflows/watch-next-unknown-dismissal.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52286753743.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52288743051 | jq -e '.id==52288743051 and .head_sha=="4e61d40752b5834e1d7ce5c9acce4a6365c70dfd" and .path==".github/workflows/watch-next-worker-integration.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52288743051.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52290425582 | jq -e '.id==52290425582 and .head_sha=="ebcdbbaeacb71cc8bcacfb74cdf2ab2cbfb2420c" and .path==".github/workflows/watch-next-workmanager-queue.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52290425582.json
+          git init project
+          git -C project fetch --depth=6 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/watch-next-unknown-dismissal
+          test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
+          git -C project checkout --detach "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = fa66ba92037df3e467b1a867fa8ed5f35dc2534b
+          test "$(git -C project rev-parse HEAD^)" = e2c4e1abf0c3790adf477a642377225c72181f53
+          test "$(git -C project rev-parse HEAD~5)" = f7ce3c60f320724c4213d73773826642c5b3c626
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~5 > evidence/source.txt
+          git -C project diff --name-only HEAD~5 HEAD | LC_ALL=C sort > evidence/cumulative-paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPlanner.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisher.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPlannerTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublicationTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextWorkLocksTest.kt' | LC_ALL=C sort > expected-cumulative-paths.txt
+          diff -u expected-cumulative-paths.txt evidence/cumulative-paths.txt
+          grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/tv/build.gradle.kts
+          grep -F 'isShrinkResources = true' project/upstream/ephyra/app/tv/build.gradle.kts
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C harness hash-object 'ci/boot-android-emulator.sh')" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object 'ci/jellyfin-cross-device-smoke.py')" = 9399c207d729d4327977e86cf2e0086a5fb06777
+          test "$(git -C harness hash-object 'ci/jellyfin-phone-smoke.py')" = 0254a452a41fbd49e038554a332b3eabdc09c56e
+          test "$(git -C harness hash-object 'ci/jellyfin-tv-smoke.py')" = d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10
+          test "$(git -C harness hash-object 'ci/phone-profile-smoke.py')" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object 'ci/prepare-jellyfin-contract-fixture.py')" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
+          test "$(git -C harness hash-object 'ci/prepare-tv-emulator.sh')" = 1317e7313f75ebdd482caa155a58216a46f28702
+          test "$(git -C harness hash-object 'ci/tv-profile-smoke.py')" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
+          test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-provider-smoke.py')" = dcb29335458c5b0d4869e6b6bf5aa2016766b8f3
+          test "$(git -C harness hash-object 'ci/watch-next-reader/ReadRows.java')" = b02f5b5436bf9d1844f8b5bcd6d18e2f32c05df9
+          test "$(git -C harness hash-object 'ci/watch-next-reader/AndroidManifest.xml')" = be66a40d49b463932ba4f4671419219a820827e2
+          python3 -m py_compile harness/ci/optimized-tv-watch-next-provider-smoke.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("harness/ci/phone-profile-smoke.py")
+          s=p.read_text()
+          old='PACKAGE = "com.decopa.erkvision.debug"'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'PACKAGE = "com.decopa.erkvision"'))
+          PY
+          echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-live-jellyfin" >> "$GITHUB_ENV"
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Discover compatible Android TV image and ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager --list > "$RUNNER_TEMP/sdk-list.txt"
+          python3 - <<'PY'
+          import os, pathlib, re
+          catalog = pathlib.Path(os.environ["RUNNER_TEMP"], "sdk-list.txt").read_text()
+          candidates = []
+          for api, tag, abi in re.findall(r'system-images;android-(\d+);(android-tv|google-tv);(x86_64)(?=\s|\|)', catalog):
+              if 28 <= int(api) <= 37:
+                  candidates.append((abi == "x86_64", int(api), tag, abi))
+          if not candidates:
+              print("TV catalog lines:", *[s for s in catalog.splitlines() if "android-tv" in s or "google-tv" in s], sep="\n")
+              raise SystemExit("No compatible Android TV image in SDK catalog")
+          _, api, tag, abi = max(candidates)
+          image = f"system-images;android-{api};{tag};{abi}"
+          print("Selected:", image)
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              print(f"TV_IMAGE={image}\nTV_ABI={abi}", file=out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(f"TV emulator image: {image}", file=out)
+          PY
+      - name: Build once and sign only the x86_64 fixture with a disposable key
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD BETA_BUILD
+          test ! -e keystore.properties
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:assembleLibreRelease 2>&1 | tee ../../../evidence/assembly.txt
+          test -s app/tv/build/outputs/mapping/libreRelease/mapping.txt
+          sha256sum app/tv/build/outputs/mapping/libreRelease/mapping.txt > ../../../evidence/r8-mapping.sha256
+          work="$RUNNER_TEMP/watch-next-runtime"
+          mkdir -m 700 "$work"
+          trap 'rm -f "$work/fixture.p12"' EXIT
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias fixture -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable Watch Next CI" >/dev/null 2>&1
+          mapfile -t apks < <(find app/tv/build/outputs/apk/libre/release -name '*x86_64*.apk')
+          test "${#apks[@]}" -eq 1
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          "$bt/zipalign" -c -P 16 4 "${apks[0]}"
+          sha256sum "${apks[0]}" > ../../../evidence/unsigned-apk.sha256
+          "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/tv.apk" "${apks[0]}"
+          "$bt/apksigner" verify --verbose --print-certs "$work/tv.apk" > ../../../evidence/signer.txt
+          "$aapt" dump badging "$work/tv.apk" > ../../../evidence/badging.txt
+          grep -F "package: name='com.decopa.erkvision' versionCode='2110101' versionName='2.11.1'" ../../../evidence/badging.txt
+          grep -Fx "native-code: 'x86_64'" ../../../evidence/badging.txt
+          sha256sum "$work/tv.apk" > ../../../evidence/signed-apk.sha256
+          # Build an independent, read-only observer, not an instrumented production APK.
+          reader="$(realpath ../../../harness/ci/watch-next-reader)"
+          platform="$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -1)"
+          test -f "$platform"
+          mkdir -p "$work/reader-classes" "$work/reader-dex"
+          javac --release 8 -classpath "$platform" -d "$work/reader-classes" "$reader/ReadRows.java"
+          "$bt/d8" --lib "$platform" --min-api 26 --output "$work/reader-dex" "$work/reader-classes/dev/erkvision/ci/watchnextreader/ReadRows.class"
+          "$aapt" package -f -M "$reader/AndroidManifest.xml" -I "$platform" -F "$work/reader-unsigned.apk"
+          (cd "$work/reader-dex" && "$aapt" add "$work/reader-unsigned.apk" classes.dex)
+          "$bt/zipalign" -f 4 "$work/reader-unsigned.apk" "$work/reader-aligned.apk"
+          "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/reader.apk" "$work/reader-aligned.apk"
+          "$bt/apksigner" verify "$work/reader.apk"
+          sha256sum "$work/reader.apk" > ../../../evidence/reader-apk.sha256
+      - name: Prepare and start isolated synthetic Jellyfin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a project/upstream/ephyra/tools/test-server fixture
+          python3 harness/ci/prepare-jellyfin-contract-fixture.py fixture
+          bash -n fixture/setup.sh
+          python3 -m py_compile fixture/configure.py
+          docker pull "$EPHYRA_TEST_SERVER_IMAGE"
+          digest="$(docker image inspect "$EPHYRA_TEST_SERVER_IMAGE" --format '{{index .RepoDigests 0}}')"
+          [[ "$digest" =~ ^jellyfin/jellyfin@sha256:[0-9a-f]{64}$ ]]
+          export EPHYRA_TEST_SERVER_IMAGE="$digest"
+          echo "Resolved server image: $digest" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$digest" > evidence/server-image.txt
+          bash fixture/setup.sh up
+          test "$(docker inspect -f '{{range (index .HostConfig.PortBindings "8096/tcp")}}{{.HostIp}}:{{.HostPort}}{{end}}' "$EPHYRA_TEST_SERVER_NAME")" = '127.0.0.1:8096'
+          python3 fixture/user.py add contract --no-password
+          python3 - <<'PY'
+          import json, os, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=10) as response:
+              info = json.load(response)
+          assert info["StartupWizardCompleted"] is True
+          assert info["ProductName"] == "Jellyfin Server"
+          version = info["Version"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Jellyfin version: {version}\n")
+          PY
+      - name: Boot compatible fresh TV and verify installed signed APK
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          bash harness/ci/boot-android-emulator.sh "$TV_IMAGE" erkvision-optimized-watch-next
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash harness/ci/prepare-tv-emulator.sh
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          printf '%s\n' "$TV_IMAGE" > evidence/tv-image.txt
+          test -z "$(adb shell pm path com.decopa.erkvision | tr -d '\r')"
+          work="$RUNNER_TEMP/watch-next-runtime"
+          adb install "$work/tv.apk"
+          remote="$(adb shell pm path com.decopa.erkvision | tr -d '\r' | sed -n 's/^package://p')"
+          test -n "$remote"
+          test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+          adb pull "$remote" "$work/installed.apk"
+          test "$(sha256sum "$work/installed.apk" | cut -d ' ' -f1)" = "$(sha256sum "$work/tv.apk" | cut -d ' ' -f1)"
+          sha256sum "$work/installed.apk" > evidence/installed-apk.sha256
+          adb install -g "$work/reader.apk"
+          adb shell pm list instrumentation | grep -F "dev.erkvision.ci.watchnextreader/.ReadRows"
+      - name: Verify installed actual provider publication and server-unreachable cleanup
+        run: |
+          set -euo pipefail
+          timeout 900 python3 harness/ci/optimized-tv-watch-next-provider-smoke.py | tee evidence/runtime.txt
+          grep -Fx 'PASS actual provider publication' evidence/runtime.txt
+          grep -Fx 'PASS actual readable rows cleared with server unreachable' evidence/runtime.txt
+          grep -Fx 'PASS actual provider republishes after re-enable' evidence/runtime.txt
+          jq -e '.published and .cleared_server_unreachable and .republished and .target_position_ms==120000' evidence/watch-next-provider-runtime.json
+          jq -e 'length==0' evidence/provider-after-disable.json
+      - name: Clean disposable fixtures
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 20 adb logcat -b crash -d > evidence/crash.txt 2>&1 || true
+          adb emu kill || true
+          if docker container inspect "$EPHYRA_TEST_SERVER_NAME" >/dev/null 2>&1; then
+            docker rm -f "$EPHYRA_TEST_SERVER_NAME"
+          fi
+          rm -rf "$RUNNER_TEMP/watch-next-runtime"
+      - name: Preserve only synthetic reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: optimized-tv-watch-next-provider-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
