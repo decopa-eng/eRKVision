@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "scope": "Rollback journal exclusion in Android backup and transfer XML",
+  "qualification": "SOFTWARE_QUALIFIED (static XML policy)",
+  "source": "ddd7a445b4e97a66eac9262646f26e40adaecae8",
+  "tree": "30c3f06b097441d421a13c0ccb5c53f5e4cb338d",
+  "parent": "c1ce1b96fb7a886bb8615ed866c8301c984ef996",
+  "workflow_head": "85abf0f3f1ce690de0d74aeb688d218bc30891ae",
+  "workflow_blob": "45a56077f3dbf6d2064fea924a1580019bfd4a67",
+  "run_id": 52409453232,
+  "job_id": 162117576650,
+  "artifact_id": 18097416868,
+  "archive_bytes": 1393,
+  "archive_entries": 6,
+  "archive_crc_valid": true,
+  "archive_sha256": "0855488b93a6a7c0e79ad0a5c8dc1c8ceaf6a12d2179f16e9e67439cd3be9587",
+  "policy_json_sha256": "eb9febb71d91323f1c13a628235dace33c311538eec001ab4b637253f7d84f70",
+  "prerequisite_booleans": 3,
+  "policies": 6,
+  "exclusions_per_policy": 9,
+  "prior_exclusions_preserved": true,
+  "only_added_journal": true,
+  "limits": [
+    "No actual Android transport or restore runtime",
+    "Kotlin tests strengthened but not executed by this XML gate"
+  ]
+}
