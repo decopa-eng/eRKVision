@@ -1,0 +1,28 @@
+{
+  "scope": "Shared subtitle copy item ownership, actual shared player compile and track lifecycle cases",
+  "run_id": 52318336608,
+  "job_id": 161806327301,
+  "artifact_id": 18059503834,
+  "archive_bytes": 7219,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "2bb11db07e1c74d48d3741500f8216a0587a29e6099d48ca905addade276c5bd",
+  "xml_sha256": "0ff6ba8a2cd72b7653a11ffd10dd69cbfc10721d2c91d466b95c38bec4c7c85e",
+  "source": "e422e7d0124a99353074302c4e9a8e2b821fe8b3",
+  "tree": "f5bc0b0ec397bc4c869dbc890af202c9d1c00c90",
+  "parent": "871cd32ad6c242870f7db7ff4c3b85ea260f61e6",
+  "paths": [
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracksTest.kt"
+  ],
+  "cases": 12,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 4s",
+  "qualification": "SOFTWARE_QUALIFIED (bounded component/compile)",
+  "limitations": [
+    "Observed transitions only; no actual installed playback, picker or physical backend acceptance"
+  ]
+}
