@@ -6,7 +6,8 @@ import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImpl
 import dev.jdtech.jellyfin.data.files.DownloadedFilesOnDisk
 import dev.jdtech.jellyfin.database.RoomDownloadStore
-import dev.jdtech.jellyfin.database.RoomServerStore
+import dev.jdtech.jellyfin.data.di.DatabaseModule
+import dev.jdtech.jellyfin.database.StoredCredentialKeyAccess
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
@@ -29,6 +30,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
 import java.util.Collections
+import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
@@ -227,7 +229,9 @@ internal fun StandInServer.repository(
     val jellyfin = JellyfinMediaServer(api, JellyfinDeviceProfiles())
     // #966: the repository is in application; the stores are data's, over [database].
     val downloads = RoomDownloadStore(database)
-    val servers = RoomServerStore(database)
+    // Synthetic test key; use the same public storage composition as the applications.
+    val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
+    val servers = DatabaseModule.provideRoomServerStore(database, StoredCredentialKeyAccess({ key }, { key }))
     return MediaRepositoryImpl(
         server =
             object : MediaServer by jellyfin {
