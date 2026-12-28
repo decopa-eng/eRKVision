@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "scope": "Turkish device subtitle encoding first verification attempt",
+  "qualification": "BLOCKED_EXTERNAL (first attempt; no source/test result)",
+  "source": "02b17903cc3e2dbbfc74c65d8969756923d108b9",
+  "tree": "bb82ee544b33427916dd051b7ad1b5f4881c3bf9",
+  "parent": "6654de1687f9d57a83a251eeb33e7ff8b7f93baf",
+  "run_id": 52326733332,
+  "job_id": 161835062378,
+  "artifact_id": 18061884018,
+  "archive_bytes": 2938,
+  "archive_entries": 5,
+  "archive_crc_valid": true,
+  "archive_sha256": "de361febcb57e383eecc9be9962fd8461ee67c3db63b7f2ede6cce1bc2b9d52d",
+  "failed_step": "Compile both actual apps and verify affected picker and cache contracts",
+  "failure": "Maven Central HTTP 429 on org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22 POM; repository disabled while resolving :app:tv:libreDebugRuntimeClasspath",
+  "tests_observed": 0,
+  "tests_targeted": 24,
+  "build": "BUILD FAILED in 1m 44s",
+  "remediation": "One bounded retry of unchanged source and acceptance using prior successful optimized Android cache key; no dependency or repository change, no automatic retry if failure persists"
+}

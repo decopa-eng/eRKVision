@@ -55,7 +55,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ~/.gradle/caches/modules-2
-          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          key: erkvision-release-upgrade-v1-Linux-X64
           restore-keys: |
             erkvision-gradle-modules-v1-Linux-X64-
       - name: Compile both actual apps and verify affected picker and cache contracts
