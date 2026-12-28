@@ -1,0 +1,26 @@
+{
+  "feature": "F-058",
+  "source": "aa368425b0400eab03eefe3fe20971163235702a",
+  "tree": "f508dab54a9c53a67e06999339a52b2a5395838c",
+  "parent": "5b3ffbdf05777707f201501d5f45f59e5c0bd65d",
+  "cumulative_base": "9bbe0fd582a47e6ba251a8af04fa325f26e1db7e",
+  "run": 52226337692,
+  "job": 161503715121,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 14,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 18022622115,
+    "bytes": 5141,
+    "runner_reported_sha256": "50f0b677983bd0bad0ee57b80aedacfa4fd8f62e7978fee341fdab64cf963185",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "staging with synthetic players and simulated transaction transfer ports, no actual native switch"
+  ]
+}
