@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "scope": "MPV subtitle cache retirement and late write prevention",
+  "qualification": "SOFTWARE_QUALIFIED (bounded player component and shared compilation)",
+  "source": "a30b4dc241127f0202bf1cf105bc295829aebbeb",
+  "tree": "5edf4e11e18b3dc780c635f7c4d55d99ca58b41b",
+  "parent": "826d731c5fda837ce95a09052eab76696ee7936f",
+  "workflow_head": "85f4741496054873bc83c55a03ad62ba8abe0244",
+  "run_id": 52361563576,
+  "job_id": 161954570994,
+  "artifact_id": 18078626104,
+  "archive_bytes": 6563,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "332b98721aba01a53b370ac3e8452e24c0c30f2d2db17e1d9a4b70fd137da36a",
+  "xml_sha256": "4ae99623877c1915a9b6aa4c95d38792ec47edcfba9a3d52ac404195eaab44ec",
+  "paths": [
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleCache.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleCacheTest.kt"
+  ],
+  "cases": 2,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "test_seconds": 0.123,
+  "build": "BUILD SUCCESSFUL in 4m 45s",
+  "limits": [
+    "Deterministic IO lifetime tests, not actual Android HTTP callback runtime",
+    "No cross-process cleanup or measured disk/RAM reduction, installed product or physical acceptance"
+  ]
+}

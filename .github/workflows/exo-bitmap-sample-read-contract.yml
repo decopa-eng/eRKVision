@@ -1,0 +1,80 @@
+name: Exo bitmap sample read contract
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/exo-bitmap-sample-read-contract.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-exo-bitmap-sample-read-contract
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified cache predecessor and exact bitmap read successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52361563576 | jq -e '.id==52361563576 and .head_sha=="85f4741496054873bc83c55a03ad62ba8abe0244" and .path==".github/workflows/mpv-subtitle-cache-retirement.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/mpv-subtitle-cache-retirement.yml?ref=85f4741496054873bc83c55a03ad62ba8abe0244' | jq -e '.sha=="8a05742428567102d76194a9be3025cf49186ef8"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/exo-bitmap-sample-read-contract
+          test "$(git -C project rev-parse FETCH_HEAD)" = df6e72b8dc76dd368bdb0ff87aed28fe7b421efd
+          git -C project checkout --detach df6e72b8dc76dd368bdb0ff87aed28fe7b421efd
+          test "$(git -C project rev-parse HEAD^{tree})" = c9beb46ba970021d99ca1f062d7df602e7573f97
+          test "$(git -C project rev-parse HEAD^)" = a30b4dc241127f0202bf1cf105bc295829aebbeb
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFiles.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFilesTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFiles.kt')" = 0edc85a59920bf4c2818588959622dbb7b3b66c7
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFilesTest.kt')" = 3d68e9d53121ed83a7e43722b7121cde99917899
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify affected bitmap subtitle parser and sample read contract
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.exo.ImageSubtitleFilesTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require six exact bitmap subtitle cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.player.local.engine.exo.ImageSubtitleFilesTest"
+          expected=set(["a sup file gives every picture at its own time, each cleared by the next","a matroska file with a vobsub track gives its pictures with their times","a last picture that nothing clears still shows","a picture still showing at the start time comes first, the earlier ones last","huge declared sample length reads bounded chunks and preserves actual bytes","invalid sample reads and metadata fail before buffer mutation"])
+          folder=pathlib.Path("player/local/build/test-results/testDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==6
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:testDebugUnitTest") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"df6e72b8dc76dd368bdb0ff87aed28fe7b421efd","cases":6,"failures":0,"errors":0,"skips":0},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: exo-bitmap-sample-read-contract-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
