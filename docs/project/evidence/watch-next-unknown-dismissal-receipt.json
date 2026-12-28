@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "scope": "Watch Next unknown-position dismissal preservation",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "e68b0eecee9946ddeb773d71ab698d9db59aca1e",
+  "tree": "fa66ba92037df3e467b1a867fa8ed5f35dc2534b",
+  "parent": "e2c4e1abf0c3790adf477a642377225c72181f53",
+  "workflow_head": "1c3d17ffc4c1921ad3154870ded576c42aaa889c",
+  "run_id": 52286753743,
+  "job_id": 161700012233,
+  "artifact_id": 18045994267,
+  "archive_bytes": 8476,
+  "archive_sha256": "d28587a8ff96b55dcfe82697302ab732137d8da5ba7dac48de668a64b52a3092",
+  "archive_entries": 9,
+  "crc_valid": true,
+  "xml_sha256": "69c5c0eb634351127449b13b0d6fca8a5a161dfad748b1a23715f55b7b970cf2",
+  "cases": 1,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 5m 30s",
+  "case_name": "hidden row with unreadable position stays dismissed until real progress changes",
+  "paths": [
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPlanner.kt",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPlannerTest.kt"
+  ],
+  "limits": [
+    "TV compile and targeted planner case only",
+    "no new installed APK or actual launcher timing acceptance",
+    "Gradle deprecation warning remains; not a build failure"
+  ]
+}
