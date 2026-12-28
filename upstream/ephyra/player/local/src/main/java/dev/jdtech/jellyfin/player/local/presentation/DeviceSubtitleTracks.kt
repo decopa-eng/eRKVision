@@ -2,7 +2,6 @@ package dev.jdtech.jellyfin.player.local.presentation
 
 import androidx.media3.common.C
 import androidx.media3.common.Player
-import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.player.local.DeviceSubtitleFiles
@@ -11,6 +10,7 @@ import dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleCopy
 import dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleFailure
 import dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleList
 import dev.jdtech.jellyfin.player.local.domain.deviceSubtitleTrack
+import dev.jdtech.jellyfin.player.local.mapping.selectTrackAtIndex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -204,13 +204,6 @@ internal class PlayerTextTracks(private val currentPlayer: () -> Player) : Devic
 
     override fun select(index: Int) {
         // Resolve once: never build an override from one engine and apply it to another.
-        val player = currentPlayer()
-        val group = groups(player).getOrNull(index) ?: return
-        player.trackSelectionParameters =
-            player.trackSelectionParameters
-                .buildUpon()
-                .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                .build()
+        if (index >= 0) currentPlayer().selectTrackAtIndex(C.TRACK_TYPE_TEXT, index)
     }
 }

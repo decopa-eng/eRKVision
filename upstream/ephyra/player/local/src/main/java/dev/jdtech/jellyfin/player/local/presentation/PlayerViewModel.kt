@@ -104,6 +104,7 @@ import dev.jdtech.jellyfin.player.local.mapping.asExternalSubtitles
 import dev.jdtech.jellyfin.player.local.mapping.deviceSubtitleConfiguration
 import dev.jdtech.jellyfin.player.local.mapping.getTrackNames
 import dev.jdtech.jellyfin.player.local.mapping.isNewEndOfItemReport
+import dev.jdtech.jellyfin.player.local.mapping.selectTrackAtIndex
 import dev.jdtech.jellyfin.player.local.mapping.subtitleConfigurations
 import dev.jdtech.jellyfin.player.local.mapping.trackKindOf
 import dev.jdtech.jellyfin.player.local.mapping.trackType
@@ -1947,25 +1948,7 @@ constructor(
             switchTranscodeAudio(audioTracks, index)
             return
         }
-        // Index -1 equals disable track
-        if (index == -1) {
-            player.trackSelectionParameters =
-                player.trackSelectionParameters
-                    .buildUpon()
-                    .clearOverridesOfType(trackType)
-                    .setTrackTypeDisabled(trackType, true)
-                    .build()
-        } else {
-            val filteredGroups =
-                player.currentTracks.groups.filter { it.type == trackType && it.isSupported }
-            val group = filteredGroups.getOrNull(index) ?: return
-            player.trackSelectionParameters =
-                player.trackSelectionParameters
-                    .buildUpon()
-                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
-                    .setTrackTypeDisabled(trackType, false)
-                    .build()
-        }
+        if (!player.selectTrackAtIndex(trackType, index)) return
         // CE (#853): a file from the device is no choice the next episode can match.
         if (!deviceSubtitles.onPicked(trackType, index)) rememberTrackChoice(trackType, index)
     }

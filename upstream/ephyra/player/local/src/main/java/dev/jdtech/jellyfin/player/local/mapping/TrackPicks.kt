@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.player.local.mapping
 
 import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import dev.jdtech.jellyfin.application.playback.service.TrackKind
 
 /**
@@ -24,3 +26,24 @@ fun trackKindOf(trackType: @C.TrackType Int): TrackKind? =
         C.TRACK_TYPE_TEXT -> TrackKind.SUBTITLE
         else -> null
     }
+
+/**
+ * Apply a displayed supported-track index to this exact player. None clears only the
+ * requested type; an invalid index must not write parameters or remember a choice.
+ */
+internal fun Player.selectTrackAtIndex(trackType: @C.TrackType Int, index: Int): Boolean {
+    if (index == -1) {
+        trackSelectionParameters = trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(trackType)
+            .setTrackTypeDisabled(trackType, true)
+            .build()
+    } else {
+        val group = currentTracks.groups.filter { it.type == trackType && it.isSupported }
+            .getOrNull(index) ?: return false
+        trackSelectionParameters = trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+            .setTrackTypeDisabled(trackType, false)
+            .build()
+    }
+    return true
+}

@@ -7,6 +7,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
+import androidx.media3.common.TrackSelectionOverride
+import dev.jdtech.jellyfin.player.local.mapping.selectTrackAtIndex
 import java.lang.reflect.Proxy
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -73,5 +75,32 @@ class PlayerTextTracksTest {
         tracks.select(4)
         assertEquals(2, reads)
         assertEquals(0, next.writes)
+    }
+
+    @Test fun noneClearsOnlyRequestedTypeAndInvalidIndexDoesNotWrite() {
+        val fixture = Fixture("text", "Turkish", false)
+        val audio = TrackGroup("audio", Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AAC).build())
+        fixture.parameters = fixture.parameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(audio, 0)).build()
+        assertTrue(fixture.player.selectTrackAtIndex(C.TRACK_TYPE_TEXT, 0))
+        assertEquals(setOf(audio, fixture.group), fixture.parameters.overrides.keys)
+        assertFalse(fixture.player.selectTrackAtIndex(C.TRACK_TYPE_TEXT, 5))
+        assertFalse(fixture.player.selectTrackAtIndex(C.TRACK_TYPE_TEXT, -2))
+        assertEquals(1, fixture.writes)
+        assertTrue(fixture.player.selectTrackAtIndex(C.TRACK_TYPE_TEXT, -1))
+        assertEquals(setOf(audio), fixture.parameters.overrides.keys)
+        assertTrue(C.TRACK_TYPE_TEXT in fixture.parameters.disabledTrackTypes)
+        assertFalse(C.TRACK_TYPE_AUDIO in fixture.parameters.disabledTrackTypes)
+        assertEquals(2, fixture.writes)
+    }
+
+    @Test fun deviceSubtitleSelectionDoesNotTreatNegativeIndexAsNone() {
+        val fixture = Fixture("text", "Turkish", false)
+        val tracks = PlayerTextTracks { fixture.player }
+        tracks.select(0)
+        tracks.select(-1)
+        assertEquals(1, fixture.writes)
+        assertEquals(setOf(fixture.group), fixture.parameters.overrides.keys)
+        assertFalse(C.TRACK_TYPE_TEXT in fixture.parameters.disabledTrackTypes)
     }
 }
