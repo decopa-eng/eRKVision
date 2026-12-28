@@ -28,23 +28,23 @@ jobs:
           p=json.load(open("evidence/parent-run.json"))
           assert p["head_sha"]=="0f32bbe86a83127524518bf1e332de83bb47566f" and p["path"]==".github/workflows/playback-ownership-tv-runtime.yml" and p["status"]=="completed" and p["conclusion"]=="success"
           PY
-          gh api repos/decopa-eng/eRKVision/actions/runs/52251988528 > evidence/previous-denial-run.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52253349713 > evidence/previous-denial-run.json
           python3 - <<'PY'
           import json
           p=json.load(open("evidence/previous-denial-run.json"))
-          assert p["head_sha"]=="ecd747d2c8ce4779eeef1b73ea026b5362a8c020" and p["status"]=="completed" and p["conclusion"]=="failure"
+          assert p["head_sha"]=="ceca75974cfbae7c7053ea2e8431d0af5e0532b8" and p["status"]=="completed" and p["conclusion"]=="failure"
           PY
           git init project
-          git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git 77767ded830d5992e7ef1fb210baa81e1d5f4f5c
+          git -C project fetch --depth=6 --no-tags https://github.com/decopa-eng/eRKVision.git e2183a8637dd3ba710257a4f7e5b8cbc8a4eed6c
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = 77767ded830d5992e7ef1fb210baa81e1d5f4f5c
-          test "$(git -C project rev-parse HEAD^{tree})" = 9260fd86d230605566ab1d6e7a41b4d01c9e9ea6
-          test "$(git -C project rev-parse HEAD~4)" = 6f15689cc3898ef89fdd17f054b3cb62a2273d07
-          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > evidence/paths.txt
+          test "$(git -C project rev-parse HEAD)" = e2183a8637dd3ba710257a4f7e5b8cbc8a4eed6c
+          test "$(git -C project rev-parse HEAD^{tree})" = 1f3464f4fbd27b067de546a08f8cd86b8b35a609
+          test "$(git -C project rev-parse HEAD~5)" = 6f15689cc3898ef89fdd17f054b3cb62a2273d07
+          git -C project diff --name-only HEAD~5 HEAD | LC_ALL=C sort > evidence/paths.txt
           printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineFocusDenialInstrumentedTest.kt' > expected.txt
           diff -u expected.txt evidence/paths.txt
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineFocusDenialInstrumentedTest.kt')" = f928928619dfb4233f7bc1750e428577fd1a777c
-          git -C project rev-parse HEAD HEAD^{tree} HEAD~4 > evidence/source.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineFocusDenialInstrumentedTest.kt')" = 993b0ddfbec6fdb5a8cf5f90ac725178b4c68b26
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~5 > evidence/source.txt
           git init harness
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git ddf1de11cc9f7d21794621c8e7231b504514fa83
           git -C harness checkout --detach FETCH_HEAD
@@ -174,7 +174,7 @@ jobs:
           assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
           assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
           t=(p/"handoff.txt").read_text()
-          markers=["PASS primary decoder and inventory admission","PASS native paused staging and readback","PASS same session token and paused publication","PASS baseline platform focus granted","PASS real platform focus probe denied","PASS denied explicit play preserves native pause and public intent","PASS original focus AppOps mode restored","PASS explicit play advances and renders replacement"]
+          markers=["PASS primary decoder and inventory admission","PASS native paused staging and readback","PASS same session token and paused publication","PASS baseline platform focus granted","PASS baseline native paused readback after surface handoff","PASS real platform focus probe denied","PASS denied explicit play preserves native pause and public intent","PASS original focus AppOps mode restored","PASS explicit play advances and renders replacement"]
           assert all(t.count(m)==1 for m in markers)
           assert [t.index(m) for m in markers]==sorted(t.index(m) for m in markers)
           assert re.search(r"OBSERVED primary_error=(4001|4003|4004|4005)\b",t)

@@ -1,0 +1,38 @@
+{
+  "revision": 516,
+  "run": 52253349713,
+  "job": 161589567153,
+  "source": "77767ded830d5992e7ef1fb210baa81e1d5f4f5c",
+  "tree": "9260fd86d230605566ab1d6e7a41b4d01c9e9ea6",
+  "production_parent": "6f15689cc3898ef89fdd17f054b3cb62a2273d07",
+  "conclusion": "failure",
+  "actual_compile": "pass",
+  "runtime": {
+    "primary_error": 4003,
+    "passed_markers": [
+      "primary decoder and inventory admission",
+      "native paused staging and readback",
+      "same session token and paused publication",
+      "baseline platform focus granted mode=foreground"
+    ],
+    "failure": "pausedNative requestEngineChangeReadback returned false at line 249",
+    "root_cause": "exact internal admission predicate not established; after display rebind; before denial or AppOps mutation",
+    "focus_denial_executed": false
+  },
+  "artifact": {
+    "id": 18032253234,
+    "bytes": 28992,
+    "sha256": "651b3022ad66c2a648078a8cd9cbaa2ca79860f9a7d7c6edc1a98825b49e1abb",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "zip_integrity_verified": true,
+    "entries": 16,
+    "android_crash_bytes": 0
+  },
+  "correction": {
+    "source": "e2183a8637dd3ba710257a4f7e5b8cbc8a4eed6c",
+    "tree": "1f3464f4fbd27b067de546a08f8cd86b8b35a609",
+    "blob": "993b0ddfbec6fdb5a8cf5f90ac725178b4c68b26",
+    "scope": "test-only bounded post-handoff observation; no weakening of native admission, position, denial or explicit retry assertions"
+  }
+}
