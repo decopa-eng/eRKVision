@@ -903,6 +903,7 @@ constructor(
 
     private fun releasePlayer() {
         engineChange.close()
+        streamSwitches.close()
         navigation.close()
         stillWatchingPrompt.invalidate()
         endDecisionEpoch++

@@ -480,4 +480,37 @@ class StreamSwitchesTest {
         assertEquals(720, shown)
         assertEquals(1, swaps.size)
     }
+
+    @Test fun closingSessionFencesNonCooperativeRebuildAndReservationCleanup() {
+        nonCooperativeRequests = true
+        switches.selectBitrate(360)
+        answer(360)
+        switches.close()
+        switches.close()
+        queue = listOf(item(e3, bitrate = 0, audio = null))
+        nonCooperativeRequests = false
+        answerAll(360)
+        assertEquals(emptyList(), swaps)
+        assertEquals(emptyList(), forgotten)
+        assertEquals(emptyList(), errors)
+        assertEquals(360, setting)
+        assertEquals(listOf(360), settingChanges)
+        scope.cancel()
+    }
+
+    @Test fun closedSessionRejectsLateQualityAudioAndNetworkCommands() {
+        switches.close()
+        switches.selectBitrate(720)
+        switches.selectAudio(e2, streamIndex = 7, playingIndex = null)
+        switches.followBitrate(1080)
+        switches.playingAt(360)
+        switches.onQueueReplaced(1500)
+        assertNull(switches.itemPlays(e2, streamCap = 720))
+        assertEquals(emptyList(), requests)
+        assertEquals(emptyList(), settingChanges)
+        assertEquals(emptyList(), swaps)
+        assertEquals(emptyList(), errors)
+        assertEquals(0, shown)
+        scope.cancel()
+    }
 }
