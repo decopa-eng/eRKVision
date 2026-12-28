@@ -26,6 +26,8 @@ class WatchNextPublisherTest {
     fun `clearing during database recovery keeps hidden dismissal rows`() {
         val deleted = mutableListOf<Uri>()
         var deleteAttempts = 0
+        var visible = true
+        var failReadback = false
         val provider =
             object : ContentProvider() {
                 override fun onCreate() = true
@@ -36,11 +38,16 @@ class WatchNextPublisherTest {
                     selection: String?,
                     selectionArgs: Array<out String>?,
                     sortOrder: String?,
-                ) =
-                    MatrixCursor(arrayOf("_id", "browsable")).apply {
-                        addRow(arrayOf(12L, 1))
+                ): MatrixCursor? {
+                    if (failReadback) {
+                        failReadback = false
+                        return null
+                    }
+                    return MatrixCursor(arrayOf("_id", "browsable")).apply {
+                        if (visible) addRow(arrayOf(12L, 1))
                         addRow(arrayOf(15L, 0))
                     }
+                }
 
                 override fun delete(
                     uri: Uri,
@@ -51,7 +58,9 @@ class WatchNextPublisherTest {
                     return when (++deleteAttempts) {
                         1 -> -1
                         2 -> error("TvProvider is temporarily unavailable")
-                        else -> 0
+                        3 -> 0 // False success: the visible row still exists.
+                        4 -> { failReadback = true; 1 }
+                        else -> { visible = false; 1 }
                     }
                 }
 
@@ -69,11 +78,11 @@ class WatchNextPublisherTest {
         ShadowContentResolver.registerProviderInternal("android.media.tv", provider)
 
         val publisher = WatchNextPublisher(RuntimeEnvironment.getApplication())
-        assertFalse(publisher.clearVisible())
-        assertFalse(publisher.clearVisible())
+        repeat(4) { assertFalse(publisher.clearVisible()) }
         assertTrue(publisher.clearVisible())
-
-        assertEquals(List(3) { TvContractCompat.buildWatchNextProgramUri(12L) }, deleted)
+        assertTrue(publisher.clearVisible()) // Hidden-only recovery is idempotent.
+        assertEquals(listOf(15L), publisher.readPublished()!!.map { it.programId })
+        assertEquals(List(5) { TvContractCompat.buildWatchNextProgramUri(12L) }, deleted)
     }
     @Test
     fun `owner transition preserves old reconciliation state until provider is empty`() {
