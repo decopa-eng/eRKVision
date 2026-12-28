@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "scope": "Resolved LibreRelease runtime graph, merged main manifest and first-party browser reference inventory",
+  "qualification": "SOFTWARE_QUALIFIED (bounded policy inventory; no universal security claim)",
+  "source": "cfd486f59eb651c87762074b5980d73e11713764",
+  "tree": "81a99c72959ede109e1bad451b52647a591ed66e",
+  "workflow_head": "6854660243c7025da5b1bbbdc63e62fce3141e41",
+  "workflow_blob": "18cba41c6bdaf46e45a44a632553e64067cc2735",
+  "run_id": 52373667238,
+  "job_id": 161996065465,
+  "artifact_id": 18082842336,
+  "archive_bytes": 13893,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "8e99260c569ecf973047b117ad138544919789c1b01c62ad690e89b0391c0b78",
+  "entry_sha256": {
+    "gradle.txt": "fec08a90f65c472cc80587da26e7494129023a1299054eb5372467cb4e9902d6",
+    "integration-gate.json": "a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+    "integration-workflow.json": "a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+    "phone-merged-manifest.xml": "1e0c95ac2476615320969dcf75468e2e27ced565567cfe81249b468f52590007",
+    "phone-runtime-graph.json": "fea890b2aadc7068bb5e761b9895ff85caa38e73c8bc23a86cfc872b3f4f29bc",
+    "policy-inventory.json": "8765589b8a811af649dad90baf97b8b7af466daf5e9095c8b58cdaf4446b39c6",
+    "source.txt": "c53c5a6956c9551b3626f61fa1daeedd5e24aed500d1f58b64e6e72b14eff8ce",
+    "tv-merged-manifest.xml": "182fe9a2d3b9dde06d315f8be700c55e5c9d84651a0b361140ed6ae2a41f9277",
+    "tv-runtime-graph.json": "2ce07b29233a736a5cf20a3542fdfa83fb0726a26ec369a8f48e9ad43c0b4eea"
+  },
+  "roles": {
+    "phone": {
+      "external_module_coordinates": 286,
+      "projects": 17,
+      "unresolved": 0,
+      "package": "com.decopa.erkvision",
+      "version_code": 2110100,
+      "permissions": [
+        "android.permission.ACCESS_LOCAL_NETWORK",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CAMERA",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+        "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.INTERNET",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.WAKE_LOCK",
+        "com.decopa.erkvision.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "exported_components": 5
+    },
+    "tv": {
+      "external_module_coordinates": 268,
+      "projects": 15,
+      "unresolved": 0,
+      "package": "com.decopa.erkvision",
+      "version_code": 2110101,
+      "permissions": [
+        "android.permission.ACCESS_LOCAL_NETWORK",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+        "android.permission.INTERNET",
+        "com.android.providers.tv.permission.WRITE_EPG_DATA",
+        "com.decopa.erkvision.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "exported_components": 7,
+      "extra_permissions": 0,
+      "missing_permissions": 0
+    }
+  },
+  "first_party_files_scanned": 1938,
+  "known_prohibited_module_matches": 0,
+  "browser_dependency_matches": 0,
+  "browser_source_matches": 0,
+  "prohibited_permission_matches": 0,
+  "policy_findings": 0,
+  "prerequisite_booleans": 2,
+  "build": "BUILD SUCCESSFUL in 1m 54s",
+  "limits": [
+    "Resolved module coordinates are not counts of distinct packaged binaries; known pattern matching and first-party text scope only",
+    "Merged main manifests, not final APK binary manifests; no all-SDK or runtime absence proof",
+    "Phone permissions inventoried, not yet fully justified by actual lifecycle behavior",
+    "No general vulnerability, dependency license or exported component abuse assessment; no APK assembly requested by inventory"
+  ]
+}
