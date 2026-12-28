@@ -46,6 +46,7 @@ fun TvSubtitleDialog(
     subtitleDelayMs: Int,
     onSelectTrack: (index: Int) -> Unit,
     onDelayChanged: (delayMs: Int) -> Unit,
+    onLoadFromDevice: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -139,6 +140,13 @@ fun TvSubtitleDialog(
                             }
                         }
                     }
+                }
+
+                Button(
+                    onClick = onLoadFromDevice,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = MaterialTheme.spacings.medium),
+                ) {
+                    Text(stringResource(PlayerR.string.ce_subtitle_load_from_device))
                 }
 
                 val initial = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))

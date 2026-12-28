@@ -1,10 +1,14 @@
 package dev.jdtech.jellyfin.ce.presentation.player
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.SystemClock
 import android.text.format.DateFormat
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -101,6 +105,7 @@ import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
 import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
 import dev.jdtech.jellyfin.player.local.R as PlayerR
+import dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleFailure
 import dev.jdtech.jellyfin.player.local.presentation.PlayerAction
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
@@ -177,6 +182,15 @@ fun TvPlayerScreen(
     // CE (#462): play again after Home or standby if it was playing, or show the controls.
     val resumeOnReturn = remember { TvResumeOnReturn() }
 
+    val context = LocalContext.current
+    fun showSubtitleFailure(reason: DeviceSubtitleFailure) {
+        val message = when (reason) {
+            DeviceSubtitleFailure.UNREADABLE -> PlayerR.string.ce_subtitle_file_unreadable
+            DeviceSubtitleFailure.NOT_SUBTITLE -> PlayerR.string.ce_subtitle_file_not_subtitle
+        }
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    }
+
     ObserveAsEvents(viewModel.eventsChannelFlow) { event ->
         when (event) {
             // Sent when the queue ends, or when an episode ends with autoplay off.
@@ -191,12 +205,10 @@ fun TvPlayerScreen(
                 // #462: fired while the app was away: the return must not undo its pause.
                 resumeOnReturn.cancel()
             }
-            // Phone only (#853): the TV player has no way to pick a file.
-            is PlayerEvents.DeviceSubtitleFailed -> Unit
+            is PlayerEvents.DeviceSubtitleFailed -> showSubtitleFailure(event.reason)
         }
     }
 
-    val context = LocalContext.current
     val appPreferences = remember {
         EntryPointAccessors.fromApplication(
                 context.applicationContext,
@@ -330,6 +342,13 @@ fun TvPlayerScreen(
     var pendingSeekMs by remember { mutableStateOf<Long?>(null) }
     var dialog by remember { mutableStateOf<PlayerDialog?>(null) }
     var queueOpen by remember { mutableStateOf(false) }
+    // Fail closed after screen recreation; a stale result must not attach to another item.
+    val subtitlePicker = remember(viewModel) { TvSubtitlePickerAdmission() }
+    val subtitleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val current = viewModel.player.currentMediaItem?.mediaId
+        subtitlePicker.finish(current, uri?.toString())?.let(viewModel::loadDeviceSubtitle)
+    }
+
 
     val rootFocus = remember { FocusRequester() }
     val playPauseFocus = remember { FocusRequester() }
@@ -894,6 +913,20 @@ fun TvPlayerScreen(
                         viewModel.switchToTrack(C.TRACK_TYPE_TEXT, index - 1)
                     },
                     onDelayChanged = { newDelay -> viewModel.setSubtitleDelay(newDelay) },
+                    onLoadFromDevice = {
+                        if (subtitlePicker.begin(viewModel.player.currentMediaItem?.mediaId)) {
+                            close()
+                            try {
+                                subtitleLauncher.launch(arrayOf("*/*"))
+                            } catch (_: ActivityNotFoundException) {
+                                subtitlePicker.finish(null, null)
+                                showSubtitleFailure(DeviceSubtitleFailure.UNREADABLE)
+                            } catch (_: SecurityException) {
+                                subtitlePicker.finish(null, null)
+                                showSubtitleFailure(DeviceSubtitleFailure.UNREADABLE)
+                            }
+                        }
+                    },
                     onDismiss = close,
                 )
             }
