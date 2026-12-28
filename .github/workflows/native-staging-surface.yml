@@ -28,22 +28,25 @@ jobs:
           assert p["head_sha"]=="518665fcf917cca18624345ce8147bb7374bd31e" and p["status"]=="completed" and p["conclusion"]=="success"
           PY
           git init project
-          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git 97feb6d1726ecafe42793a0c23f07a3f3fbb76f8
+          git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git 2d970bb762339657dea7035cc8951ce831f028d6
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = 97feb6d1726ecafe42793a0c23f07a3f3fbb76f8
-          test "$(git -C project rev-parse HEAD^{tree})" = ada2e073e15b095262ee96b2296c8fee9736d103
-          test "$(git -C project rev-parse HEAD^)" = 3f93b3093c4cffc1bd1647ee4108be8cb464ead4
-          test "$(git -C project rev-parse HEAD~2)" = aeb6d9364796da2c55924a4b56eac0c9072a6895
-          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
-          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineHandoffInstrumentedTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt' | LC_ALL=C sort > expected.txt
+          test "$(git -C project rev-parse HEAD)" = 2d970bb762339657dea7035cc8951ce831f028d6
+          test "$(git -C project rev-parse HEAD^{tree})" = e0d53a0bd21250434e9a56c9e0906a7567e95d16
+          test "$(git -C project rev-parse HEAD^)" = 585e4aee2b391cd59806e8c77aee7006f5bf2f77
+          test "$(git -C project rev-parse HEAD~2)" = 0c9833c80a992c9d7eaf60798b4d0f651f29c1fd
+          test "$(git -C project rev-parse HEAD~3)" = 3f93b3093c4cffc1bd1647ee4108be8cb464ead4
+          test "$(git -C project rev-parse HEAD~4)" = aeb6d9364796da2c55924a4b56eac0c9072a6895
+          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineHandoffInstrumentedTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt' | LC_ALL=C sort > expected.txt
           diff -u expected.txt evidence/paths.txt
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineHandoffInstrumentedTest.kt')" = 677b31cc364c00937f5afa3f0437da5dcfd4e199
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt')" = 7242c021cd39d5c09889e396af79631296b2eb11
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt')" = ce31e601605c4f7ecaaabbdae06e442c20d19064
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = 343cad294d14a26540d1d2cda85bf2db7f5f0912
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt')" = 2425d7dfa825b59cfe97b06170a024097018c6f2
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt')" = 2aea75ae15047fa09d9f25fb4d8bc927627e1d48
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt')" = 9d208123f8f7e65f96727a752975687f1e09fdbf
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt')" = 6f1dc85013a96d18e457c30cb670f0c56638e0a6
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = 3ebed482784d08685d4a69cb49639e74da0ed7b7
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt')" = 6241efc12cdc5dac00d3c6e6fab0f766186f410d
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt')" = 3957004dd180da60d72fcaf6817fccd1e8d445a6
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 HEAD~4 > evidence/source.txt
           git init harness
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git ddf1de11cc9f7d21794621c8e7231b504514fa83
           git -C harness checkout --detach FETCH_HEAD

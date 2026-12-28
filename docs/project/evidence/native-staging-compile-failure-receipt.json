@@ -1,0 +1,21 @@
+{
+  "feature": "F-058",
+  "source": "97feb6d1726ecafe42793a0c23f07a3f3fbb76f8",
+  "tree": "ada2e073e15b095262ee96b2296c8fee9736d103",
+  "parent": "3f93b3093c4cffc1bd1647ee4108be8cb464ead4",
+  "run": 52231226037,
+  "job": 161519294349,
+  "conclusion": "failure",
+  "failed_task": ":player:local:compileDebugKotlin",
+  "diagnostic": "MPVPlayer.kt:2828:35 Unresolved reference 'videoOutput'",
+  "tests": "not accepted",
+  "emulator": "not started",
+  "artifact": {
+    "id": 18025345042,
+    "bytes": 7351,
+    "runner_reported_sha256": "5c82cf813b3e966d991f626a8e0deee7637c3031a08e9423c800702b24ce0475",
+    "independently_downloaded": false
+  },
+  "corrected_source": "585e4aee2b391cd59806e8c77aee7006f5bf2f77",
+  "corrected_overlay": "2d970bb762339657dea7035cc8951ce831f028d6"
+}
