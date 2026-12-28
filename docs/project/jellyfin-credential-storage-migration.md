@@ -42,3 +42,6 @@ Single-source session f112ec9b037d90731203b2d8ceb7971533b23d35 qualified (110/11
 
 ## Revision 627 — ratings qualification and cumulative installed acceptance
 Actual ratings Android migration and 82 unit/architecture cases passed on a5cf19fb2ed326b5052552222b16d2eb7d5ff204. Test-only 457a5fd2757b9b72a08b41f02413dd4db98e9868 aligns old stand-in server with public encrypted-store composition, no production delta. Cumulative optimized installed phone gate uses strict certificate parser and one five-case fixture regression, then one baseline/successor build each and actual same-signer update. Prior build pair not retained; no redundant replay of qualified tests. Installed upgrade and performance remain open.
+
+## Revision 630 cumulative phone result
+Exact installed phone retained-account migration successful on 457a5fd2 (production a5cf19fb), disposable same signer, no re-login, both server playback intervals progressed, five fixture tests and zero crashes. See receipt. TV installed upgrade and same-emulator startup/PSS comparison testing. Actual owner account/keys and historical filesystem remnants remain outside this acceptance.
