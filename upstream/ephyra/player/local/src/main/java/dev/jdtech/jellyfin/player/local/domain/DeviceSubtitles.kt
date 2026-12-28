@@ -126,15 +126,22 @@ class DeviceSubtitleImport(
         // A copy that is there is this content already. A new one is written next to it first, so
         // a copy that is there is always whole.
         if (!file.exists()) {
-            val partial = File(root, "${file.name}.partial")
+            var partial: File? = null
             try {
                 root.mkdirs()
+                // Each import owns its staging file, even when another importer uses this root
+                // and the same content hash. Never write into another import's open file.
+                val staging = File.createTempFile("${file.name}.", ".partial", root)
+                partial = staging
                 // As UTF-8 without a BOM: ExoPlayer's SubRip and SSA parsers read UTF-8.
-                partial.writeText(text, Charsets.UTF_8)
-                if (!partial.renameTo(file)) throw IOException("Could not rename $partial")
+                staging.writeText(text, Charsets.UTF_8)
+                if (!staging.renameTo(file) && !file.isFile) {
+                    throw IOException("Could not publish subtitle copy")
+                }
             } catch (_: IOException) {
-                partial.delete()
                 return DeviceSubtitleCopy.Failed(DeviceSubtitleFailure.UNREADABLE)
+            } finally {
+                partial?.delete()
             }
         }
         return DeviceSubtitleCopy.Copied(
@@ -162,6 +169,9 @@ class DeviceSubtitleImport(
         while (true) {
             val read = input.read(buffer)
             if (read < 0) break
+            // InputStream promises progress for a non-empty buffer. A broken document
+            // provider must fail rather than spin indefinitely without consuming the budget.
+            if (read == 0) return null
             out.write(buffer, 0, read)
             if (out.size() > maxBytes) return null
         }

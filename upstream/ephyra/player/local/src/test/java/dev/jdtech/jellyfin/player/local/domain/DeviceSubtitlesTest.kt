@@ -6,6 +6,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -195,6 +198,54 @@ class DeviceSubtitlesTest {
             DeviceSubtitleCopy.Failed(DeviceSubtitleFailure.UNREADABLE),
             import.import("broken.srt") { broken },
         )
+    }
+
+    @Test
+    fun `concurrent imports own separate staging files and publish a complete copy`() {
+        val bytes = SRT.toByteArray(Charsets.UTF_8)
+        val name = DeviceSubtitleImport.cacheFileName(DeviceSubtitleImport.shortHash(bytes), DeviceSubtitleFormat.SRT)
+        // Model an unrelated in-flight staging file at the old shared path.
+        val otherStage = File(root, "$name.partial").apply { writeText("other importer") }
+        val ready = CountDownLatch(2)
+        val start = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val futures = List(2) {
+                pool.submit<DeviceSubtitleCopy> {
+                    DeviceSubtitleImport(root).import("same.srt") {
+                        ready.countDown()
+                        check(start.await(5, TimeUnit.SECONDS))
+                        ByteArrayInputStream(bytes)
+                    }
+                }
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            start.countDown()
+            val copies = futures.map { assertIs<DeviceSubtitleCopy.Copied>(it.get(10, TimeUnit.SECONDS)).subtitle }
+            assertEquals(copies[0], copies[1])
+            assertTrue(File(copies[0].path).readBytes().contentEquals(bytes))
+            assertEquals("other importer", otherStage.readText())
+            assertEquals(setOf(name, otherStage.name), root.listFiles()!!.map { it.name }.toSet())
+        } finally {
+            start.countDown()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `nonprogressing document stream fails without spinning or publishing`() {
+        var reads = 0
+        val broken = object : InputStream() {
+            override fun read(): Int = error("unexpected single-byte fallback")
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                check(++reads == 1) { "read repeated without progress" }
+                return 0
+            }
+        }
+        assertEquals(DeviceSubtitleCopy.Failed(DeviceSubtitleFailure.UNREADABLE),
+            import.import("stalled.srt") { broken })
+        assertEquals(1, reads)
+        assertTrue(root.listFiles().isNullOrEmpty())
     }
 
     @Test
