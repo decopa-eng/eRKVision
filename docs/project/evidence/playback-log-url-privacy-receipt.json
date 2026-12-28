@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "scope": "Exported playback diagnostic URL user-info and fragment privacy",
+  "qualification": "SOFTWARE_QUALIFIED (bounded pure JVM playback log component)",
+  "source": "287313b8f052577eba820c97cfbcd4f24962c1ad",
+  "tree": "6d0e4af3c27f97d35b3adabc66ce7fbad9d71e39",
+  "parent": "a30b4dc241127f0202bf1cf105bc295829aebbeb",
+  "workflow_head": "2837b0184ae9ddf9c72b657ac764f931b6f5a231",
+  "run_id": 52366031045,
+  "job_id": 161969808604,
+  "artifact_id": 18080002503,
+  "archive_bytes": 5171,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "f4993121d877f3304a9beb6b7e19b580540f427bf8b3397a9aaf1b253e1725a2",
+  "xml_sha256": "36e8e34789764436199f6a7834c6ec0cc33f37cbabf4cf8b82c5ef1b7f89f827",
+  "paths": [
+    "upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLog.kt",
+    "upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLogTest.kt"
+  ],
+  "cases": 12,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "test_seconds": 0.116,
+  "build": "BUILD SUCCESSFUL in 2m 16s",
+  "limits": [
+    "11 overlapping cases and one new multi-example regression",
+    "Only recognized URI user-info, query, fragment and existing credential patterns in exported PlaybackLog; not raw native/Timber logs or universal credential redaction",
+    "Independent application source; no installed product/field acceptance"
+  ]
+}
