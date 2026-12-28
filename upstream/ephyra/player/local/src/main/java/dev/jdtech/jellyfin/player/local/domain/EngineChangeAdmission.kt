@@ -51,11 +51,13 @@ internal class EngineChangeAdmission {
         return Attempt(observed).also { pending = it }
     }
 
+    /** Non-consuming ownership check for suspended candidate preparation. */
+    fun isPending(attempt: Attempt, observed: Identity): Boolean =
+        !closed && pending === attempt && current == observed && attempt.identity == observed
+
     /** Recheck ownership immediately before the caller performs the irreversible handoff. */
     fun consume(attempt: Attempt, observed: Identity): Boolean {
-        if (closed || pending !== attempt || current != observed ||
-            attempt.identity != observed
-        ) return false
+        if (!isPending(attempt, observed)) return false
         pending = null
         return true
     }
