@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.player.local.engine
 
+import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -11,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
  */
 internal class EngineLifetime private constructor(
     val enginePlayer: EnginePlayer,
+    val engineId: PlayerEngineId,
     private val job: Job,
 ) {
     private var released = false
@@ -39,7 +41,7 @@ internal class EngineLifetime private constructor(
             val job = SupervisorJob(parent)
             val scope = CoroutineScope(config.scope.coroutineContext + job)
             return try {
-                EngineLifetime(engine.create(config.copy(scope = scope)), job)
+                EngineLifetime(engine.create(config.copy(scope = scope)), engine.id, job)
             } catch (error: Throwable) {
                 job.cancel()
                 throw error

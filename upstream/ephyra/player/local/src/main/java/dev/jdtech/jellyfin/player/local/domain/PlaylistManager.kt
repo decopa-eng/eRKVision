@@ -29,6 +29,9 @@ import dev.jdtech.jellyfin.player.local.mapping.subtitleFiles
 import dev.jdtech.jellyfin.utils.TimberAppLog
 import javax.inject.Inject
 import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import timber.log.Timber
 
@@ -57,6 +60,24 @@ internal constructor(
     /** #970 (step 17): the queue itself; this class turns its items into the player's. */
     private val queue = PlayQueue(catalog, resolvePlayback, TimberAppLog("PlaylistManager"))
 
+    private var activeEngine: (() -> PlayerEngineId)? = null
+
+    /** Bind once to the session owner, not to a mutable global backend preference. */
+    internal fun bindPlaybackEngine(engine: () -> PlayerEngineId) {
+        check(activeEngine == null)
+        activeEngine = engine
+    }
+
+    private fun playbackTarget(): PlaybackTarget.LocalPlayer =
+        resolvePlayback.localTarget().let { target ->
+            activeEngine?.let { target.copy(engine = it()) } ?: target
+        }
+
+    private suspend fun ensureTarget(target: PlaybackTarget.LocalPlayer) {
+        currentCoroutineContext().ensureActive()
+        if (playbackTarget() != target) throw CancellationException("Playback target changed")
+    }
+
     /** CE (#638): the order of a shuffle; tests set a seeded one. */
     internal var random: Random
         get() = queue.random
@@ -74,15 +95,18 @@ internal constructor(
         mediaSourceId: MediaSourceId? = null,
         startFromBeginning: Boolean = false,
         shuffle: Boolean = false,
-    ): PlayerItem? =
-        queue.start(itemId, itemKind, mediaSourceId, startFromBeginning, shuffle) {
+    ): PlayerItem? {
+        val target = playbackTarget()
+        return queue.start(itemId, itemKind, mediaSourceId, startFromBeginning, shuffle, target) {
             it.item.toPlayerItem(
                 mediaSourceId,
                 it.positionMs,
                 it.sources,
                 maxBitrate = it.maxBitrate,
+                target = target,
             )
         }
+    }
 
     /** See [PlayQueue.loadQueue]. */
     suspend fun loadQueue() = queue.loadQueue()
@@ -91,12 +115,16 @@ internal constructor(
      * The item before [itemId] in the queue, the current item by default, or `null` when it has
      * none or the player already has it ([PlayQueue.previous]).
      */
-    suspend fun getPreviousPlayerItem(itemId: ItemId? = null): PlayerItem? =
-        queue.previous(itemId) { it.toPlayerItem(null, 0L) }
+    suspend fun getPreviousPlayerItem(itemId: ItemId? = null): PlayerItem? {
+        val target = playbackTarget()
+        return queue.previous(itemId) { it.toPlayerItem(null, 0L, target = target) }
+    }
 
     /** The item after [itemId], as [getPreviousPlayerItem] is the item before it. */
-    suspend fun getNextPlayerItem(itemId: ItemId? = null): PlayerItem? =
-        queue.next(itemId) { it.toPlayerItem(null, 0L) }
+    suspend fun getNextPlayerItem(itemId: ItemId? = null): PlayerItem? {
+        val target = playbackTarget()
+        return queue.next(itemId) { it.toPlayerItem(null, 0L, target = target) }
+    }
 
     /** See [PlayQueue.forget]. */
     fun forget(itemId: ItemId) = queue.forget(itemId)
@@ -109,8 +137,10 @@ internal constructor(
     /**
      * CE (#131): start over at [itemId], a queued item, from its beginning ([PlayQueue.jumpTo]).
      */
-    suspend fun jumpTo(itemId: ItemId): PlayerItem? =
-        queue.jumpTo(itemId) { it.toPlayerItem(null, 0L) }
+    suspend fun jumpTo(itemId: ItemId): PlayerItem? {
+        val target = playbackTarget()
+        return queue.jumpTo(itemId) { it.toPlayerItem(null, 0L, target = target) }
+    }
 
     /**
      * Re-resolve an already-queued item's media sources — used when the user changes the max
@@ -130,16 +160,21 @@ internal constructor(
         selectedAudio: StoredChoice? = null,
         audioStreamIndex: Int? = null,
         maxBitrate: Int = resolvePlayback.maxBitrateSetting(),
-    ): PlayerItem =
-        queue.again(playerItem.itemId) {
+    ): PlayerItem {
+        val target = playbackTarget()
+        val recreated = queue.again(playerItem.itemId) {
             it.toPlayerItem(
                 playerItem.mediaSourceId,
                 playerItem.playbackPosition,
                 selectedAudio = selectedAudio,
                 audioStreamIndex = audioStreamIndex,
                 maxBitrate = maxBitrate,
+                target = target,
             )
-        } ?: playerItem
+        }
+        ensureTarget(target)
+        return recreated ?: playerItem
+    }
 
     /**
      * Prepare a replacement item without mutating queue ownership or persistent settings.
@@ -200,7 +235,9 @@ internal constructor(
         audioStreamIndex: Int? = null,
         // CE (#837): the cap the sources are asked for with, the one of the network in use now.
         maxBitrate: Int = resolvePlayback.maxBitrateSetting(),
+        target: PlaybackTarget.LocalPlayer,
     ): PlayerItem {
+        ensureTarget(target)
         Timber.d("Converting Item ${this.id} to PlayerItem")
 
         // CE (#766): the pick is ResolvePlayback's; it only returns a local source that is a
@@ -210,7 +247,7 @@ internal constructor(
             if (prefetchedSources != null) {
                 resolvePlayback.resolved(prefetchedSources, mediaSourceId, maxBitrate)
             } else {
-                resolvePlayback.resolve(id, mediaSourceId, maxBitrate)
+                resolvePlayback.resolve(id, mediaSourceId, maxBitrate, target)
             }
         // ResolvePlayback retains its general best-available fallback contract.
         // A player item that names a version (including a bitrate/audio retry)
@@ -241,9 +278,11 @@ internal constructor(
                         preferredLanguage =
                             if (preferOriginal) originalLanguage
                             else resolvePlayback.preferredAudioLanguage(),
+                        target = target,
                     )
                 }
             }
+        ensureTarget(target)
         val stream = local ?: remote?.stream ?: throw NoSuchElementException()
         val mediaSource = stream.source
         val externalSubtitles =

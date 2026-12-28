@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
 import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
 import dev.jdtech.jellyfin.domain.playback.rule.matchSeriesTrack
@@ -99,6 +100,7 @@ class TranscodeAudio(
         picked: Int?,
         maxBitrate: Int,
         preferredLanguage: String? = resolvePlayback.preferredAudioLanguage(),
+        target: PlaybackTarget.LocalPlayer = resolvePlayback.localTarget(),
     ): ChosenAudio {
         val source = resolved.source
         if (!source.transcoded) return ChosenAudio(resolved, null)
@@ -122,7 +124,7 @@ class TranscodeAudio(
         if (index == source.defaultAudioStreamIndex) return default
         return try {
             resolvePlayback
-                .sources(item.id, source.id, audioStreamIndex = index, maxBitrate = maxBitrate)
+                .sources(item.id, source.id, audioStreamIndex = index, maxBitrate = maxBitrate, target = target)
                 .filter { it.id == source.id && it.type == ItemSourceType.REMOTE }
                 .singleOrNull()
                 ?.takeIf { response ->

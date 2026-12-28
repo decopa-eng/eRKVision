@@ -25,6 +25,7 @@ internal class PlaybackEngineOwner(initial: EngineLifetime) {
     val players: StateFlow<Player> = published.asStateFlow()
     val player: Player get() = current.enginePlayer.player
     val enginePlayer: EnginePlayer get() = current.enginePlayer
+    val engineId get() = current.engineId
 
     enum class Transfer { Rejected, Committed, CloseSession }
 

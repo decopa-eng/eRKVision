@@ -84,10 +84,11 @@ class ResolvePlayback(
         mediaSourceId: MediaSourceId? = null,
         audioStreamIndex: Int? = null,
         maxBitrate: Int = maxBitrateSetting(),
+        target: PlaybackTarget.LocalPlayer = localTarget(),
     ): List<ItemSource> =
         media.getPlaybackSources(
             itemId = itemId,
-            target = localTarget(),
+            target = target,
             mediaSourceId = mediaSourceId,
             audioStreamIndex = audioStreamIndex,
             maxBitrate = maxBitrate.takeIf { it > 0 },
@@ -101,8 +102,9 @@ class ResolvePlayback(
         itemId: ItemId,
         mediaSourceId: MediaSourceId? = null,
         maxBitrate: Int = maxBitrateSetting(),
+        target: PlaybackTarget.LocalPlayer = localTarget(),
     ): ResolvedStream? =
-        resolved(sources(itemId, mediaSourceId, maxBitrate = maxBitrate), mediaSourceId, maxBitrate)
+        resolved(sources(itemId, mediaSourceId, maxBitrate = maxBitrate, target = target), mediaSourceId, maxBitrate)
 
     /**
      * A prospective engine change must negotiate with the intended engine, not mutate the user's

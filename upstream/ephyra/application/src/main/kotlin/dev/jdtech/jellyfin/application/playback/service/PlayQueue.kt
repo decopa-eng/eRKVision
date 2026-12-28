@@ -11,6 +11,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Movie
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.rule.Ticks
+import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -127,6 +128,7 @@ class PlayQueue(
         mediaSourceId: MediaSourceId? = null,
         startFromBeginning: Boolean = false,
         shuffle: Boolean = false,
+        target: PlaybackTarget.LocalPlayer = resolvePlayback.localTarget(),
         convert: suspend (QueueStart) -> T,
     ): T? {
         log.debug("Retrieving initial player item")
@@ -154,6 +156,7 @@ class PlayQueue(
                                     itemId,
                                     mediaSourceId,
                                     maxBitrate = maxBitrate,
+                                    target = target,
                                 )
                             }
                             movie.await() to sources.await()
@@ -202,6 +205,7 @@ class PlayQueue(
                                             nextUpEpisode.id,
                                             mediaSourceId,
                                             maxBitrate = maxBitrate,
+                                            target = target,
                                         )
                                     }
                                     episode.await() to sources.await()
@@ -251,6 +255,7 @@ class PlayQueue(
                                     itemId,
                                     mediaSourceId,
                                     maxBitrate = maxBitrate,
+                                    target = target,
                                 )
                             }
                             episode.await() to sources.await()

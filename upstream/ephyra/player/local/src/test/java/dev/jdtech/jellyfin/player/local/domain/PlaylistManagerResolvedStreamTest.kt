@@ -25,6 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertNotNull
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
@@ -38,6 +39,7 @@ class PlaylistManagerResolvedStreamTest {
 
     /** The arguments of each getPlaybackSources call, after the item id. */
     private val requests = mutableListOf<List<Any?>>()
+    private var onRequest: (() -> Unit)? = null
 
     @Test
     fun `a server stream is asked for once with the version and the cap, and carries them`() {
@@ -265,6 +267,55 @@ class PlaylistManagerResolvedStreamTest {
         assertEquals(listOf<Any?>(target, "source", 3, null), requests.last())
     }
 
+    @Test
+    fun `bound session engine wins over global preference for start and stream rebuild`() {
+        val settings = FakePlayerSettings(backend = "mpv")
+        val manager = playlistManager(listOf(remote()), settings)
+        var active = PlayerEngineId.EXOPLAYER
+        manager.bindPlaybackEngine { active }
+        val first = assertNotNull(runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) })
+        settings.backend = "exoplayer"
+        active = PlayerEngineId.MPV
+        runBlocking { manager.recreatePlayerItem(first, maxBitrate = 720_000) }
+        assertEquals(listOf(
+            PlaybackTarget.LocalPlayer(PlayerEngineId.EXOPLAYER, true),
+            PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, true),
+        ), requests.map { it[0] })
+        assertEquals("exoplayer", settings.backend)
+    }
+
+    @Test
+    fun `response for retired engine cannot become the initial queue item`() {
+        val manager = playlistManager(listOf(remote()), FakePlayerSettings())
+        var active = PlayerEngineId.EXOPLAYER
+        manager.bindPlaybackEngine { active }
+        onRequest = { active = PlayerEngineId.MPV }
+        assertFailsWith<CancellationException> {
+            runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) }
+        }
+        onRequest = null
+        assertNotNull(runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) })
+        assertEquals(listOf(
+            PlaybackTarget.LocalPlayer(PlayerEngineId.EXOPLAYER, true),
+            PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, true),
+        ), requests.map { it[0] })
+    }
+
+    @Test
+    fun `retired quality request is cancelled instead of returning stale stream`() {
+        val manager = playlistManager(listOf(remote()), FakePlayerSettings())
+        var active = PlayerEngineId.EXOPLAYER
+        manager.bindPlaybackEngine { active }
+        val first = assertNotNull(runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) })
+        onRequest = { active = PlayerEngineId.MPV }
+        assertFailsWith<CancellationException> {
+            runBlocking { manager.recreatePlayerItem(first, maxBitrate = 720_000) }
+        }
+        onRequest = null
+        assertEquals(360_000, runBlocking { manager.recreatePlayerItem(first, maxBitrate = 360_000) }.streamCap)
+        assertEquals(PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, true), requests.last()[0])
+    }
+
     private fun stream(type: MediaStreamType, index: Int) = MediaStream(
         title = "Track", displayTitle = null, language = "eng", type = type,
         codec = "fixture", profile = null, isExternal = false, path = null,
@@ -300,6 +351,7 @@ class PlaylistManagerResolvedStreamTest {
                         assertEquals(episode.id, args!![0].asItemIdOrNull())
                         // The last argument is the continuation.
                         requests += args.toList().subList(1, args.size - 1)
+                        onRequest?.invoke()
                         sources
                     }
                     else -> null

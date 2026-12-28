@@ -715,6 +715,7 @@ constructor(
                 ),
             ),
         )
+        playlistManager.bindPlaybackEngine { engineOwner.engineId }
         deviceSubtitles =
             DeviceSubtitleTracks(
                 deviceSubtitleFiles,
