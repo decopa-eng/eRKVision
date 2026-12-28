@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "scope": "Cumulative subtitle and playback log privacy integration, affected modules and architecture",
+  "qualification": "SOFTWARE_QUALIFIED (bounded integrated compile and regression)",
+  "source": "cfd486f59eb651c87762074b5980d73e11713764",
+  "tree": "81a99c72959ede109e1bad451b52647a591ed66e",
+  "parents": [
+    "12ce2be2ba73ea2090476ddc2beead131400912f",
+    "c398e6686d02744480fa341e8d0efbec4649a6ef"
+  ],
+  "installed_common_base": "f5b326a3a694eac3c9d6d44241bdfd893de03aad",
+  "workflow_head": "7dba6e55fab4e9253a2737f56a9227ad4ca6b3c3",
+  "run_id": 52370958489,
+  "job_id": 161986744402,
+  "artifact_id": 18082362213,
+  "archive_bytes": 62691,
+  "archive_entries": 64,
+  "archive_crc_valid": true,
+  "archive_sha256": "0369c7ff1bc2678a6072987030d85facb6633c29d7d4e481ff89d4646c49ff46",
+  "changed_paths": 42,
+  "changed_test_classes": 16,
+  "changed_cases": 212,
+  "architecture_cases": 75,
+  "total_distinct_cases": 287,
+  "module_cases": {
+    "phone": 6,
+    "tv": 8,
+    "application": 89,
+    "player_local": 109,
+    "architecture": 75
+  },
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "prerequisite_booleans": 4,
+  "phone_compile": true,
+  "tv_compile": true,
+  "build": "BUILD SUCCESSFUL in 5m 41s",
+  "limits": [
+    "Cumulative tests overlap previous component tests; not additive",
+    "No optimized installed runtime on this exact source yet",
+    "No physical, performance gain, durable signing, or release acceptance"
+  ]
+}

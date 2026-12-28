@@ -1,0 +1,381 @@
+name: Current integrated subtitle installed runtime
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/current-subtitle-installed-integration.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-current-subtitle-installed-integration
+  cancel-in-progress: false
+jobs:
+  phone:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      SOURCE_SHA: cfd486f59eb651c87762074b5980d73e11713764
+      ANDROID_SERIAL: emulator-5554
+      EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
+      EPHYRA_TEST_SERVER_PORT: '8096'
+      EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+    steps:
+      - name: Verify exact integrated regression and installed candidate
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52370958489 | jq -e '.id==52370958489 and .head_sha=="7dba6e55fab4e9253a2737f56a9227ad4ca6b3c3" and .path==".github/workflows/subtitle-privacy-integration.yml" and .status=="completed" and .conclusion=="success"' > evidence/integration-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/subtitle-privacy-integration.yml?ref=7dba6e55fab4e9253a2737f56a9227ad4ca6b3c3' | jq -e '.sha=="067d9eb9855b67efd25b8ef14475e08fd60101d5"' > evidence/integration-workflow.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52370958489/artifacts | jq -e 'any(.artifacts[]; .id==18082362213 and .size_in_bytes==62691 and .digest=="sha256:0369c7ff1bc2678a6072987030d85facb6633c29d7d4e481ff89d4646c49ff46")' > evidence/integration-artifact.json
+          git init project
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-privacy-integration
+          test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
+          timeout 90 git -C project checkout --detach "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 81a99c72959ede109e1bad451b52647a591ed66e
+          test "$(git -C project rev-parse HEAD^1)" = 12ce2be2ba73ea2090476ddc2beead131400912f
+          test "$(git -C project rev-parse HEAD^2)" = c398e6686d02744480fa341e8d0efbec4649a6ef
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^1 HEAD^2 > evidence/source.txt
+          grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/phone/build.gradle.kts
+          grep -F 'isShrinkResources = true' project/upstream/ephyra/app/phone/build.gradle.kts
+          git init harness
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git f273e777e0fade2cb709e2cbd4cd543b2dd0a072
+          timeout 90 git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = f273e777e0fade2cb709e2cbd4cd543b2dd0a072
+          test "$(git -C harness hash-object 'ci/boot-android-emulator.sh')" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object 'ci/jellyfin-phone-smoke.py')" = 0254a452a41fbd49e038554a332b3eabdc09c56e
+          test "$(git -C harness hash-object 'ci/phone-profile-smoke.py')" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object 'ci/prepare-jellyfin-contract-fixture.py')" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
+          test "$(git -C harness hash-object 'ci/optimized-phone-subtitle-session-smoke.py')" = 5e13d96bebbc4d41e49723e2900ff732eae4aedf
+          test "$(git -C harness hash-object 'ci/phone-subtitle-turkish-runtime.py')" = 1098a61dce8f67c69d3586474d1c00c4898ef40b
+          python3 -m py_compile harness/ci/optimized-phone-subtitle-session-smoke.py harness/ci/phone-subtitle-turkish-runtime.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("harness/ci/phone-profile-smoke.py")
+          s=p.read_text()
+          old='PACKAGE = "com.decopa.erkvision.debug"'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'PACKAGE = "com.decopa.erkvision"'))
+          PY
+          echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-live-jellyfin" >> "$GITHUB_ENV"
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Build once and sign only the x86_64 fixture with a disposable key
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD BETA_BUILD
+          test ! -e keystore.properties
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:phone:assembleLibreRelease 2>&1 | tee ../../../evidence/assembly.txt
+          test -s app/phone/build/outputs/mapping/libreRelease/mapping.txt
+          sha256sum app/phone/build/outputs/mapping/libreRelease/mapping.txt > ../../../evidence/r8-mapping.sha256
+          work="$RUNNER_TEMP/subtitle-session-runtime"
+          mkdir -m 700 "$work"
+          trap 'rm -f "$work/fixture.p12"' EXIT
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias fixture -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable Subtitle CI" >/dev/null 2>&1
+          mapfile -t apks < <(find app/phone/build/outputs/apk/libre/release -name '*x86_64*.apk')
+          test "${#apks[@]}" -eq 1
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          "$bt/zipalign" -c -P 16 4 "${apks[0]}"
+          sha256sum "${apks[0]}" > ../../../evidence/unsigned-apk.sha256
+          "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/phone.apk" "${apks[0]}"
+          "$bt/apksigner" verify --verbose --print-certs "$work/phone.apk" > ../../../evidence/signer.txt
+          "$aapt" dump badging "$work/phone.apk" > ../../../evidence/badging.txt
+          grep -F "package: name='com.decopa.erkvision' versionCode='2110100' versionName='2.11.1'" ../../../evidence/badging.txt
+          grep -Fx "native-code: 'x86_64'" ../../../evidence/badging.txt
+          sha256sum "$work/phone.apk" > ../../../evidence/signed-apk.sha256
+      - name: Prepare and start isolated synthetic Jellyfin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a project/upstream/ephyra/tools/test-server fixture
+          python3 harness/ci/prepare-jellyfin-contract-fixture.py fixture
+          bash -n fixture/setup.sh
+          python3 -m py_compile fixture/configure.py
+          docker pull "$EPHYRA_TEST_SERVER_IMAGE"
+          digest="$(docker image inspect "$EPHYRA_TEST_SERVER_IMAGE" --format '{{index .RepoDigests 0}}')"
+          [[ "$digest" =~ ^jellyfin/jellyfin@sha256:[0-9a-f]{64}$ ]]
+          export EPHYRA_TEST_SERVER_IMAGE="$digest"
+          echo "Resolved server image: $digest" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$digest" > evidence/server-image.txt
+          bash fixture/setup.sh up
+          test "$(docker inspect -f '{{range (index .HostConfig.PortBindings "8096/tcp")}}{{.HostIp}}:{{.HostPort}}{{end}}' "$EPHYRA_TEST_SERVER_NAME")" = '127.0.0.1:8096'
+          python3 fixture/user.py add contract --no-password
+          python3 - <<'PY'
+          import json, os, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=10) as response:
+              info = json.load(response)
+          assert info["StartupWizardCompleted"] is True
+          assert info["ProductName"] == "Jellyfin Server"
+          version = info["Version"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Jellyfin version: {version}\n")
+          PY
+      - name: Boot fresh API35 phone and verify installed APK
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-optimized-subtitle
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test -z "$(adb shell pm path com.decopa.erkvision | tr -d '\r')"
+          adb shell input keyevent 82
+          adb shell wm size 1080x1920
+          adb shell wm density 240
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          work="$RUNNER_TEMP/subtitle-session-runtime"
+          adb install "$work/phone.apk"
+          adb logcat -b crash -c
+          remote="$(adb shell pm path com.decopa.erkvision | tr -d '\r' | sed -n 's/^package://p')"
+          test -n "$remote"
+          test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+          adb pull "$remote" "$work/installed.apk"
+          test "$(sha256sum "$work/installed.apk" | cut -d ' ' -f1)" = "$(sha256sum "$work/phone.apk" | cut -d ' ' -f1)"
+          sha256sum "$work/installed.apk" > evidence/installed-apk.sha256
+      - name: Verify explicit legacy import and exact decoded sync text
+        run: |
+          set -euo pipefail
+          timeout 720 python3 harness/ci/phone-subtitle-turkish-runtime.py | tee evidence/runtime.txt
+          grep -Fx 'PASS explicit Windows-1254 import exposes exact Turkish cue in sync sheet' evidence/runtime.txt
+          grep -Fx 'PASS same synthetic playback resumes after Turkish import' evidence/runtime.txt
+          jq -e '.actual_document_picker and .explicit_legacy_action and .corrected_track=="erkvision-turkish-legacy.srt [Windows-1254]" and .exact_sync_cue=="İstanbul ışık ŞĞÜÖÇ şğüöç" and .same_paused_session and .advance_ticks>=30000000' evidence/turkish-subtitle-runtime.json
+      - name: Require empty crash buffer after actual installed scenario
+        run: |
+          set -euo pipefail
+          timeout 20 adb logcat -b crash -d > evidence/runtime-crash.txt
+          test ! -s evidence/runtime-crash.txt
+      - name: Clean disposable emulator and isolated server
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 20 adb logcat -b crash -d > evidence/crash.txt 2>&1 || true
+          adb emu kill || true
+          if docker container inspect "$EPHYRA_TEST_SERVER_NAME" >/dev/null 2>&1; then
+            docker rm -f "$EPHYRA_TEST_SERVER_NAME"
+          fi
+          rm -rf "$RUNNER_TEMP/subtitle-session-runtime"
+      - name: Preserve only synthetic reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: current-subtitle-installed-phone-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
+  tv:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      SOURCE_SHA: cfd486f59eb651c87762074b5980d73e11713764
+      ANDROID_SERIAL: emulator-5554
+      EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
+      EPHYRA_TEST_SERVER_PORT: '8096'
+      EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+    steps:
+      - name: Verify exact integrated regression and installed candidate
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52370958489 | jq -e '.id==52370958489 and .head_sha=="7dba6e55fab4e9253a2737f56a9227ad4ca6b3c3" and .path==".github/workflows/subtitle-privacy-integration.yml" and .status=="completed" and .conclusion=="success"' > evidence/integration-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/subtitle-privacy-integration.yml?ref=7dba6e55fab4e9253a2737f56a9227ad4ca6b3c3' | jq -e '.sha=="067d9eb9855b67efd25b8ef14475e08fd60101d5"' > evidence/integration-workflow.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52370958489/artifacts | jq -e 'any(.artifacts[]; .id==18082362213 and .size_in_bytes==62691 and .digest=="sha256:0369c7ff1bc2678a6072987030d85facb6633c29d7d4e481ff89d4646c49ff46")' > evidence/integration-artifact.json
+          git init project
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-privacy-integration
+          test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
+          timeout 90 git -C project checkout --detach "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 81a99c72959ede109e1bad451b52647a591ed66e
+          test "$(git -C project rev-parse HEAD^1)" = 12ce2be2ba73ea2090476ddc2beead131400912f
+          test "$(git -C project rev-parse HEAD^2)" = c398e6686d02744480fa341e8d0efbec4649a6ef
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^1 HEAD^2 > evidence/source.txt
+          grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/tv/build.gradle.kts
+          grep -F 'isShrinkResources = true' project/upstream/ephyra/app/tv/build.gradle.kts
+          git init harness
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git f273e777e0fade2cb709e2cbd4cd543b2dd0a072
+          timeout 90 git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = f273e777e0fade2cb709e2cbd4cd543b2dd0a072
+          test "$(git -C harness hash-object 'ci/boot-android-emulator.sh')" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object 'ci/jellyfin-cross-device-smoke.py')" = 9399c207d729d4327977e86cf2e0086a5fb06777
+          test "$(git -C harness hash-object 'ci/jellyfin-phone-smoke.py')" = 0254a452a41fbd49e038554a332b3eabdc09c56e
+          test "$(git -C harness hash-object 'ci/jellyfin-tv-smoke.py')" = d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10
+          test "$(git -C harness hash-object 'ci/phone-profile-smoke.py')" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object 'ci/prepare-jellyfin-contract-fixture.py')" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
+          test "$(git -C harness hash-object 'ci/prepare-tv-emulator.sh')" = 1317e7313f75ebdd482caa155a58216a46f28702
+          test "$(git -C harness hash-object 'ci/tv-profile-smoke.py')" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
+          test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-provider-smoke.py')" = 82a9d3064961f3cda91be8ab1ab094bf23843a6e
+          test "$(git -C harness hash-object 'ci/tv-subtitle-picker-unavailable-runtime.py')" = 952858ad1b731b8c02420cc7ecf3f7f088a010e0
+          python3 -m py_compile harness/ci/tv-subtitle-picker-unavailable-runtime.py harness/ci/optimized-tv-watch-next-provider-smoke.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("harness/ci/phone-profile-smoke.py")
+          s=p.read_text()
+          old='PACKAGE = "com.decopa.erkvision.debug"'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'PACKAGE = "com.decopa.erkvision"'))
+          PY
+          echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-live-jellyfin" >> "$GITHUB_ENV"
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Discover compatible Android TV image and ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager --list > "$RUNNER_TEMP/sdk-list.txt"
+          python3 - <<'PY'
+          import os, pathlib, re
+          catalog = pathlib.Path(os.environ["RUNNER_TEMP"], "sdk-list.txt").read_text()
+          candidates = []
+          for api, tag, abi in re.findall(r'system-images;android-(\d+);(android-tv|google-tv);(x86_64)(?=\s|\|)', catalog):
+              if 28 <= int(api) <= 37:
+                  candidates.append((abi == "x86_64", int(api), tag, abi))
+          if not candidates:
+              print("TV catalog lines:", *[s for s in catalog.splitlines() if "android-tv" in s or "google-tv" in s], sep="\n")
+              raise SystemExit("No compatible Android TV image in SDK catalog")
+          _, api, tag, abi = max(candidates)
+          image = f"system-images;android-{api};{tag};{abi}"
+          print("Selected:", image)
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              print(f"TV_IMAGE={image}\nTV_ABI={abi}", file=out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(f"TV emulator image: {image}", file=out)
+          PY
+      - name: Boot fresh TV and require unavailable handler before assembly
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          bash harness/ci/boot-android-emulator.sh "$TV_IMAGE" erkvision-tv-subtitle-picker
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash harness/ci/prepare-tv-emulator.sh
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          printf '%s\n' "$TV_IMAGE" > evidence/tv-image.txt
+          test -z "$(adb shell pm path com.decopa.erkvision | tr -d '\r')"
+          python3 harness/ci/tv-subtitle-picker-unavailable-runtime.py --preflight | tee evidence/preflight.txt
+      - name: Prepare and start isolated synthetic Jellyfin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a project/upstream/ephyra/tools/test-server fixture
+          python3 harness/ci/prepare-jellyfin-contract-fixture.py fixture
+          bash -n fixture/setup.sh
+          python3 -m py_compile fixture/configure.py
+          docker pull "$EPHYRA_TEST_SERVER_IMAGE"
+          digest="$(docker image inspect "$EPHYRA_TEST_SERVER_IMAGE" --format '{{index .RepoDigests 0}}')"
+          [[ "$digest" =~ ^jellyfin/jellyfin@sha256:[0-9a-f]{64}$ ]]
+          export EPHYRA_TEST_SERVER_IMAGE="$digest"
+          echo "Resolved server image: $digest" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$digest" > evidence/server-image.txt
+          bash fixture/setup.sh up
+          test "$(docker inspect -f '{{range (index .HostConfig.PortBindings "8096/tcp")}}{{.HostIp}}:{{.HostPort}}{{end}}' "$EPHYRA_TEST_SERVER_NAME")" = '127.0.0.1:8096'
+          python3 fixture/user.py add contract --no-password
+          python3 - <<'PY'
+          import json, os, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=10) as response:
+              info = json.load(response)
+          assert info["StartupWizardCompleted"] is True
+          assert info["ProductName"] == "Jellyfin Server"
+          version = info["Version"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Jellyfin version: {version}\n")
+          PY
+      - name: Build once and sign only the x86_64 fixture with a disposable key
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD BETA_BUILD
+          test ! -e keystore.properties
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:assembleLibreRelease 2>&1 | tee ../../../evidence/assembly.txt
+          test -s app/tv/build/outputs/mapping/libreRelease/mapping.txt
+          sha256sum app/tv/build/outputs/mapping/libreRelease/mapping.txt > ../../../evidence/r8-mapping.sha256
+          work="$RUNNER_TEMP/tv-subtitle-picker-runtime"
+          mkdir -m 700 "$work"
+          trap 'rm -f "$work/fixture.p12"' EXIT
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias fixture -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable TV Subtitle CI" >/dev/null 2>&1
+          mapfile -t apks < <(find app/tv/build/outputs/apk/libre/release -name '*x86_64*.apk')
+          test "${#apks[@]}" -eq 1
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          "$bt/zipalign" -c -P 16 4 "${apks[0]}"
+          sha256sum "${apks[0]}" > ../../../evidence/unsigned-apk.sha256
+          "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/tv.apk" "${apks[0]}"
+          "$bt/apksigner" verify --verbose --print-certs "$work/tv.apk" > ../../../evidence/signer.txt
+          "$aapt" dump badging "$work/tv.apk" > ../../../evidence/badging.txt
+          grep -F "package: name='com.decopa.erkvision' versionCode='2110101' versionName='2.11.1'" ../../../evidence/badging.txt
+          grep -Fx "native-code: 'x86_64'" ../../../evidence/badging.txt
+          sha256sum "$work/tv.apk" > ../../../evidence/signed-apk.sha256
+      - name: Verify installed signed TV APK
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/tv-subtitle-picker-runtime"
+          adb install "$work/tv.apk"
+          adb logcat -b crash -c
+          remote="$(adb shell pm path com.decopa.erkvision | tr -d '\r' | sed -n 's/^package://p')"
+          test -n "$remote"
+          test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+          adb pull "$remote" "$work/installed.apk"
+          test "$(sha256sum "$work/installed.apk" | cut -d ' ' -f1)" = "$(sha256sum "$work/tv.apk" | cut -d ' ' -f1)"
+          sha256sum "$work/installed.apk" > evidence/installed-apk.sha256
+      - name: Verify unavailable picker retains TV dialog and playback
+        run: |
+          set -euo pipefail
+          timeout 900 python3 harness/ci/tv-subtitle-picker-unavailable-runtime.py | tee evidence/runtime.txt
+          grep -Fx 'PASS unavailable TV subtitle picker retains dialog focus and same playback' evidence/runtime.txt
+          jq -e '(.handler=="known_stub" or .handler=="absent") and .rejection_attempts==2 and .dialog_focus_retained and .same_paused_session and .advance_ticks>=30000000' evidence/tv-subtitle-picker-unavailable.json
+          cmp evidence/document-handler-preflight.txt evidence/document-handler.txt
+      - name: Require empty crash buffer after actual installed scenario
+        run: |
+          set -euo pipefail
+          timeout 20 adb logcat -b crash -d > evidence/runtime-crash.txt
+          test ! -s evidence/runtime-crash.txt
+      - name: Clean disposable fixtures
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 20 adb logcat -b crash -d > evidence/crash.txt 2>&1 || true
+          adb emu kill || true
+          if docker container inspect "$EPHYRA_TEST_SERVER_NAME" >/dev/null 2>&1; then
+            docker rm -f "$EPHYRA_TEST_SERVER_NAME"
+          fi
+          rm -rf "$RUNNER_TEMP/tv-subtitle-picker-runtime"
+      - name: Preserve only synthetic reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: current-subtitle-installed-tv-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
