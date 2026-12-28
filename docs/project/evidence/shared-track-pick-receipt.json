@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "scope": "Shared Media3 track selection and R24 ceiling",
+  "qualification": "SOFTWARE_QUALIFIED (component and architecture)",
+  "source": "6654de1687f9d57a83a251eeb33e7ff8b7f93baf",
+  "tree": "87ff0249b634dd8ace0eac139fced9e3bc7f0742",
+  "parent": "f5b326a3a694eac3c9d6d44241bdfd893de03aad",
+  "run_id": 52325464781,
+  "job_id": 161830701188,
+  "artifact_id": 18062342901,
+  "archive_bytes": 8503,
+  "archive_entries": 14,
+  "archive_crc_valid": true,
+  "archive_sha256": "692bacd710d3ffa3fa4bad80999718977230925a2d4ef03d47f85886fb9b0440",
+  "xml_sha256": {
+    "PlayerTextTracksTest": "fa3f6423c41a7c4e1f2fe44de2ec3efa270e87d121880002705912a61d98864a",
+    "SizeCeilingTest": "8572d5b74fbe33a962191f84c46c84582f2607664a9f028535846bb741807ab2"
+  },
+  "cases": 6,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "previous_vm_lines": 2429,
+  "vm_lines": 2412,
+  "ceiling": 2424,
+  "build": "BUILD SUCCESSFUL in 4m 9s",
+  "limits": [
+    "Actual optimized installed predecessor remains f5b326a3 for prior scenarios; no installed runtime acceptance of this child",
+    "Gradle deprecation warning for future Gradle 10; not a failed test"
+  ]
+}
