@@ -38,16 +38,10 @@ internal class DeviceSubtitleTracks(
 ) {
     private val list = DeviceSubtitleList()
 
-    /** Every copy this player made, deleted when it closes ([close]). */
-    private val copies = LinkedHashSet<DeviceSubtitle>()
+    private var closed = false
 
     /** The device file that is the subtitle of each item, until the user picks another track. */
     private val chosen = HashMap<ItemId, DeviceSubtitle>()
-
-    init {
-        // Copies a player left behind when the process died.
-        files.deleteAll()
-    }
 
     /** The device files of [itemId], which its media item loads after its own subtitles. */
     fun of(itemId: ItemId): List<DeviceSubtitle> = list.of(itemId)
@@ -57,6 +51,7 @@ internal class DeviceSubtitleTracks(
      * nothing to add it to, which the user hears as a file that could not be read.
      */
     fun load(uri: String) {
+        if (closed) return
         val itemId =
             currentItemId()
                 ?: run {
@@ -64,12 +59,11 @@ internal class DeviceSubtitleTracks(
                     return
                 }
         scope.launch {
-            when (val copy = files.copy(uri)) {
+            val copy = files.copy(uri)
+            if (closed) return@launch
+            when (copy) {
                 is DeviceSubtitleCopy.Failed -> failed(copy.reason)
-                is DeviceSubtitleCopy.Copied -> {
-                    copies += copy.subtitle
-                    add(itemId, copy.subtitle)
-                }
+                is DeviceSubtitleCopy.Copied -> add(itemId, copy.subtitle)
             }
         }
     }
@@ -101,8 +95,10 @@ internal class DeviceSubtitleTracks(
      * through a new playback in the same player.
      */
     fun close() {
-        files.delete(copies.toList())
-        copies.clear()
+        if (closed) return
+        closed = true
+        chosen.clear()
+        files.close()
     }
 
     /**
@@ -119,6 +115,7 @@ internal class DeviceSubtitleTracks(
      * when the player lists it and plays another track.
      */
     fun onTracks() {
+        if (closed) return
         val itemId = currentItemId() ?: return
         val subtitle = chosen[itemId] ?: return
         val names = list.of(itemId).map { it.name }
@@ -132,7 +129,7 @@ internal class DeviceSubtitleTracks(
      * device file, which is not remembered as the series' choice; it stays the item's subtitle.
      */
     fun onPicked(trackType: @C.TrackType Int, index: Int): Boolean {
-        if (trackType != C.TRACK_TYPE_TEXT) return false
+        if (closed || trackType != C.TRACK_TYPE_TEXT) return false
         val itemId = currentItemId() ?: return false
         val position = positionOfTrack(itemId, index)
         if (position == null) chosen.remove(itemId) else chosen[itemId] = list.of(itemId)[position]

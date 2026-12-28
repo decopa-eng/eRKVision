@@ -3,9 +3,8 @@ package dev.jdtech.jellyfin.player.local
 import android.app.Application
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
-import dev.jdtech.jellyfin.player.local.domain.DeviceSubtitle
 import dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleCopy
-import dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleImport
+import dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleSessionCache
 import java.io.File
 import java.io.FileNotFoundException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,11 +21,8 @@ interface DeviceSubtitleFiles {
     /** Reads the document at [uri] (a content URI from the system picker) and copies it. */
     suspend fun copy(uri: String): DeviceSubtitleCopy
 
-    /** Deletes the copies of [subtitles], off the calling thread. */
-    fun delete(subtitles: List<DeviceSubtitle>)
-
-    /** Deletes every copy, off the calling thread: those of a player that never closed too. */
-    fun deleteAll()
+    /** Retires this player's session and removes only its own copies off the calling thread. */
+    fun close()
 }
 
 /** [DeviceSubtitleFiles] over the application's content resolver and cache folder. */
@@ -36,9 +32,7 @@ class AndroidDeviceSubtitleFiles(
     /** Outlives the player, so a delete from a closing player still runs. */
     private val scope: CoroutineScope,
 ) : DeviceSubtitleFiles {
-    private val import by lazy {
-        DeviceSubtitleImport(File(application.cacheDir, DEVICE_SUBTITLES_FOLDER))
-    }
+    private val cache = DeviceSubtitleSessionCache(File(application.cacheDir, DEVICE_SUBTITLES_FOLDER))
 
     override suspend fun copy(uri: String): DeviceSubtitleCopy =
         withContext(io) {
@@ -48,19 +42,15 @@ class AndroidDeviceSubtitleFiles(
                 displayName(uri)
                     ?: documentUri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null }
                     ?: "subtitle"
-            import.import(name) {
+            cache.copy(name) {
                 application.contentResolver.openInputStream(documentUri)
                     ?: throw FileNotFoundException("No stream for $uri")
             }
         }
 
-    override fun delete(subtitles: List<DeviceSubtitle>) {
-        if (subtitles.isEmpty()) return
-        scope.launch(io) { subtitles.forEach { import.delete(it.path) } }
-    }
-
-    override fun deleteAll() {
-        scope.launch(io) { import.deleteAll() }
+    override fun close() {
+        cache.retire()
+        scope.launch(io) { cache.cleanRetired() }
     }
 
     /** The name the document's provider gives it, or null when it gives none. */

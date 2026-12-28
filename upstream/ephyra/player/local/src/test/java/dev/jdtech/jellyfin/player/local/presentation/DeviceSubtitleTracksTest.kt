@@ -40,8 +40,7 @@ class DeviceSubtitleTracksTest {
         val copies = mutableMapOf<String, DeviceSubtitleCopy>()
         val pending = mutableMapOf<String, CompletableDeferred<Unit>>()
         val copied = mutableListOf<String>()
-        val deleted = mutableListOf<DeviceSubtitle>()
-        var deleteAllCalls = 0
+        var closeCalls = 0
 
         override suspend fun copy(uri: String): DeviceSubtitleCopy {
             copied += uri
@@ -49,12 +48,8 @@ class DeviceSubtitleTracksTest {
             return copies.getValue(uri)
         }
 
-        override fun delete(subtitles: List<DeviceSubtitle>) {
-            deleted += subtitles
-        }
-
-        override fun deleteAll() {
-            deleteAllCalls++
+        override fun close() {
+            closeCalls++
         }
     }
 
@@ -190,9 +185,9 @@ class DeviceSubtitleTracksTest {
         assertTrue(s.deviceSubtitles.of(movie).isEmpty())
         assertTrue(s.deviceSubtitles.of(episode).isEmpty())
         // The copy stays until the player closes.
-        assertTrue(s.files.deleted.isEmpty())
+        assertEquals(0, s.files.closeCalls)
         s.deviceSubtitles.close()
-        assertEquals(listOf(dutch), s.files.deleted)
+        assertEquals(1, s.files.closeCalls)
     }
 
     @Test
@@ -220,22 +215,36 @@ class DeviceSubtitleTracksTest {
     }
 
     @Test
-    fun `close deletes this player's copies and no other's`() = runTest {
-        val files = FakeFiles()
-        val first = setup(files)
-        // A start deletes what a player left when the process died.
-        assertEquals(1, files.deleteAllCalls)
+    fun `close retires only its own session and is idempotent`() = runTest {
+        val first = setup()
         first.load("content://dutch", dutch, this)
-        first.currentItemId = episode
-        first.load("content://french", french, this)
-        val second = setup(files)
-        second.load("content://other", subtitle("Other.srt", "0000000000000003"), this)
-
+        val second = setup()
+        second.load("content://same", dutch, this)
         first.deviceSubtitles.close()
+        first.deviceSubtitles.close()
+        assertEquals(1, first.files.closeCalls)
+        assertEquals(0, second.files.closeCalls)
+        assertEquals(listOf(dutch), second.deviceSubtitles.of(movie))
+        second.deviceSubtitles.onTracks()
+        assertEquals(2, second.tracks.selected)
+    }
 
-        assertEquals(listOf(dutch, french), files.deleted)
-        // Every item kept its file until then.
-        assertEquals(listOf(dutch), first.deviceSubtitles.of(movie))
-        assertEquals(listOf(french), first.deviceSubtitles.of(episode))
+    @Test
+    fun `late copy after close never attaches or reports failure`() = runTest {
+        val s = setup()
+        s.files.pending["content://dutch"] = CompletableDeferred()
+        s.files.copies["content://dutch"] = DeviceSubtitleCopy.Copied(dutch)
+        s.deviceSubtitles.load("content://dutch")
+        runCurrent()
+        s.deviceSubtitles.close()
+        s.files.pending.getValue("content://dutch").complete(Unit)
+        runCurrent()
+        s.deviceSubtitles.load("content://again")
+        runCurrent()
+        assertEquals(listOf("content://dutch"), s.files.copied)
+        assertTrue(s.added.isEmpty())
+        assertTrue(s.failures.isEmpty())
+        assertTrue(s.deviceSubtitles.of(movie).isEmpty())
+        assertEquals(1, s.files.closeCalls)
     }
 }
