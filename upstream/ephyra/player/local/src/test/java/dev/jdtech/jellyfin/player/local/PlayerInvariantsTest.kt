@@ -135,7 +135,7 @@ class PlayerInvariantsTest {
         // hung behind it (ANR on leaving the player). surfaceCreated must select video again.
         val mpvPlayer = source("engine/mpv/MPVPlayer.kt")
         val detach =
-            Regex("""private fun detachVideoSurface\(\) \{[\s\S]*?\n    \}""").find(mpvPlayer)
+            Regex("""private fun detachVideoSurface\(\): Boolean \{[\s\S]*?\n    \}""").find(mpvPlayer)
         assertTrue(detach != null, message = "MPVPlayer.detachVideoSurface not found")
         val body = detach!!.value
         val deselect = body.indexOf("""selectTrack(MPVTrackType.VIDEO, "no")""")
@@ -145,6 +145,11 @@ class PlayerInvariantsTest {
             deselect < voNull,
             message = "detachVideoSurface must deselect video before vo=null (#460)",
         )
+        val nativeDetach = body.indexOf("mpv.detachSurface()")
+        val barrier = body.indexOf("calls.runBounded(SURFACE_DETACH_TIMEOUT_MS)")
+        assertTrue(voNull in 0 until nativeDetach && nativeDetach < barrier,
+            message = "Decoder-safe detach must finish behind the bounded native queue barrier")
+        assertTrue(body.contains("return detached"), message = "Detach must expose the barrier result")
         val attach =
             Regex("""override fun surfaceCreated\(holder: SurfaceHolder\) \{[\s\S]*?\n {12}\}""")
                 .find(mpvPlayer)
@@ -167,19 +172,38 @@ class PlayerInvariantsTest {
         assertTrue(firstInit != null, message = "MPVPlayer's init block not found")
         assertTrue(callsClass != null, message = "MPVPlayer.MpvCalls not found")
         val rest = mpvPlayer.replace(firstInit!!.value, "").replace(callsClass!!.value, "")
+        // The staging snapshot uses one queued read sequence, not blocking wrapper getters.
+        // Permit its exact private method only if its sole invocation is inside tryPost.
+        val snapshot = Regex("""private fun readEngineChangeNativeState\(\): EngineChangeNativeReadback\? \{[\s\S]*?\n    \}""")
+            .find(rest)
+        assertTrue(snapshot != null, message = "Native staging snapshot not found")
+        val request = Regex("""internal fun requestEngineChangeReadback\([\s\S]*?\n    \}""").find(rest)
+        assertTrue(request != null, message = "Native staging request not found")
+        assertTrue(
+            Regex("""return calls\.tryPost \{\s*val readback = try \{\s*readEngineChangeNativeState\(\)""")
+                .containsMatchIn(request!!.value),
+            message = "Staging snapshot must execute inside the serialized queue (#460)",
+        )
+        assertTrue(
+            Regex("""\breadEngineChangeNativeState\b""").findAll(rest).count() == 2,
+            message = "No other staging snapshot caller may bypass the queue (#460)",
+        )
+        val getters = Regex("""mpvLib\.(\w+)""").findAll(snapshot!!.value).map { it.groupValues[1] }.toSet()
+        assertTrue(getters == setOf("getPropertyString", "getPropertyInt", "getPropertyBoolean", "getPropertyDouble"),
+            message = "Staging readback must be read-only (#460)")
+        val outside = rest.replace(snapshot.value, "")
         val direct =
-            Regex("""mpvLib\.(\w+)""").findAll(rest).map { it.groupValues[1] }.toSet() -
+            Regex("""mpvLib\.(\w+)""").findAll(outside).map { it.groupValues[1] }.toSet() -
                 setOf("removeObserver", "removeLogObserver", "destroy")
         assertTrue(
             direct.isEmpty(),
             message = "MPVPlayer calls mpvLib directly after init: $direct (#460)",
         )
-        assertTrue(
-            rest.contains("calls.close { mpvLib.destroy() }"),
-            message = "release() must destroy mpv on the mpv thread (#460)",
-        )
+        val close = Regex("""calls\.close \{\s*try \{\s*mpvLib\.destroy\(\)\s*\} finally \{\s*privateSurface\?\.release\(\)\s*privateTexture\?\.release\(\)\s*\}\s*\}""")
+            .find(outside)
+        assertTrue(close != null, message = "release() must destroy mpv on the mpv thread before private surface release (#460)")
         assertFalse(
-            rest.replace("calls.close { mpvLib.destroy() }", "").contains("mpvLib.destroy()"),
+            outside.replace(close!!.value, "").contains("mpvLib.destroy()"),
             message = "release() must not destroy mpv on the main thread (#460)",
         )
     }
@@ -339,13 +363,15 @@ class PlayerInvariantsTest {
             Regex("""suspend fun reportProgress\([^)]*\) \{[\s\S]*?\n    }""").find(reporter)
         assertTrue(progress != null, message = "PlaybackReporter.reportProgress not found")
         assertTrue(
-            progress!!.value.contains("if (playingItem?.startJob == null) return\n"),
+            progress!!.value.contains("if (playingItem?.startJob == null || startedTransitionSeq != transitionSeq) return\n"),
             message = "No progress report before the start report (#601)",
         )
         // #674: a report that waited for the lock must not follow its item's stop.
         val locked = progress.value.substringAfter("progressReportLock.withLock {", "")
         assertTrue(
-            locked.contains("playingItem?.startJob !== startJob"),
+            locked.contains("playingItem?.startJob !== startJob || streamSeq != transitionSeq ||") &&
+                locked.contains("startedTransitionSeq != streamSeq || playing?.itemId != itemId ||") &&
+                locked.contains("player.currentMediaId() != mediaId"),
             message = "reportProgress must check the item again once it holds the lock (#674)",
         )
     }
@@ -526,7 +552,15 @@ class PlayerInvariantsTest {
         assertTrue(load.lastIndexOf(guard) > request && load.lastIndexOf(guard) < apply)
         assertTrue(load.contains("catch (e: CancellationException) {\n                throw e"))
         val release = Regex("""fun releasePlayer\([\s\S]*?\n    }""").find(viewModel)!!.value
-        assertTrue(release.indexOf("segmentLoadEpoch++") in 0 until release.indexOf("player.release()"))
+        assertTrue(release.indexOf("segmentLoadEpoch++") in 0 until release.indexOf("releasePlayerOwnership("))
+        assertTrue(release.contains("releaseEngine = engineOwner::close"),
+            message = "Segment invalidation must precede the actual engine owner teardown")
+        val ownership = source("presentation/PlayerMediaSessions.kt")
+        assertTrue(ownership.contains("listOf(detachSurface, detachListener, stopBackground, releaseSession, releaseEngine)"),
+            message = "Engine release must remain last in ordered ownership cleanup")
+        val lifetime = source("engine/EngineLifetime.kt")
+        assertTrue(lifetime.contains("job.cancel()\n        enginePlayer.player.release()"),
+            message = "Owned engine work must be cancelled before actual player release")
     }
 
     @Test
