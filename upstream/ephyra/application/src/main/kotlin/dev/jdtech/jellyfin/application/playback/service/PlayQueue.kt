@@ -15,6 +15,8 @@ import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -53,6 +55,8 @@ class PlayQueue(
 ) {
     private var startItem: Item? = null
     private var items: List<Item> = emptyList()
+    private var startRequest = 0L
+    private var generation = 0L
 
     /** CE (#638): the order of a shuffle; tests set a seeded one. */
     var random: Random = Random.Default
@@ -127,10 +131,13 @@ class PlayQueue(
     ): T? {
         log.debug("Retrieving initial player item")
 
-        queueLoader = null
-        shuffled = shuffle
-        lightQueue = false
-        fetchedInFull.clear()
+        // Stage the entire replacement locally. A failed or superseded start must not
+        // overwrite the currently admitted queue or its handed-out ownership.
+        val request = ++startRequest
+        var nextItems: List<Item> = emptyList()
+        var nextLoader: (suspend () -> List<Item>)? = null
+        var nextLightQueue = false
+        val nextFetchedInFull = mutableSetOf<ItemId>()
         // Playback sources fetched while the item itself was still loading.
         var prefetchedSources: List<ItemSource>? = null
         // CE (#837): the cap of the network in use now, read once for the sources and the item.
@@ -153,7 +160,7 @@ class PlayQueue(
                         }
                     prefetchedSources = sources
 
-                    items = listOf(movie)
+                    nextItems = listOf(movie)
                     movie
                 }
                 ItemKind.SERIES -> {
@@ -175,10 +182,10 @@ class PlayQueue(
                             return null
                         }
 
-                        lightQueue = true
+                        nextLightQueue = true
                         val episode = fullEpisode(episodes.first())
-                        fetchedInFull += episode.id
-                        items = listOf(episode) + episodes.drop(1)
+                        nextFetchedInFull += episode.id
+                        nextItems = listOf(episode) + episodes.drop(1)
                         episode
                     } else {
                         val nextUpEpisode = catalog.getNextUp(itemId).firstOrNull()
@@ -201,8 +208,8 @@ class PlayQueue(
                                 }
                             prefetchedSources = sources
                             val seasonId = episode.seasonId
-                            items = listOf(episode)
-                            queueLoader = { fetchEpisodes(itemId, seasonId) }
+                            nextItems = listOf(episode)
+                            nextLoader = { fetchEpisodes(itemId, seasonId) }
                             episode
                         } else {
                             val seasons = catalog.getSeasons(itemId)
@@ -215,7 +222,7 @@ class PlayQueue(
                                 return null
                             }
 
-                            items = episodes
+                            nextItems = episodes
                             episodes.first()
                         }
                     }
@@ -232,7 +239,7 @@ class PlayQueue(
 
                     val episode = episodes.first()
 
-                    items = episodes
+                    nextItems = episodes
                     episode
                 }
                 ItemKind.EPISODE -> {
@@ -250,8 +257,8 @@ class PlayQueue(
                         }
                     prefetchedSources = sources
 
-                    items = listOf(episode)
-                    queueLoader = { fetchEpisodes(episode.seriesId, episode.seasonId) }
+                    nextItems = listOf(episode)
+                    nextLoader = { fetchEpisodes(episode.seriesId, episode.seasonId) }
                     episode
                 }
                 else -> null
@@ -261,16 +268,26 @@ class PlayQueue(
             return null
         }
 
-        startItem = initialItem
-        currentItemId = initialItem.id
-
-        currentItemIndex = items.indexOfFirst { it.id == initialItem.id }
-
+        if (request != startRequest) return null
+        currentCoroutineContext().ensureActive()
         val playbackPosition =
             if (shuffle || startFromBeginning) 0L
             else Ticks.toMilliseconds(initialItem.playbackPositionTicks)
         val converted =
             convert(QueueStart(initialItem, playbackPosition, prefetchedSources, maxBitrate))
+        currentCoroutineContext().ensureActive()
+        if (request != startRequest) return null
+        generation++
+        startItem = initialItem
+        items = nextItems
+        queueLoader = nextLoader
+        shuffled = shuffle
+        lightQueue = nextLightQueue
+        fetchedInFull.clear()
+        fetchedInFull.addAll(nextFetchedInFull)
+        currentItemId = initialItem.id
+        currentItemIndex = items.indexOfFirst { it.id == initialItem.id }
+        handedOut.clear()
         handedOut.add(initialItem.id)
 
         return converted
@@ -282,10 +299,13 @@ class PlayQueue(
      * the queue as just the playing item, and the next call tries again.
      */
     suspend fun loadQueue() {
+        val expected = generation
         queueMutex.withLock {
+            if (expected != generation) return
             val loader = queueLoader ?: return
             try {
                 val episodes = loader()
+                if (expected != generation) return
                 items = episodes
                 currentItemIndex = items.indexOfFirst { it.id == currentItemId }
                 queueLoader = null
@@ -305,8 +325,9 @@ class PlayQueue(
      */
     suspend fun <T : Any> previous(itemId: ItemId? = null, convert: suspend (Item) -> T): T? {
         log.debug("Retrieving previous player item")
-
+        val expected = generation
         loadQueue()
+        if (expected != generation) return null
         val index = queueIndex(itemId)
         val itemIndex = index - 1
         return when (startItem) {
@@ -329,9 +350,11 @@ class PlayQueue(
      */
     suspend fun <T : Any> next(itemId: ItemId? = null, convert: suspend (Item) -> T): T? {
         log.debug("Retrieving next player item")
-
+        val expected = generation
         loadQueue()
-        val index = queueIndex(itemId)
+        if (expected != generation) return null
+        val anchor = itemId ?: currentItemId
+        val index = queueIndex(anchor)
         val itemIndex = index + 1
         return when (startItem) {
             is Movie -> null
@@ -341,9 +364,10 @@ class PlayQueue(
                     // it and came back while the first waited on the server). The second
                     // checks again once the first is done, so the season goes in once.
                     nextSeasonMutex.withLock {
-                        if (queueIndex(itemId) == items.lastIndex) appendNextSeason()
+                        if (expected == generation && queueIndex(anchor) == items.lastIndex) appendNextSeason()
                     }
                 }
+                if (expected != generation) return null
 
                 if (index < 0 || index == items.lastIndex) {
                     null
@@ -362,15 +386,19 @@ class PlayQueue(
         which: String,
     ): T? {
         if (item.id in handedOut) return null
+        val expected = generation
         val converted =
             try {
-                convert(queued(item))
+                val full = queued(item)
+                if (expected != generation) return null
+                convert(full)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 log.error(e, "Failed to retrieve $which player item")
                 null
             }
+        if (expected != generation) return null
         if (converted != null) handedOut.add(item.id)
         return converted
     }
@@ -380,11 +408,13 @@ class PlayQueue(
      * only when the current one runs out. Specials (season 0) do not roll over into season 1.
      */
     private suspend fun appendNextSeason() {
+        val expected = generation
         val queuedEpisodes = items.filterIsInstance<Episode>()
         val seriesId = queuedEpisodes.lastOrNull()?.seriesId ?: return
 
         try {
             val seasons = catalog.getSeasons(seriesId).sortedBy { it.indexNumber }
+            if (expected != generation) return
             // The highest queued season, not the last episode's: the server can end a season's
             // list with a special that airs after it, and that episode belongs to season 0.
             val queuedSeasonIds = queuedEpisodes.map { it.seasonId }
@@ -408,7 +438,7 @@ class PlayQueue(
                             .ifEmpty { null }
                     } ?: return
 
-            items = items + nextEpisodes
+            if (expected == generation) items = items + nextEpisodes
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -446,9 +476,14 @@ class PlayQueue(
     suspend fun <T : Any> jumpTo(itemId: ItemId, convert: suspend (Item) -> T): T? {
         val index = items.indexOfFirst { it.id == itemId }
         if (index < 0) return null
-        val converted = convert(queued(items[index]))
+        val expected = generation
+        val full = queued(items[index])
+        if (expected != generation) return null
+        val converted = convert(full)
+        if (expected != generation) return null
         handedOut.clear()
         handedOut.add(itemId)
+        currentItemId = itemId
         currentItemIndex = index
         return converted
     }
@@ -460,7 +495,11 @@ class PlayQueue(
      */
     suspend fun <T : Any> again(itemId: ItemId, convert: suspend (Item) -> T): T? {
         val item = items.firstOrNull { it.id == itemId } ?: return null
-        val converted = convert(queued(item))
+        val expected = generation
+        val full = queued(item)
+        if (expected != generation) return null
+        val converted = convert(full)
+        if (expected != generation) return null
         handedOut.removeAll { it == itemId }
         handedOut.add(itemId)
         return converted
@@ -473,9 +512,12 @@ class PlayQueue(
      */
     private suspend fun queued(item: Item): Item {
         if (!lightQueue || item !is Episode || item.id in fetchedInFull) return item
+        val expected = generation
         val full = fullEpisode(item)
-        fetchedInFull += full.id
-        items = items.map { if (it.id == full.id) full else it }
+        if (expected == generation) {
+            fetchedInFull += full.id
+            items = items.map { if (it.id == full.id) full else it }
+        }
         return full
     }
 

@@ -16,12 +16,20 @@ import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.asItemIdOrNull
 import dev.jdtech.jellyfin.testing.kotlinName
 import java.util.UUID
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
+import kotlin.coroutines.intrinsics.intercepted
+import kotlin.coroutines.resume
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
@@ -42,6 +50,8 @@ class PlayQueueTest {
     private val nextSeason = episode(season2, 1)
     private val movie = movie()
     private val calls = mutableListOf<String>()
+    private var heldMethod: String? = null
+    private var releaseHeld: (() -> Unit)? = null
 
     private var seasons = listOf(season1)
     private var nextUp = emptyList<Episode>()
@@ -345,6 +355,132 @@ class PlayQueueTest {
         assertEquals(7_000L, PlayQueue.startPositionMs(savedMs = 7_000L, itemMs = null))
     }
 
+
+    @Test fun newerStartWinsEvenWhenOldConversionReturnsLast() = runBlocking {
+        val queue = queue()
+        val entered = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val old = async {
+            queue.start(first.id, ItemKind.EPISODE) {
+                entered.complete(Unit)
+                resume.await()
+                it
+            }
+        }
+        entered.await()
+        assertEquals(movie.id, queue.startWith(movie.id, ItemKind.MOVIE)?.item?.id)
+        resume.complete(Unit)
+        assertNull(old.await())
+        assertNull(queue.nextItem())
+        assertEquals(emptyList(), queue.upcomingItems())
+    }
+
+    @Test fun failedReplacementPreservesAdmittedQueueAndSuccessfulStartResetsOwnership() = runBlocking {
+        val queue = queue()
+        queue.startWith(first.id, ItemKind.EPISODE)
+        assertEquals(second.id, queue.nextItem()?.id)
+        assertFailsWith<IllegalStateException> {
+            queue.start(movie.id, ItemKind.MOVIE) { error("conversion failed") }
+        }
+        assertEquals(listOf(second.id, third.id), queue.upcomingItems().map { it.id })
+        assertNull(queue.nextItem())
+        queue.startWith(first.id, ItemKind.EPISODE)
+        assertEquals(second.id, queue.nextItem()?.id)
+    }
+
+    @Test fun oldEpisodeListCannotReplaceNewMovieQueue() = runBlocking {
+        val queue = queue()
+        queue.startWith(first.id, ItemKind.EPISODE)
+        heldMethod = "getEpisodes"
+        val old = launch { queue.loadQueue() }
+        awaitHeld()
+        queue.startWith(movie.id, ItemKind.MOVIE)
+        resumeHeld()
+        old.join()
+        assertEquals(emptyList(), queue.upcomingItems())
+        assertNull(queue.jumpToItem(first.id))
+        assertNull(queue.nextItem())
+    }
+
+    @Test fun oldNextSeasonCannotAppendToReplacementQueue() = runBlocking {
+        seasons = listOf(season1, season2)
+        val queue = queue()
+        queue.startWith(third.id, ItemKind.EPISODE)
+        heldMethod = "getSeasons"
+        val old = async { queue.nextItem(third.id) }
+        awaitHeld()
+        queue.startWith(movie.id, ItemKind.MOVIE)
+        resumeHeld()
+        assertNull(old.await())
+        assertEquals(emptyList(), queue.upcomingItems())
+        assertNull(queue.jumpToItem(nextSeason.id))
+    }
+
+    @Test fun oldNeighbourConversionCannotReserveItemInNewQueue() = runBlocking {
+        val queue = queue()
+        queue.startWith(first.id, ItemKind.EPISODE)
+        val entered = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val old = async {
+            queue.next {
+                entered.complete(Unit)
+                resume.await()
+                it
+            }
+        }
+        entered.await()
+        queue.startWith(first.id, ItemKind.EPISODE)
+        resume.complete(Unit)
+        assertNull(old.await())
+        assertEquals(second.id, queue.nextItem()?.id)
+    }
+
+    @Test fun oldJumpAndRecreationCannotChangeReplacementQueue() = runBlocking {
+        val queue = queue()
+        queue.startWith(first.id, ItemKind.EPISODE)
+        queue.loadQueue()
+        val enteredJump = CompletableDeferred<Unit>()
+        val enteredAgain = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val jump = async {
+            queue.jumpTo(third.id) {
+                enteredJump.complete(Unit)
+                resume.await()
+                it
+            }
+        }
+        val again = async {
+            queue.again(second.id) {
+                enteredAgain.complete(Unit)
+                resume.await()
+                it
+            }
+        }
+        enteredJump.await()
+        enteredAgain.await()
+        queue.startWith(first.id, ItemKind.EPISODE)
+        queue.loadQueue()
+        resume.complete(Unit)
+        assertNull(jump.await())
+        assertNull(again.await())
+        assertEquals(listOf(second.id, third.id), queue.upcomingItems().map { it.id })
+        assertEquals(second.id, queue.nextItem()?.id)
+    }
+
+    private suspend fun awaitHeld() {
+        repeat(1000) {
+            if (releaseHeld != null) return
+            yield()
+        }
+        error("No held catalog request")
+    }
+
+    private fun resumeHeld() {
+        val release = checkNotNull(releaseHeld)
+        releaseHeld = null
+        release()
+    }
+
     private fun queue(episodeOverride: Episode? = null): PlayQueue {
         val all = listOf(first, second, third, nextSeason)
         val episodes = { id: Any? ->
@@ -354,7 +490,7 @@ class PlayQueueTest {
         val repository =
             FakeRoles(ItemCatalog::class, PlaybackMedia::class) { _, method, args ->
                 calls += method.kotlinName
-                when (method.kotlinName) {
+                val answer = when (method.kotlinName) {
                     "getMovie" -> movie
                     "getEpisode" -> episodes(args[0])
                     "getSeason" ->
@@ -378,6 +514,13 @@ class PlayQueueTest {
                     "getPlaybackSources" -> listOf(source())
                     else -> error("Unexpected call to ${method.kotlinName}")
                 }
+                if (heldMethod == method.kotlinName) {
+                    heldMethod = null
+                    @Suppress("UNCHECKED_CAST")
+                    val continuation = args.last() as Continuation<Any?>
+                    releaseHeld = { continuation.intercepted().resume(answer) }
+                    COROUTINE_SUSPENDED
+                } else answer
             }
         return playQueue(repository, log)
     }

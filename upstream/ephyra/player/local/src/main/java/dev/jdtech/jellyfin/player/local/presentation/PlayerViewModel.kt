@@ -125,6 +125,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -175,6 +176,7 @@ constructor(
     val player: Player
     private val playbackSurface = PlaybackSurfaceOwner<Player>()
     private val playbackCallbacks = PlaybackCallbackOwner(this)
+    private var initializeJob: Job? = null
 
     fun bindPlaybackSurface(owner: Any, apply: (Player?) -> Unit) {
         playbackSurface.bind(owner, player, apply)
@@ -769,7 +771,8 @@ constructor(
         if (!playbackCallbacks.bind(player)) return
         playbackLog.startItem(listOf("Item: $itemKind ${itemId.asString()}"))
 
-        viewModelScope.launch {
+        initializeJob?.cancel()
+        initializeJob = viewModelScope.launch {
             var failure: Exception? = null
             val startItem =
                 try {
@@ -780,12 +783,15 @@ constructor(
                         startFromBeginning = startFromBeginning,
                         shuffle = shuffle,
                     )
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.e(e)
                     failure = e
                     null
                 }
 
+            ensureActive()
             if (startItem == null) {
                 Timber.e("No start item, stopping player initialization")
                 // CE (#131, #374): nothing will play, so tell the screen. The TV player shows the
