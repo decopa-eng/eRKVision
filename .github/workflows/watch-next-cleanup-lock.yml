@@ -1,0 +1,81 @@
+name: Watch Next local cleanup lock isolation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/watch-next-cleanup-lock.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-watch-next-cleanup-lock
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify both installed baseline gates and exact two-file correction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52276077421 | jq -e '.id==52276077421 and .head_sha=="bfcb22e68139cfd8fd3ba02ce321e7a5d7a31073" and .path==".github/workflows/optimized-tv-watch-next.yml" and .status=="completed" and .conclusion=="success"' > evidence/tv-gate.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52279978353 | jq -e '.id==52279978353 and .head_sha=="0e80301c1c2e5797bc2b99e258415c272ca4afdf" and .path==".github/workflows/optimized-phone-subtitle-session.yml" and .status=="completed" and .conclusion=="success"' > evidence/phone-gate.json
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/watch-next-cleanup-lock
+          test "$(git -C project rev-parse FETCH_HEAD)" = dc38f0b57766b95201f6846ed61fd8fcbe59ea5f
+          git -C project checkout --detach dc38f0b57766b95201f6846ed61fd8fcbe59ea5f
+          test "$(git -C project rev-parse HEAD^{tree})" = 9e3b83d4d9f9bcc893b65bcbad3d036a611be076
+          test "$(git -C project rev-parse HEAD^)" = 79484248343d585c78f56dc40b5239a9b731557a
+          test "$(git -C project rev-parse HEAD^^)" = f7ce3c60f320724c4213d73773826642c5b3c626
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD^^ > evidence/source.txt
+          git -C project diff --name-only HEAD^^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextWorkLocksTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt')" = feb300c763d781146aa3920c71022871f9368cf4
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextWorkLocksTest.kt')" = 3d9ce22d822b1598636340934032a6248416cd50
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile actual TV and run only new concurrency cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.watchnext.WatchNextWorkLocksTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require two exact nonpassing-free cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.ce.watchnext.WatchNextWorkLocksTest"
+          expected=set(["local cleanup completes while remote fetch is suspended and stale results cannot publish","network workers remain serialized and provider writes exclude local cleanup"])
+          folder=pathlib.Path("app/tv/build/test-results/testLibreDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==2
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
+          result={"source":"dc38f0b57766b95201f6846ed61fd8fcbe59ea5f","cases":2,"failures":0,"errors":0,"skips":0}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS exact Watch Next work lock cases",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: watch-next-cleanup-lock-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
