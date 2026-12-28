@@ -252,7 +252,7 @@ class EngineFocusDenialInstrumentedTest {
                 setMode("ignore")
                 check(mode() == "ignore")
                 val actualDenial = withContext(Dispatchers.Main) {
-                    val manager = app.getSystemService(AudioManager::class.java)
+                    val manager = requireNotNull(app.getSystemService(AudioManager::class.java))
                     val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                             .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
