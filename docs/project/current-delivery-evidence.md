@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 604 checkpoint
+# Current delivery evidence register — revision 605 checkpoint
+
+**Revision 605 MPV PGS diagnostic:** [8825b958](https://github.com/decopa-eng/eRKVision/commit/8825b958df0a3c3694bdac4dfdc11e923ac7f62c) adds one actual-engine test on qualified cache source [a30b4dc2](https://github.com/decopa-eng/eRKVision/commit/a30b4dc241127f0202bf1cf105bc295829aebbeb), native codec selection, advancing playback, manual off and cached reselection; controlled interceptor, not actual bitmap rendering. Bitmap [52363076543](https://github.com/decopa-eng/eRKVision/actions/runs/52363076543) still at identity gate, no replay. Pending results, no new installed or whole-feature qualification.
 
 **Revision 604 register reconciliation:** updated F-059/F-061/F-069/F-070/F-071 evidence cells and residual-gap descriptions to reflect already qualified scoped results. All 91 IDs, titles, priorities and result classes unchanged. PGS archive 18079245979 re-opened, verified SHA-256/CRC, five markers and instrumentation status. Bitmap [52363076543](https://github.com/decopa-eng/eRKVision/actions/runs/52363076543) still in progress at identity gate; job log not yet downloadable (HTTP 404). Parse cancellation remains conditional on this exact predecessor. No new test or production candidate; do not duplicate a running gate.
 
