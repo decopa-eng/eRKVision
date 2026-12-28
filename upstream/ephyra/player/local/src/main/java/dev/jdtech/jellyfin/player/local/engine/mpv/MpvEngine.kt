@@ -6,6 +6,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import dev.jdtech.jellyfin.player.local.engine.EngineDefaults
+import dev.jdtech.jellyfin.player.local.engine.EngineChangeNativeReadback
+import dev.jdtech.jellyfin.player.local.engine.EngineChangeReadbackProvider
 import dev.jdtech.jellyfin.player.local.engine.EnginePlayer
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngine
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
@@ -82,9 +84,12 @@ constructor(private val application: Application, private val appPreferences: Ap
 }
 
 /** All calls on the main thread, as from `PlayerViewModel`. */
-private class MpvEnginePlayer(private val mpvPlayer: MPVPlayer) : EnginePlayer {
+private class MpvEnginePlayer(private val mpvPlayer: MPVPlayer) : EnginePlayer, EngineChangeReadbackProvider {
     override val player: Player
         get() = mpvPlayer
+
+    override fun requestEngineChangeReadback(expected: MediaItem, result: (EngineChangeNativeReadback?) -> Unit): Boolean =
+        mpvPlayer.requestEngineChangeReadback(expected, result)
 
     override fun requestAudioDelayPreview(mediaId: String, delayMs: Int, result: (Int?) -> Unit): Boolean =
         mpvPlayer.requestAudioDelayPreview(mediaId, delayMs, result)

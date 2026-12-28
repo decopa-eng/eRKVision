@@ -13,6 +13,7 @@ import androidx.media3.common.Tracks
 import dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmission
 import java.lang.reflect.Proxy
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -47,9 +48,19 @@ class EngineChangePlaybackStateTest {
         playback: PlaybackParameters = PlaybackParameters(1.25f),
         mediaId: String = "item",
         play: Boolean = false,
+        mediaItem: MediaItem = MediaItem.Builder().setMediaId(mediaId).build(),
+        state: Int = Player.STATE_READY,
+        count: Int = 1,
+        index: Int = 0,
+        playing: Boolean = false,
     ): Player = Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, _ ->
         when (method.name) {
-            "getCurrentMediaItem" -> MediaItem.Builder().setMediaId(mediaId).build()
+            "getCurrentMediaItem" -> mediaItem
+            "getMediaItemCount" -> count
+            "getCurrentMediaItemIndex" -> index
+            "getPlaybackState" -> state
+            "getPlayerError" -> null
+            "isPlaying" -> playing
             "getCurrentPosition" -> position
             "getPlaybackParameters" -> playback
             "getTrackSelectionParameters" -> parameters
@@ -133,5 +144,88 @@ class EngineChangePlaybackStateTest {
         assertNull(EngineChangePlaybackState.capture(player(Tracks(listOf(track)), override), identity, 0, true))
         val disabled = defaults.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
         assertNull(EngineChangePlaybackState.capture(player(Tracks(listOf(group(audio, true))), disabled), identity, 0, true))
+    }
+
+    private val expectedItem = MediaItem.Builder().setMediaId("item")
+        .setUri("https://example.test/stream").build()
+
+    private fun native(
+        path: String = "https://example.test/stream",
+        position: Double = 12.345,
+        speed: Double = 1.25,
+        delay: Double = -0.350,
+        audioId: String = "11",
+        textId: String = "12",
+        paused: Boolean = true,
+        seeking: Boolean = false,
+        seekable: Boolean = true,
+        ended: Boolean = false,
+        count: Int = 1,
+    ) = EngineChangeNativeReadback(path, count, paused, seekable, seeking, ended,
+        position, speed, delay, audioId, textId)
+
+    private class Prepared(val snapshot: EngineChangePlaybackState, val tracks: Tracks,
+        val parameters: TrackSelectionParameters)
+
+    private fun prepared(): Prepared {
+        val snapshot = assertNotNull(EngineChangePlaybackState.capture(
+            player(Tracks(listOf(group(audio, true), group(text, true)))), identity, -350, true))
+        val target = Tracks(listOf(group(audio.buildUpon().setId("11").build(), true),
+            group(text.buildUpon().setId("12").build(), true)))
+        val parameters = assertNotNull(snapshot.replacementTrackParameters(identity, target, defaults, true))
+        return Prepared(snapshot, target, parameters)
+    }
+
+    @Test fun acceptsOnlyMatchingPreparedNativeAndMedia3State() {
+        val p = prepared()
+        val candidate = player(p.tracks, p.parameters, mediaItem = expectedItem)
+        assertTrue(p.snapshot.verifiesPreparedReplacement(identity, expectedItem, candidate, native(), true, 1))
+        assertFalse(p.snapshot.verifiesPreparedReplacement(identity.copy(generation = 8),
+            expectedItem, candidate, native(), true, 1))
+        assertFalse(p.snapshot.verifiesPreparedReplacement(identity, expectedItem, candidate, native(), false, 1))
+        assertFalse(p.snapshot.verifiesPreparedReplacement(identity, expectedItem, candidate, native(), true, 1001))
+    }
+
+    @Test fun rejectsNativeWrongPathPositionSpeedDelayAndTrackSelection() {
+        val p = prepared()
+        val candidate = player(p.tracks, p.parameters, mediaItem = expectedItem)
+        for (readback in listOf(native(path = "https://example.test/other"), native(position = 13.0),
+            native(position = Double.NaN), native(speed = 1.0), native(delay = 0.0),
+            native(audioId = "auto"), native(audioId = "99"), native(textId = "no"),
+            native(paused = false), native(seeking = true), native(seekable = false),
+            native(ended = true), native(count = 2))) {
+            assertFalse(p.snapshot.verifiesPreparedReplacement(identity, expectedItem, candidate, readback, true, 10))
+        }
+    }
+
+    @Test fun rejectsCachedParametersWithoutActualSelectedTrackAndUnreadyCandidate() {
+        val p = prepared()
+        val noSelection = Tracks(listOf(group(audio.buildUpon().setId("11").build()),
+            group(text.buildUpon().setId("12").build())))
+        for (candidate in listOf(
+            player(noSelection, p.parameters, mediaItem = expectedItem),
+            player(p.tracks, defaults, mediaItem = expectedItem),
+            player(p.tracks, p.parameters, mediaItem = expectedItem, state = Player.STATE_BUFFERING),
+            player(p.tracks, p.parameters, mediaItem = expectedItem, play = true),
+            player(p.tracks, p.parameters, mediaItem = expectedItem, playing = true),
+            player(p.tracks, p.parameters, mediaItem = expectedItem, count = 2),
+            player(p.tracks, p.parameters, mediaItem = expectedItem, index = 1),
+            player(p.tracks, p.parameters, mediaItem = expectedItem, position = 0L),
+            player(p.tracks, p.parameters, mediaItem = expectedItem.buildUpon().setUri("https://example.test/other").build()),
+        )) {
+            assertFalse(p.snapshot.verifiesPreparedReplacement(identity, expectedItem, candidate, native(), true, 10))
+        }
+    }
+
+    @Test fun disabledTracksRequireNativeOffRatherThanUnconfirmedAuto() {
+        val off = defaults.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+        val snapshot = assertNotNull(EngineChangePlaybackState.capture(
+            player(Tracks.EMPTY, off), identity, -350, true))
+        val candidate = player(Tracks.EMPTY, off, mediaItem = expectedItem)
+        assertTrue(snapshot.verifiesPreparedReplacement(identity, expectedItem, candidate,
+            native(audioId = "no", textId = "no"), true, 1))
+        assertFalse(snapshot.verifiesPreparedReplacement(identity, expectedItem, candidate,
+            native(audioId = "auto", textId = "no"), true, 1))
     }
 }

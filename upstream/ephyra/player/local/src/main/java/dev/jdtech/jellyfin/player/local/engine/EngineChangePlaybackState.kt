@@ -2,11 +2,13 @@ package dev.jdtech.jellyfin.player.local.engine
 
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmission
+import kotlin.math.abs
 
 /**
  * Snapshot and preparation only. Never reuse old backend track-group IDs. Require an authoritative
@@ -71,6 +73,69 @@ internal data class EngineChangePlaybackState private constructor(
             }
         }
         return builder.build()
+    }
+
+    /**
+     * Final readback gate for an exclusively owned, paused single-item candidate.
+     * The caller still owns source authorization, generation, output policy and timeout.
+     * Neither requested parameters nor cached Media3 position alone prove native application.
+     */
+    fun verifiesPreparedReplacement(
+        observed: EngineChangeAdmission.Identity,
+        expectedItem: MediaItem,
+        player: Player,
+        native: EngineChangeNativeReadback,
+        inventoryComplete: Boolean,
+        positionToleranceMs: Long,
+    ): Boolean {
+        val configuration = expectedItem.localConfiguration ?: return false
+        val uri = configuration.uri
+        if (identity != observed || !inventoryComplete ||
+            expectedItem.mediaId != identity.itemId ||
+            uri.scheme !in setOf("http", "https") ||
+            configuration.drmConfiguration != null || configuration.subtitleConfigurations.isNotEmpty() ||
+            player.currentMediaItem != expectedItem || player.mediaItemCount != 1 ||
+            player.currentMediaItemIndex != 0 || player.playbackState != Player.STATE_READY ||
+            player.playerError != null || player.playWhenReady || player.isPlaying ||
+            !native.paused || !native.seekable || native.seeking || native.ended ||
+            native.playlistCount != 1 || native.path != uri.toString() ||
+            positionToleranceMs !in 0L..1_000L ||
+            !native.positionSeconds.isFinite() || native.positionSeconds < 0.0 ||
+            abs(native.positionSeconds * 1_000.0 - positionMs) > positionToleranceMs ||
+            player.currentPosition < 0L ||
+            abs(player.currentPosition.toDouble() - positionMs) > positionToleranceMs ||
+            !native.speed.isFinite() || native.speed.toFloat() != speed ||
+            player.playbackParameters.speed != speed || player.playbackParameters.pitch != 1f ||
+            !native.subtitleDelaySeconds.isFinite() ||
+            abs(native.subtitleDelaySeconds * 1_000.0 - subtitleDelayMs) > 0.5
+        ) return false
+
+        val tracks = player.currentTracks
+        val parameters = player.trackSelectionParameters
+        // Require the target's own uniquely identifiable selection, and actual native aid/sid.
+        if (replacementTrackParameters(observed, tracks, parameters, true) != parameters) return false
+        return verifiesTrack(tracks, parameters, C.TRACK_TYPE_AUDIO, audio, native.audioId) &&
+            verifiesTrack(tracks, parameters, C.TRACK_TYPE_TEXT, text, native.textId)
+    }
+
+    private fun verifiesTrack(
+        tracks: Tracks,
+        parameters: TrackSelectionParameters,
+        type: Int,
+        intent: TrackIntent,
+        nativeId: String,
+    ): Boolean {
+        if (captureIntent(tracks, parameters, type) != intent) return false
+        return when (intent) {
+            TrackIntent.Off -> type in parameters.disabledTrackTypes && nativeId == "no"
+            is TrackIntent.Selected -> {
+                val selected = candidates(tracks, type).singleOrNull {
+                    it.group.isTrackSelected(it.index)
+                } ?: return false
+                val id = selected.group.getTrackFormat(selected.index).id
+                id != null && id.toIntOrNull()?.let { it > 0 } == true && nativeId == id
+            }
+        }
     }
 
     companion object {
@@ -142,4 +207,24 @@ internal data class EngineChangePlaybackState private constructor(
             return TrackIntent.Selected(key)
         }
     }
+}
+
+/** Native values, not requested setters. Deliberately no data-class toString for the stream URL. */
+internal class EngineChangeNativeReadback(
+    val path: String,
+    val playlistCount: Int,
+    val paused: Boolean,
+    val seekable: Boolean,
+    val seeking: Boolean,
+    val ended: Boolean,
+    val positionSeconds: Double,
+    val speed: Double,
+    val subtitleDelaySeconds: Double,
+    val audioId: String,
+    val textId: String,
+)
+
+/** Optional staging-only port. No native readback means no automatic handoff. */
+internal interface EngineChangeReadbackProvider {
+    fun requestEngineChangeReadback(expected: MediaItem, result: (EngineChangeNativeReadback?) -> Unit): Boolean
 }

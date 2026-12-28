@@ -42,6 +42,7 @@ import androidx.media3.common.util.Util
 import dev.jdtech.jellyfin.player.local.mapping.startAudioLanguage
 import dev.jdtech.jellyfin.settings.domain.Constants
 import dev.jdtech.jellyfin.player.local.engine.SessionAudioDelayPreview
+import dev.jdtech.jellyfin.player.local.engine.EngineChangeNativeReadback
 import dev.jdtech.mpv.MPVLib
 import dev.jdtech.mpv.MPVLib.MpvEvent
 import dev.jdtech.mpv.MPVLib.MpvFormat
@@ -174,6 +175,7 @@ class MPVPlayer(
      * the SurfaceView, is torn down after the view model has released the player (#318).
      */
     private var released = false
+    private var engineChangeLoadEpoch = 0L
 
     // Headphones were unplugged: pause rather than carry on over the speaker.
     private val becomingNoisyReceiver =
@@ -1765,6 +1767,7 @@ class MPVPlayer(
      * them here silently left playWhenReady false after every prepare (#305).
      */
     private fun resetInternalState() {
+        engineChangeLoadEpoch++
         isPlayerReady = false
         clearStall()
         fileTimeline.reset()
@@ -1811,6 +1814,7 @@ class MPVPlayer(
      * the failure of the file before it ([MpvLoadState]) and drops a report that was still held.
      */
     private fun startNewLoad(index: Int?) {
+        engineChangeLoadEpoch++
         resetAudioDelayPreview()
         clearSeekCompletion()
         seekCompletion.newLoad()
@@ -2757,6 +2761,68 @@ class MPVPlayer(
     /** CE (#619): shifts subtitles by [delayMs] (positive = later, negative = earlier). */
     fun setSubtitleDelayMs(delayMs: Int) {
         mpv.setPropertyDouble("sub-delay", delayMs / 1000.0)
+    }
+
+    /**
+     * Staging-only, asynchronous native readback behind previously queued setters.
+     * Never block the application thread with a series of native getters. The caller
+     * owns an exclusive paused candidate and a bounded timeout; no callback is a failure
+     * to qualify, not permission to continue. Do not log the source URL.
+     */
+    internal fun requestEngineChangeReadback(
+        expected: MediaItem,
+        result: (EngineChangeNativeReadback?) -> Unit,
+    ): Boolean {
+        check(Looper.myLooper() == handler.looper)
+        val item = internalMediaItems.singleOrNull() ?: return false
+        val configuration = item.localConfiguration ?: return false
+        if (item != expected || configuration.uri.scheme !in setOf("http", "https") ||
+            configuration.drmConfiguration != null || configuration.subtitleConfigurations.isNotEmpty() ||
+            !canReadEngineChangeState()
+        ) return false
+        val epoch = engineChangeLoadEpoch
+        return calls.tryPost {
+            val readback = try {
+                readEngineChangeNativeState()
+            } catch (_: Exception) {
+                null
+            }
+            post {
+                if (epoch == engineChangeLoadEpoch && internalMediaItems.singleOrNull() === item &&
+                    canReadEngineChangeState()
+                ) result(readback) else result(null)
+            }
+        }
+    }
+
+    private fun canReadEngineChangeState(): Boolean =
+        !released && isPlayerReady && loadState.fileLoaded && !loadState.failed &&
+            !loadState.endFileExpected && playbackState == STATE_READY && playerError == null &&
+            currentMediaItemIndex == 0 && !playWhenReady && !isPlaying
+
+    // Only called inside the existing serialized native call queue. Never call the
+    // blocking MpvCalls getters here (that would enqueue onto the same worker).
+    private fun readEngineChangeNativeState(): EngineChangeNativeReadback? {
+        val path = mpvLib.getPropertyString("path") ?: return null
+        val count = mpvLib.getPropertyInt("playlist-count") ?: return null
+        val paused = mpvLib.getPropertyBoolean("pause") ?: return null
+        val seekable = mpvLib.getPropertyBoolean("seekable") ?: return null
+        val seeking = mpvLib.getPropertyBoolean("seeking") ?: return null
+        val ended = mpvLib.getPropertyBoolean("eof-reached") ?: return null
+        val position = mpvLib.getPropertyDouble("time-pos") ?: return null
+        val speed = mpvLib.getPropertyDouble("speed") ?: return null
+        val delay = mpvLib.getPropertyDouble("sub-delay") ?: return null
+        val audio = mpvLib.getPropertyString("aid") ?: return null
+        val text = mpvLib.getPropertyString("sid") ?: return null
+        // Refuse a changing file or unpaused/seeking state during the read sequence.
+        if (mpvLib.getPropertyString("path") != path ||
+            mpvLib.getPropertyInt("playlist-count") != count ||
+            mpvLib.getPropertyBoolean("pause") != paused ||
+            mpvLib.getPropertyBoolean("seeking") != seeking ||
+            mpvLib.getPropertyBoolean("eof-reached") != ended
+        ) return null
+        return EngineChangeNativeReadback(path, count, paused, seekable, seeking, ended,
+            position, speed, delay, audio, text)
     }
 
     // Opt-in diagnostic port only. No UI, network media, playlist, or encoded-output admission.
