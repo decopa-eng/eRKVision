@@ -1,0 +1,94 @@
+name: Shared track pick and R24 architecture
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/shared-track-pick.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-shared-track-pick
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified predecessor and exact track-pick successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52320003100 | jq -e '.id==52320003100 and .head_sha=="92a50310ef7185b61e6c37da9e0ab7109770f0a9" and .path==".github/workflows/tv-subtitle-document-handler.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/tv-subtitle-document-handler.yml?ref=92a50310ef7185b61e6c37da9e0ab7109770f0a9' | jq -e '.sha=="14d14efba6539cc9d2d43396659db5f44ed943bc"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/shared-track-pick
+          test "$(git -C project rev-parse FETCH_HEAD)" = 6654de1687f9d57a83a251eeb33e7ff8b7f93baf
+          git -C project checkout --detach 6654de1687f9d57a83a251eeb33e7ff8b7f93baf
+          test "$(git -C project rev-parse HEAD^{tree})" = 87ff0249b634dd8ace0eac139fced9e3bc7f0742
+          test "$(git -C project rev-parse HEAD^)" = f5b326a3a694eac3c9d6d44241bdfd893de03aad
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/mapping/TrackPicks.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerTextTracksTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/mapping/TrackPicks.kt')" = af7c0bee07b1527efa646e55ebab3e0421bb8f23
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = ac46e5f45ddd9d3d52ea382eba6aca81ba182217
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt')" = 659701ba9f994aff9bff02fae0978693f2bcd5a1
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerTextTracksTest.kt')" = 79c67dc6749730fcf48af511d8cdcbdd7a2cb9ab
+          git -C project show HEAD^:upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt | wc -l > evidence/previous-lines.txt
+          wc -l < project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt > evidence/current-lines.txt
+          test "$(cat evidence/previous-lines.txt)" -eq 2429
+          test "$(cat evidence/current-lines.txt)" -eq 2412
+          git -C project diff --exit-code HEAD^ HEAD -- upstream/ephyra/architecture/size-ceilings.txt
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile shared player and verify actual track adapter and R24
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.presentation.PlayerTextTracksTest :architecture:test --tests dev.jdtech.jellyfin.architecture.SizeCeilingTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require six exact passing affected cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          expected={
+              "dev.jdtech.jellyfin.player.local.presentation.PlayerTextTracksTest":{
+                  "readsAndSelectsOnlyCurrentEngineTracks",
+                  "selectionResolvesOnePlayerAndInvalidIndexDoesNotWrite",
+                  "noneClearsOnlyRequestedTypeAndInvalidIndexDoesNotWrite",
+                  "deviceSubtitleSelectionDoesNotTreatNegativeIndexAsNone"},
+              "dev.jdtech.jellyfin.architecture.SizeCeilingTest":{
+                  "R24 the largest files of playback and downloads stay under their line ceilings",
+                  "R24 finds a ceiling and a path on each line and skips comments"}}
+          folders=[pathlib.Path("player/local/build/test-results/testDebugUnitTest"),pathlib.Path("architecture/build/test-results/test")]
+          cases=[c for folder in folders for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==6
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for cls,names in expected.items() for n in names}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
+          result={"source":"6654de1687f9d57a83a251eeb33e7ff8b7f93baf","cases":6,"failures":0,"errors":0,"skips":0,"previous_vm_lines":2429,"vm_lines":2412,"ceiling":2424}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shared-track-pick-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
