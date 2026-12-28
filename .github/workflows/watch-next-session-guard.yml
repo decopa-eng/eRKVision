@@ -1,0 +1,79 @@
+name: Watch Next active session guard
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/watch-next-session-guard.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-watch-next-session-guard
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify exact successful cleanup parent and two-file session correction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52262637311 | jq -e '.head_sha=="4ad5b23e026e720594e742c4e4835f64dc01b97b" and .path==".github/workflows/watch-next-owner-cleanup.yml" and .status=="completed" and .conclusion=="success"' > evidence/parent-run.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/watch-next-session-guard
+          test "$(git -C project rev-parse FETCH_HEAD)" = 771699e4098a2e2a7ce730ef252170cf01878e03
+          git -C project checkout --detach 771699e4098a2e2a7ce730ef252170cf01878e03
+          test "$(git -C project rev-parse HEAD^{tree})" = b92a29abec36de8867d1cc38915a97fede74f598
+          test "$(git -C project rev-parse HEAD^)" = c9f7f0e3a7f8ee7b299991aaa9614c5ec63366f1
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSessionGuardTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt')" = a400066159266bf2ce4864d1240d6feed1a37dc3
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSessionGuardTest.kt')" = c3d91c21edc730e7f1d787f34ba4a8a9af24501c
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile actual TV app and run only the session guard class
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.watchnext.WatchNextSessionGuardTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require five distinct session guard cases and zero nonpass
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.ce.watchnext.WatchNextSessionGuardTest"
+          names=set(["switch during resume skips next request","switch during next request discards both results","invalidated privacy gate skips requests and publication","switch during publication is reported for cleanup","unchanged session loads and publishes normally"])
+          folder=pathlib.Path("app/tv/build/test-results/testLibreDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==len(names)==5
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==names
+          assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
+          result={"source":"771699e4098a2e2a7ce730ef252170cf01878e03","cases":5,"failures":0,"errors":0,"skips":0}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS exact Watch Next session guard",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: watch-next-session-guard-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
