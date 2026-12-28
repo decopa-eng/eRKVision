@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "scope": "Device subtitle session cache isolation and retired track lifecycle",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "f7ce3c60f320724c4213d73773826642c5b3c626",
+  "tree": "b19e8417f7cf02684d1d85fe4f0bd1ebf8c333ea",
+  "parent": "c92cae990872e93365619a6924f35acf5dc69db5",
+  "qualified_base": "fff4c3b2bad254c207321ee4506d1ada63c94973",
+  "workflow_head": "a41090277594b2ae7313cf92eb4c83a92630b6ab",
+  "run_id": 52274938015,
+  "job_id": 161660763876,
+  "artifact_id": 18041428939,
+  "archive_bytes": 12239,
+  "archive_sha256": "93931b613a7a66510099fec5084e5ae3ea2cb64e49331a527a64735392cd163f",
+  "archive_entries": 12,
+  "crc_valid": true,
+  "raw_xml": {
+    "DeviceSubtitleSessionCacheTest": "4863875333a589262dbeb8e242ee075a0d04a0c8fd3732867807ad9bb30f4f0a",
+    "DeviceSubtitleTracksTest": "12250677a396d234e03e13e780d465fc56e92b1970f47b9da3f25409ab8b3c65",
+    "UuidBoundaryTest": "7899be95149f089958b9cc3214d0a05a0e887236c148bf7344de2b04b32a45bc"
+  },
+  "cases": 12,
+  "architecture_cases": 2,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "hilt_graphs": [
+    "phone",
+    "tv"
+  ],
+  "build": "BUILD SUCCESSFUL in 4m 25s",
+  "limits": [
+    "component and compile scope, no installed subtitle runtime",
+    "blocking provider reads may delay retirement cleanup",
+    "abrupt process-death cache reclamation not guaranteed"
+  ]
+}
