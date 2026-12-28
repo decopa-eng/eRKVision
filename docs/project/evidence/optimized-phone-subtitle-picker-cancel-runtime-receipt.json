@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "scope": "Optimized installed phone actual document picker cancel/reopen",
+  "qualification": "SOFTWARE_QUALIFIED (bounded installed scenario)",
+  "source": "f5b326a3a694eac3c9d6d44241bdfd893de03aad",
+  "tree": "e732b1c61bbdda051caccf3e26169e40473364ac",
+  "parent": "62567f6d74b3e548eaff22c4624d1468594f0a75",
+  "installed_base": "f7ce3c60f320724c4213d73773826642c5b3c626",
+  "workflow_head": "27e6e78124b77710315ddd15eceddf9dafb62eaa",
+  "run_id": 52321223485,
+  "job_id": 161816200480,
+  "artifact_id": 18061712247,
+  "archive_bytes": 15801,
+  "archive_entries": 22,
+  "archive_sha256": "1917f4cf602689208ab742ed29f2630afd68735ee71d6a36132c16cde1a2f7e8",
+  "archive_crc_valid": true,
+  "cumulative_paths": 15,
+  "all_six_prerequisite_booleans": true,
+  "build": "BUILD SUCCESSFUL in 8m 26s",
+  "package": "com.decopa.erkvision",
+  "version_code": 2110100,
+  "version_name": "2.11.1",
+  "abi": "x86_64",
+  "unsigned_apk_sha256": "3e2d5aa572d4b5344f68a293d0ab16c67439596cc14041024335cdad433a54d7",
+  "signed_installed_apk_sha256": "ae495badeeaf53886e7ddac366625b7f0aa2756c9162f125ea57d827fa147447",
+  "r8_mapping_sha256": "0e3169df94bf9747e15d2a7911524145e172926eadaa44047242efaa3ca6f342",
+  "signer_certificate_sha256": "26f69fedc50538cddf5d10acb979645a2b9479355d55c6447b4e071de6e9c5fa",
+  "runtime": {
+    "actual_document_picker": true,
+    "cancelled_without_track": true,
+    "same_paused_server_session": true,
+    "reopened_import": true,
+    "advance_ticks": 36060000
+  },
+  "ui_xml": {
+    "initial_empty": "a9df47d529ae82f00ab7d99fa68ec8a13fcffc3810625f9ec973a3145ab2edf2",
+    "cancel_empty": "a9df47d529ae82f00ab7d99fa68ec8a13fcffc3810625f9ec973a3145ab2edf2",
+    "reopened_import": "ffb27c0d5d88fad47416cadb76ea5c3c2432f47c6ebe83efa2731f81018c9faf"
+  },
+  "crash_buffer_empty": true,
+  "limits": [
+    "APK bytes not retained; equality reported in CI hashes",
+    "Actual DocumentsUI cancel/reopen and track-list/server progress scope only; not rendered cues, ABA runtime race or physical PiP",
+    "Disposable test signing, no release or device update"
+  ]
+}
