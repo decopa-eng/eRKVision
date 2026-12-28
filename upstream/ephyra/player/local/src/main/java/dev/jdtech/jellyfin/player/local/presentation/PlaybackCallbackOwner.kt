@@ -32,6 +32,25 @@ internal class PlaybackCallbackOwner(private val target: Player.Listener) {
         return true
     }
 
+    /** Install a fenced replacement registration before any view/session ownership moves. */
+    fun prepareReplacement(expected: Player, replacement: Player): Boolean {
+        val old = binding ?: return false
+        if (closed || !old.active || old.player !== expected || expected === replacement) return false
+        detach()
+        val next = Binding(replacement, target)
+        binding = next
+        replacement.addListener(next)
+        return true
+    }
+
+    /** Pure application-thread activation; no player calls and no synchronous event delivery. */
+    fun activatePrepared(replacement: Player): Boolean {
+        val next = binding ?: return false
+        if (closed || next.active || next.player !== replacement) return false
+        next.active = true
+        return true
+    }
+
     fun close() {
         closed = true
         detach()

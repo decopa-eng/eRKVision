@@ -80,6 +80,7 @@ fun PlayerScreen(
     val viewModel = hiltViewModel<PlayerViewModel>()
 
     val uiState by viewModel.uiState.collectAsState()
+    val activePlayer by viewModel.activePlayer.collectAsState()
 
     ObserveAsEvents(viewModel.eventsChannelFlow) { event ->
         when (event) {
@@ -179,7 +180,7 @@ fun PlayerScreen(
 
     Box(
         modifier =
-            Modifier.dPadEvents(exoPlayer = viewModel.player, videoPlayerState = videoPlayerState)
+            Modifier.dPadEvents(exoPlayer = activePlayer, videoPlayerState = videoPlayerState)
                 .focusable(),
     ) {
         AndroidView(
@@ -236,7 +237,7 @@ fun PlayerScreen(
                     title = uiState.currentItemTitle,
                     isPlaying = isPlaying,
                     contentCurrentPosition = currentPosition,
-                    player = viewModel.player,
+                    player = activePlayer,
                     state = videoPlayerState,
                     focusRequester = focusRequester,
                     chapters = uiState.currentChapters,

@@ -173,7 +173,8 @@ constructor(
     private val playbackLog: PlaybackLog, // CE (#961): for the log About exports.
     deviceSubtitleFiles: DeviceSubtitleFiles,
 ) : ViewModel(), Player.Listener {
-    val player: Player
+    val player: Player get() = engineOwner.player
+    val activePlayer: StateFlow<Player> get() = engineOwner.players
     private val playbackSurface = PlaybackSurfaceOwner<Player>()
     private val playbackCallbacks = PlaybackCallbackOwner(this)
     private val navigation = PlaybackNavigation(viewModelScope)
@@ -186,9 +187,8 @@ constructor(
         try { playbackSurface.unbind(owner) } catch (e: Exception) { Timber.e(e, "Playback surface detach failed") }
     }
 
-    /** CE (#764): the engine behind [player], built once per player session. */
-    private val enginePlayer: EnginePlayer
-    private val engineLifetime: EngineLifetime
+    private val engineOwner: PlaybackEngineOwner
+    private val enginePlayer: EnginePlayer get() = engineOwner.enginePlayer
 
     /** CE (#853): the subtitle files loaded from the device. */
     private val deviceSubtitles: DeviceSubtitleTracks
@@ -698,13 +698,12 @@ constructor(
         segmentTracker = segmentTrackerFrom(segmentSettings)
         playbackLog.begin() // CE (#961): before the engine, which logs its device rules.
 
-        // CE (#764): the engine builds the player, see engine/exo and engine/mpv. An unknown value
-        // fails here, as before.
+        // CE (#764): build the initial engine.
         val playerBackend = playerSettings.backend
         val engine =
             PlayerEngineId.fromPreference(playerBackend)?.let(engines::get)
                 ?: throw RuntimeException("$playerBackend is not a valid player backend")
-        engineLifetime =
+        engineOwner = PlaybackEngineOwner(
             EngineLifetime.create(
                 engine,
                 PlayerEngineConfig(
@@ -714,9 +713,8 @@ constructor(
                     subtitleDelayUsFor = ::subtitleDelayUsFor,
                     scope = viewModelScope,
                 ),
-            )
-        enginePlayer = engineLifetime.enginePlayer
-        player = enginePlayer.player
+            ),
+        )
         deviceSubtitles =
             DeviceSubtitleTracks(
                 deviceSubtitleFiles,
@@ -966,7 +964,7 @@ constructor(
             detachListener = playbackCallbacks::close,
             stopBackground = { if (isBackgroundAudioEnabled && released != null) mediaSessions.stopBackground(released) },
             releaseSession = { released?.release() },
-            releaseEngine = engineLifetime::release,
+            releaseEngine = engineOwner::close,
             onFailure = { Timber.e(it, "Playback ownership cleanup failed") },
         )
 
