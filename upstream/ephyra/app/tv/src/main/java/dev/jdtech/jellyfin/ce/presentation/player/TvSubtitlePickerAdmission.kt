@@ -7,16 +7,25 @@ package dev.jdtech.jellyfin.ce.presentation.player
  */
 internal class TvSubtitlePickerAdmission {
     private var pendingItem: String? = null
+    private var invalidated = false
 
     fun begin(mediaId: String?): Boolean {
         if (pendingItem != null || mediaId.isNullOrBlank()) return false
         pendingItem = mediaId
+        invalidated = false
         return true
+    }
+
+    // Keep the outstanding request reserved until its callback arrives, even after a transition.
+    fun invalidate() {
+        if (pendingItem != null) invalidated = true
     }
 
     fun finish(currentMediaId: String?, uri: String?): String? {
         val expected = pendingItem
+        val valid = !invalidated
         pendingItem = null
-        return uri?.takeIf { expected != null && expected == currentMediaId && it.isNotBlank() }
+        invalidated = false
+        return uri?.takeIf { valid && expected != null && expected == currentMediaId && it.isNotBlank() }
     }
 }

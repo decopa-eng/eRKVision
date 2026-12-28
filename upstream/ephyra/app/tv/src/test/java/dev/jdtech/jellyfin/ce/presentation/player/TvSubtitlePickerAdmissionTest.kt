@@ -37,4 +37,15 @@ class TvSubtitlePickerAdmissionTest {
         assertNull(recreated.finish("first", "content://subtitle/1"))
         assertTrue(recreated.begin("first"))
     }
+    @Test
+    fun `transition invalidates pending request even when the original item returns`() {
+        val picker = TvSubtitlePickerAdmission()
+        assertTrue(picker.begin("first"))
+        picker.invalidate()
+        picker.invalidate()
+        assertFalse(picker.begin("first"))
+        assertNull(picker.finish("first", "content://subtitle/stale"))
+        assertTrue(picker.begin("first"))
+        assertEquals("content://subtitle/fresh", picker.finish("first", "content://subtitle/fresh"))
+    }
 }

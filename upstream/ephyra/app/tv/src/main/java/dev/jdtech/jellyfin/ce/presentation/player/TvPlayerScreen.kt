@@ -344,6 +344,15 @@ fun TvPlayerScreen(
     var queueOpen by remember { mutableStateOf(false) }
     // Fail closed after screen recreation; a stale result must not attach to another item.
     val subtitlePicker = remember(viewModel) { TvSubtitlePickerAdmission() }
+    DisposableEffect(player, subtitlePicker) {
+        val listener = object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                subtitlePicker.invalidate()
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
     val subtitleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val current = viewModel.player.currentMediaItem?.mediaId
         subtitlePicker.finish(current, uri?.toString())?.let(viewModel::loadDeviceSubtitle)
