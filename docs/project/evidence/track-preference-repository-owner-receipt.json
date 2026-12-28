@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "scope": "Actual repository series track preference IO owner",
+  "qualification": "SOFTWARE_QUALIFIED (bounded application repository)",
+  "source": "b6095717e0504e096ee007e02004a36cc1bda2f0",
+  "tree": "e84196042d65c9f9fd3f837a96b42652f3de46ed",
+  "parent": "2753c35fd99912b9a4a9c438e64618d6ca46ac1b",
+  "workflow_head": "97f4aa09146f2a640abe249b667ec0615bcae394",
+  "run_id": 52340963675,
+  "job_id": 161883891024,
+  "artifact_id": 18069980788,
+  "archive_bytes": 4639,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "70858e6755ef149c18a662d27f00d0adc66cce8238cd7e721af1b15af264cd64",
+  "xml_sha256": "399b1370eb9612fda4d9845f02f59173595e2011ecfb22e691bf696775863164",
+  "paths": [
+    "upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImpl.kt",
+    "upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/port/SeriesTrackPreferences.kt",
+    "upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImplTest.kt"
+  ],
+  "cases": 3,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 2m 43s",
+  "limits": [
+    "Bounded repository dispatcher tests, no complete account lifecycle or cross-server UUID isolation",
+    "Existing Gradle and compiler warnings retained"
+  ]
+}
