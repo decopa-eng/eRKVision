@@ -45,3 +45,6 @@ Actual ratings Android migration and 82 unit/architecture cases passed on a5cf19
 
 ## Revision 630 cumulative phone result
 Exact installed phone retained-account migration successful on 457a5fd2 (production a5cf19fb), disposable same signer, no re-login, both server playback intervals progressed, five fixture tests and zero crashes. See receipt. TV installed upgrade and same-emulator startup/PSS comparison testing. Actual owner account/keys and historical filesystem remnants remain outside this acceptance.
+
+## Revision 634 cumulative TV result
+Exact optimized TV retained-account update to 457a5fd2 (production a5cf19fb) passed with same synthetic user/device/item, normal stop, no re-login, empty postinstall crash buffers. Known preinstall SystemUI crash recorded separately. Both phone and TV same-signer fixtures now qualified. Six startup/PSS samples measured within TV gate; see receipt. No owner signing, rollback, physical or historical erasure claim; later MPV privacy changes not included in installed pair.
