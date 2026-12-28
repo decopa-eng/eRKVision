@@ -1,0 +1,149 @@
+name: Qualified optimized phone and TV package integration
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/qualified-optimized-package.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-qualified-optimized-package
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: fc4a0c16d1777ad1a5621810564885f214671d81
+    steps:
+      - name: Require all six accepted scoped gates and exact five-file delta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52247048787 | jq -e '.id==52247048787 and .head_sha=="6875f62dcd64175dd03b8a0f7e508ef33e20803b" and .path==".github/workflows/cumulative-playback-ownership.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52247048787.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52248393699 | jq -e '.id==52248393699 and .head_sha=="54c4fb1267546f831121dffaf2e8726d8e3c4e7e" and .path==".github/workflows/playback-ownership-phone-runtime.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52248393699.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52250190181 | jq -e '.id==52250190181 and .head_sha=="0f32bbe86a83127524518bf1e332de83bb47566f" and .path==".github/workflows/playback-ownership-tv-runtime.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52250190181.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52255138331 | jq -e '.id==52255138331 and .head_sha=="7ec6ba66006ddc405f4c4a0000c43afd1e7ab2d6" and .path==".github/workflows/mpv-platform-focus-denial.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52255138331.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52252653338 | jq -e '.id==52252653338 and .head_sha=="c4883a58ba1e007a765bfcdfbd4c580b2b9aff45" and .path==".github/workflows/qualified-backup-json-guard.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52252653338.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52255939281 | jq -e '.id==52255939281 and .head_sha=="fcc8e6d4cd4309eb735c66fb9e0268fc1c0e0687" and .path==".github/workflows/qualified-tmdb-image-config.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52255939281.json
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/qualified-tmdb-image-config
+          test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
+          git -C project checkout --detach "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 0fc2902bcf8810c4ffc0da9c02d2a0d337914e26
+          test "$(git -C project rev-parse HEAD^)" = 0413c1be3b9c993e4ecc81ad65668ddee04b1e58
+          test "$(git -C project rev-parse HEAD~2)" = 6f15689cc3898ef89fdd17f054b3cb62a2273d07
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt' 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt' 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt' 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalog.kt' 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalogTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/profiles/service/HouseholdProfileServiceTest.kt')" = b0d73dfe1382ceb211f5f34658a0ccdcccd71816
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackup.kt')" = 0dee6afe44e191f4b737bb6118f68cd8e53b8260
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/profiles/model/HouseholdBackupTest.kt')" = 471d9a06e0e4d693b05bba0ec9200aa5da4e70ef
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalog.kt')" = a0a96f77afdb0cb5fe5391f426e4df6264380b77
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbCatalogTest.kt')" = 4e0f3894d403a26d80811bfcb094ba8b2fc2016d
+          git -C project diff --exit-code HEAD~2 HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git c58a30cd0e0a9ec3cbbb9f3c66059207b627fbe1
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = c58a30cd0e0a9ec3cbbb9f3c66059207b627fbe1
+          test "$(git -C harness hash-object ci/check-zip-native-apk.py)" = 2fd54746226539e36e264a026c4a3c58c73b6200
+          test ! -e project/upstream/ephyra/keystore.properties
+          for target in phone tv; do
+            grep -F 'isMinifyEnabled = true' "project/upstream/ephyra/app/$target/build.gradle.kts"
+            grep -F 'isShrinkResources = true' "project/upstream/ephyra/app/$target/build.gradle.kts"
+          done
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Build both optimized unsigned applications once and check architecture
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD BETA_BUILD
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :architecture:test :app:phone:assembleLibreRelease :app:tv:assembleLibreRelease 2>&1 | tee ../../../evidence/assembly.txt
+          for target in phone tv; do
+            test -s "app/$target/build/outputs/mapping/libreRelease/mapping.txt"
+            sha256sum "app/$target/build/outputs/mapping/libreRelease/mapping.txt" >> ../../../evidence/r8-mapping.sha256
+          done
+      - name: Check eight APKs, native descriptor library, notice and architecture reports
+        run: |
+          set -euo pipefail
+          export AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          test -x "$AAPT"
+          python3 - <<'PY'
+          import hashlib,json,os,re,subprocess,zipfile,xml.etree.ElementTree as ET
+          from pathlib import Path
+          root=Path("project/upstream/ephyra")
+          out=Path("evidence")
+          cases=[c for f in (root/"architecture/build/test-results/test").glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==len({(c.attrib["classname"],c.attrib["name"]) for c in cases})==75
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in (out/"assembly.txt").read_text()
+          abis={"arm64-v8a","armeabi-v7a","x86","x86_64"}
+          key="e0deb79316377348046c5a35d1eba645"
+          refs={"org.jellyfin.sdk:"+n for n in ("jellyfin-api","jellyfin-api-jvm","jellyfin-api-okhttp","jellyfin-api-okhttp-jvm","jellyfin-core","jellyfin-core-android","jellyfin-model","jellyfin-model-jvm")}
+          packages={}
+          for target in ("phone","tv"):
+              found={}
+              for apk in sorted((root/f"app/{target}/build/outputs/apk/libre/release").rglob("*.apk")):
+                  badging=subprocess.check_output([os.environ["AAPT"],"dump","badging",str(apk)],text=True)
+                  pkg=re.search(r"(?m)^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'",badging)
+                  abi=re.search(r"(?m)^native-code: '([^']+)'[ \t]*$",badging)
+                  assert pkg and pkg[1]=="com.decopa.erkvision" and abi and abi[1] in abis,(target,apk)
+                  name=abi[1]
+                  assert name not in found
+                  (out/f"{target}-{name}-badging.txt").write_text(badging)
+                  native_check=subprocess.check_output(["python3","harness/ci/check-zip-native-apk.py",str(apk),"--library","liberkvision_archive_fd.so","--abi",name],text=True)
+                  (out/f"{target}-{name}-archive-native.txt").write_text(native_check)
+                  with zipfile.ZipFile(apk) as z:
+                      entries=z.infolist()
+                      assert len(entries)==len({e.filename for e in entries}) and z.testzip() is None
+                      libraries=[e for e in entries if not e.is_dir() and e.filename.startswith("lib/")]
+                      assert libraries and all(e.filename.startswith(f"lib/{name}/") for e in libraries)
+                      dex=[e for e in entries if re.fullmatch(r"classes[0-9]*\.dex",e.filename)]
+                      assert dex and sum(e.file_size for e in dex)>0
+                      notices=[]
+                      for e in entries:
+                          if not e.filename.startswith("res/") or not e.filename.endswith(".json") or e.file_size>16*1024*1024: continue
+                          try: d=json.loads(z.read(e))
+                          except (UnicodeError,ValueError): continue
+                          if isinstance(d,dict) and isinstance(d.get("licenses"),dict) and isinstance(d.get("libraries"),list) and key in d["licenses"]:
+                              notices.append((e.filename,d))
+                      assert len(notices)==1,(target,name,len(notices))
+                      notice,d=notices[0]
+                      digest=hashlib.sha256(d["licenses"][key]["content"].encode()).hexdigest()
+                      found_refs={lib["uniqueId"] for lib in d["libraries"] if key in lib.get("licenses",[])}
+                      assert digest=="996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1" and found_refs==refs
+                      found[name]={"version_code":int(pkg[2]),"version_name":pkg[3],"bytes":apk.stat().st_size,"sha256":hashlib.file_digest(apk.open("rb"),"sha256").hexdigest(),"entries":len(entries),"dex_bytes":sum(e.file_size for e in dex),"native_bytes":sum(e.file_size for e in libraries),"native_count":len(libraries),"notice_path":notice,"notice_text_sha256":digest,"notice_references":sorted(found_refs)}
+                  print("PASS optimized package",target,name,found[name]["bytes"])
+              assert set(found)==abis,(target,list(found))
+              assert len({(r["version_code"],r["version_name"]) for r in found.values()})==1
+              packages[target]=found
+          phone=packages["phone"]["x86_64"]; tv=packages["tv"]["x86_64"]
+          assert phone["version_name"]==tv["version_name"] and tv["version_code"]>phone["version_code"]
+          result={"source":os.environ["SOURCE_SHA"],"architecture_cases":75,"packages":packages,"package_count":8,"limits":"Unsigned optimized build and packaging only; not installation, owner-signed release, full native audit, physical playback or live service acceptance."}
+          (out/"optimized-packages.json").write_text(json.dumps(result,indent=2)+"\n")
+          PY
+      - name: Preserve only package reports and architecture XML
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: qualified-optimized-package-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
