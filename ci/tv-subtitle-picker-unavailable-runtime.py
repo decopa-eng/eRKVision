@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import runpy
+import sys
 import xml.etree.ElementTree as ET
 
 assert os.environ.get("CI") == "true" and os.environ.get("ANDROID_SERIAL") == "emulator-5554"
@@ -20,10 +21,11 @@ TITLE = ("Select subtitle track", "Altyazı parçasını seç")
 
 
 def unavailable_handler():
-    # Match the actual OpenDocument wildcard MIME and OPENABLE category.
-    result = adb("shell", 'cmd package resolve-activity --brief -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t "*/*"')
+    # AndroidX OpenDocument sets ACTION_OPEN_DOCUMENT and wildcard type, not OPENABLE.
+    # Mirror MATCH_DEFAULT_ONLY; shell visibility is still not app visibility.
+    result = adb("shell", 'cmd package resolve-activity --brief --query-flags 65536 -a android.intent.action.OPEN_DOCUMENT -t "*/*"')
     output = result.stdout.strip()
-    (E / "document-handler.txt").write_text(output + "\n")
+    (E / ("document-handler-preflight.txt" if "--preflight" in sys.argv else "document-handler.txt")).write_text(output + "\n")
     if output == "No activity found":
         return "absent"
     components = re.findall(r"(?m)^([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)$", output)
@@ -114,4 +116,11 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    if sys.argv[1:] == ["--preflight"]:
+        assert adb("shell", "getprop", "ro.kernel.qemu").stdout.strip() == "1"
+        assert adb("shell", "getprop", "ro.product.cpu.abi").stdout.strip() == "x86_64"
+        assert "feature:android.software.leanback" in adb("shell", "pm", "list", "features").stdout
+        print("PASS unavailable handler preflight:", unavailable_handler(), flush=True)
+    else:
+        assert not sys.argv[1:]
+        run()
