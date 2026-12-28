@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "scope": "Bitmap regression preflight infrastructure cancellation",
+  "qualification": "NOT_TESTED",
+  "workflow_head": "9eb5be0068ff0a78b1e288aaf3ceb8d8e2be771b",
+  "run_id": 52363076543,
+  "job_id": 161959743361,
+  "attempt": 1,
+  "conclusion": "cancelled",
+  "job_started_at": "2026-12-28T18:56:06Z",
+  "job_completed_at": "2026-12-28T19:26:21Z",
+  "identity_step": "cancelled",
+  "gradle_step": "skipped",
+  "artifact_id": 18079624503,
+  "archive_bytes": 348,
+  "archive_sha256": "35483df6c33f1ebde669cdef8fc947f9907410b920ae8e5373eab74d71ec33a1",
+  "archive_crc_valid": true,
+  "entries": [
+    "evidence/predecessor-gate.json",
+    "evidence/predecessor-workflow.json"
+  ],
+  "both_entries_true": true,
+  "job_log_observation": "Repository initialized, then operation canceled after 30 minutes; orphan git and git-remote-https terminated; no checkout or test output",
+  "limits": [
+    "Cancellation recorded as cancelled, not success or confirmed code failure",
+    "Timing consistent with 30-minute job limit; no separate actor/reason metadata"
+  ]
+}

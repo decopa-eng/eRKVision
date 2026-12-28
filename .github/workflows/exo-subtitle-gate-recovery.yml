@@ -1,9 +1,8 @@
 name: Exo subtitle preflight recovery
 on:
-  workflow_run:
-    workflows: ['Exo bitmap sample read contract']
-    types: [completed]
+  push:
     branches: [main]
+    paths: ['.github/workflows/exo-subtitle-gate-recovery.yml']
 permissions:
   contents: read
   actions: read
@@ -12,26 +11,27 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.event.workflow_run.id == 52363076543 && github.event.workflow_run.head_sha == '9eb5be0068ff0a78b1e288aaf3ceb8d8e2be771b' && github.event.workflow_run.run_attempt == 1 && (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out')
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Confirm original preflight failed before any regression and pin both candidates
-        timeout-minutes: 6
+        timeout-minutes: 8
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir evidence
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52363076543 | jq -e '.id==52363076543 and .head_sha=="9eb5be0068ff0a78b1e288aaf3ceb8d8e2be771b" and .path==".github/workflows/exo-bitmap-sample-read-contract.yml" and .run_attempt==1 and .status=="completed" and (.conclusion=="failure" or .conclusion=="timed_out")' > evidence/original-run.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52363076543/jobs | jq -e '[.jobs[] | select(.id==161959743361)] | length==1 and (.[0] | .status=="completed" and ([.steps[] | select(.number==2 and .name=="Verify qualified cache predecessor and exact bitmap read successor" and (.conclusion=="failure" or .conclusion=="timed_out" or .conclusion=="cancelled"))] | length==1) and ([.steps[] | select(.number==4 and .name=="Verify affected bitmap subtitle parser and sample read contract" and (.conclusion=="skipped" or (.started_at==null and (.status=="pending" or .conclusion==null or .conclusion=="cancelled"))))] | length==1))' > evidence/no-original-test.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52363076543 | jq -e '.id==52363076543 and .head_sha=="9eb5be0068ff0a78b1e288aaf3ceb8d8e2be771b" and .path==".github/workflows/exo-bitmap-sample-read-contract.yml" and .run_attempt==1 and .status=="completed" and .conclusion=="cancelled"' > evidence/original-run.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52363076543/jobs | jq -e '[.jobs[] | select(.id==161959743361)] | length==1 and (.[0] | .status=="completed" and .conclusion=="cancelled" and .started_at=="2026-12-28T18:56:06Z" and .completed_at=="2026-12-28T19:26:21Z" and ([.steps[] | select(.number==2 and .name=="Verify qualified cache predecessor and exact bitmap read successor" and .conclusion=="cancelled")] | length==1) and ([.steps[] | select(.number==4 and .name=="Verify affected bitmap subtitle parser and sample read contract" and .conclusion=="skipped")] | length==1))' > evidence/no-original-test.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52363076543/artifacts | jq -e 'any(.artifacts[]; .id==18079624503 and .size_in_bytes==348 and .digest=="sha256:35483df6c33f1ebde669cdef8fc947f9907410b920ae8e5373eab74d71ec33a1")' > evidence/original-preflight-artifact.json
           timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/exo-bitmap-sample-read-contract.yml?ref=9eb5be0068ff0a78b1e288aaf3ceb8d8e2be771b' | jq -e '.sha=="35952ab9c3d5885cff4b524cd5c9d5f2e940a253"' > evidence/original-workflow.json
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52361563576 | jq -e '.id==52361563576 and .head_sha=="85f4741496054873bc83c55a03ad62ba8abe0244" and .path==".github/workflows/mpv-subtitle-cache-retirement.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
           timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/mpv-subtitle-cache-retirement.yml?ref=85f4741496054873bc83c55a03ad62ba8abe0244' | jq -e '.sha=="8a05742428567102d76194a9be3025cf49186ef8"' > evidence/predecessor-workflow.json
           git init project
-          timeout 180 git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/exo-subtitle-parse-cancellation
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/exo-subtitle-parse-cancellation
           test "$(git -C project rev-parse FETCH_HEAD)" = 12ce2be2ba73ea2090476ddc2beead131400912f
-          git -C project checkout --detach 12ce2be2ba73ea2090476ddc2beead131400912f
+          timeout 90 git -C project checkout --detach 12ce2be2ba73ea2090476ddc2beead131400912f
           test "$(git -C project rev-parse HEAD^{tree})" = 10a7bc45107bd38541fc4bf28cc1674d7ad7ebc8
           test "$(git -C project rev-parse HEAD^)" = 400b37cd754ef29df039247ef466c8529988e1d4
           test "$(git -C project rev-parse HEAD~2)" = df6e72b8dc76dd368bdb0ff87aed28fe7b421efd

@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "scope": "Exported playback log bounded-scan URL authority privacy",
+  "qualification": "SOFTWARE_QUALIFIED (bounded JVM component)",
+  "source": "c398e6686d02744480fa341e8d0efbec4649a6ef",
+  "tree": "dd881858c5ba65483483cf6fecc9a87fe70c81f4",
+  "parent": "287313b8f052577eba820c97cfbcd4f24962c1ad",
+  "workflow_head": "3672f9a5799a40cef52b2ae26faaa7581d560589",
+  "run_id": 52368070868,
+  "job_id": 161976793677,
+  "artifact_id": 18079368395,
+  "archive_bytes": 5257,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "6f40638c4857024bf5105d6ffeabe8af80920390c3d5f86113c39ee76e1957e7",
+  "xml_sha256": "e8fbb9bd8f87ddf71d9683c6d0634b592ba093c52da65da791df19127149a2a9",
+  "paths": [
+    "upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLog.kt",
+    "upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLogTest.kt"
+  ],
+  "cases": 13,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "test_seconds": 0.111,
+  "build": "BUILD SUCCESSFUL in 2m 6s",
+  "limits": [
+    "One new regression, twelve overlapping cases; bounded exported log masking only, not universal secret removal or raw native log privacy",
+    "Not integrated package or physical acceptance"
+  ]
+}
