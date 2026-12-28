@@ -23,6 +23,7 @@ import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
+import java.nio.file.Files
 import java.util.UUID
 import javax.inject.Provider
 import kotlin.test.assertEquals
@@ -107,6 +108,54 @@ class OrphanSweepTest {
         assertTrue(root.isDirectory)
         assertTrue(trackedArtwork.exists())
         assertFalse(orphanArtwork.parentFile!!.exists())
+    }
+
+    @Test
+    fun `orphan sweep leaves linked download trees and their targets untouched`() {
+        val outside = File(root.parentFile, "outside-downloads").apply { mkdirs() }
+        val target = File(outside, "unrelated.mkv").apply {
+            writeText("keep")
+            setLastModified(old)
+        }
+        root.mkdirs()
+        val link = File(root, "linked-directory").toPath()
+        val linkedFile = File(root, "linked.mkv").toPath()
+        val ordinary = file("ordinary/orphan.mkv")
+        Files.createSymbolicLink(link, outside.toPath())
+        Files.createSymbolicLink(linkedFile, target.toPath())
+        try {
+            runBlocking { downloader(database()).sweepOrphans() }
+            assertEquals("keep", target.readText())
+            assertTrue(Files.isSymbolicLink(link))
+            assertTrue(Files.isSymbolicLink(linkedFile))
+            assertFalse(ordinary.exists())
+        } finally {
+            Files.deleteIfExists(link)
+            Files.deleteIfExists(linkedFile)
+            outside.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `orphan artwork containing a linked directory is left alone`() {
+        val ordinary = artwork(orphanId)
+        val outside = File(context.filesDir, "outside-artwork").apply { mkdirs() }
+        val target = File(outside, "keep").apply {
+            writeText("keep")
+            setLastModified(old)
+        }
+        val link = File(ordinary.parentFile, "linked-directory").toPath()
+        Files.createSymbolicLink(link, outside.toPath())
+        ordinary.parentFile!!.setLastModified(old)
+        try {
+            runBlocking { downloader(database()).sweepOrphans() }
+            assertTrue(ordinary.exists())
+            assertTrue(Files.isSymbolicLink(link))
+            assertEquals("keep", target.readText())
+        } finally {
+            Files.deleteIfExists(link)
+            outside.deleteRecursively()
+        }
     }
 
     @Test

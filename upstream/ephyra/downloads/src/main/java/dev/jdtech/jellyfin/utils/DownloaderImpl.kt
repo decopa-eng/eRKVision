@@ -75,6 +75,10 @@ import dev.jdtech.jellyfin.utils.download.moveCompletedDownload
 import dev.jdtech.jellyfin.utils.download.recoveredCompletedDownload
 import dev.jdtech.jellyfin.work.ImagesDownloaderWorker
 import java.io.File
+import java.io.IOException
+import java.io.UncheckedIOException
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Provider
@@ -529,7 +533,9 @@ class DownloaderImpl(
      */
     private fun pruneEmptyParents(file: File) {
         var dir = file.parentFile ?: return
-        while (dir.name != "downloads" && dir.listFiles()?.isEmpty() == true) {
+        while (dir.name != "downloads" && Files.isDirectory(dir.toPath(), NOFOLLOW_LINKS) &&
+            dir.listFiles()?.isEmpty() == true
+        ) {
             dir.delete()
             dir = dir.parentFile ?: return
         }
@@ -1078,11 +1084,12 @@ class DownloaderImpl(
             // whose rows are gone (a database reset, #379).
             for (root in mountedRoots) {
                 val downloadsDir = File(root)
-                if (!downloadsDir.isDirectory) continue
+                if (!Files.isDirectory(downloadsDir.toPath(), NOFOLLOW_LINKS)) continue
                 val orphans =
                     downloadsDir
                         .walkTopDown()
-                        .filter { it.isFile }
+                        .onEnter { Files.isDirectory(it.toPath(), NOFOLLOW_LINKS) }
+                        .filter { Files.isRegularFile(it.toPath(), NOFOLLOW_LINKS) }
                         .filter {
                             shouldDeleteOrphanFile(
                                 path = it.absolutePath,
@@ -1097,6 +1104,7 @@ class DownloaderImpl(
                         .toList()
                 for (file in orphans) {
                     try {
+                        if (!Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) continue
                         val bytes = file.length()
                         if (file.delete()) {
                             deletedFiles++
@@ -1113,8 +1121,9 @@ class DownloaderImpl(
                 // Folders left empty earlier, by a deletion outside the sweep.
                 downloadsDir
                     .walkBottomUp()
+                    .onEnter { Files.isDirectory(it.toPath(), NOFOLLOW_LINKS) }
                     .filter {
-                        it.isDirectory &&
+                        Files.isDirectory(it.toPath(), NOFOLLOW_LINKS) &&
                             shouldPruneEmptyDir(
                                 path = it.absolutePath,
                                 isEmpty = it.listFiles()?.isEmpty() == true,
@@ -1136,13 +1145,19 @@ class DownloaderImpl(
             // Artwork of downloads whose rows are gone.
             for (kind in listOf("images", "trickplay")) {
                 val base = File(context.filesDir, kind)
+                if (!Files.isDirectory(base.toPath(), NOFOLLOW_LINKS)) continue
                 for (dir in base.listFiles().orEmpty()) {
-                    if (!dir.isDirectory) continue
-                    val newest = dir.walkTopDown().maxOfOrNull { it.lastModified() } ?: 0L
+                    if (!Files.isDirectory(dir.toPath(), NOFOLLOW_LINKS)) continue
+                    // Files.walk does not follow symbolic links by default. If any entry
+                    // is a link or cannot be classified, leave this entire artwork tree alone.
+                    val entries = orphanArtworkEntries(dir) ?: continue
+                    val newest = entries.maxOfOrNull { it.lastModified() } ?: 0L
                     if (!shouldDeleteOrphanArtwork(dir.name, newest, now, knownItemIds)) continue
-                    val files = dir.walkTopDown().filter { it.isFile }.toList()
+                    val files = entries.filter { Files.isRegularFile(it.toPath(), NOFOLLOW_LINKS) }
                     val bytes = files.sumOf { it.length() }
-                    if (dir.deleteRecursively()) {
+                    // Reverse depth-first order removes children before parents.
+                    // Never recurse through File.deleteRecursively on a discovered path.
+                    if (entries.asReversed().all { !Files.isSymbolicLink(it.toPath()) && it.delete() }) {
                         deletedFiles += files.size
                         deletedBytes += bytes
                         Timber.i("Deleted orphan artwork folder: $kind/${dir.name}")
@@ -1152,6 +1167,24 @@ class DownloaderImpl(
 
             Timber.i("Orphan sweep deleted $deletedFiles files, $deletedBytes bytes")
         }
+
+    private fun orphanArtworkEntries(dir: File): List<File>? = try {
+        Files.walk(dir.toPath()).use { paths ->
+            val entries = paths.iterator().asSequence().map { it.toFile() }.toList()
+            entries.takeIf { all ->
+                all.all { file ->
+                    Files.isDirectory(file.toPath(), NOFOLLOW_LINKS) ||
+                        Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)
+                }
+            }
+        }
+    } catch (_: IOException) {
+        null
+    } catch (_: UncheckedIOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
 
     override suspend fun finalizeDownload(downloadId: Long): Boolean =
         withContext(Dispatchers.IO) {
