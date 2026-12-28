@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.text.format.DateFormat
 import android.widget.Toast
@@ -96,6 +97,7 @@ import dev.jdtech.jellyfin.ce.ui.focus.ephyraFocusedGlow
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.ephyra.SeekBarSegment
 import dev.jdtech.jellyfin.core.presentation.ephyra.seekBarSegments
+import dev.jdtech.jellyfin.core.presentation.household.documentPickerHandlerAvailable
 import dev.jdtech.jellyfin.core.presentation.spoiler.LocalSpoilers
 import dev.jdtech.jellyfin.di.SubtitleStyleEntryPoint
 import dev.jdtech.jellyfin.domain.catalog.model.Episode
@@ -924,9 +926,17 @@ fun TvPlayerScreen(
                     onDelayChanged = { newDelay -> viewModel.setSubtitleDelay(newDelay) },
                     onLoadFromDevice = {
                         if (subtitlePicker.begin(viewModel.player.currentMediaItem?.mediaId)) {
-                            close()
                             try {
-                                subtitleLauncher.launch(arrayOf("*/*"))
+                                val types = arrayOf("*/*")
+                                val intent = ActivityResultContracts.OpenDocument().createIntent(context, types)
+                                val handler = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+                                if (!documentPickerHandlerAvailable(handler?.packageName, handler?.name)) {
+                                    subtitlePicker.finish(null, null)
+                                    showSubtitleFailure(DeviceSubtitleFailure.UNREADABLE)
+                                } else {
+                                    close()
+                                    subtitleLauncher.launch(types)
+                                }
                             } catch (_: ActivityNotFoundException) {
                                 subtitlePicker.finish(null, null)
                                 showSubtitleFailure(DeviceSubtitleFailure.UNREADABLE)
