@@ -46,9 +46,8 @@ internal class PlaybackEngineOwner(initial: EngineLifetime) {
         val replacement = candidate.enginePlayer.player
         if (replacement === player) {
             // An invalid alias must not release the active native player.
-            pending = candidate
-            poisoned = true
-            return Transfer.CloseSession
+            candidate.abandonSharedPlayer()
+            return Transfer.Rejected
         }
         if (closed || poisoned || pending != null || player !== expected) {
             release(candidate)
@@ -71,13 +70,14 @@ internal class PlaybackEngineOwner(initial: EngineLifetime) {
         }
         pending = candidate
         val old = current
+        fun ownsTransfer() = !closed && !poisoned && pending === candidate && current === old
         try {
             // The replacement may emit callbacks during view or controller rebinding.
             // Both registrations must be fenced until the active getter changes.
-            if (!callbacks.prepareReplacement(expected, replacement) ||
-                !surface.rebindPlayer(expected, replacement) ||
-                !sessions.rebindPlayer(session, expected, replacement) ||
-                !stillCurrent() || !callbacks.activatePrepared(replacement)
+            if (!callbacks.prepareReplacement(expected, replacement) || !ownsTransfer() ||
+                !surface.rebindPlayer(expected, replacement) || !ownsTransfer() ||
+                !sessions.rebindPlayer(session, expected, replacement) || !ownsTransfer() ||
+                !stillCurrent() || !ownsTransfer() || !callbacks.activatePrepared(replacement)
             ) {
                 poisoned = true
                 return Transfer.CloseSession

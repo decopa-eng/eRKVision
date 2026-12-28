@@ -180,7 +180,7 @@ fun PlayerScreen(
 
     Box(
         modifier =
-            Modifier.dPadEvents(exoPlayer = activePlayer, videoPlayerState = videoPlayerState)
+            Modifier.dPadEvents(player = { viewModel.player }, videoPlayerState = videoPlayerState)
                 .focusable(),
     ) {
         AndroidView(
@@ -238,6 +238,7 @@ fun PlayerScreen(
                     isPlaying = isPlaying,
                     contentCurrentPosition = currentPosition,
                     player = activePlayer,
+                    currentPlayer = { viewModel.player },
                     state = videoPlayerState,
                     focusRequester = focusRequester,
                     chapters = uiState.currentChapters,
@@ -280,13 +281,14 @@ fun VideoPlayerControls(
     focusRequester: FocusRequester,
     chapters: List<PlayerChapter> = emptyList(),
     onChaptersClick: () -> Unit = {},
+    currentPlayer: () -> Player = { player },
     // navigator: DestinationsNavigator,
 ) {
     val onPlayPauseToggle = { shouldPlay: Boolean ->
         if (shouldPlay) {
-            player.play()
+            currentPlayer().play()
         } else {
-            player.pause()
+            currentPlayer().pause()
         }
     }
 
@@ -310,7 +312,7 @@ fun VideoPlayerControls(
                 state = state,
                 isPlaying = isPlaying,
                 onPlayPauseToggle = onPlayPauseToggle,
-                onSeek = { player.seekTo(player.duration.times(it).toLong()) },
+                onSeek = { fraction -> currentPlayer().let { it.seekTo(it.duration.times(fraction).toLong()) } },
                 contentProgress = contentCurrentPosition.milliseconds,
                 contentDuration = player.duration.milliseconds,
                 chapterMarkers = chapterMarkers,
@@ -371,14 +373,14 @@ private fun SkipButton(
     }
 }
 
-private fun Modifier.dPadEvents(exoPlayer: Player, videoPlayerState: VideoPlayerState): Modifier =
+private fun Modifier.dPadEvents(player: () -> Player, videoPlayerState: VideoPlayerState): Modifier =
     this.handleDPadKeyEvents(
         onLeft = {},
         onRight = {},
         onUp = {},
         onDown = {},
         onEnter = {
-            exoPlayer.pause()
+            player().pause()
             videoPlayerState.showControls()
         },
     )

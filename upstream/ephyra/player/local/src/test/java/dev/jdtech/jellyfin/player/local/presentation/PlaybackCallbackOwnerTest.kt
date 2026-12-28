@@ -119,4 +119,20 @@ class PlaybackCallbackOwnerTest {
         assertEquals(listOf("playing:true"), f.events)
         f.owner.close()
     }
+
+    @Test fun preparedReplacementFencesBothUntilExplicitActivation() {
+        val f = Fixture()
+        val old = FakePlayer()
+        val next = FakePlayer()
+        assertTrue(f.owner.bind(old.player))
+        assertTrue(f.owner.prepareReplacement(old.player, next.player))
+        old.listener.onIsPlayingChanged(true)
+        next.listener.onIsPlayingChanged(true)
+        assertTrue(f.events.isEmpty())
+        assertFalse(f.owner.activatePrepared(old.player))
+        assertTrue(f.owner.activatePrepared(next.player))
+        next.listener.onIsPlayingChanged(true)
+        assertEquals(listOf("playing:true"), f.events)
+        f.owner.close()
+    }
 }

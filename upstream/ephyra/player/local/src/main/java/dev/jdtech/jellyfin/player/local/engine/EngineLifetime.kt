@@ -23,6 +23,13 @@ internal class EngineLifetime private constructor(
         enginePlayer.player.release()
     }
 
+    /** A malformed candidate aliases an already owned player. Cancel only its collectors. */
+    fun abandonSharedPlayer() {
+        if (released) return
+        released = true
+        job.cancel()
+    }
+
     companion object {
         fun create(engine: PlayerEngine, config: PlayerEngineConfig): EngineLifetime {
             val parent = requireNotNull(config.scope.coroutineContext[Job]) {
