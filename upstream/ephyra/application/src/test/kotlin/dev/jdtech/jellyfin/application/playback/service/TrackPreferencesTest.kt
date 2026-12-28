@@ -527,5 +527,50 @@ class TrackPreferencesTest {
         )
     }
 
+    @Test
+    fun `a late saved subtitle cannot replace a manual Turkish selection`() = runTest {
+        store.rows += saved(TrackKind.SUBTITLE, "eng", "English", 0)
+        store.rows += saved(TrackKind.AUDIO, "nld", "Nederlands", 0)
+        store.readGate = CompletableDeferred()
+        val preferences = preferences()
+        val choice = assertIs<TracksChoice.Apply>(preferences.onTracks(episode.itemId.toString(), 3, episode))
+        preferences.remember(episode, TrackKind.SUBTITLE, listOf(english, TrackCandidate("tur", "Türkçe")), 1)
+        val picks = async { choice.picks() }
+        store.readGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(TrackPick(TrackKind.AUDIO, StoredChoice("nld", "Nederlands", 0))), picks.await())
+    }
+
+    @Test
+    fun `late saved subtitle cannot undo None and later episodes retain None`() = runTest {
+        store.rows += saved(TrackKind.SUBTITLE, "tur", null, 0)
+        store.readGate = CompletableDeferred()
+        val preferences = preferences()
+        val choice = assertIs<TracksChoice.Apply>(preferences.onTracks(episode.itemId.toString(), 2, episode))
+        preferences.remember(episode, TrackKind.SUBTITLE, listOf(english), -1)
+        val picks = async { choice.picks() }
+        store.readGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(emptyList(), picks.await())
+        val next = assertIs<TracksChoice.Apply>(preferences.onTracks(nextEpisode.itemId.toString(), 2, nextEpisode))
+        assertEquals(listOf(TrackPick(TrackKind.SUBTITLE, null)), next.picks())
+    }
+
+    @Test
+    fun `device subtitle protects current manual choice without saving it to the series`() = runTest {
+        store.rows += saved(TrackKind.SUBTITLE, "tur", null, 0)
+        store.readGate = CompletableDeferred()
+        val preferences = preferences()
+        val choice = assertIs<TracksChoice.Apply>(preferences.onTracks(episode.itemId.toString(), 2, episode))
+        preferences.deviceSubtitlePicked()
+        val picks = async { choice.picks() }
+        store.readGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(emptyList(), picks.await())
+        assertEquals(listOf("read $series"), store.calls)
+        val next = assertIs<TracksChoice.Apply>(preferences.onTracks(nextEpisode.itemId.toString(), 2, nextEpisode))
+        assertEquals(listOf(TrackPick(TrackKind.SUBTITLE, StoredChoice("tur", null, 0))), next.picks())
+    }
+
     private fun id() = UUID.randomUUID().toString().toItemId()
 }

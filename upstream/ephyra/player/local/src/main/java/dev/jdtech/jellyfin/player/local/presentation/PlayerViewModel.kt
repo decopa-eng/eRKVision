@@ -1950,7 +1950,8 @@ constructor(
         }
         if (!player.selectTrackAtIndex(trackType, index)) return
         // CE (#853): a file from the device is no choice the next episode can match.
-        if (!deviceSubtitles.onPicked(trackType, index)) rememberTrackChoice(trackType, index)
+        if (deviceSubtitles.onPicked(trackType, index)) trackPreferences.deviceSubtitlePicked()
+        else rememberTrackChoice(trackType, index)
     }
 
     /** CE (#853): adds the subtitle file at [uri], picked on the device, to the playing item. */
