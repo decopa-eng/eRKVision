@@ -71,17 +71,20 @@ constructor(
                 .setConstraints(networkConstraints)
                 .build(),
         )
-        requestSync()
         scope.launch { playbackEvents.stopped.collect { requestSync() } }
-        // Cleanup must not wait for a server connection. Observe only account and enablement,
-        // not address/token refreshes or playback events.
+        // Observe account and launcher privacy settings, not address/token refreshes.
+        // The first emission replaces the old startup sync; changes request a fresh safe sync.
         scope.launch {
             combine(
                 activeServer.get().flow.map { it.account }.distinctUntilChanged(),
                 appPreferences.observe(appPreferences.tvWatchNext).distinctUntilChanged(),
-            ) { account, enabled -> account to enabled }
+                appPreferences.observe(appPreferences.hideSpoilers).distinctUntilChanged(),
+            ) { account, enabled, hideSpoilers -> Triple(account, enabled, hideSpoilers) }
                 .distinctUntilChanged()
-                .collect { requestPrivacyCleanup() }
+                .collect { (account, enabled, _) ->
+                    requestPrivacyCleanup()
+                    if (enabled && validWatchNextAccount(account) != null) requestSync()
+                }
         }
     }
 
@@ -160,9 +163,9 @@ constructor(
     private fun cleanupPrivacy(): Result {
         val account = activeServer.get().value.account
         val enabled = appPreferences.getValue(appPreferences.tvWatchNext)
-        return if (reconcileWatchNextPrivacy(enabled, account, store.ownerAccount) { target ->
-                resetWatchNextOwner(publisher, store, target)
-            }) Result.success() else cleanupFailure()
+        val hideSpoilers = appPreferences.getValue(appPreferences.hideSpoilers)
+        return if (preparePrivacy(enabled, account, hideSpoilers)) Result.success()
+        else cleanupFailure()
     }
 
     private suspend fun sync(): Result {
@@ -175,14 +178,9 @@ constructor(
                 appPreferences.getValue(appPreferences.tvWatchNext) &&
                 appPreferences.getValue(appPreferences.hideSpoilers) == hideSpoilers
         }
-        if (!appPreferences.getValue(appPreferences.tvWatchNext) || account == null) {
-            if (!resetWatchNextOwner(publisher, store, null)) return cleanupFailure()
-            return Result.success()
-        }
-        if (store.ownerAccount != account) {
-            // Another user's items must not stay on the launcher.
-            if (!resetWatchNextOwner(publisher, store, account)) return cleanupFailure()
-        }
+        val enabled = appPreferences.getValue(appPreferences.tvWatchNext)
+        if (!preparePrivacy(enabled, account, hideSpoilers)) return cleanupFailure()
+        if (!enabled || account == null) return Result.success()
         val published = publisher.readPublished() ?: return Result.success()
 
         val candidates =
@@ -215,11 +213,14 @@ constructor(
         val publishedCurrent =
             try {
                 publishCurrentWatchNext(isCurrent) {
+                    // Mark potentially revealing publication before the first provider mutation.
+                    // If it fails partway, stricter privacy still requires verified cleanup.
+                    if (!hideSpoilers) store.spoilerSafe = false
                     store.programs = publisher.apply(plan, published, account)
                     store.updateDismissed(before = dismissedBefore, after = plan.dismissed)
                 }
             } catch (e: CancellationException) {
-                if (!isCurrent()) resetWatchNextOwner(publisher, store, null)
+                if (!isCurrent()) clearStalePublication()
                 throw e
             } catch (e: Exception) {
                 if (!isCurrent()) return discardStaleSession()
@@ -231,8 +232,24 @@ constructor(
 
     private fun discardStaleSession(): Result {
         // Never retain a result from an invalidated snapshot, including a switch during publication.
-        if (!resetWatchNextOwner(publisher, store, null)) return cleanupFailure()
+        if (!clearStalePublication()) return cleanupFailure()
         return if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
+    }
+
+    private fun preparePrivacy(enabled: Boolean, account: AccountKey?, hideSpoilers: Boolean): Boolean {
+        if (!reconcileWatchNextPrivacy(enabled, account, store.ownerAccount) { target ->
+                resetWatchNextOwner(publisher, store, target)
+            }) return false
+        return !enabled || account == null || !hideSpoilers || store.spoilerSafe ||
+            clearWatchNextKeepingDismissals(store, publisher::readPublished, publisher::clear)
+    }
+
+    private fun clearStalePublication(): Boolean {
+        val current = validWatchNextAccount(activeServer.get().value.account)
+        val enabled = appPreferences.getValue(appPreferences.tvWatchNext)
+        return if (enabled && current != null && current == store.ownerAccount) {
+            clearWatchNextKeepingDismissals(store, publisher::readPublished, publisher::clear)
+        } else resetWatchNextOwner(publisher, store, null)
     }
 
     private fun cleanupFailure(): Result =
@@ -255,7 +272,10 @@ internal fun resetWatchNextOwner(
 ): Boolean {
     if (!publisher.clear()) return false
     store.clear()
-    if (ownerAccount != null) store.ownerAccount = ownerAccount
+    if (ownerAccount != null) {
+        store.ownerAccount = ownerAccount
+        store.spoilerSafe = true // verified empty provider
+    }
     return true
 }
 
@@ -302,4 +322,17 @@ internal fun reconcileWatchNextPrivacy(
 ): Boolean {
     val target = validWatchNextAccount(current).takeIf { enabled }
     return if (target != null && target == stored) true else reset(target)
+}
+
+/** Clear potentially revealing rows without forgetting the current account's dismissals. */
+internal fun clearWatchNextKeepingDismissals(
+    store: WatchNextStore,
+    read: () -> List<PublishedProgram>?,
+    clear: () -> Boolean,
+): Boolean {
+    val published = read() ?: return false
+    store.rememberHiddenPrograms(published)
+    if (!clear()) return false
+    store.markPrivacyCleared()
+    return true
 }

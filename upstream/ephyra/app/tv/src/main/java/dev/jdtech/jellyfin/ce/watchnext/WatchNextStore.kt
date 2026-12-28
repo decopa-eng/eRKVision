@@ -30,6 +30,11 @@ class WatchNextStore @Inject constructor(@ApplicationContext context: Context) {
             putString(KEY_OWNER, value?.userId?.asString())
         }
 
+    /** True only when rows are known empty or were published under hidden-spoiler policy. */
+    var spoilerSafe: Boolean
+        get() = prefs.getBoolean(KEY_SPOILER_SAFE, false)
+        set(value) = prefs.edit { putBoolean(KEY_SPOILER_SAFE, value) }
+
     /** Program id per item id. */
     var programs: Map<String, Long>
         get() = readMap(KEY_PROGRAMS)
@@ -65,6 +70,26 @@ class WatchNextStore @Inject constructor(@ApplicationContext context: Context) {
         dismissed = merged
     }
 
+    @Synchronized
+    fun rememberHiddenPrograms(published: List<PublishedProgram>) {
+        val merged = dismissed.toMutableMap()
+        for (program in published) {
+            val itemId = program.itemId ?: continue
+            if (!program.browsable) merged.putIfAbsent(itemId, program.entry?.positionMs ?: UNKNOWN_POSITION)
+        }
+        dismissed = merged
+    }
+
+    /** Called only after verified empty provider; preserve account and dismissal map. */
+    @Synchronized
+    fun markPrivacyCleared() {
+        prefs.edit {
+            remove(KEY_PROGRAMS)
+            putBoolean(KEY_SPOILER_SAFE, true)
+        }
+    }
+
+    @Synchronized
     fun clear() {
         prefs.edit { clear() }
     }
@@ -90,6 +115,7 @@ class WatchNextStore @Inject constructor(@ApplicationContext context: Context) {
     private companion object {
         const val KEY_OWNER = "owner_user_id"
         const val KEY_OWNER_SERVER = "owner_server_id"
+        const val KEY_SPOILER_SAFE = "spoiler_safe"
         const val KEY_PROGRAMS = "programs"
         const val KEY_DISMISSED = "dismissed"
         const val SEPARATOR = "="
