@@ -1,0 +1,46 @@
+{
+  "revision": 515,
+  "scope": "actual platform focus denial fixture failure",
+  "source": "0f2ecb6d9a440e91828fac0fca81cfa07eab3feb",
+  "tree": "1ace581f3c9a10da196f3dc90519cb2c1fde14ec",
+  "production_parent": "6f15689cc3898ef89fdd17f054b3cb62a2273d07",
+  "workflow_head": "ecd747d2c8ce4779eeef1b73ea026b5362a8c020",
+  "run": 52251988528,
+  "job": 161585175840,
+  "conclusion": "failure",
+  "actual_compile": "pass",
+  "actual_emulator_boot": "pass",
+  "instrumentation": {
+    "executed": 1,
+    "failures": 1,
+    "status_codes": [
+      1,
+      -2
+    ],
+    "primary_error": 4003,
+    "passed_markers": [
+      "primary decoder and inventory admission",
+      "native paused staging and readback",
+      "same session token and paused publication"
+    ],
+    "failure": "Unexpected AppOps scope: No operations.\\nDefault mode: foreground",
+    "focus_denial_not_executed": true
+  },
+  "artifact": {
+    "id": 18032362332,
+    "bytes": 132576,
+    "sha256": "b07ff5c15f9f288d5762a93622d7674c89122f35593ba7e11895dbf1e23b1fbd",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "zip_integrity_verified": true,
+    "entries": 15,
+    "runtime_sha256": "844154e834575067c0f760f8faa85dd405fbbb37aa3205d35459f08d05b077d7",
+    "android_crash_bytes": 0
+  },
+  "correction": {
+    "source": "77767ded830d5992e7ef1fb210baa81e1d5f4f5c",
+    "tree": "9260fd86d230605566ab1d6e7a41b4d01c9e9ea6",
+    "blob": "f928928619dfb4233f7bc1750e428577fd1a777c",
+    "scope": "test-only; use actual reported default, require real baseline grant, restore same mode and verify original/restored markers"
+  }
+}

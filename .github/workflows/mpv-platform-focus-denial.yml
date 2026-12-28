@@ -1,9 +1,8 @@
 name: MPV actual platform focus denial
 on:
-  workflow_run:
-    workflows: ["Qualified playback ownership TV runtime"]
-    types: [completed]
+  push:
     branches: [main]
+    paths: ['.github/workflows/mpv-platform-focus-denial.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52250190181 && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == '0f32bbe86a83127524518bf1e332de83bb47566f'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -29,17 +28,23 @@ jobs:
           p=json.load(open("evidence/parent-run.json"))
           assert p["head_sha"]=="0f32bbe86a83127524518bf1e332de83bb47566f" and p["path"]==".github/workflows/playback-ownership-tv-runtime.yml" and p["status"]=="completed" and p["conclusion"]=="success"
           PY
+          gh api repos/decopa-eng/eRKVision/actions/runs/52251988528 > evidence/previous-denial-run.json
+          python3 - <<'PY'
+          import json
+          p=json.load(open("evidence/previous-denial-run.json"))
+          assert p["head_sha"]=="ecd747d2c8ce4779eeef1b73ea026b5362a8c020" and p["status"]=="completed" and p["conclusion"]=="failure"
+          PY
           git init project
-          git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git 0f2ecb6d9a440e91828fac0fca81cfa07eab3feb
+          git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git 77767ded830d5992e7ef1fb210baa81e1d5f4f5c
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = 0f2ecb6d9a440e91828fac0fca81cfa07eab3feb
-          test "$(git -C project rev-parse HEAD^{tree})" = 1ace581f3c9a10da196f3dc90519cb2c1fde14ec
-          test "$(git -C project rev-parse HEAD~3)" = 6f15689cc3898ef89fdd17f054b3cb62a2273d07
-          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/paths.txt
+          test "$(git -C project rev-parse HEAD)" = 77767ded830d5992e7ef1fb210baa81e1d5f4f5c
+          test "$(git -C project rev-parse HEAD^{tree})" = 9260fd86d230605566ab1d6e7a41b4d01c9e9ea6
+          test "$(git -C project rev-parse HEAD~4)" = 6f15689cc3898ef89fdd17f054b3cb62a2273d07
+          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > evidence/paths.txt
           printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineFocusDenialInstrumentedTest.kt' > expected.txt
           diff -u expected.txt evidence/paths.txt
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineFocusDenialInstrumentedTest.kt')" = bdd6ccd0d2c5707dc028d10d8b488d8165ebaee8
-          git -C project rev-parse HEAD HEAD^{tree} HEAD~3 > evidence/source.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineFocusDenialInstrumentedTest.kt')" = f928928619dfb4233f7bc1750e428577fd1a777c
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~4 > evidence/source.txt
           git init harness
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git ddf1de11cc9f7d21794621c8e7231b504514fa83
           git -C harness checkout --detach FETCH_HEAD
@@ -169,11 +174,14 @@ jobs:
           assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
           assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
           t=(p/"handoff.txt").read_text()
-          markers=["PASS primary decoder and inventory admission","PASS native paused staging and readback","PASS same session token and paused publication","PASS real platform focus probe denied","PASS denied explicit play preserves native pause and public intent","PASS original focus AppOps mode restored","PASS explicit play advances and renders replacement"]
+          markers=["PASS primary decoder and inventory admission","PASS native paused staging and readback","PASS same session token and paused publication","PASS baseline platform focus granted","PASS real platform focus probe denied","PASS denied explicit play preserves native pause and public intent","PASS original focus AppOps mode restored","PASS explicit play advances and renders replacement"]
           assert all(t.count(m)==1 for m in markers)
           assert [t.index(m) for m in markers]==sorted(t.index(m) for m in markers)
           assert re.search(r"OBSERVED primary_error=(4001|4003|4004|4005)\b",t)
           assert re.findall(r"Explicit play audio focus result=(\d+)",t)==["0","1"],t[-6000:]
+          original=re.findall(r"PASS baseline platform focus granted mode=(allow|foreground)\b",t)
+          restored=re.findall(r"PASS original focus AppOps mode restored mode=(allow|foreground)\b",t)
+          assert len(original)==1 and restored==original,(original,restored)
           print("PASS actual platform focus denial, preserved pause, and explicit retry")
           PY
       - name: Preserve diagnostics and stop disposable emulator
