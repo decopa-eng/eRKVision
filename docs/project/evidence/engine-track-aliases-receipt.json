@@ -1,0 +1,26 @@
+{
+  "feature": "F-058",
+  "source": "9bbe0fd582a47e6ba251a8af04fa325f26e1db7e",
+  "tree": "37eb62be21b2c9ef9d5529ae1492498a1caff73a",
+  "parent": "7e7a4fccd84092b57331a516cdd6a783003fca1a",
+  "cumulative_base": "f1525999ef6827e0ad64e5a9db0ad4152127ef5b",
+  "run": 52225552471,
+  "job": 161501216181,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 12,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 18020754987,
+    "bytes": 5102,
+    "runner_reported_sha256": "7792d237e4b1f0753f9c698051a407b2b66d128e6150f0c9f5e81afb225ec7d3",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "synthetic MPV JSON via actual parser and Media3 fixtures; not native playback or live switch"
+  ]
+}
