@@ -196,6 +196,37 @@ class NeighbourLoaderTest {
             assertEquals(season2.map { it.id }, manager.upcomingItems().map { it.id })
         }
 
+    @Test
+    fun `same item jump stops old loader before its second lookup`() = runBlocking {
+        manager.getInitialItem(e3, ItemKind.EPISODE)
+        val playlist = FakePlaylist(listOf(e3))
+        slow += "getPlaybackSources" to e2
+        val old = launch { loader.load(e3, playlist) }
+        awaitHeld(e2)
+        manager.jumpTo(e3)
+        playlist.replace(e3)
+        release(e2)
+        old.join()
+        assertEquals(listOf(e3), playlist.ids)
+        loader.load(e3, playlist)
+        assertEquals(listOf(e2, e3, e4), playlist.ids)
+    }
+
+    @Test
+    fun `closed session cannot receive deferred neighbour or start another lookup`() = runBlocking {
+        manager.getInitialItem(e3, ItemKind.EPISODE)
+        val playlist = FakePlaylist(listOf(e3))
+        var owned = true
+        slow += "getPlaybackSources" to e2
+        val old = launch { loader.load(e3, playlist, sessionOwned = { owned }) }
+        awaitHeld(e2)
+        owned = false
+        release(e2)
+        old.join()
+        assertEquals(listOf(e3), playlist.ids)
+        assertEquals(e4, manager.getNextPlayerItem(e3)?.itemId)
+    }
+
     /** e3 playing, with e2 and e4 queued around it. */
     private suspend fun startAtThirdEpisode(): FakePlaylist {
         manager.getInitialItem(e3, ItemKind.EPISODE)

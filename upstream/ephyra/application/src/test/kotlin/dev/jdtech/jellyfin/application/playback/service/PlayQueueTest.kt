@@ -550,6 +550,46 @@ class PlayQueueTest {
         assertEquals(listOf(third.id), queue.upcomingItems().map { it.id })
     }
 
+    @Test fun sameItemJumpRetiresPendingNeighbourAndRecreationReservations() = runBlocking {
+        val queue = queue()
+        queue.startWith(first.id, ItemKind.EPISODE)
+        queue.loadQueue()
+        val generation = queue.ownershipGeneration
+        val enteredNext = CompletableDeferred<Unit>()
+        val enteredAgain = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val next = async {
+            queue.next(first.id) { enteredNext.complete(Unit); resume.await(); it }
+        }
+        val again = async {
+            queue.again(second.id) { enteredAgain.complete(Unit); resume.await(); it }
+        }
+        enteredNext.await()
+        enteredAgain.await()
+        assertEquals(first.id, queue.jumpToItem(first.id)?.id)
+        assertEquals(generation + 1, queue.ownershipGeneration)
+        resume.complete(Unit)
+        assertNull(next.await())
+        assertNull(again.await())
+        assertEquals(second.id, queue.nextItem()?.id)
+    }
+
+    @Test fun failedJumpPreservesAdmittedNeighbourOwnership() = runBlocking {
+        val queue = queue()
+        queue.startWith(first.id, ItemKind.EPISODE)
+        queue.loadQueue()
+        val generation = queue.ownershipGeneration
+        val entered = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val next = async { queue.next(first.id) { entered.complete(Unit); resume.await(); it } }
+        entered.await()
+        assertFailsWith<IllegalStateException> { queue.jumpTo(first.id) { error("conversion failed") } }
+        assertEquals(generation, queue.ownershipGeneration)
+        resume.complete(Unit)
+        assertEquals(second.id, next.await()?.id)
+        assertNull(queue.nextItem())
+    }
+
     private suspend fun awaitHeld() {
         repeat(1000) {
             if (releaseHeld != null) return

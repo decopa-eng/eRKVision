@@ -27,13 +27,21 @@ class NeighbourLoader(private val playlistManager: PlaylistManager) {
     }
 
     /** Fetches the items before and after [anchor] and puts them next to it in [playlist]. */
-    suspend fun load(anchor: ItemId, playlist: Playlist) {
-        playlistManager.getPreviousPlayerItem(anchor)?.let {
-            place(it, anchor, before = true, playlist)
-        }
-        playlistManager.getNextPlayerItem(anchor)?.let {
-            place(it, anchor, before = false, playlist)
-        }
+    suspend fun load(
+        anchor: ItemId,
+        playlist: Playlist,
+        generation: Long = playlistManager.queueGeneration,
+        sessionOwned: () -> Boolean = { true },
+    ) {
+        fun owns() = sessionOwned() && playlistManager.queueGeneration == generation
+        if (!owns()) return
+        val previous = playlistManager.getPreviousPlayerItem(anchor)
+        if (!owns()) return
+        previous?.let { place(it, anchor, before = true, playlist) }
+        if (!owns()) return
+        val next = playlistManager.getNextPlayerItem(anchor)
+        if (!owns()) return
+        next?.let { place(it, anchor, before = false, playlist) }
     }
 
     private fun place(neighbour: PlayerItem, anchor: ItemId, before: Boolean, playlist: Playlist) {

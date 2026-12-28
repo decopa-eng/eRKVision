@@ -907,6 +907,7 @@ constructor(
         stillWatchingPrompt.invalidate()
         endDecisionEpoch++
         segmentLoadEpoch++
+        deferredWork = null
         segmentTracker.setSegments(emptyList())
         endNetworkWait()
         displayRefreshRateManager.reset()
@@ -1106,6 +1107,7 @@ constructor(
         stillWatchingPrompt.invalidate()
         endDecisionEpoch++
         val segmentEpoch = ++segmentLoadEpoch
+        deferredWork = null
         segmentTracker.setSegments(emptyList())
         Timber.d("Playing MediaItem: ${mediaItem?.mediaId}")
         updateItemDuration()
@@ -1123,22 +1125,20 @@ constructor(
         if (networkRecovery.isWaiting) endNetworkWait()
         savedStateHandle["mediaItemIndex"] = player.currentMediaItemIndex
 
-        // Every item change goes through here, whatever caused it, so this is where the item being
-        // left is reported as stopped (PlaybackReporter.onItemTransition).
+        // Report the departed item stopped.
         val newId = mediaItem?.mediaId?.takeIf { it.isNotEmpty() }?.toItemId()
         // CE (#853): the same stream with another subtitle file is no new start.
         val transition =
             if (playlistSwap.reportsTransition()) playbackReporter.onItemTransition(newId) else null
-        // Smart Downloads must not delete the file that is open, even once the server has marked
-        // it played. Only releasePlayer clears this: a finished item stays open until the player
-        // closes.
+        // Protect the open file from Smart Downloads until releasePlayer.
         playbackEvents.onPlaying(newId)
         if (sleepTimer.onItemChanged(mediaItem?.mediaId)) updateSleepTimerState()
 
         viewModelScope.launch {
+            if (segmentEpoch != segmentLoadEpoch || newId == null || player.currentMediaItem?.mediaId != mediaItem?.mediaId) return@launch
             try {
                 items
-                    .first { it.itemId.asString() == player.currentMediaItem?.mediaId }
+                    .first { it.itemId == newId }
                     .let { item ->
                         // CE (#452): the series name is a line of its own above this.
                         val itemTitle = playerTitle(item)
@@ -1158,20 +1158,15 @@ constructor(
                         playlistManager.setCurrentMediaItemIndex(item.itemId)
                         followNetworkQuality(item)
 
-                        // CE (#657): schedule trickplay/neighbours before waiting for the stop report;
-                        // they need readiness, not reporting, and must not start on a departed item.
+                        // CE (#657): schedule deferred work before waiting for the stop report.
                         deferredWork = item
                         if (player.playbackState == ExoPlayer.STATE_READY) {
                             runDeferredWork()
                         }
 
-                        // Keep the previous item's stop ahead of this item's start, as the old
-                        // auto-advance code did. A stop that reaches the server after the start
-                        // can clear the session's now-playing item.
+                        // Keep the old stop ahead of the new start.
                         transition?.stopJob?.join()
-                        // CE (#601): the start waits for the item to load (the start gate).
-                        // CE (#890): and owes nothing when a quality or audio switch replaced
-                        // the stream taken above while this waited.
+                        // CE (#601, #890): report only the still-owned stream when ready.
                         transition?.let {
                             playbackReporter.onTransitionHandled(
                                 item.toReportedStream(),
@@ -1214,34 +1209,38 @@ constructor(
         val item = deferredWork ?: return
         if (item.itemId.asString() != player.currentMediaItem?.mediaId) return
         deferredWork = null
+        val epoch = segmentLoadEpoch
+        val generation = playlistManager.queueGeneration
+        val session = mediaSession ?: return
+        val engine = player
+        fun owns() = mediaSession === session && player === engine && playlistManager.queueGeneration == generation
 
         viewModelScope.launch {
+            if (!owns() || epoch != segmentLoadEpoch) return@launch
             try {
                 if (playerSettings.trickplay) {
                     getTrickplay(item)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e)
             }
 
             try {
-                // CE (#657): next to this item, wherever it is once they arrive.
-                neighbourLoader.load(item.itemId, neighbourPlaylist)
-
+                neighbourLoader.load(item.itemId, neighbourPlaylist, generation, ::owns)
+                if (!owns()) return@launch
                 _queue.value = playlistManager.upcomingItems()
-
                 Timber.tag("PlayerItems").d(items.map { it.indexNumber }.toString())
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e)
             }
         }
     }
 
-    /**
-     * CE (#477): the playWhenReady of the last [onPlayWhenReadyChanged], so a repeated end of item
-     * report while already paused at the end is not taken as a new end. Starts as playing, so the
-     * first end of a session always counts.
-     */
+    /** CE (#477): remember the last play intent to distinguish a repeated end report. */
     private var lastPlayWhenReady = true
     private var endDecisionEpoch = 0L
     private var segmentLoadEpoch = 0L // Item transitions/release only, not pause or seek.

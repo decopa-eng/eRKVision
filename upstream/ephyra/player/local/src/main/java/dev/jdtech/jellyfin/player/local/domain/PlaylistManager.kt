@@ -115,6 +115,8 @@ internal constructor(
         }
     }
 
+    internal val queueGeneration: Long get() = queue.ownershipGeneration
+
     /** See [PlayQueue.loadQueue]. */
     suspend fun loadQueue() = queue.loadQueue()
 

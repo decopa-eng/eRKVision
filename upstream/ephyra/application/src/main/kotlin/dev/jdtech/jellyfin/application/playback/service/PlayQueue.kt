@@ -58,6 +58,8 @@ class PlayQueue(
     private var items: List<Item> = emptyList()
     private var navigationRequest = 0L
     private var generation = 0L
+    /** Ownership of the admitted player playlist; ordinary next/previous playback does not advance it. */
+    val ownershipGeneration: Long get() = generation
 
     /** CE (#638): the order of a shuffle; tests set a seeded one. */
     var random: Random = Random.Default
@@ -494,6 +496,7 @@ class PlayQueue(
         // The deferred season list may have expanded while conversion was suspended.
         val currentIndex = items.indexOfFirst { it.id == itemId }
         if (currentIndex < 0) return null
+        generation++
         handedOut.clear()
         handedOut.add(itemId)
         currentItemId = itemId
