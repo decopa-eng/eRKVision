@@ -146,27 +146,31 @@ class PlayerActivity : BasePlayerActivity() {
      */
     private val deviceSubtitlePicker =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            pickingDeviceSubtitle = false
+            viewModel.finishDeviceSubtitlePicker(uri?.toString())
             updatePipParams()
-            uri?.let { viewModel.loadDeviceSubtitle(it.toString()) }
         }
 
     /**
      * CE (#853): the file picker is open. Leaving for it is no reason to go to picture-in-picture:
      * no PiP from [onUserLeaveHint], and auto-enter is off in the PiP params meanwhile.
      */
-    private var pickingDeviceSubtitle = false
+    private val pickingDeviceSubtitle: Boolean get() = viewModel.deviceSubtitlePickerPending
 
     /** CE (#853): opens the file picker for a subtitle file from the device. */
     fun pickDeviceSubtitle() {
-        pickingDeviceSubtitle = true
+        if (!viewModel.beginDeviceSubtitlePicker()) return
         updatePipParams()
         try {
             deviceSubtitlePicker.launch(arrayOf("*/*"))
         } catch (e: ActivityNotFoundException) {
-            pickingDeviceSubtitle = false
+            viewModel.finishDeviceSubtitlePicker(null)
             updatePipParams()
             Timber.w(e, "No app to pick a subtitle file with")
+            showDeviceSubtitleFailure(DeviceSubtitleFailure.UNREADABLE)
+        } catch (e: SecurityException) {
+            viewModel.finishDeviceSubtitlePicker(null)
+            updatePipParams()
+            Timber.w(e, "Subtitle file picker launch denied")
             showDeviceSubtitleFailure(DeviceSubtitleFailure.UNREADABLE)
         }
     }

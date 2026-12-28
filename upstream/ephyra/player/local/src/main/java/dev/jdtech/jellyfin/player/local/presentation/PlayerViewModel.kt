@@ -1973,6 +1973,12 @@ constructor(
     /** CE (#853): adds the subtitle file at [uri], picked on the device, to the playing item. */
     fun loadDeviceSubtitle(uri: String) = deviceSubtitles.load(uri)
 
+    val deviceSubtitlePickerPending: Boolean get() = deviceSubtitles.pickerPending
+
+    fun beginDeviceSubtitlePicker(): Boolean = deviceSubtitles.beginPicker()
+
+    fun finishDeviceSubtitlePicker(uri: String?) = deviceSubtitles.finishPicker(uri)
+
     /**
      * CE (#596): plays the audio stream at [index] of [audioTracks] while the server transcodes.
      * The transcode carries one track, so the server is asked for a new stream with the picked one,

@@ -41,6 +41,30 @@ internal class DeviceSubtitleTracks(
     private var closed = false
     private var observedItemId: ItemId? = null
     private var itemEpoch = 0L
+    private data class PickerRequest(val itemId: ItemId, val epoch: Long)
+    private var pickerRequest: PickerRequest? = null
+
+    val pickerPending: Boolean get() = pickerRequest != null
+
+    /** Reserve a single external picker until its result (including cancellation) arrives. */
+    fun beginPicker(): Boolean {
+        if (closed || pickerPending) return false
+        val itemId = currentItemId() ?: return false
+        onItemTransition(itemId)
+        pickerRequest = PickerRequest(itemId, itemEpoch)
+        return true
+    }
+
+    fun finishPicker(uri: String?) {
+        val request = pickerRequest ?: return
+        pickerRequest = null
+        if (closed || uri.isNullOrBlank()) return
+        if (request.epoch != itemEpoch || request.itemId != currentItemId()) {
+            failed(DeviceSubtitleFailure.UNREADABLE)
+            return
+        }
+        load(uri)
+    }
 
     /** A different playing item retires pending copies, even if the original item returns. */
     fun onItemTransition(itemId: ItemId?) {
@@ -107,6 +131,7 @@ internal class DeviceSubtitleTracks(
     fun close() {
         if (closed) return
         closed = true
+        pickerRequest = null
         chosen.clear()
         files.close()
     }

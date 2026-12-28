@@ -290,4 +290,54 @@ class DeviceSubtitleTracksTest {
         assertEquals(listOf(dutch), s.deviceSubtitles.of(movie))
         assertTrue(s.failures.isEmpty())
     }
+
+    @Test
+    fun `picker reserves one request and consumes its result once`() = runTest {
+        val s = setup()
+        val uri = "content://dutch"
+        s.files.copies[uri] = DeviceSubtitleCopy.Copied(dutch)
+        assertTrue(s.deviceSubtitles.beginPicker())
+        assertTrue(s.deviceSubtitles.pickerPending)
+        assertFalse(s.deviceSubtitles.beginPicker())
+        s.deviceSubtitles.finishPicker(uri)
+        assertFalse(s.deviceSubtitles.pickerPending)
+        s.deviceSubtitles.finishPicker(uri)
+        runCurrent()
+        assertEquals(listOf(uri), s.files.copied)
+        assertEquals(listOf(dutch), s.added)
+    }
+
+    @Test
+    fun `picker result after leaving and revisiting item is refused before copy`() = runTest {
+        val s = setup()
+        assertTrue(s.deviceSubtitles.beginPicker())
+        s.currentItemId = episode
+        s.deviceSubtitles.onItemTransition(episode)
+        s.currentItemId = movie
+        s.deviceSubtitles.onItemTransition(movie)
+        assertFalse(s.deviceSubtitles.beginPicker())
+        s.deviceSubtitles.finishPicker("content://stale")
+        runCurrent()
+        assertTrue(s.files.copied.isEmpty())
+        assertEquals(listOf(DeviceSubtitleFailure.UNREADABLE), s.failures)
+        assertTrue(s.deviceSubtitles.beginPicker())
+        s.deviceSubtitles.finishPicker(null)
+        assertFalse(s.deviceSubtitles.pickerPending)
+        assertTrue(s.deviceSubtitles.beginPicker())
+    }
+
+    @Test
+    fun `picker cannot start without item or attach after close`() = runTest {
+        val s = setup(current = null)
+        assertFalse(s.deviceSubtitles.beginPicker())
+        s.currentItemId = movie
+        assertTrue(s.deviceSubtitles.beginPicker())
+        s.deviceSubtitles.close()
+        assertFalse(s.deviceSubtitles.pickerPending)
+        s.deviceSubtitles.finishPicker("content://stale")
+        assertFalse(s.deviceSubtitles.beginPicker())
+        runCurrent()
+        assertTrue(s.files.copied.isEmpty())
+        assertTrue(s.failures.isEmpty())
+    }
 }
