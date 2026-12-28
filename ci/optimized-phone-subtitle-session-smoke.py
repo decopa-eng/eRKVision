@@ -59,10 +59,10 @@ def open_sheet():
     root=until(tree,"player hierarchy")
     if labels(root,LOAD): return
     if not buttons(root):
-        surface=nodes(root,lambda n:n.get("resource-id","").endswith(":id/video_area"))
-        if not surface: surface=nodes(root,lambda n:n.get("resource-id","").endswith(":id/player_view"))
-        assert len(surface)==1,"unique owned video surface unavailable"
-        press(center(surface[0].get("bounds")))
+        # PlayerActivity's keyboard handler explicitly shows controls for Tab.
+        # A paused player keeps them visible through the accessibility dump.
+        # Never toggle an unidentified video surface during active playback.
+        adb("shell","input","keyevent","KEYCODE_TAB")
     def target():
         found=buttons(tree())
         return center(found[0].get("bounds")) if len(found)==1 else None
@@ -150,9 +150,23 @@ def run():
             return current if current and current[0]==first[0] and current[1]>=first[1]+30_000_000 else None
         last=until(advanced,label+" advances",90)
         return last[1]-first[1]
+    def pause_for_sheet():
+        assert foreground()
+        adb("shell","input","keyevent","KEYCODE_MEDIA_PAUSE")
+        def paused():
+            rows=active()
+            return len(rows)==1 and (rows[0].get("PlayState") or {}).get("IsPaused") is True
+        until(paused,"same synthetic item explicitly paused",30)
+        open_sheet()
+        print("PASS paused player subtitle controls opened",flush=True)
+    def resume_after_sheet():
+        assert foreground()
+        adb("shell","input","keyevent","KEYCODE_MEDIA_PLAY")
+        until(playing,"same synthetic item explicitly resumed",45)
     play()
-    advance("initial")
-    open_sheet()
+    initial_delta=advance("initial")
+    print("PASS initial server playback advances",initial_delta,flush=True)
+    pause_for_sheet()
     absent=lambda root:not tracks(root,FIRST) and not tracks(root,DUP)
     present=lambda root:len(tracks(root,FIRST))==1 and not tracks(root,DUP)
     capture("initial-empty",absent)
@@ -165,17 +179,19 @@ def run():
     capture("duplicate-reselected",lambda root:present(root) and action(root,SYNC))
     print("PASS actual DocumentsUI import and same-content track reselection",flush=True)
     close_sheet()
+    resume_after_sheet()
     first_delta=advance("after import")
     adb("shell","input","keyevent","4")
     until(lambda:not foreground() and bool(labels(tree(),(h["TITLE"],))),"normal return to same film",60)
     until(lambda:not active(),"actual server playback stopped",60)
     play()
     advance("new player")
-    open_sheet()
+    pause_for_sheet()
     capture("new-session-empty",absent)
     pick(FIRST)
     capture("new-session-reimport",lambda root:present(root) and action(root,SYNC))
     close_sheet()
+    resume_after_sheet()
     last_delta=advance("new session after reimport")
     print("PASS normal player recreation excludes old track and accepts reimport",flush=True)
     result={"actual_document_picker":True,"same_content_track_reselected":True,

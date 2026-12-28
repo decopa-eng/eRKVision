@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "scope": "Optimized phone subtitle session first runtime attempt",
+  "status": "TESTING_FAILED_BEFORE_DOCUMENT_PICKER",
+  "source": "f7ce3c60f320724c4213d73773826642c5b3c626",
+  "tree": "b19e8417f7cf02684d1d85fe4f0bd1ebf8c333ea",
+  "workflow_head": "12d94c27bc57ded7897901feabab0fe47e143eb4",
+  "run_id": 52277298708,
+  "job_id": 161668585943,
+  "artifact_id": 18043546137,
+  "archive_bytes": 15598,
+  "archive_sha256": "edebdc4664d7e92aec89affa350688b49eac5f23f011da3f17688cb08b9d62cc",
+  "archive_entries": 16,
+  "crc_valid": true,
+  "unsigned_apk_sha256": "f21daf1a1772f39218f3d0538137b2d0d9fcf9e780bb0108dcddb4e919affb36",
+  "signed_and_installed_apk_sha256": "7c57e4b9e83b2c98cc869529ff62861438f4a734b277e5638918e5a8769779e3",
+  "r8_mapping_sha256": "e4433897b97986688f417ee652e90c0e7e4bdd7107634f70bcd6e9b0c0f3d61f",
+  "failure": "Timeout diagnostic: enabled owned subtitle control; PlayerActivity foreground, only Show player controls exposed",
+  "document_picker_reached": false,
+  "app_crash_buffer_empty": true,
+  "limits": [
+    "report archive only, APK bytes not retained",
+    "no subtitle import, deduplication or session recreation demonstrated",
+    "initial advance implied by harness control flow, no raw measured ticks retained",
+    "controls hidden at timeout; precise reason for initial touch not revealing persistent controls not proven"
+  ]
+}
