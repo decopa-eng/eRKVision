@@ -1,7 +1,7 @@
 name: Optimized TV Watch Next account runtime
 on:
   workflow_run:
-    workflows: ["Watch Next recovery readback"]
+    workflows: ["Device subtitle session isolation"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -13,44 +13,39 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.id == 52274938015 && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     env:
-      SOURCE_SHA: 33797e1b722e2f9cf772b0118ae95fc41bb0534e
+      SOURCE_SHA: f7ce3c60f320724c4213d73773826642c5b3c626
       ANDROID_SERIAL: emulator-5554
       EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
       EPHYRA_TEST_SERVER_PORT: '8096'
       EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin:12.4
     steps:
-      - name: Verify exact qualified recovery candidate and pinned harness
+      - name: Verify exact successful subtitle-session gate and cumulative candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir evidence
-          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
-            run_id="$(jq -er '.workflow_run.id' "$GITHUB_EVENT_PATH")"
-          else
-            run_id="$(gh api 'repos/decopa-eng/eRKVision/actions/workflows/watch-next-recovery-readback.yml/runs?branch=main&status=success&per_page=20' | jq -er '.workflow_runs[0].id')"
-          fi
-          [[ "$run_id" =~ ^[0-9]+$ ]]
-          gh api "repos/decopa-eng/eRKVision/actions/runs/$run_id" | jq -e '.path==".github/workflows/watch-next-recovery-readback.yml" and .head_branch=="main" and .head_repository.full_name=="decopa-eng/eRKVision" and .status=="completed" and .conclusion=="success"' > /dev/null
-          gh api "repos/decopa-eng/eRKVision/actions/runs/$run_id" | jq '{id,head_sha,path,status,conclusion}' > evidence/recovery-gate.json
-          gate_head="$(jq -er '.head_sha' evidence/recovery-gate.json)"
-          [[ "$gate_head" =~ ^[0-9a-f]{40}$ ]]
-          gh api "repos/decopa-eng/eRKVision/contents/.github/workflows/watch-next-recovery-readback.yml?ref=$gate_head" | jq -e '.sha=="fdaf3b159503188a347c015ae2a997c213efe8d2"' > evidence/recovery-workflow-identity.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52271806825 | jq -e '.id==52271806825 and .head_sha=="66792f0479da74d4939fd6dc5b7ec4b38a5e2681" and .path==".github/workflows/watch-next-recovery-readback.yml" and .status=="completed" and .conclusion=="success" | select(.)' > evidence/recovery-gate.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52273633731 | jq -e '.id==52273633731 and .head_sha=="671d0c3915f0b028c8d335effcf16d7328f781ea" and .path==".github/workflows/device-subtitle-import-staging.yml" and .status=="completed" and .conclusion=="success" | select(.)' > evidence/import-gate.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52274938015 | jq -e '.id==52274938015 and .head_sha=="a41090277594b2ae7313cf92eb4c83a92630b6ab" and .path==".github/workflows/device-subtitle-session-isolation.yml" and .status=="completed" and .conclusion=="success" | select(.)' > evidence/session-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/device-subtitle-session-isolation.yml?ref=a41090277594b2ae7313cf92eb4c83a92630b6ab' | jq -e '.sha=="b68b9fecb8857a5a178b8f61ee9820540673849e"' > evidence/session-workflow-identity.json
           git init project
-          git -C project fetch --depth=9 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/watch-next-recovery-readback
+          git -C project fetch --depth=12 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-session-cache
           test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
           git -C project checkout --detach "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = 7bafb091a17cc871056bb1e393cbfbbde2a95611
-          test "$(git -C project rev-parse HEAD^)" = c61165486fccdcd587db973a819c2f5741db94f0
-          test "$(git -C project rev-parse HEAD~8)" = fc4a0c16d1777ad1a5621810564885f214671d81
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~8 > evidence/source.txt
-          git -C project diff --name-only HEAD~8 HEAD | LC_ALL=C sort > evidence/cumulative-paths.txt
-          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/MainActivity.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/NavigationRoot.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextLink.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisher.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStore.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextAccountTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextOfflineCleanupTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPrivacyPolicyTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisherTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSessionGuardTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStoreTest.kt' | LC_ALL=C sort > expected-tv-paths.txt
-          diff -u expected-tv-paths.txt evidence/cumulative-paths.txt
+          test "$(git -C project rev-parse HEAD^{tree})" = b19e8417f7cf02684d1d85fe4f0bd1ebf8c333ea
+          test "$(git -C project rev-parse HEAD^)" = c92cae990872e93365619a6924f35acf5dc69db5
+          test "$(git -C project rev-parse HEAD~11)" = fc4a0c16d1777ad1a5621810564885f214671d81
+          test "$(git -C project rev-parse HEAD~2)" = fff4c3b2bad254c207321ee4506d1ada63c94973
+          test "$(git -C project rev-parse HEAD~3)" = 33797e1b722e2f9cf772b0118ae95fc41bb0534e
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 HEAD~11 > evidence/source.txt
+          git -C project diff --name-only HEAD~11 HEAD | LC_ALL=C sort > evidence/cumulative-paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/MainActivity.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/NavigationRoot.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextLink.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisher.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStore.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextAccountTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextOfflineCleanupTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPrivacyPolicyTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisherTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSessionGuardTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStoreTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/DeviceSubtitleFiles.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/di/DeviceSubtitleFilesModule.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCache.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCacheTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracksTest.kt' | LC_ALL=C sort > expected-cumulative-paths.txt
+          diff -u expected-cumulative-paths.txt evidence/cumulative-paths.txt
           grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/tv/build.gradle.kts
           grep -F 'isShrinkResources = true' project/upstream/ephyra/app/tv/build.gradle.kts
           git init harness
