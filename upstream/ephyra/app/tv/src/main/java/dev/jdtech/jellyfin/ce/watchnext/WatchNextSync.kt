@@ -12,20 +12,22 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import dagger.Lazy
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.catalog.port.ItemLists
 import dev.jdtech.jellyfin.application.playback.service.PlaybackEvents
 import dev.jdtech.jellyfin.database.ServerDatabaseStartup
+import dev.jdtech.jellyfin.domain.catalog.model.Episode
+import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.common.model.asString
-import dev.jdtech.jellyfin.domain.server.port.ServerSession
+import dev.jdtech.jellyfin.domain.server.port.ActiveServerHolder
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -103,7 +105,7 @@ constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
     private val appPreferences: AppPreferences,
-    private val serverSession: Lazy<ServerSession>,
+    private val activeServer: ActiveServerHolder,
     private val databaseStartup: ServerDatabaseStartup,
     private val lists: Provider<ItemLists>,
     private val catalog: Provider<ItemCatalog>,
@@ -126,7 +128,14 @@ constructor(
     }
 
     private suspend fun sync(): Result {
-        val userId = serverSession.get().userId?.asString()
+        val session = activeServer.value
+        val userId = session.userId?.asString()
+        val hideSpoilers = appPreferences.getValue(appPreferences.hideSpoilers)
+        val isCurrent = {
+            activeServer.value === session &&
+                appPreferences.getValue(appPreferences.tvWatchNext) &&
+                appPreferences.getValue(appPreferences.hideSpoilers) == hideSpoilers
+        }
         if (!appPreferences.getValue(appPreferences.tvWatchNext) || userId == null) {
             if (!resetWatchNextOwner(publisher, store, null)) return cleanupFailure()
             return Result.success()
@@ -139,12 +148,16 @@ constructor(
 
         val candidates =
             try {
-                watchNextCandidates(
-                    resume = lists.get().getResumeItems().items,
-                    nextUp = catalog.get().getNextUp(),
-                    hideSpoilers = appPreferences.getValue(appPreferences.hideSpoilers),
-                )
+                loadCurrentWatchNextCandidates(
+                    isCurrent = isCurrent,
+                    resume = { lists.get().getResumeItems().items },
+                    nextUp = { catalog.get().getNextUp() },
+                    hideSpoilers = hideSpoilers,
+                ) ?: return discardStaleSession()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                if (!isCurrent()) return discardStaleSession()
                 Timber.w(e, "Watch Next: could not load the items")
                 return if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
             }
@@ -160,9 +173,27 @@ constructor(
         Timber.d(
             "Watch Next: ${plan.inserts.size} new, ${plan.updates.size} updated, ${plan.deletes.size} removed",
         )
-        store.programs = publisher.apply(plan, published, userId)
-        store.updateDismissed(before = dismissedBefore, after = plan.dismissed)
+        val publishedCurrent =
+            try {
+                publishCurrentWatchNext(isCurrent) {
+                    store.programs = publisher.apply(plan, published, userId)
+                    store.updateDismissed(before = dismissedBefore, after = plan.dismissed)
+                }
+            } catch (e: CancellationException) {
+                if (!isCurrent()) resetWatchNextOwner(publisher, store, null)
+                throw e
+            } catch (e: Exception) {
+                if (!isCurrent()) return discardStaleSession()
+                throw e
+            }
+        if (!publishedCurrent) return discardStaleSession()
         return Result.success()
+    }
+
+    private fun discardStaleSession(): Result {
+        // Never retain a result from an invalidated snapshot, including a switch during publication.
+        if (!resetWatchNextOwner(publisher, store, null)) return cleanupFailure()
+        return if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
     }
 
     private fun cleanupFailure(): Result =
@@ -186,4 +217,29 @@ internal fun resetWatchNextOwner(
     store.clear()
     if (ownerUserId != null) store.ownerUserId = ownerUserId
     return true
+}
+
+/** Do not combine results fetched under different active session or privacy snapshots. */
+internal suspend fun loadCurrentWatchNextCandidates(
+    isCurrent: () -> Boolean,
+    resume: suspend () -> List<Item>,
+    nextUp: suspend () -> List<Episode>,
+    hideSpoilers: Boolean,
+): List<WatchNextEntry>? {
+    if (!isCurrent()) return null
+    val resumed = resume()
+    if (!isCurrent()) return null
+    val next = nextUp()
+    if (!isCurrent()) return null
+    return watchNextCandidates(resumed, next, hideSpoilers)
+}
+
+/** Check immediately before and after the synchronous provider writes. */
+internal inline fun publishCurrentWatchNext(
+    isCurrent: () -> Boolean,
+    publish: () -> Unit,
+): Boolean {
+    if (!isCurrent()) return false
+    publish()
+    return isCurrent()
 }
