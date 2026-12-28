@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "scope": "Independent reconciliation of original importer XML",
+  "qualification": "SOFTWARE_QUALIFIED (bounded importer component)",
+  "source": "fba7e05237168be7d39f5f90736be163ac5b5022",
+  "tree": "1db92d6a8cc374c3b00b0dd14b9dac251e31fc8e",
+  "parent": "02b17903cc3e2dbbfc74c65d8969756923d108b9",
+  "run_id": 52330136569,
+  "job_id": 161846778135,
+  "artifact_id": 18063319580,
+  "archive_bytes": 9198,
+  "archive_entries": 7,
+  "archive_crc_valid": true,
+  "archive_sha256": "030e3a5a6da170bb23ba2c1a4fca13d2bf54f8be4806a6f0069da0be7b938d97",
+  "original_run": 52328204926,
+  "original_artifact": 18063843253,
+  "original_archive_sha256": "ca662266508d6323d3a158a286f143a40c2be96511b5dde16228fc2eafdfe6c7",
+  "xml_sha256": "def56073dd017087cdb73fc8238d6ad1ce14b5046a3927eb8dfe4c39c4e03afb",
+  "audit_json_sha256": "b254198eff21ac8980b0f258f7b8cb7f7d703baa4b8201552ce1d7725d0fb887",
+  "cases": 27,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "rebuilt": false,
+  "original_ci_failed_at_counter": true,
+  "limits": [
+    "Original CI conclusion failure retained; successful evidence-only audit",
+    "Not installed or rendered cue acceptance"
+  ]
+}

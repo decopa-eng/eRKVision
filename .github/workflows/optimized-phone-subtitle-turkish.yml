@@ -1,0 +1,182 @@
+name: Optimized phone Turkish subtitle runtime
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/optimized-phone-subtitle-turkish.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-optimized-phone-subtitle-turkish
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      SOURCE_SHA: fba7e05237168be7d39f5f90736be163ac5b5022
+      ANDROID_SERIAL: emulator-5554
+      EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
+      EPHYRA_TEST_SERVER_PORT: '8096'
+      EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin:12.4
+    steps:
+      - name: Verify installed predecessor and qualified encoding successors
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52321223485 | jq -e '.id==52321223485 and .head_sha=="27e6e78124b77710315ddd15eceddf9dafb62eaa" and .path==".github/workflows/optimized-phone-subtitle-picker-cancel.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52321223485.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/optimized-phone-subtitle-picker-cancel.yml?ref=27e6e78124b77710315ddd15eceddf9dafb62eaa' | jq -e '.sha=="fdabea62d5571890631f428f24b1ac12f71767ba"' > evidence/workflow-52321223485.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52327410706 | jq -e '.id==52327410706 and .head_sha=="f65ec91b1718dd35f43db2676bd2a9c8579a1313" and .path==".github/workflows/device-subtitle-turkish-encoding.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52327410706.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/device-subtitle-turkish-encoding.yml?ref=f65ec91b1718dd35f43db2676bd2a9c8579a1313' | jq -e '.sha=="df559acb01d486ca1f15d4d8515ab1cccbe9927d"' > evidence/workflow-52327410706.json
+          gh api repos/decopa-eng/eRKVision/actions/runs/52330136569 | jq -e '.id==52330136569 and .head_sha=="51a201f8060f4b4de656999b48c2984920fb3daa" and .path==".github/workflows/subtitle-encoding-identity-evidence-audit.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52330136569.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/subtitle-encoding-identity-evidence-audit.yml?ref=51a201f8060f4b4de656999b48c2984920fb3daa' | jq -e '.sha=="07fdcc535426bc3d38e41f87171efcb861a341cb"' > evidence/workflow-52330136569.json
+          git init project
+          git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-encoding-identity
+          test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
+          git -C project checkout --detach "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 1db92d6a8cc374c3b00b0dd14b9dac251e31fc8e
+          test "$(git -C project rev-parse HEAD^)" = 02b17903cc3e2dbbfc74c65d8969756923d108b9
+          test "$(git -C project rev-parse HEAD~3)" = f5b326a3a694eac3c9d6d44241bdfd893de03aad
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~3 > evidence/source.txt
+          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/cumulative-paths.txt
+          printf '%s\n' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialog.kt' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogFragment.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitleDialog.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/DeviceSubtitleFiles.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCache.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/mapping/TrackPicks.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/player/local/src/main/res/values-tr/strings_ce.xml' 'upstream/ephyra/player/local/src/main/res/values/strings.xml' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCacheTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracksTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerTextTracksTest.kt' | LC_ALL=C sort > expected-cumulative-paths.txt
+          diff -u expected-cumulative-paths.txt evidence/cumulative-paths.txt
+          grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/phone/build.gradle.kts
+          grep -F 'isShrinkResources = true' project/upstream/ephyra/app/phone/build.gradle.kts
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C harness hash-object 'ci/boot-android-emulator.sh')" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object 'ci/jellyfin-phone-smoke.py')" = 0254a452a41fbd49e038554a332b3eabdc09c56e
+          test "$(git -C harness hash-object 'ci/phone-profile-smoke.py')" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object 'ci/prepare-jellyfin-contract-fixture.py')" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
+          test "$(git -C harness hash-object 'ci/optimized-phone-subtitle-session-smoke.py')" = 5e13d96bebbc4d41e49723e2900ff732eae4aedf
+          test "$(git -C harness hash-object 'ci/phone-subtitle-turkish-runtime.py')" = 1098a61dce8f67c69d3586474d1c00c4898ef40b
+          python3 -m py_compile harness/ci/optimized-phone-subtitle-session-smoke.py harness/ci/phone-subtitle-turkish-runtime.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("harness/ci/phone-profile-smoke.py")
+          s=p.read_text()
+          old='PACKAGE = "com.decopa.erkvision.debug"'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'PACKAGE = "com.decopa.erkvision"'))
+          PY
+          echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-live-jellyfin" >> "$GITHUB_ENV"
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Build once and sign only the x86_64 fixture with a disposable key
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD BETA_BUILD
+          test ! -e keystore.properties
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:phone:assembleLibreRelease 2>&1 | tee ../../../evidence/assembly.txt
+          test -s app/phone/build/outputs/mapping/libreRelease/mapping.txt
+          sha256sum app/phone/build/outputs/mapping/libreRelease/mapping.txt > ../../../evidence/r8-mapping.sha256
+          work="$RUNNER_TEMP/subtitle-session-runtime"
+          mkdir -m 700 "$work"
+          trap 'rm -f "$work/fixture.p12"' EXIT
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias fixture -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable Subtitle CI" >/dev/null 2>&1
+          mapfile -t apks < <(find app/phone/build/outputs/apk/libre/release -name '*x86_64*.apk')
+          test "${#apks[@]}" -eq 1
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          "$bt/zipalign" -c -P 16 4 "${apks[0]}"
+          sha256sum "${apks[0]}" > ../../../evidence/unsigned-apk.sha256
+          "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/phone.apk" "${apks[0]}"
+          "$bt/apksigner" verify --verbose --print-certs "$work/phone.apk" > ../../../evidence/signer.txt
+          "$aapt" dump badging "$work/phone.apk" > ../../../evidence/badging.txt
+          grep -F "package: name='com.decopa.erkvision' versionCode='2110100' versionName='2.11.1'" ../../../evidence/badging.txt
+          grep -Fx "native-code: 'x86_64'" ../../../evidence/badging.txt
+          sha256sum "$work/phone.apk" > ../../../evidence/signed-apk.sha256
+      - name: Prepare and start isolated synthetic Jellyfin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a project/upstream/ephyra/tools/test-server fixture
+          python3 harness/ci/prepare-jellyfin-contract-fixture.py fixture
+          bash -n fixture/setup.sh
+          python3 -m py_compile fixture/configure.py
+          docker pull "$EPHYRA_TEST_SERVER_IMAGE"
+          digest="$(docker image inspect "$EPHYRA_TEST_SERVER_IMAGE" --format '{{index .RepoDigests 0}}')"
+          [[ "$digest" =~ ^jellyfin/jellyfin@sha256:[0-9a-f]{64}$ ]]
+          export EPHYRA_TEST_SERVER_IMAGE="$digest"
+          echo "Resolved server image: $digest" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$digest" > evidence/server-image.txt
+          bash fixture/setup.sh up
+          test "$(docker inspect -f '{{range (index .HostConfig.PortBindings "8096/tcp")}}{{.HostIp}}:{{.HostPort}}{{end}}' "$EPHYRA_TEST_SERVER_NAME")" = '127.0.0.1:8096'
+          python3 fixture/user.py add contract --no-password
+          python3 - <<'PY'
+          import json, os, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=10) as response:
+              info = json.load(response)
+          assert info["StartupWizardCompleted"] is True
+          assert info["ProductName"] == "Jellyfin Server"
+          version = info["Version"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Jellyfin version: {version}\n")
+          PY
+      - name: Boot fresh API35 phone and verify installed APK
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-optimized-subtitle
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test -z "$(adb shell pm path com.decopa.erkvision | tr -d '\r')"
+          adb shell input keyevent 82
+          adb shell wm size 1080x1920
+          adb shell wm density 240
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          work="$RUNNER_TEMP/subtitle-session-runtime"
+          adb install "$work/phone.apk"
+          remote="$(adb shell pm path com.decopa.erkvision | tr -d '\r' | sed -n 's/^package://p')"
+          test -n "$remote"
+          test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+          adb pull "$remote" "$work/installed.apk"
+          test "$(sha256sum "$work/installed.apk" | cut -d ' ' -f1)" = "$(sha256sum "$work/phone.apk" | cut -d ' ' -f1)"
+          sha256sum "$work/installed.apk" > evidence/installed-apk.sha256
+      - name: Verify explicit legacy import and exact decoded sync text
+        run: |
+          set -euo pipefail
+          timeout 720 python3 harness/ci/phone-subtitle-turkish-runtime.py | tee evidence/runtime.txt
+          grep -Fx 'PASS explicit Windows-1254 import exposes exact Turkish cue in sync sheet' evidence/runtime.txt
+          grep -Fx 'PASS same synthetic playback resumes after Turkish import' evidence/runtime.txt
+          jq -e '.actual_document_picker and .explicit_legacy_action and .corrected_track=="erkvision-turkish-legacy.srt [Windows-1254]" and .exact_sync_cue=="İstanbul ışık ŞĞÜÖÇ şğüöç" and .same_paused_session and .advance_ticks>=30000000' evidence/turkish-subtitle-runtime.json
+      - name: Clean disposable emulator and isolated server
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 20 adb logcat -b crash -d > evidence/crash.txt 2>&1 || true
+          adb emu kill || true
+          if docker container inspect "$EPHYRA_TEST_SERVER_NAME" >/dev/null 2>&1; then
+            docker rm -f "$EPHYRA_TEST_SERVER_NAME"
+          fi
+          rm -rf "$RUNNER_TEMP/subtitle-session-runtime"
+      - name: Preserve only synthetic reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: optimized-phone-subtitle-turkish-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
