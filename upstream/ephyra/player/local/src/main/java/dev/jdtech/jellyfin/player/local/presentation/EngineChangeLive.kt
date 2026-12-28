@@ -17,6 +17,7 @@ import dev.jdtech.jellyfin.player.local.engine.EngineChangeStaging
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngine
 import dev.jdtech.jellyfin.player.local.engine.PlayerEngineConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +31,10 @@ import timber.log.Timber
  * One direct silent FHD Main10 SDR movie, no output/audio/sidecar ambiguity, no automatic resume.
  * The measured emulator gap nominates this scope; it does not establish real device acceptance.
  */
-internal class EngineChangeLive(private val scope: CoroutineScope) {
+internal class EngineChangeLive(
+    private val scope: CoroutineScope,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Main,
+) {
     private val admission = EngineChangeAdmission()
     private var generation = 0L
     private var attempted = false
@@ -43,12 +47,13 @@ internal class EngineChangeLive(private val scope: CoroutineScope) {
         admission.invalidate()
         val old = job
         job = null
-        activeError = null
+        // Keep notification ownership until the cancelled job has completed cleanup.
         old?.cancel()
     }
 
     fun close() {
         closed = true
+        activeError = null
         admission.close()
         invalidate()
     }
@@ -72,8 +77,10 @@ internal class EngineChangeLive(private val scope: CoroutineScope) {
         failed: () -> Unit,
     ): Boolean {
         if (closed || !scope.isActive) return false
-        if (job?.isActive == true) {
+        if (activeError != null) {
             if (activeError === error && stillCurrent()) return true
+            // A different or no-longer-current error returns to normal error handling.
+            activeError = null
             invalidate()
         }
         if (attempted || owner.engineId != PlayerEngineId.EXOPLAYER ||
@@ -93,14 +100,18 @@ internal class EngineChangeLive(private val scope: CoroutineScope) {
         val snapshot = EngineChangePlaybackState.capture(original, identity, subtitleDelayMs, true) ?: return false
         if (!admission.bind(identity)) return false
         attempted = true
-        activeError = error
         fun owns() = !closed && generation == identity.generation && stillCurrent() &&
             original.playerError === error && hasSilentVideoInventory(original, candidate = false)
         val observed = { identity.takeIf { owns() } }
-        val nextJob = scope.launch(Dispatchers.Main, start = CoroutineStart.LAZY) {
+        return launchRecovery(
+            error,
+            errorStillCurrent = {
+                stillCurrent() && original.currentMediaItem == current && original.playerError === error
+            },
+            failed = failed,
+        ) {
             var nextItem: PlayerItem? = null
-            val outcome = try {
-                EngineChangeTransaction(admission).execute(
+            EngineChangeTransaction(admission).execute(
                 original, snapshot, EngineChangeAdmission.Eligibility(
                     PlayerEngineId.EXOPLAYER, true, true, true, true, true, true, false,
                 ), observed, ::owns,
@@ -121,23 +132,47 @@ internal class EngineChangeLive(private val scope: CoroutineScope) {
                 // resume automatically in this diagnostic; the user explicitly presses Play.
                 canResume = { false },
                 closeSession = closeSession,
-                )
+            )
+        }
+    }
+
+    /**
+     * Keep the intercepted error owned through cancellation and resource cleanup.
+     * Completion dispatch is on the application thread, including cancellation before
+     * the coroutine body starts. A newer error or a closed session revokes the notice.
+     */
+    internal fun launchRecovery(
+        error: PlaybackException,
+        errorStillCurrent: () -> Boolean,
+        failed: () -> Unit,
+        execute: suspend () -> EngineChangeTransaction.Outcome,
+    ): Boolean {
+        if (closed || !scope.isActive || activeError != null) return false
+        activeError = error
+        var outcome: EngineChangeTransaction.Outcome? = null
+        val nextJob = scope.launch(dispatcher, start = CoroutineStart.LAZY) {
+            try {
+                outcome = execute()
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (error: Exception) {
-                Timber.e("Engine diagnostic preflight failed: %s", error.javaClass.simpleName)
-                if (owns()) failed()
-                return@launch
-            }
-            if (outcome == EngineChangeTransaction.Outcome.Failed ||
-                outcome == EngineChangeTransaction.Outcome.Rejected
-            ) {
-                if (owns()) failed()
-            } else if (outcome == EngineChangeTransaction.Outcome.SessionClosed) {
-                Timber.w("Engine diagnostic closed a partially transferred session")
+            } catch (failure: Exception) {
+                Timber.e("Engine diagnostic preflight failed: %s", failure.javaClass.simpleName)
             }
         }
         job = nextJob
+        nextJob.invokeOnCompletion {
+            scope.launch(dispatcher) {
+                if (closed || activeError !== error) return@launch
+                activeError = null
+                job = null
+                when (outcome) {
+                    EngineChangeTransaction.Outcome.Committed -> Unit
+                    EngineChangeTransaction.Outcome.SessionClosed ->
+                        Timber.w("Engine diagnostic closed a partially transferred session")
+                    else -> if (errorStillCurrent()) failed()
+                }
+            }
+        }
         nextJob.start()
         return true
     }

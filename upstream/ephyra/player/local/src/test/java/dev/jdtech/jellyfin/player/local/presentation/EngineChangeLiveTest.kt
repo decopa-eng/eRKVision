@@ -5,6 +5,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.Tracks
 import dev.jdtech.jellyfin.domain.common.model.asString
@@ -17,11 +18,17 @@ import java.lang.reflect.Proxy
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.annotation.Config
 import org.robolectric.junit.jupiter.RobolectricExtension
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34])
 class EngineChangeLiveTest {
@@ -71,5 +78,59 @@ class EngineChangeLiveTest {
         val hls = item.copy(isTranscoded = true).buildPlaybackMediaItem(null, listOf(subtitle))
         assertEquals(MimeTypes.APPLICATION_M3U8, hls.localConfiguration?.mimeType)
         assertEquals(subtitle, hls.localConfiguration?.subtitleConfigurations?.singleOrNull())
+    }
+
+    private fun failure() = PlaybackException("fixture", null, PlaybackException.ERROR_CODE_DECODING_FAILED)
+
+    @Test fun cancelledRecoveryReportsCurrentErrorOnceAfterCleanup() = runTest {
+        val live = EngineChangeLive(this, StandardTestDispatcher(testScheduler))
+        val order = mutableListOf<String>()
+        assertTrue(live.launchRecovery(failure(), { true }, { order += "report" }) {
+            try { awaitCancellation() } finally { order += "cleanup" }
+        })
+        runCurrent()
+        live.invalidate()
+        live.invalidate()
+        runCurrent()
+        assertEquals(listOf("cleanup", "report"), order)
+        live.close()
+    }
+
+    @Test fun cancellationBeforeRecoveryStartsStillReportsButNotAfterSessionClose() = runTest {
+        val live = EngineChangeLive(this, StandardTestDispatcher(testScheduler))
+        var reports = 0
+        assertTrue(live.launchRecovery(failure(), { true }, { reports++ }) {
+            error("Cancelled work must not start")
+        })
+        live.invalidate()
+        runCurrent()
+        assertEquals(1, reports)
+        assertTrue(live.launchRecovery(failure(), { true }, { reports++ }) {
+            awaitCancellation()
+        })
+        live.close()
+        runCurrent()
+        assertEquals(1, reports)
+    }
+
+    @Test fun supersededErrorAndSuccessfulOrClosedTransferDoNotReport() = runTest {
+        val live = EngineChangeLive(this, StandardTestDispatcher(testScheduler))
+        var reports = 0
+        assertTrue(live.launchRecovery(failure(), { false }, { reports++ }) {
+            EngineChangeTransaction.Outcome.Superseded
+        })
+        runCurrent()
+        for (result in listOf(EngineChangeTransaction.Outcome.Committed,
+            EngineChangeTransaction.Outcome.SessionClosed)) {
+            assertTrue(live.launchRecovery(failure(), { true }, { reports++ }) { result })
+            runCurrent()
+        }
+        assertEquals(0, reports)
+        assertTrue(live.launchRecovery(failure(), { true }, { reports++ }) {
+            EngineChangeTransaction.Outcome.Superseded
+        })
+        runCurrent()
+        assertEquals(1, reports)
+        live.close()
     }
 }
