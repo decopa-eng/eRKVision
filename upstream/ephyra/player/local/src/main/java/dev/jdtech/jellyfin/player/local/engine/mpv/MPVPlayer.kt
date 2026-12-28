@@ -623,6 +623,7 @@ class MPVPlayer(
             liveSubtitleDirs += it.name
             removeStaleSubtitleDirs(it.parentFile!!)
         }
+    private val subtitleCache = MpvSubtitleCache(subtitleDir)
     private var subtitleDownloadCount = 0
     private var initialIndex: Int = 0
     private var initialSeekTo: Long = 0L
@@ -1278,9 +1279,8 @@ class MPVPlayer(
                                     post { onSubtitleDownloadFailed(url, call, error, retriable) }
                                     return
                                 }
-                                subtitleDir.mkdirs()
                                 val body = it.body ?: throw IOException("No body")
-                                target.outputStream().use { out -> body.byteStream().copyTo(out) }
+                                subtitleCache.write(target, body.byteStream())
                             }
                             post { onSubtitleDownloaded(url, target) }
                         } catch (e: IOException) {
@@ -2301,10 +2301,11 @@ class MPVPlayer(
         if (subtitleDownloads.isNotEmpty()) {
             Timber.d("Subtitle file downloads canceled: ${subtitleDownloads.size}")
         }
+        subtitleCache.retire()
         subtitleDownloads.values.forEach { it.cancel() }
         subtitleDownloads.clear()
         Thread {
-            subtitleDir.deleteRecursively()
+            subtitleCache.cleanRetired()
             liveSubtitleDirs -= subtitleDir.name
         }
             .start()
