@@ -1,0 +1,53 @@
+{
+  "revision": 524,
+  "scope": "installed optimized phone portable backup ambiguity and valid restore/re-export",
+  "source": "fc4a0c16d1777ad1a5621810564885f214671d81",
+  "tree": "0fc2902bcf8810c4ffc0da9c02d2a0d337914e26",
+  "parent": "0413c1be3b9c993e4ecc81ad65668ddee04b1e58",
+  "playback_baseline": "6f15689cc3898ef89fdd17f054b3cb62a2273d07",
+  "workflow_head": "3adddc6ef80a56738b550385d024bf0b3faf4eac",
+  "run": 52260776057,
+  "job": 161613796105,
+  "conclusion": "success",
+  "build": "BUILD SUCCESSFUL in 8m 39s",
+  "apk": {
+    "abi": "x86_64",
+    "sdk": 35,
+    "package": "com.decopa.erkvision",
+    "version_code": 2110100,
+    "version_name": "2.11.1",
+    "unsigned_sha256": "a9cba48c8d6404b79f938837d8a450664d389e05230ddf080e35254e8a38d4e4",
+    "matches_prior_unsigned_package_report": true,
+    "r8_mapping_sha256": "50282447a447a68c497634349fdd20b227f96bf91ba0ccbe9b34f358d8b73647",
+    "signed_sha256": "8c58b6259d07eb313bc1a161717aa91ff7a908cdd01a5af90e9ab57df3e1181a",
+    "installed_digest_equal": true,
+    "signature_scheme": "v3",
+    "disposable_signer_sha256": "6333ab58445cef6992f027eddb6487ab3454efd30ed7405e34a34c921a81e68e"
+  },
+  "runtime": {
+    "duplicate_root_rejected": true,
+    "duplicate_escaped_nested_rejected": true,
+    "valid_restore": true,
+    "restart_export": true,
+    "profiles": 2,
+    "records": 1,
+    "position_ms": 4000,
+    "favorite": true,
+    "export_sha256": "5f668781782ce852b25a3c90b990c4ede17efe09422cd20b37ce267fb091715c",
+    "android_crash_bytes": 0
+  },
+  "artifact": {
+    "id": 18037540432,
+    "bytes": 19185,
+    "sha256": "cd51c15999cd068822ca2ca3217644720c4e626c6e81c72363060857e0a344e6",
+    "entries": 18,
+    "independently_downloaded": true,
+    "crc_verified": true,
+    "raw_ui_xml_and_export_reviewed": true
+  },
+  "limits": [
+    "One synthetic API35 x86_64 phone, disposable signing, no actual user data",
+    "Exact unsigned/mapping report equality, not independent APK binary verification (only reports retained)",
+    "No optimized installed TV, full playback, owner release signing or live TMDB claim"
+  ]
+}
