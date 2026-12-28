@@ -21,6 +21,25 @@ class WatchNextRemovedReceiver : BroadcastReceiver() {
         if (intent.action != TvContractCompat.ACTION_WATCH_NEXT_PROGRAM_BROWSABLE_DISABLED) return
         val programId = intent.getLongExtra(TvContractCompat.EXTRA_WATCH_NEXT_PROGRAM_ID, -1)
         if (programId < 0) return
-        store.dismiss(programId, publisher.positionOf(programId))
+        handleWatchNextDismissal(store, programId, publisher::readPublished)
     }
+}
+
+/** A broadcast is a hint to re-read the provider, not authority to dismiss an item. */
+internal fun handleWatchNextDismissal(
+    store: WatchNextStore,
+    programId: Long,
+    readPublished: () -> List<PublishedProgram>?,
+) {
+    if (programId < 0) return
+    val owner = store.ownerAccount ?: return
+    if (programId !in store.programs.values) return
+    val observed = try {
+        readPublished()?.singleOrNull { it.programId == programId }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    } ?: return
+    store.dismissObserved(owner, observed)
 }

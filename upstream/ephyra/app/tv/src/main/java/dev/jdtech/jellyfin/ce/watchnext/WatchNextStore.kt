@@ -48,10 +48,14 @@ class WatchNextStore @Inject constructor(@ApplicationContext context: Context) {
         get() = readMap(KEY_DISMISSED)
         set(value) = writeMap(KEY_DISMISSED, value)
 
+    /** Only accept a provider-observed hidden row that still belongs to this account and mapping. */
     @Synchronized
-    fun dismiss(programId: Long, positionMs: Long?) {
-        val itemId = programs.entries.firstOrNull { it.value == programId }?.key ?: return
-        dismissed = dismissed + (itemId to (positionMs ?: UNKNOWN_POSITION))
+    internal fun dismissObserved(owner: AccountKey, program: PublishedProgram) {
+        if (ownerAccount != owner || program.browsable) return
+        val itemId = program.itemId ?: return
+        if (programs[itemId] != program.programId) return
+        val position = program.entry?.takeIf { it.itemId == itemId }?.positionMs ?: UNKNOWN_POSITION
+        dismissed = dismissed + (itemId to position)
     }
 
     /**
