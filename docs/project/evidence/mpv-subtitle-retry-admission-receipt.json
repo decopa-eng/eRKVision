@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "scope": "MPV subtitle retry admission",
+  "qualification": "SOFTWARE_QUALIFIED (bounded player component)",
+  "source": "f10a538605b9864cbd0c1e462eeb3f19860a7920",
+  "tree": "8da83e13f1bd820ea542fba36d1d8b5dec2ac1e1",
+  "parent": "93b7804e05f8469c4c1f441e1f1f5eef8f993ddf",
+  "workflow_head": "42447a856b849e3814b12816a4cf9f8a5f01b944",
+  "run_id": 52355371365,
+  "job_id": 161933329264,
+  "artifact_id": 18074709043,
+  "archive_bytes": 8046,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "cadb9526a219d6c4ba9f5c615e6019ba4a9351ca8e065c7d81a706c650e2d3b1",
+  "xml_sha256": "ca186aa07f9e1aef2bd287137d6b75e36d6d296f77dcc9e1d8da110ce8cb5fcf",
+  "paths": [
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFiles.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFilesTest.kt"
+  ],
+  "cases": 24,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 10s",
+  "limits": [
+    "23 overlapping cases, one new case",
+    "No HTTP runtime, listener delivery or rendered cue acceptance"
+  ]
+}

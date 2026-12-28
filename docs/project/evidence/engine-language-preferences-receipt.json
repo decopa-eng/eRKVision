@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "scope": "Persisted language settings consumed by actual production engine factories",
+  "qualification": "SOFTWARE_QUALIFIED (bounded Android diagnostic)",
+  "source": "b1c621b0f5756254803fac31740fc1fbeb95a7f4",
+  "tree": "269e180464efbc9e9ac83f2b581bef27096713a2",
+  "production_parent": "93b7804e05f8469c4c1f441e1f1f5eef8f993ddf",
+  "workflow_head": "9963d16f84afb5bee993752497e4f0341add206a",
+  "run_id": 52354593361,
+  "job_id": 161930648498,
+  "artifact_id": 18075591976,
+  "archive_bytes": 95339,
+  "archive_entries": 16,
+  "archive_crc_valid": true,
+  "archive_sha256": "18a207d0c2aa33d56311bf5cb170782c895adadcf1e29169c36f7b75eceee58d",
+  "runtime_sha256": "5eb40f555639b2e34f035db16e26025d4b5cea9e26e3b6a6f9572ac321cc7021",
+  "markers_sha256": "415a3240054be977328efd109958143acb32ce13d97ba66cc46a8190949fbdfd",
+  "test_apk_sha256": "5c493c192c8e9325aa2a3ab09d5199cb34ecbf223653a31d0cb52eaaf9032810",
+  "paths": [
+    "upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineLanguagePreferencesInstrumentedTest.kt"
+  ],
+  "methods": 1,
+  "instrumentation_status_codes": [
+    1,
+    0
+  ],
+  "instrumentation_final_code": -1,
+  "runtime_seconds": 2.635,
+  "markers": [
+    "PASS EXOPLAYER persisted Turkish audio and text",
+    "PASS MPV persisted Turkish audio and text",
+    "PASS EXOPLAYER original audio and changed English text",
+    "PASS MPV original audio and changed English text",
+    "PASS EXOPLAYER cleared preferences on new engine",
+    "PASS MPV cleared preferences on new engine"
+  ],
+  "pretest_crash_bytes": 0,
+  "posttest_crash_bytes": 0,
+  "build": "BUILD SUCCESSFUL in 3m 42s",
+  "limits": [
+    "Actual factory creation with persisted settings, no media or playback",
+    "No settings UI or live mid-session changes",
+    "Diagnostic APK hash retained; APK bytes not retained"
+  ]
+}
