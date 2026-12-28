@@ -1,0 +1,81 @@
+name: MPV native language options
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mpv-native-language-options.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-mpv-native-language-options
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified MPV subtitle predecessor and exact native language successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52342549568 | jq -e '.id==52342549568 and .head_sha=="277be92d0ca84c57bb2a1f281f3685680532d7a7" and .path==".github/workflows/mpv-subtitle-language-match.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/mpv-subtitle-language-match.yml?ref=277be92d0ca84c57bb2a1f281f3685680532d7a7' | jq -e '.sha=="ffd913fa7cc669705cdf52a5555f974f473b1d72"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/mpv-native-language-options
+          test "$(git -C project rev-parse FETCH_HEAD)" = 93b7804e05f8469c4c1f441e1f1f5eef8f993ddf
+          git -C project checkout --detach 93b7804e05f8469c4c1f441e1f1f5eef8f993ddf
+          test "$(git -C project rev-parse HEAD^{tree})" = 16ecf0599f3722ea4f7a2464d980d263a495191e
+          test "$(git -C project rev-parse HEAD^)" = 7f53537619f3a221c42a8c06ad30d0321e44d4ab
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvLanguageOptions.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvLanguageOptionsTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = ecc33c91aa613c8fcd1618bd894e9f0b3e4f3267
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvLanguageOptions.kt')" = 5f575191431d5fb5079f00cfda99e4c5923a31c6
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvLanguageOptionsTest.kt')" = 1763735bd7a674326acf5c2a905f1c6e81f16564
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile shared player and verify native language option mapping
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.mpv.MpvLanguageOptionsTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require three exact native language option cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.player.local.engine.mpv.MpvLanguageOptionsTest"
+          expected=set(["regional Turkish and English preferences use language not territory","language lists retain order and remove equivalent codes","unset and undetermined languages do not override engine defaults"])
+          folder=pathlib.Path("player/local/build/test-results/testDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==3
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:testDebugUnitTest") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"93b7804e05f8469c4c1f441e1f1f5eef8f993ddf","cases":3,"failures":0,"errors":0,"skips":0},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mpv-native-language-options-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn

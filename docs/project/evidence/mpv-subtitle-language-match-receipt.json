@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "scope": "MPV external subtitle language identity and forced/default selection",
+  "qualification": "SOFTWARE_QUALIFIED (bounded player component)",
+  "source": "7f53537619f3a221c42a8c06ad30d0321e44d4ab",
+  "tree": "ce0b1fa669806a02e0a1850c281eb6dce83a3de8",
+  "parent": "b6095717e0504e096ee007e02004a36cc1bda2f0",
+  "workflow_head": "277be92d0ca84c57bb2a1f281f3685680532d7a7",
+  "run_id": 52342549568,
+  "job_id": 161889378440,
+  "artifact_id": 18071200525,
+  "archive_bytes": 7972,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "396e1f4cb9d30394e1836b10b187561597451e7ecdbd6c137ecce378e95d10d3",
+  "xml_sha256": "92e64f6e822993b77e92b9f32c4595ad57d819a2dc3d57f63e225559ea7476af",
+  "paths": [
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFiles.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFilesTest.kt"
+  ],
+  "cases": 23,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 22s",
+  "limits": [
+    "Component tests, not actual native mpv selection or installed runtime",
+    "Existing compiler and Gradle deprecation warnings retained"
+  ]
+}
