@@ -217,12 +217,19 @@ class EngineFocusDenialInstrumentedTest {
             }
             suspend fun mode(): String {
                 val output = shell("cmd appops get --user 0 $pkg TAKE_AUDIO_FOCUS")
-                if (output == "No operations.") return "default"
-                return Regex("""(?m)^TAKE_AUDIO_FOCUS: (allow|ignore|default)(?:;.*)?$""")
-                    .find(output)?.groupValues?.get(1) ?: error("Unexpected AppOps mode: $output")
+                val lines = output.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+                // API 35 prints the operation's effective default after "No operations.".
+                // TAKE_AUDIO_FOCUS defaults to allow, not MODE_DEFAULT. Never overwrite a
+                // separate UID policy or an unrecognized mode on this disposable fixture.
+                if (lines == listOf("No operations.", "Default mode: allow") ||
+                    lines == listOf("No operations.")
+                ) return "allow"
+                check(lines.size == 1) { "Unexpected AppOps scope: $output" }
+                return Regex("""^TAKE_AUDIO_FOCUS: (allow|ignore)(?:;.*)?$""")
+                    .matchEntire(lines.single())?.groupValues?.get(1) ?: error("Unexpected AppOps mode: $output")
             }
             suspend fun setMode(value: String) {
-                check(value in setOf("allow", "ignore", "default"))
+                check(value in setOf("allow", "ignore"))
                 check(shell("cmd appops set --user 0 $pkg TAKE_AUDIO_FOCUS $value").isEmpty())
             }
             val mpv = active.player as MPVPlayer
@@ -236,7 +243,7 @@ class EngineFocusDenialInstrumentedTest {
                 }
             }
             val initialMode = mode()
-            check(initialMode == "default" || initialMode == "allow")
+            check(initialMode == "allow")
             val before = pausedNative()
             val publishedPlay = AtomicInteger()
             val listener = object : Player.Listener {
@@ -278,7 +285,7 @@ class EngineFocusDenialInstrumentedTest {
                 withContext(kotlinx.coroutines.NonCancellable) {
                     try {
                         setMode(initialMode)
-                        check(mode() == initialMode || (initialMode == "default" && mode() == "allow"))
+                        check(mode() == initialMode)
                         Log.i(TAG, "PASS original focus AppOps mode restored")
                     } finally {
                         withContext(Dispatchers.Main) { mpv.removeListener(listener) }
