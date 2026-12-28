@@ -50,7 +50,10 @@ class WatchNextPrivacyPolicyTest {
         val hidden = WatchNextEntry("hidden", WatchNextKind.CONTINUE, WatchNextItemType.MOVIE, "title", positionMs = 250L)
         val rows = listOf(PublishedProgram(2L, "hidden", false, hidden), PublishedProgram(1L, "visible", true, null))
         assertTrue(clearWatchNextKeepingDismissals(store, { rows }) {
-            store.dismiss(1L, 700L)
+            // The initially visible row was genuinely hidden while cleanup ran.
+            val removed = WatchNextEntry("visible", WatchNextKind.CONTINUE, WatchNextItemType.MOVIE,
+                "title", positionMs = 700L)
+            store.dismissObserved(account, PublishedProgram(1L, "visible", false, removed))
             true
         })
         assertEquals(mapOf("previous" to 500L, "hidden" to 250L, "visible" to 700L), store.dismissed)
