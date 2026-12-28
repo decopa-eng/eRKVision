@@ -1,0 +1,36 @@
+{
+  "revision": 518,
+  "scope": "TMDB image configuration recovery component qualification",
+  "source": "fc4a0c16d1777ad1a5621810564885f214671d81",
+  "tree": "0fc2902bcf8810c4ffc0da9c02d2a0d337914e26",
+  "parent": "0413c1be3b9c993e4ecc81ad65668ddee04b1e58",
+  "workflow_head": "fcc8e6d4cd4309eb735c66fb9e0268fc1c0e0687",
+  "run": 52255939281,
+  "job": 161597918342,
+  "conclusion": "success",
+  "build": "BUILD SUCCESSFUL in 2m 19s",
+  "tests": {
+    "cases": 20,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "new_cases": [
+      "invalidArtworkConfigurationDoesNotPoisonRetryOrRepeatWithinOperation",
+      "partialArtworkConfigurationIsUsableButNotRetainedAcrossOperations"
+    ]
+  },
+  "artifact": {
+    "id": 18034865261,
+    "bytes": 4800,
+    "sha256": "c51089ac4d7c3355bb46b5b9cac86812a6765270f470ef921a75f80da6d03ee3",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "zip_integrity_verified": true,
+    "entries": 8,
+    "xml_sha256": "b3de1fa6093f4c6a682351660511db227d16155d5b0c0cc8cd16ce9b063893be"
+  },
+  "limits": [
+    "Component qualification with synthetic transport; not live TMDB, installed app or whole-product acceptance",
+    "18 existing cases overlap prior evidence; no additive product count"
+  ]
+}
