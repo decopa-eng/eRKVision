@@ -178,13 +178,19 @@ constructor(
         val session = holder.value
         val account = validWatchNextAccount(session.account)
         val hideSpoilers = appPreferences.getValue(appPreferences.hideSpoilers)
-        val isCurrent = {
+        val enabled = appPreferences.getValue(appPreferences.tvWatchNext)
+        val snapshotMatches = {
             holder.value === session &&
-                appPreferences.getValue(appPreferences.tvWatchNext) &&
+                appPreferences.getValue(appPreferences.tvWatchNext) == enabled &&
                 appPreferences.getValue(appPreferences.hideSpoilers) == hideSpoilers
         }
-        val enabled = appPreferences.getValue(appPreferences.tvWatchNext)
+        val isCurrent = { enabled && snapshotMatches() }
         workLocks.provider.withLock {
+            // A cleanup may have completed while this worker waited for the lock.
+            // Do not replace the new owner's rows using an already invalid snapshot.
+            if (!snapshotMatches()) {
+                return if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
+            }
             if (!preparePrivacy(enabled, account, hideSpoilers)) return cleanupFailure()
             if (!enabled || account == null) return Result.success()
             if (!isCurrent()) return discardStaleSession()
@@ -192,6 +198,7 @@ constructor(
             if (publisher.readPublished() == null) return Result.success()
         }
 
+        val publicationAccount = account ?: return Result.success()
         // The provider lock is deliberately not held across either remote request.
         val candidates =
             try {
@@ -213,9 +220,9 @@ constructor(
             // Local cleanup may have run while the network was suspended. Never plan
             // from the pre-fetch provider snapshot, even if the account is still current.
             if (!isCurrent()) return@withLock discardStaleSession()
-            if (!preparePrivacy(true, account, hideSpoilers)) return@withLock cleanupFailure()
+            if (!preparePrivacy(true, publicationAccount, hideSpoilers)) return@withLock cleanupFailure()
             val published = publisher.readPublished() ?: return@withLock Result.success()
-            publishCandidates(candidates, published, account, hideSpoilers, isCurrent)
+            publishCandidates(candidates, published, publicationAccount, hideSpoilers, isCurrent)
         }
     }
 
