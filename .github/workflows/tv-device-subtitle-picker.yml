@@ -1,0 +1,82 @@
+name: TV device subtitle picker admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tv-device-subtitle-picker.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-tv-device-subtitle-picker
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified TV predecessor and exact four-path picker successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52303446772 | jq -e '.id==52303446772 and .head_sha=="825108acb0b8c8d6c92f4e50acd9647782639c28" and .path==".github/workflows/optimized-tv-watch-next-provider.yml" and .status=="completed" and .conclusion=="success"' > evidence/tv-provider-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/optimized-tv-watch-next-provider.yml?ref=825108acb0b8c8d6c92f4e50acd9647782639c28' | jq -e '.sha=="4ac27914ea9196b0f42e7de5ab0432afe4191342"' > evidence/tv-provider-workflow-identity.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/tv-device-subtitle-picker
+          test "$(git -C project rev-parse FETCH_HEAD)" = ef7491da392a3d29f89b805f9e153f5cdbf80bd8
+          git -C project checkout --detach ef7491da392a3d29f89b805f9e153f5cdbf80bd8
+          test "$(git -C project rev-parse HEAD^{tree})" = aab8874546fa0ea6dbb0cfde133753a7c38f6147
+          test "$(git -C project rev-parse HEAD^)" = e68b0eecee9946ddeb773d71ab698d9db59aca1e
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitleDialog.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt')" = f1cfa036ecfef07e10df10b7713a7f839e6abdee
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitleDialog.kt')" = 56136993223f6fea5d2608d6f8bd57cafef35223
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt')" = 5363174ac955357416fdc7897f931c0281cb619f
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt')" = 8636bec406b5bc7277439f7114b2bbb07a8a1a62
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile actual TV and test only new picker admission
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.presentation.player.TvSubtitlePickerAdmissionTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require three exact passing picker admission cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.ce.presentation.player.TvSubtitlePickerAdmissionTest"
+          expected=set(["single pending request admits only the original playing item once","cancel or changed playing item discards result and permits another request","new screen does not accept a result from a previous screen"])
+          folder=pathlib.Path("app/tv/build/test-results/testLibreDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==3
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
+          result={"source":"ef7491da392a3d29f89b805f9e153f5cdbf80bd8","cases":3,"failures":0,"errors":0,"skips":0}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS exact TV subtitle picker admission cases",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tv-device-subtitle-picker-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
