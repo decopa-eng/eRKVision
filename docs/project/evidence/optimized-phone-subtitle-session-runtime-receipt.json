@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "scope": "Optimized installed phone subtitle session runtime",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "f7ce3c60f320724c4213d73773826642c5b3c626",
+  "tree": "b19e8417f7cf02684d1d85fe4f0bd1ebf8c333ea",
+  "parent": "c92cae990872e93365619a6924f35acf5dc69db5",
+  "import_base": "fff4c3b2bad254c207321ee4506d1ada63c94973",
+  "tv_base": "33797e1b722e2f9cf772b0118ae95fc41bb0534e",
+  "package_base": "fc4a0c16d1777ad1a5621810564885f214671d81",
+  "workflow_head": "0e80301c1c2e5797bc2b99e258415c272ca4afdf",
+  "run_id": 52279978353,
+  "job_id": 161677595492,
+  "artifact_id": 18042629336,
+  "archive_bytes": 17838,
+  "archive_sha256": "2356d28cde82e015ca49dea9e02b4643776e4f456ab6350ee3d10918c7038d2d",
+  "archive_entries": 23,
+  "crc_valid": true,
+  "cumulative_paths": [
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/MainActivity.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/NavigationRoot.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextLink.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisher.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStore.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextAccountTest.kt",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextOfflineCleanupTest.kt",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPrivacyPolicyTest.kt",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisherTest.kt",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSessionGuardTest.kt",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStoreTest.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/DeviceSubtitleFiles.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/di/DeviceSubtitleFilesModule.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCache.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCacheTest.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracksTest.kt"
+  ],
+  "build": "BUILD SUCCESSFUL in 6m 16s",
+  "unsigned_apk_sha256": "f21daf1a1772f39218f3d0538137b2d0d9fcf9e780bb0108dcddb4e919affb36",
+  "signed_and_installed_apk_sha256": "2ed1b44b0dfe602efb8ac6882cd5d0c00aafd3b4e3ce26dd77643d82660f0aba",
+  "r8_mapping_sha256": "e4433897b97986688f417ee652e90c0e7e4bdd7107634f70bcd6e9b0c0f3d61f",
+  "signer_certificate_sha256": "59da0cddd88e3556ef40c7d8196e4cc4d38103128f41bd4ef8c2ba0c22fe1afa",
+  "package": "com.decopa.erkvision",
+  "version_code": 2110100,
+  "version_name": "2.11.1",
+  "abi": "x86_64",
+  "emulator": "API35 google_apis x86_64 (workflow)",
+  "server_image": "jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771",
+  "runtime": {
+    "actual_document_picker": true,
+    "same_content_track_reselected": true,
+    "new_session_track_empty": true,
+    "reimport": true,
+    "first_advance_ticks": 38400000,
+    "last_advance_ticks": 38280000
+  },
+  "raw_ui": {
+    "initial_empty": {
+      "sha256": "a9df47d529ae82f00ab7d99fa68ec8a13fcffc3810625f9ec973a3145ab2edf2",
+      "first_rows": 0,
+      "duplicate_rows": 0,
+      "sync_action": false
+    },
+    "first_import": {
+      "sha256": "ffb27c0d5d88fad47416cadb76ea5c3c2432f47c6ebe83efa2731f81018c9faf",
+      "first_rows": 1,
+      "duplicate_rows": 0,
+      "sync_action": true
+    },
+    "selection_off": {
+      "sha256": "d1187d83441dd093bf7559b3a18ab7ddd33fab819e2048c718fcada5d5e11a38",
+      "first_rows": 1,
+      "duplicate_rows": 0,
+      "sync_action": false
+    },
+    "duplicate_reselected": {
+      "sha256": "ffb27c0d5d88fad47416cadb76ea5c3c2432f47c6ebe83efa2731f81018c9faf",
+      "first_rows": 1,
+      "duplicate_rows": 0,
+      "sync_action": true
+    },
+    "new_session_empty": {
+      "sha256": "a9df47d529ae82f00ab7d99fa68ec8a13fcffc3810625f9ec973a3145ab2edf2",
+      "first_rows": 0,
+      "duplicate_rows": 0,
+      "sync_action": false
+    },
+    "new_session_reimport": {
+      "sha256": "ffb27c0d5d88fad47416cadb76ea5c3c2432f47c6ebe83efa2731f81018c9faf",
+      "first_rows": 1,
+      "duplicate_rows": 0,
+      "sync_action": true
+    }
+  },
+  "crash_buffer_empty": true,
+  "limits": [
+    "APK hash equality reported by CI; APK bytes not retained",
+    "track list, sync eligibility, and server playback only, no rendered Turkish cue or cache-byte observation",
+    "no simultaneous physical player or process-death cleanup claim",
+    "no installed TV subtitle picker, real launcher, physical or release acceptance"
+  ]
+}
