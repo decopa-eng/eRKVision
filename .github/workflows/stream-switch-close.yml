@@ -1,0 +1,81 @@
+name: Stream switch shutdown
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stream-switch-close.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact three-path candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git 985f4e5e2258a962e7dfadc1c2608d30aa840d2b
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 985f4e5e2258a962e7dfadc1c2608d30aa840d2b
+          test "$(git -C project rev-parse HEAD^{tree})" = 827c630a86ef48da3805f2bd7f29eb94d378686b
+          test "$(git -C project rev-parse HEAD^)" = aeb6d9364796da2c55924a4b56eac0c9072a6895
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitches.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitchesTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitches.kt')" = 0483bf9f6b34b7fe93d55279db34472ec733a0c2
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = fde62e312b240eeb2779426b8fa6a5541f50a474
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitchesTest.kt')" = f2190444f363e4b45f469ed76eeffd55a9154914
+          test "$(wc -l < 'project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" -le 2424
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test stream switch shutdown and compile actual caller
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests dev.jdtech.jellyfin.application.playback.service.StreamSwitchesTest :player:local:compileDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 29 distinct passing stream switch cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.application.playback.service.StreamSwitchesTest":("project/upstream/ephyra/application/build/test-results/test/TEST-dev.jdtech.jellyfin.application.playback.service.StreamSwitchesTest.xml",["a second quality switch wins when the first one's streams come in last","a failed older switch does not roll the newer one back","a failed switch rolls back to the quality that plays","a quality switch after an audio pick keeps the pick","the playing item keeps its track on a quality switch","picking the playing track again undoes a pick on its way","closing the player during a switch changes no setting","a cancelled switch still forgets the items that left the queue","following the network asks for the queue under its cap and stores nothing","a failed follow stores nothing","a pick after a follow is stored and wins","following again while that follow is on its way asks once","a failed pick puts back the setting of its own network","picking the quality that plays stores it","an item asked for under another cap shows that cap and a failed pick goes back to it","a failed pick puts back each network's own setting","a follow keeps the pick it cancels, also when it fails","a failed switch goes back to the cap of an item that started meanwhile","playingAt changes nothing while a switch is on its way","an item asked for under the setting of the network in use shows its cap","an item asked for on the other network has the queue asked for again","the same item again is not looked at, so a reload during an item keeps its stream","a download has no cap to follow","an item after a download is looked at again","replacementCancelsOldAudioAndPreservesExplicitQualityPreference","retiredNonCooperativeRequestCannotForgetReplacementReservationsOrPublish","replacementOfSameItemReevaluatesNetworkCap","closingSessionFencesNonCooperativeRebuildAndReservationCleanup","closedSessionRejectsLateQualityAudioAndNetworkCommands"])}}
+          for cls,(report,names) in expected.items():
+              path=pathlib.Path(report)
+              cases=ET.parse(path).getroot().findall("testcase")
+              assert len(cases)==len(names)
+              assert {c.attrib["name"].removesuffix("()") for c in cases}==set(names)
+              assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":application:compileKotlin",":player:local:compileDebugKotlin"):
+              assert any(line.startswith("> Task "+task) and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS 29 distinct stream switch cases and application/local compile")
+          PY
+      - name: Preserve raw XML even after failure
+        if: always()
+        run: |
+          mkdir -p evidence
+          for report in 'project/upstream/ephyra/application/build/test-results/test/TEST-dev.jdtech.jellyfin.application.playback.service.StreamSwitchesTest.xml'; do
+            if test -f "$report"; then cp "$report" evidence/; fi
+          done
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: stream-switch-close-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
