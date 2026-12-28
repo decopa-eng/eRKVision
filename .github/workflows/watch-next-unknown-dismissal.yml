@@ -1,0 +1,81 @@
+name: Watch Next unknown dismissal position
+on:
+  workflow_run:
+    workflows: ["Watch Next publication readback"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-watch-next-unknown-dismissal
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.id == 52284594132 && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify exact successful publication predecessor and two-file planner correction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52284594132 | jq -e '.id==52284594132 and .head_sha=="869ce7e46362221c4bde53586db4f5c73599d8ed" and .path==".github/workflows/watch-next-publication-readback.yml" and .status=="completed" and .conclusion=="success"' > evidence/publication-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/watch-next-publication-readback.yml?ref=869ce7e46362221c4bde53586db4f5c73599d8ed' | jq -e '.sha=="ae69d650ef61bfc53a0c95e573119fcaf96b2733"' > evidence/publication-workflow-identity.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/watch-next-unknown-dismissal
+          test "$(git -C project rev-parse FETCH_HEAD)" = e68b0eecee9946ddeb773d71ab698d9db59aca1e
+          git -C project checkout --detach e68b0eecee9946ddeb773d71ab698d9db59aca1e
+          test "$(git -C project rev-parse HEAD^{tree})" = fa66ba92037df3e467b1a867fa8ed5f35dc2534b
+          test "$(git -C project rev-parse HEAD^)" = e2c4e1abf0c3790adf477a642377225c72181f53
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPlanner.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPlannerTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPlanner.kt')" = 3818e5735bb2c08edee80fa90e4ee68b95236b74
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPlannerTest.kt')" = 6ab0b4236f64e0149128d97a8ca142ecf70a3729
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile actual TV and run only changed planner regression
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:testLibreDebugUnitTest --tests 'dev.jdtech.jellyfin.ce.watchnext.WatchNextPlannerTest.hidden row with unreadable position stays dismissed until real progress changes' 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require exact new passing planner case
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.ce.watchnext.WatchNextPlannerTest"
+          expected=set(["hidden row with unreadable position stays dismissed until real progress changes"])
+          folder=pathlib.Path("app/tv/build/test-results/testLibreDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==1
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
+          result={"source":"e68b0eecee9946ddeb773d71ab698d9db59aca1e","cases":1,"failures":0,"errors":0,"skips":0}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS exact Watch Next unknown dismissal case",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: watch-next-unknown-dismissal-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
