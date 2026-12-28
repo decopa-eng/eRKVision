@@ -1,0 +1,82 @@
+name: TV subtitle document handler availability
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tv-subtitle-document-handler.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-tv-subtitle-document-handler
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified TV picker predecessor and exact two-path successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52317316166 | jq -e '.id==52317316166 and .head_sha=="dc8219c8fd8f08dd105292163f4d421a9e5fba5b" and .path==".github/workflows/tv-subtitle-picker-transition.yml" and .status=="completed" and .conclusion=="success"' > evidence/picker-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/tv-subtitle-picker-transition.yml?ref=dc8219c8fd8f08dd105292163f4d421a9e5fba5b' | jq -e '.sha=="d4ec424dd3c2e811b3cf56abe6807fb42f0779c1"' > evidence/picker-workflow-identity.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/tv-subtitle-document-handler
+          test "$(git -C project rev-parse FETCH_HEAD)" = f5b326a3a694eac3c9d6d44241bdfd893de03aad
+          git -C project checkout --detach f5b326a3a694eac3c9d6d44241bdfd893de03aad
+          test "$(git -C project rev-parse HEAD^{tree})" = e732b1c61bbdda051caccf3e26169e40473364ac
+          test "$(git -C project rev-parse HEAD^)" = 62567f6d74b3e548eaff22c4624d1468594f0a75
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt' 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/ZipDocumentHandler.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt')" = 87fac06c476006188740d81cbd9850c6ac37fb13
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/ZipDocumentHandler.kt')" = e37793ace2ced9573dd796df7341afb5f99c3cfe
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile actual TV and test shared document handler policy
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :core:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.core.presentation.household.ZipDocumentHandlerTest :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require two exact handler cases and actual TV compile
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.core.presentation.household.ZipDocumentHandlerTest"
+          expected=set(["rejectsAbsentAndKnownTvStub","doesNotBlockOtherLegitimateHandlers"])
+          folder=pathlib.Path("core/build/test-results/testLibreDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==2
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :app:tv:compileLibreDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          result={"source":"f5b326a3a694eac3c9d6d44241bdfd893de03aad","cases":2,"failures":0,"errors":0,"skips":0}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS exact shared document handler cases",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tv-subtitle-document-handler-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
