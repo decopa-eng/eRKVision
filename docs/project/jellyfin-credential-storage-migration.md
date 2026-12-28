@@ -27,3 +27,6 @@ Initial migration gate stopped at R10/R11/R20 before data tests. Device owns pla
 
 ## Revision 621 qualification checkpoint
 Corrected 98b65bbaba764e45725d886daca195bee4ff3ec3: 125/125 raw cases, both app compiles, schema 28 shape matches version-only export. Actual Android diagnostic 58f96b015375b5619bd222fc014b5e47084538d1 uses test-only schema assets and production DatabaseModule/device key provider on a fresh standalone test APK. One synthetic v27 migration, reopen, encrypted replacement and missing-key refusal, with key removal confined to the newly created alias in disposable test package. No installed update or physical acceptance; no forensic erasure claim. See receipt and exact workflow.
+
+## Revision 622 actual Android result
+Standalone actual Android Room/Keystore migration and key-loss refusal qualified, one method with three markers. Installed same-signer optimized phone upgrade pending: exact prior baseline and corrected source, fixture-only version increase, actual synthetic server playback before and after without re-login. No owner data or release changes.
