@@ -1,0 +1,59 @@
+{
+  "revision": 510,
+  "scope": "exact installed phone playback runtime",
+  "source": "6f15689cc3898ef89fdd17f054b3cb62a2273d07",
+  "tree": "8d1e54ed5a407a80cd1e99b91997c7c22c2a4508",
+  "baseline": "701144a55e5041ef9a99327fab1a20c04671c67f",
+  "workflow_head": "54c4fb1267546f831121dffaf2e8726d8e3c4e7e",
+  "run": 52248393699,
+  "job": 161573678804,
+  "conclusion": "success",
+  "apk": {
+    "abi": "x86_64",
+    "sdk": 35,
+    "build": "LibreDebug",
+    "sha256": "6cb0f3e52664d98ce16c58720643ed8e5616b8c7cb029cf982f7faf935601124",
+    "installed_digest_equal": true,
+    "assembly": "BUILD SUCCESSFUL in 4m 25s",
+    "signature_check": "pass",
+    "native_archive_check": "pass",
+    "license_metadata_sha256": "c0b7f969ca86d4479bcba3b829c76e08a28ed82d031b08537e0e5ca3aab0c472"
+  },
+  "episode_cases": [
+    {
+      "autoplay": true,
+      "first_last_position_ticks": 443690000,
+      "first_duration_ticks": 450230000,
+      "second_observed_position_ticks": 31260000
+    },
+    {
+      "autoplay": false,
+      "first_last_position_ticks": 437100000,
+      "first_duration_ticks": 450230000,
+      "second_observed_position_ticks": null
+    }
+  ],
+  "local_markers": [
+    "PASS reported first rendered frame and 640x360 video size",
+    "PASS profile favorite preserves checkpoint",
+    "PASS local video playback checkpoint persisted for selected profile",
+    "PASS favorite removal preserves resumed checkpoint",
+    "PASS local video resume and profile-scoped history",
+    "PASS viewing records display selected document name"
+  ],
+  "artifact": {
+    "id": 18030599525,
+    "bytes": 13950,
+    "sha256": "02e5e2b5da10e9d2e57aa0505b1059ec5eb958da7dd9fb3b8b4db78a869e8075",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "zip_integrity_verified": true,
+    "entries": 18,
+    "raw_receipt_reviewed": true,
+    "android_crash_bytes": 0
+  },
+  "limits": [
+    "Synthetic installed phone only; not TV, full live F-058 decoder recovery, actual OS focus denial, physical AVR/HDR, live TMDB or release acceptance",
+    "TV runtime automatically started as separate exact-source gate 52250190181"
+  ]
+}
