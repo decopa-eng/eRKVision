@@ -1,0 +1,32 @@
+{
+  "revision": 523,
+  "scope": "TV Watch Next observed concurrent dismissal merge",
+  "source": "982e4b0a388f43605d219c8186f4d084e22d13b8",
+  "tree": "86933f7ff96f1a3afbc30bcc0c38fcc0f1b1e66b",
+  "parent": "fc4a0c16d1777ad1a5621810564885f214671d81",
+  "workflow_head": "1d64e66f018a39a74954b0d125a5623163f0283a",
+  "run": 52261330170,
+  "job": 161615661038,
+  "conclusion": "success",
+  "build": "BUILD SUCCESSFUL in 4m 1s",
+  "actual_tv_compile": true,
+  "tests": {
+    "cases": 3,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "artifact": {
+    "id": 18036516021,
+    "bytes": 8386,
+    "sha256": "ec0570b054c73a48cf6a6ff5b6899b7855c244b0ae7056cba61d67828134b234",
+    "entries": 8,
+    "independently_downloaded": true,
+    "crc_verified": true,
+    "xml_sha256": "8c231bca4175ebab4ba410b92d0d0a7caa03ffc80c317893e318383e1e65e96b"
+  },
+  "limits": [
+    "Observed changes to stored dismissal values, not every same-value callback or atomic external launcher race",
+    "Component software qualification, not installed TV or new package acceptance"
+  ]
+}
