@@ -70,6 +70,6 @@ class EngineChangeLiveTest {
             .setMimeType(MimeTypes.APPLICATION_SUBRIP).build()
         val hls = item.copy(isTranscoded = true).buildPlaybackMediaItem(null, listOf(subtitle))
         assertEquals(MimeTypes.APPLICATION_M3U8, hls.localConfiguration?.mimeType)
-        assertEquals(listOf(subtitle), hls.localConfiguration?.subtitleConfigurations)
+        assertEquals(subtitle, hls.localConfiguration?.subtitleConfigurations?.singleOrNull())
     }
 }
