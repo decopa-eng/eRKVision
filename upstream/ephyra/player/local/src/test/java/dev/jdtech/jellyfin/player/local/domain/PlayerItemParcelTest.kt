@@ -50,7 +50,6 @@ class PlayerItemParcelTest {
     fun `an item without a series or season comes back the same`() {
         val movie = episode.copy(seriesId = null, seasonId = null)
         assertEquals(movie, roundTrip(movie))
-        assertEquals(movie.copy(silentMain10Sdr = true), roundTrip(movie.copy(silentMain10Sdr = true)))
     }
 
     @Test

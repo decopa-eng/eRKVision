@@ -28,6 +28,7 @@ import dev.jdtech.jellyfin.player.core.domain.models.ServerAudioTrack
 import dev.jdtech.jellyfin.player.core.domain.models.TrickplayInfo
 import dev.jdtech.jellyfin.player.local.mapping.subtitleFiles
 import dev.jdtech.jellyfin.utils.TimberAppLog
+import java.lang.ref.WeakReference
 import javax.inject.Inject
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
@@ -62,6 +63,10 @@ internal constructor(
     private val queue = PlayQueue(catalog, resolvePlayback, TimberAppLog("PlaylistManager"))
 
     private var activeEngine: (() -> PlayerEngineId)? = null
+    // Nomination belongs to the exact resolved in-memory item, not a persisted copy.
+    private var silentMain10Source: WeakReference<PlayerItem>? = null
+
+    internal fun hasSilentMain10Source(item: PlayerItem): Boolean = silentMain10Source?.get() === item
 
     /** Bind once to the session owner, not to a mutable global backend preference. */
     internal fun bindPlaybackEngine(engine: () -> PlayerEngineId) {
@@ -195,7 +200,7 @@ internal constructor(
         if (target.engine != PlayerEngineId.MPV || positionMs < 0L || cap < 0 ||
             current.isTranscoded || current.playSessionId != null ||
             current.externalSubtitles.isNotEmpty() ||
-            (requireSilentMain10Sdr && (!current.silentMain10Sdr || audioStreamIndex != null)) ||
+            (requireSilentMain10Sdr && (!hasSilentMain10Source(current) || audioStreamIndex != null)) ||
             (audioStreamIndex != null && audioStreamIndex < 0)
         ) return null
         val originalUrl = current.mediaSourceUri.toHttpUrlOrNull() ?: return null
@@ -228,7 +233,6 @@ internal constructor(
                 ?.frameRate?.takeIf { it.isFinite() && it > 0f },
             audioTracks = emptyList(),
             audioStreamIndex = null,
-            silentMain10Sdr = source.isSilentMain10Sdr(),
         )
     }
 
@@ -380,8 +384,11 @@ internal constructor(
             seriesId = if (this is Episode) seriesId else null,
             seasonId = if (this is Episode) seasonId else null,
             artworkUri = (images.primary ?: images.showPrimary)?.toUri(),
-            silentMain10Sdr = local == null && !stream.transcoded && mediaSource.isSilentMain10Sdr(),
-        )
+        ).also { item ->
+            if (local == null && !stream.transcoded && mediaSource.isSilentMain10Sdr()) {
+                silentMain10Source = WeakReference(item)
+            }
+        }
     }
 
     private fun List<Chapter>.toPlayerChapters(): List<PlayerChapter> {

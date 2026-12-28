@@ -324,7 +324,7 @@ class PlaylistManagerResolvedStreamTest {
         val sources = mutableListOf(remote().copy(mediaStreams = listOf(video)))
         val manager = playlistManager(sources, FakePlayerSettings())
         val first = assertNotNull(runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) })
-        assertEquals(true, first.silentMain10Sdr)
+        assertEquals(true, manager.hasSilentMain10Source(first))
         val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
         assertNotNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, 0, null, true) })
         for (streams in listOf(emptyList(), listOf(video.copy(videoRangeType = null)),
@@ -334,7 +334,8 @@ class PlaylistManagerResolvedStreamTest {
             assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, 0, null, true) })
         }
         val count = requests.size
-        assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first.copy(silentMain10Sdr = false),
+        assertEquals(false, manager.hasSilentMain10Source(first.copy()))
+        assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first.copy(),
             target, 0, null, true) })
         assertEquals(count, requests.size)
     }

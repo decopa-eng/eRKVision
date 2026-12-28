@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 internal class PlaybackNavigation(private val scope: CoroutineScope) {
     private var job: Job? = null
     private var closed = false
+    val isActive: Boolean get() = job?.isActive == true
 
     fun launch(block: suspend CoroutineScope.() -> Unit) {
         if (closed) return

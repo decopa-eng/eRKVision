@@ -1249,7 +1249,10 @@ constructor(
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         val wasPlayWhenReady = lastPlayWhenReady
         lastPlayWhenReady = playWhenReady
-        if (playWhenReady) { engineChange.invalidate(); stillWatchingPrompt.invalidate() }
+        if (playWhenReady) {
+            engineChange.invalidate()
+            stillWatchingPrompt.invalidate()
+        }
         if (wasPlayWhenReady != playWhenReady) endDecisionEpoch++
         if (isNewEndOfItemReport(wasPlayWhenReady, playWhenReady, reason, player.playbackState)) {
             val epoch = endDecisionEpoch
@@ -1538,7 +1541,7 @@ constructor(
     fun setZoomMode(enabled: Boolean): Boolean = enginePlayer.setZoomMode(enabled)
 
     private fun tryEngineChange(error: PlaybackException): Boolean {
-        if (!device.isDebuggable) return false
+        if (!device.isDebuggable || navigation.isActive) return false
         val item = currentPlayerItem() ?: return false
         val session = mediaSession ?: return false
         val original = player
@@ -1549,15 +1552,17 @@ constructor(
             buildItem = { it.buildPlaybackMediaItem(it.artworkUri?.let(::resolveArtworkUri), emptyList()) },
             refresh = { next ->
                 streamSwitches.onQueueReplaced(next.streamCap)
-                items = listOf(next); deferredWork = null
+                items = listOf(next)
+                deferredWork = null
                 playbackReporter.onStreamQueued(next.toReportedStream())
                 playbackReporter.onStreamReplaced(next.toReportedStream())
-                clearSubtitleCues(); _tracksVersion.value++
+                clearSubtitleCues()
+                _tracksVersion.value++
                 _uiState.update { it.copy(currentItem = next, fileLoaded = true) }
                 playWhenReady = false
                 onPlaybackStateChanged(Player.STATE_READY)
             },
-            closeSession = ::releasePlayer,
+            closeSession = { releasePlayer(); eventsChannel.trySend(PlayerEvents.NavigateBack) },
             failed = { eventsChannel.trySend(PlayerEvents.PlayerError.fromPlayer(error, player.currentMediaItem)) },
         )
     }

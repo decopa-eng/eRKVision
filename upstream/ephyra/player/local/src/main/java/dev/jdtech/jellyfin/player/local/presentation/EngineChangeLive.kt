@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import timber.log.Timber
 
 /**
@@ -34,12 +35,14 @@ internal class EngineChangeLive(private val scope: CoroutineScope) {
     private var attempted = false
     private var closed = false
     private var job: Job? = null
+    private var activeError: PlaybackException? = null
 
     fun invalidate() {
         generation++
         admission.invalidate()
         val old = job
         job = null
+        activeError = null
         old?.cancel()
     }
 
@@ -67,9 +70,14 @@ internal class EngineChangeLive(private val scope: CoroutineScope) {
         closeSession: () -> Unit,
         failed: () -> Unit,
     ): Boolean {
-        if (closed || attempted || owner.engineId != PlayerEngineId.EXOPLAYER ||
+        if (closed || !scope.isActive) return false
+        if (job?.isActive == true) {
+            if (activeError === error && stillCurrent()) return true
+            invalidate()
+        }
+        if (attempted || owner.engineId != PlayerEngineId.EXOPLAYER ||
             replacement.id != PlayerEngineId.MPV || !owner.enginePlayer.isCurrentVideoDecoderFailure(error) ||
-            !item.silentMain10Sdr || item.seriesId != null || item.streamCap == null ||
+            !playlist.hasSilentMain10Source(item) || item.seriesId != null || item.streamCap == null ||
             item.isTranscoded || item.playSessionId != null || item.externalSubtitles.isNotEmpty() ||
             !stillCurrent()
         ) return false
@@ -84,6 +92,7 @@ internal class EngineChangeLive(private val scope: CoroutineScope) {
         val snapshot = EngineChangePlaybackState.capture(original, identity, subtitleDelayMs, true) ?: return false
         if (!admission.bind(identity)) return false
         attempted = true
+        activeError = error
         fun owns() = !closed && generation == identity.generation && stillCurrent() &&
             original.playerError === error && hasSilentVideoInventory(original, candidate = false)
         val observed = { identity.takeIf { owns() } }

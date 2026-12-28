@@ -68,6 +68,4 @@ data class PlayerItem(
     val seasonId: ItemId? = null,
     /** Server URL, or a path relative to filesDir for downloaded items. */
     val artworkUri: Uri? = null,
-    /** Initial source metadata nominates only the measured silent Main10 SDR diagnostic scope. */
-    val silentMain10Sdr: Boolean = false,
 ) : Parcelable
