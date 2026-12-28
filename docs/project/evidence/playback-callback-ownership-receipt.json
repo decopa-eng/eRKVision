@@ -1,0 +1,25 @@
+{
+  "feature": "F-058",
+  "source": "4afa72e810487761c1fe4042e14cb378ee8e2f66",
+  "tree": "2c5abe7e9ea9ac9d0847d1421ab6644158348cb7",
+  "parent": "1b7ab53e388c80b1448368dc3b4d32213033e0c5",
+  "run": 52219915428,
+  "job": 161483170408,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 6,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 18020515789,
+    "bytes": 5440,
+    "runner_reported_sha256": "428ff5fc198c66607303c5609e4e6e06063f8bc6920c24886cbf67c89c6ab240",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "controlled Player proxies under Robolectric; no native MPV callback or live engine switch"
+  ]
+}
