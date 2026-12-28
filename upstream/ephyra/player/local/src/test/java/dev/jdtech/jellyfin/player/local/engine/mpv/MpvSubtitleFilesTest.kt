@@ -393,15 +393,20 @@ class MpvSubtitleFilesTest {
         val files = files(pgs, srt)
         assertEquals("no", files.select(files.id(1)))
         assertTrue(files.isWaitingFor(1))
+        fun selectedInProjection() = MPVPlayer.getTracks(trackList(), files).groups
+            .first { it.mediaTrackGroup.getFormat(0).id == files.id(1) }.isSelected
+        assertTrue(selectedInProjection(), "published track projection initially selected")
         files.downloadStarted(srt.url)
         assertFalse(files.downloadFailed(srt.url, retriable = false))
         assertFalse(files.isWaitingFor(1), "failed manual selection is not pending")
+        assertFalse(selectedInProjection(), "failed file is not selected in the track projection")
         assertEquals(emptyList(), files.toFetch())
         // Unrelated selection updates must not re-admit the failed request.
         files.select("auto")
         assertEquals(listOf(pgs.url), files.toFetch(), "other default remains eligible")
         assertEquals("no", files.select(files.id(1)))
         assertTrue(files.isWaitingFor(1))
+        assertTrue(selectedInProjection(), "explicit retry restores the pending selection")
         assertEquals(listOf(srt.url), files.toFetch())
         files.downloadStarted(srt.url)
         files.downloaded(srt.url, "/cache/retry.srt")

@@ -1233,6 +1233,11 @@ class MPVPlayer(
     private fun selectSubtitle(id: String) {
         subtitles.select(id)?.let { selectTrack(MPVTrackType.SUBTITLE, it) }
         fetchSubtitleFiles()
+        publishSubtitleTrackChanges()
+    }
+
+    /** Rebuild the published tracks when subtitle state changes without a native track-list event. */
+    private fun publishSubtitleTrackChanges() {
         val trackList = lastTrackList ?: return
         val newTracks = getTracks(trackList, subtitles)
         if (newTracks == currentTracks) return
@@ -1314,6 +1319,8 @@ class MPVPlayer(
         if (subtitles.downloadFailed(url, retriable)) {
             handler.postDelayed({ if (!released) fetchSubtitleFiles() }, SUBTITLE_RETRY_DELAY_MS)
         }
+        // A terminal download failure can clear the pending selection without a native event.
+        publishSubtitleTrackChanges()
     }
 
     /**
