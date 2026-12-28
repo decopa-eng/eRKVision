@@ -903,17 +903,29 @@ fun TvPlayerScreen(
         }
         when (open) {
             PlayerDialog.AUDIO -> {
-                val choices = remember { viewModel.trackChoices(C.TRACK_TYPE_AUDIO) }
+                val version by viewModel.tracksVersion.collectAsStateWithLifecycle()
+                val snapshot = remember(uiState.currentItemId, version) {
+                    TvTrackDialogSnapshot(viewModel.player.currentMediaItem?.mediaId, viewModel.tracksVersion.value)
+                }
+                val choices = remember(snapshot) { viewModel.trackChoices(C.TRACK_TYPE_AUDIO) }
                 TvSelectionDialog(
                     title = stringResource(PlayerR.string.select_audio_track),
                     options = choices.names,
                     selectedIndex = choices.selected.coerceAtLeast(0),
-                    onSelect = { index -> viewModel.switchToTrack(C.TRACK_TYPE_AUDIO, index) },
+                    onSelect = { index ->
+                        if (snapshot.canSelect(viewModel.player.currentMediaItem?.mediaId, viewModel.tracksVersion.value, index, choices.names.size)) {
+                            viewModel.switchToTrack(C.TRACK_TYPE_AUDIO, index)
+                        }
+                    },
                     onDismiss = close,
                 )
             }
             PlayerDialog.SUBTITLES -> {
-                val choices = remember { viewModel.trackChoices(C.TRACK_TYPE_TEXT) }
+                val version by viewModel.tracksVersion.collectAsStateWithLifecycle()
+                val snapshot = remember(uiState.currentItemId, version) {
+                    TvTrackDialogSnapshot(viewModel.player.currentMediaItem?.mediaId, viewModel.tracksVersion.value)
+                }
+                val choices = remember(snapshot) { viewModel.trackChoices(C.TRACK_TYPE_TEXT) }
                 // Observed: the next item starts at 0 also while the dialog is open.
                 val delayMs by viewModel.subtitleDelay.collectAsStateWithLifecycle()
                 TvSubtitleDialog(
@@ -921,7 +933,10 @@ fun TvPlayerScreen(
                     selectedIndex = choices.selected + 1,
                     subtitleDelayMs = delayMs,
                     onSelectTrack = { index ->
-                        viewModel.switchToTrack(C.TRACK_TYPE_TEXT, index - 1)
+                        // The list includes the None row at zero; map only a current displayed row.
+                        if (snapshot.canSelect(viewModel.player.currentMediaItem?.mediaId, viewModel.tracksVersion.value, index, choices.names.size + 1)) {
+                            viewModel.switchToTrack(C.TRACK_TYPE_TEXT, index - 1)
+                        }
                     },
                     onDelayChanged = { newDelay -> viewModel.setSubtitleDelay(newDelay) },
                     onLoadFromDevice = { legacy ->
