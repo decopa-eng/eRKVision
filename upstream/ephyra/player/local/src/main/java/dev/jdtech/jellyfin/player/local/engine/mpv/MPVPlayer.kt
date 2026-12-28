@@ -1313,6 +1313,9 @@ class MPVPlayer(
         if (call.isCanceled()) {
             Timber.d("Subtitle file download canceled: $name")
             subtitles.downloadCanceled(url)
+            // The same item may have been reopened before this cancellation was delivered.
+            // Re-evaluate the current wanted file after clearing the in-flight admission.
+            fetchSubtitleFiles()
             return
         }
         Timber.w("Subtitle file download failed: $name: ${error.message}")
