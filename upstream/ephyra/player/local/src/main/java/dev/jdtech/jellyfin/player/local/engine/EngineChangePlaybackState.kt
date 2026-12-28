@@ -193,7 +193,7 @@ internal data class EngineChangePlaybackState private constructor(
                 "subrip" -> MimeTypes.APPLICATION_SUBRIP
                 else -> mime
             }
-            return TrackKey(label, language, keyMime, family ?: codec, channelCount, sampleRate,
+            return TrackKey(label, language, keyMime, family ?: codecs, channelCount, sampleRate,
                 selectionFlags, roleFlags)
         }
 
