@@ -101,6 +101,25 @@ class WatchNextPlannerTest {
     }
 
     @Test
+    fun `hidden row with unreadable position stays dismissed until real progress changes`() {
+        val a = entry("a", positionMs = 60_000)
+        val hidden = PublishedProgram(programId = 9, itemId = "a", browsable = false, entry = null)
+        val first = planWatchNext(listOf(a), listOf(hidden), emptyMap(), now)
+        assertTrue(first.inserts.isEmpty())
+        assertEquals(listOf(9L), first.deletes)
+        assertEquals(mapOf("a" to 60_000L), first.dismissed)
+
+        val unchanged = planWatchNext(listOf(a), emptyList(), first.dismissed, now)
+        assertTrue(unchanged.inserts.isEmpty())
+        assertEquals(first.dismissed, unchanged.dismissed)
+
+        val resumed = a.copy(positionMs = 90_000)
+        val changed = planWatchNext(listOf(resumed), emptyList(), first.dismissed, now)
+        assertEquals(listOf(resumed), changed.inserts)
+        assertTrue(changed.dismissed.isEmpty())
+    }
+
+    @Test
     fun `a dismissed item stays away while its position is the same`() {
         val plan = planWatchNext(listOf(entry("a")), emptyList(), mapOf("a" to 60_000L), now)
 

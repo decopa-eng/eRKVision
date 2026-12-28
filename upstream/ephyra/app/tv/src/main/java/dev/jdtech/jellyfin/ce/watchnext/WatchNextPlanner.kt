@@ -86,7 +86,7 @@ fun planWatchNext(
     val allDismissed = dismissed.toMutableMap()
     for (program in published) {
         if (!program.browsable && program.itemId != null) {
-            allDismissed.putIfAbsent(program.itemId, program.entry?.positionMs ?: 0)
+            allDismissed.putIfAbsent(program.itemId, program.entry?.positionMs ?: UNKNOWN_POSITION)
         }
     }
     val candidatePositions = unique.associate { it.itemId to it.positionMs }
