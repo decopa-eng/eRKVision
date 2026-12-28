@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "scope": "Watch Next visible-only recovery cleanup readback component",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "33797e1b722e2f9cf772b0118ae95fc41bb0534e",
+  "tree": "7bafb091a17cc871056bb1e393cbfbbde2a95611",
+  "parent": "c61165486fccdcd587db973a819c2f5741db94f0",
+  "workflow_head": "66792f0479da74d4939fd6dc5b7ec4b38a5e2681",
+  "run_id": 52271806825,
+  "job_id": 161650388657,
+  "artifact_id": 18040911043,
+  "archive_bytes": 12024,
+  "archive_sha256": "a8d9081f28b25e79d899853f55e2f8424ab17493e9387a0a5305477299a35691",
+  "archive_entries": 8,
+  "crc_valid": true,
+  "xml_sha256": "553e36f87cb38ebf9655738aff80c41b99ee6f4d933c1d0525209b5d2871780a",
+  "cases": [
+    "clearing during database recovery keeps hidden dismissal rows"
+  ],
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 6s",
+  "limits": [
+    "component test only",
+    "no physical launcher or immediate provider guarantee",
+    "not optimized installed runtime"
+  ]
+}
