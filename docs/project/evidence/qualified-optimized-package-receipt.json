@@ -1,0 +1,98 @@
+{
+  "revision": 520,
+  "source": "fc4a0c16d1777ad1a5621810564885f214671d81",
+  "tree": "0fc2902bcf8810c4ffc0da9c02d2a0d337914e26",
+  "parent": "0413c1be3b9c993e4ecc81ad65668ddee04b1e58",
+  "playback_baseline": "6f15689cc3898ef89fdd17f054b3cb62a2273d07",
+  "workflow_head": "e114123d12d4ee2c3a0da4c6bad45d163d3c7754",
+  "run": 52257127344,
+  "job": 161601856834,
+  "conclusion": "success",
+  "build": "BUILD SUCCESSFUL in 15m 25s",
+  "architecture": {
+    "cases": 75,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "package_count": 8,
+  "package_name": "com.decopa.erkvision",
+  "version": "2.11.1",
+  "package_reports": [
+    {
+      "target": "phone",
+      "abi": "arm64-v8a",
+      "version_code": 2110100,
+      "bytes": 70528112,
+      "sha256": "0667ca09cbd658b73917a50e963736bb1df0d8c0ce0d530c775a9f6767dcb484"
+    },
+    {
+      "target": "tv",
+      "abi": "arm64-v8a",
+      "version_code": 2110101,
+      "bytes": 67611768,
+      "sha256": "98f4c5ac8b41d6c71a5fa99b55dc85941e4aec9276524ffb1d19eeb585e5fffe"
+    },
+    {
+      "target": "phone",
+      "abi": "armeabi-v7a",
+      "version_code": 2110100,
+      "bytes": 60945016,
+      "sha256": "43263480956e8482a3b675dd4309db9b4ca10905f15ff91401cbf6eb643ac50e"
+    },
+    {
+      "target": "tv",
+      "abi": "armeabi-v7a",
+      "version_code": 2110101,
+      "bytes": 58028672,
+      "sha256": "89abc8ccbcab0143f1c4c2336e5923aec04f1fe78f8fb9d9c97b8fdf07c09cba"
+    },
+    {
+      "target": "phone",
+      "abi": "x86",
+      "version_code": 2110100,
+      "bytes": 78851356,
+      "sha256": "9e12654dbe9589fbb6f2dcd77b70595bebeb4073834da4c1dd9935c472205de6"
+    },
+    {
+      "target": "tv",
+      "abi": "x86",
+      "version_code": 2110101,
+      "bytes": 75935012,
+      "sha256": "bbe5677ae06227edf5c5e5b7a8b1f88dfef0ae0a8b7d85645a467aad5ea92767"
+    },
+    {
+      "target": "phone",
+      "abi": "x86_64",
+      "version_code": 2110100,
+      "bytes": 81140248,
+      "sha256": "a9cba48c8d6404b79f938837d8a450664d389e05230ddf080e35254e8a38d4e4"
+    },
+    {
+      "target": "tv",
+      "abi": "x86_64",
+      "version_code": 2110101,
+      "bytes": 78223904,
+      "sha256": "b1e8c84c65c5ed9a2e222109b3c9da85137e4404dc4eb55857882c4619e3d2ac"
+    }
+  ],
+  "r8_mapping_sha256": {
+    "phone": "50282447a447a68c497634349fdd20b227f96bf91ba0ccbe9b34f358d8b73647",
+    "tv": "a431df3721bf80147eacef6b3c43080e7bc63db0c1c99434441b82845ac0c7a1"
+  },
+  "artifact": {
+    "id": 18035477176,
+    "bytes": 48187,
+    "sha256": "37723ae6ea841e14014b018acf3f4fddd4c7ae2bbb45405d21f62fa3fa3d4bb8",
+    "entries": 57,
+    "independent_download": true,
+    "crc_verified": true,
+    "report_sha256": "1a909f03826206ee5f211ecd618233f3579bb936acfd3c162571e93e70e5e780",
+    "assembly_sha256": "037c6a86db5a8a4777126a702b24b8978fe0e66a7c7632b2359e362cf5b8b80a",
+    "architecture_raw_xml_verified": true
+  },
+  "limits": [
+    "Only evidence reports retained; APK bytes and mapping contents not independently downloaded.",
+    "Unsigned R8/resource-shrunk build and packaging; not installed optimized runtime, full native library audit, signing, release, physical or live service acceptance."
+  ]
+}
