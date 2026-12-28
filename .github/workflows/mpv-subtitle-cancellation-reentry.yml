@@ -1,0 +1,128 @@
+name: MPV subtitle cancellation reentry
+on:
+  workflow_run:
+    workflows: ['MPV subtitle failure publication']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-mpv-subtitle-cancellation-reentry
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52356883853 && github.event.workflow_run.head_sha == 'bc862208ea81f28c3fd5fa63889a4e23acf361ef' && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - name: Verify qualified publication predecessor and exact cancellation successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52356883853 | jq -e '.id==52356883853 and .head_sha=="bc862208ea81f28c3fd5fa63889a4e23acf361ef" and .path==".github/workflows/mpv-subtitle-failure-publication.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/mpv-subtitle-failure-publication.yml?ref=bc862208ea81f28c3fd5fa63889a4e23acf361ef' | jq -e '.sha=="9eaf0b2be1e1485ed7eff8c859fc5fa05668e6f5"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/verification/mpv-subtitle-cancellation-reentry
+          test "$(git -C project rev-parse FETCH_HEAD)" = 9ba12fbe07622008f1f82c32bcc012d9781ac7ad
+          git -C project checkout --detach 9ba12fbe07622008f1f82c32bcc012d9781ac7ad
+          test "$(git -C project rev-parse HEAD^{tree})" = 31b402d58d3751cfe2475fe3fb8646188c65b528
+          test "$(git -C project rev-parse HEAD^)" = ec9720248071eaeb30a3744367ef6db66178d8d2
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvSubtitleCancellationInstrumentedTest.kt' > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvSubtitleCancellationInstrumentedTest.kt')" = ab3c0c35cc0b5c7a5dd2517fbbe25a41a0166a6b
+          test "$(git -C project rev-parse HEAD^^)" = 8d6f34a633b716f22cc323163c4eeb496873e785
+          test "$(git -C project rev-parse HEAD~1^{tree})" = 821911ed63a21a71434a84e7b6358d5b05882faf
+          git -C project diff --name-only HEAD^^ HEAD^ > evidence/production-paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' > expected-production.txt
+          diff -u expected-production.txt evidence/production-paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = 6b44c02e10ceca2645d42527bc5dd776cd06ef45
+          git -C project rev-parse HEAD^^ > evidence/predecessor-source.txt
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git ddf1de11cc9f7d21794621c8e7231b504514fa83
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = ddf1de11cc9f7d21794621c8e7231b504514fa83
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Assemble only diagnostic Android test APK
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:assembleDebugAndroidTest 2>&1 | tee ../../../evidence/assembly.txt
+          grep -Fx '> Task :player:local:compileDebugKotlin' ../../../evidence/assembly.txt
+          grep -F 'BUILD SUCCESSFUL' ../../../evidence/assembly.txt
+      - name: Provision API35 emulator
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install platform-tools emulator "system-images;android-35;google_apis;x86_64"
+      - name: Boot disposable API35 emulator
+        run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-mpv-subtitle-cancel
+      - name: Verify actual cancellation, denial publication and explicit native recovery
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx x86_64
+          mapfile -d '' apks < <(find player/local/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/test-apk.sha256
+          adb install -t "${apks[0]}"
+          adb logcat -d -b crash > ../../../evidence/pretest-crash.txt
+          adb logcat -b main -c
+          runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell pm list instrumentation | tee ../../../evidence/instrumentation.txt
+          grep -F "instrumentation:$runner" ../../../evidence/instrumentation.txt
+          set +e
+          timeout 300 adb shell am instrument -w -r -e class 'dev.jdtech.jellyfin.player.local.engine.MpvSubtitleCancellationInstrumentedTest#canceledRequestReentersAndTerminalFailurePublishesBeforeExplicitRecovery' "$runner" | tr -d '\r' | tee ../../../evidence/runtime.txt
+          instrument_rc=$?
+          set -e
+          adb logcat -d -s eRKVISION.MpvSubtitleCancel:I '*:S' > ../../../evidence/subtitle-cancellation.txt
+          test "$instrument_rc" -eq 0
+          python3 - <<'PY'
+          import json,re
+          from pathlib import Path
+          p=Path("../../../evidence")
+          s=(p/"runtime.txt").read_text()
+          t=(p/"subtitle-cancellation.txt").read_text()
+          name="canceledRequestReentersAndTerminalFailurePublishesBeforeExplicitRecovery"
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)==[name,name]
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          markers=["PASS A B A reentry before canceled callback","PASS canceled callback re-admitted wanted request exactly once","PASS terminal denial published unselected external track","PASS explicit retry loaded and selected native subtitle"]
+          assert all(t.count(m)==1 for m in markers)
+          assert [t.index(m) for m in markers]==sorted(t.index(m) for m in markers)
+          (p/"subtitle-cancellation-runtime.json").write_text(json.dumps({"source":"9ba12fbe07622008f1f82c32bcc012d9781ac7ad","production_parent":"ec9720248071eaeb30a3744367ef6db66178d8d2","methods":1,"markers":markers,"scope":"actual native external track selection and controlled OkHttp callbacks; no real HTTP transport or rendered pixels"},indent=2)+"\n")
+          PY
+      - name: Preserve diagnostics and stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          timeout 25 adb logcat -d -t 4000 > evidence/android-logcat.txt 2>&1 || true
+          cp "$RUNNER_TEMP/emulator.log" evidence/emulator.log 2>/dev/null || true
+          adb emu kill || true
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mpv-subtitle-cancellation-reentry-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
