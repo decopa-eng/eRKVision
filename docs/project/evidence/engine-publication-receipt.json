@@ -1,0 +1,28 @@
+{
+  "feature": "F-058",
+  "source": "83cb961d5b2c8a5fa1359f77cc373809ff6e6a36",
+  "tree": "7935ccc560d0a145b5deab46d243ea6289aa55cc",
+  "parent": "dfbf174f6b47080ac57cc9135bc375a5bac04857",
+  "run": 52224079652,
+  "job": 161496535224,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 18,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": [
+    ":player:local:compileDebugKotlin",
+    ":app:tv:compileLibreDebugKotlin"
+  ],
+  "artifact": {
+    "id": 18020743514,
+    "bytes": 9191,
+    "runner_reported_sha256": "3cef5d50ae4f0dd300a1433e3f582f5a0bb8cb0d72ecc0b180ecb37db43b4967",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "control-plane fixture and TV compile only; no native MPV switch"
+  ]
+}
