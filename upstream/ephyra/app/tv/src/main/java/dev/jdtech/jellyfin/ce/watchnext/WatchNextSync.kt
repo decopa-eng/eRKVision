@@ -144,21 +144,26 @@ constructor(
     private val store: WatchNextStore,
 ) : CoroutineWorker(context, workerParams) {
 
-    // The periodic and the one-off sync are separate unique works, so they can run at once.
-    override suspend fun doWork(): Result = syncLock.withLock {
-        val ready = databaseStartup.canOpen()
+    // Local privacy/recovery must not queue behind a slow remote request. Network
+    // syncs are serialized separately; every provider/store transaction is serialized.
+    override suspend fun doWork(): Result =
         if (inputData.getBoolean(RECOVERY_CLEANUP, false)) {
-            when {
-                ready || publisher.clearVisible() -> Result.success()
-                runAttemptCount < MAX_RETRIES -> Result.retry()
-                else -> Result.failure()
+            workLocks.provider.withLock {
+                when {
+                    databaseStartup.canOpen() || publisher.clearVisible() -> Result.success()
+                    runAttemptCount < MAX_RETRIES -> Result.retry()
+                    else -> Result.failure()
+                }
             }
         } else if (inputData.getBoolean(PRIVACY_CLEANUP, false)) {
-            if (ready) cleanupPrivacy() else Result.success()
+            workLocks.provider.withLock {
+                if (databaseStartup.canOpen()) cleanupPrivacy() else Result.success()
+            }
         } else {
-            if (ready) sync() else Result.success()
+            workLocks.network.withLock {
+                if (databaseStartup.canOpen()) sync() else Result.success()
+            }
         }
-    }
 
     private fun cleanupPrivacy(): Result {
         val account = validWatchNextAccount(activeServer.get().value.account)
@@ -179,10 +184,15 @@ constructor(
                 appPreferences.getValue(appPreferences.hideSpoilers) == hideSpoilers
         }
         val enabled = appPreferences.getValue(appPreferences.tvWatchNext)
-        if (!preparePrivacy(enabled, account, hideSpoilers)) return cleanupFailure()
-        if (!enabled || account == null) return Result.success()
-        val published = publisher.readPublished() ?: return Result.success()
+        workLocks.provider.withLock {
+            if (!preparePrivacy(enabled, account, hideSpoilers)) return cleanupFailure()
+            if (!enabled || account == null) return Result.success()
+            if (!isCurrent()) return discardStaleSession()
+            // Avoid remote calls on a device without a Watch Next provider.
+            if (publisher.readPublished() == null) return Result.success()
+        }
 
+        // The provider lock is deliberately not held across either remote request.
         val candidates =
             try {
                 loadCurrentWatchNextCandidates(
@@ -190,15 +200,33 @@ constructor(
                     resume = { lists.get().getResumeItems().items },
                     nextUp = { catalog.get().getNextUp() },
                     hideSpoilers = hideSpoilers,
-                ) ?: return discardStaleSession()
+                ) ?: return workLocks.provider.withLock { discardStaleSession() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (!isCurrent()) return discardStaleSession()
+                if (!isCurrent()) return workLocks.provider.withLock { discardStaleSession() }
                 Timber.w(e, "Watch Next: could not load the items")
                 return if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
             }
 
+        return workLocks.provider.withLock {
+            // Local cleanup may have run while the network was suspended. Never plan
+            // from the pre-fetch provider snapshot, even if the account is still current.
+            if (!isCurrent()) return@withLock discardStaleSession()
+            if (!preparePrivacy(true, account, hideSpoilers)) return@withLock cleanupFailure()
+            val published = publisher.readPublished() ?: return@withLock Result.success()
+            publishCandidates(candidates, published, account, hideSpoilers, isCurrent)
+        }
+    }
+
+    // Called only with the provider lock held.
+    private fun publishCandidates(
+        candidates: List<WatchNextEntry>,
+        published: List<PublishedProgram>,
+        account: AccountKey,
+        hideSpoilers: Boolean,
+        isCurrent: () -> Boolean,
+    ): Result {
         val dismissedBefore = store.dismissed
         val plan =
             planWatchNext(
@@ -259,8 +287,14 @@ constructor(
 
     private companion object {
         const val MAX_RETRIES = 3
-        val syncLock = Mutex()
+        val workLocks = WatchNextWorkLocks()
     }
+}
+
+/** Independent lifetimes: local provider cleanup never acquires the remote sync lock. */
+internal class WatchNextWorkLocks {
+    val network = Mutex()
+    val provider = Mutex()
 }
 
 private const val RECOVERY_CLEANUP = "recovery_cleanup"
