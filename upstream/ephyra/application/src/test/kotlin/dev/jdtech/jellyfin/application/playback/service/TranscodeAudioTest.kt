@@ -12,6 +12,8 @@ import dev.jdtech.jellyfin.domain.catalog.model.Movie
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
+import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
+import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.testing.FakeCurrentAccount
 import dev.jdtech.jellyfin.testing.FakeNetworkConnectivity
@@ -36,6 +38,7 @@ class TranscodeAudioTest {
 
     /** The audio stream index of every request for the sources, null for one without. */
     private val requests = mutableListOf<Int?>()
+    private val targets = mutableListOf<PlaybackTarget>()
     private var failWithAudio = false
     private var responseOverride: List<ItemSource>? = null
 
@@ -45,6 +48,7 @@ class TranscodeAudioTest {
                 "getPlaybackSources" -> {
                     val audio = args[3] as Int?
                     requests += audio
+                    targets += args[1] as PlaybackTarget
                     if (failWithAudio) error("server error")
                     responseOverride ?: listOf(source(transcodes = true, audio = audio))
                 }
@@ -147,6 +151,17 @@ class TranscodeAudioTest {
         assertEquals(listOf<Int?>(DUTCH), requests)
         assertEquals(path(DUTCH), chosen.stream.url)
         assertEquals(0, chosen.stream.cap, message = "the cap of the first answer")
+    }
+
+    @Test
+    fun `second audio request retains explicit session engine rather than global setting`() = runTest {
+        settings.backend = "exoplayer"
+        val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
+        val resolved = ResolvedStream(source(transcodes = true, audio = null), cap = 0)
+        val chosen = transcodeAudio.choose(episode, resolved, null, DUTCH, maxBitrate = 0, target = target)
+        assertEquals(listOf<PlaybackTarget>(target), targets)
+        assertEquals(DUTCH, chosen.audioStreamIndex)
+        assertEquals("exoplayer", settings.backend)
     }
 
     @Test

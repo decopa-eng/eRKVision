@@ -249,6 +249,7 @@ internal constructor(
             } else {
                 resolvePlayback.resolve(id, mediaSourceId, maxBitrate, target)
             }
+        ensureTarget(target)
         // ResolvePlayback retains its general best-available fallback contract.
         // A player item that names a version (including a bitrate/audio retry)
         // must not silently start a different cut when that version disappears.
@@ -264,6 +265,7 @@ internal constructor(
         val originalLanguage =
             if (resolved != null && preferOriginal) originalAudio.of(this, resolved.source)
             else null
+        ensureTarget(target)
         val remote =
             if (local != null) {
                 null
