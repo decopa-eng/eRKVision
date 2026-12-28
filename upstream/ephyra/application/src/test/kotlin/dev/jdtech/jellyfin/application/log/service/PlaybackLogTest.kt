@@ -180,6 +180,31 @@ class PlaybackLogTest {
     }
 
     @Test
+    fun `URL user info and fragment credentials are masked in exported diagnostics`() {
+        val cases = mapOf(
+            "GET https://alice:p%40ss@example.com/sub.srt?ApiKey=q123" to
+                "GET https://…@example.com/sub.srt?…",
+            "http://alice:pass123@[::1]:8096/x#private456" to
+                "http://…@[::1]:8096/x#…",
+            "https://alice@example.com/ and https://host/x#private456" to
+                "https://…@example.com/ and https://host/x#…",
+            "https://host/path@name" to "https://host/path@name",
+            "http://host:8096/web/" to "http://host:8096/web/",
+        )
+        for ((line, expected) in cases) assertEquals(expected, PlaybackLog.redact(line))
+
+        val log = log()
+        log.begin(listOf("Item: https://alice:pass123@host/x"))
+        log.record('E', null, "failed", IOException("GET https://host/a#private456"))
+        val text = assertNotNull(log.export(listOf("Source: https://alice:p%40ss@host")))
+        for (secret in listOf("alice", "pass123", "p%40ss", "private456")) {
+            assertFalse(secret in text, text)
+        }
+        assertTrue("https://…@host/x" in text)
+        assertTrue("https://host/a#…" in text)
+    }
+
+    @Test
     fun `tokens and query strings never reach the log`() {
         val cases =
             mapOf(

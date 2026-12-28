@@ -188,8 +188,11 @@ class PlaybackLog(
         /** How many causes of an error are listed. */
         private const val MAX_CAUSES = 6
 
-        /** A URL's query string: Jellyfin's stream URLs carry the token there (`api_key=`). */
-        private val QUERY = Regex("""(\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s?#"'<>]+)\?[^\s"'<>]*""")
+        /** User-info before the host may contain a username and password, including percent escapes. */
+        private val USER_INFO = Regex("""(\b[a-zA-Z][a-zA-Z0-9+.-]*://)[^\s/?#"'<>@]+@""")
+
+        /** URL queries and fragments may carry credentials; retain only the delimiter. */
+        private val URL_SUFFIX = Regex("""(\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s?#"'<>]+)([?#])[^\s"'<>]*""")
 
         /**
          * A secret named as a key and a value: `api_key=…`, `Token="…"`, `X-Emby-Token: …`, and any
@@ -210,9 +213,12 @@ class PlaybackLog(
         /** An `Authorization` header's value, whatever its scheme. */
         private val AUTHORIZATION = Regex("""(?i)\b(authorization["']?\s*[=:]\s*)[^\r\n]+""")
 
-        /** The line with every token and query string taken out. */
+        /** Masks recognized credentials, URL user-info, queries and fragments. */
         fun redact(line: String): String =
-            line.replace(QUERY, "$1?…").replace(AUTHORIZATION, "$1…").replace(SECRET, ::hideValue)
+            line.replace(USER_INFO, "$1…@")
+                .replace(URL_SUFFIX, "$1$2…")
+                .replace(AUTHORIZATION, "$1…")
+                .replace(SECRET, ::hideValue)
 
         /** The error and its causes, one line each: class, message and where it was thrown. */
         fun causeChain(error: Throwable): List<String> {
