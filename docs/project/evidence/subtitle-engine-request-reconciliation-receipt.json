@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "scope": "Reconciled subtitle engine source and malformed MPV request admission",
+  "qualification": "SOFTWARE_QUALIFIED (bounded component and shared compilation)",
+  "source": "826d731c5fda837ce95a09052eab76696ee7936f",
+  "tree": "d9cb409013d87f2d299451550a6179965990d1f8",
+  "parent": "693d991832ad75d4f947a0d50821777a9389fca3",
+  "merge_parents": [
+    "7b628542a1e7134613e15f70a41a280cf6dcd534",
+    "06317a3c095315dca5f6c5405eba2b8e71e2a55b"
+  ],
+  "workflow_head": "6bd9fdb64e1fe39ca2770e24b36eb64da2b7666e",
+  "run_id": 52360606233,
+  "job_id": 161951292399,
+  "artifact_id": 18077498122,
+  "archive_bytes": 7467,
+  "archive_entries": 13,
+  "archive_crc_valid": true,
+  "archive_sha256": "7e63f0fc04420a873a55cc12460cdb691ff625edb0047cfa26612a2b8604f582",
+  "xml_sha256": "120250927da2f57fd0ec7b2c163ad8ea5b590000f93caa09de3dc7add532aa3c",
+  "paths": [
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleRequestTest.kt"
+  ],
+  "cases": 2,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 5m 3s",
+  "limits": [
+    "No malformed URL Android listener runtime, real HTTP transport or installed product acceptance",
+    "Qualified predecessor cases not replayed"
+  ]
+}

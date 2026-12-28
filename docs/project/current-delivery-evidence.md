@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 600 checkpoint
+# Current delivery evidence register — revision 601 checkpoint
+
+**Revision 601 qualification and next format gap:** reconciled source [826d731c](https://github.com/decopa-eng/eRKVision/commit/826d731c5fda837ce95a09052eab76696ee7936f) [52360606233](https://github.com/decopa-eng/eRKVision/actions/runs/52360606233) SOFTWARE_QUALIFIED (two new request cases and actual shared compile, [receipt](evidence/subtitle-engine-request-reconciliation-receipt.json)). Cache retirement [52361563576](https://github.com/decopa-eng/eRKVision/actions/runs/52361563576) active. New test-only [07d9d14f](https://github.com/decopa-eng/eRKVision/commit/07d9d14f008019473bbbd4bd018d7965d645d455) verifies actual external PGS cue output and timing through production Exo source factory; five markers, no screen pixel or whole-feature claim. No product APK or field qualification.
 
 **Revision 600 staged cache lifecycle correction:** [a30b4dc2](https://github.com/decopa-eng/eRKVision/commit/a30b4dc241127f0202bf1cf105bc295829aebbeb) prevents late callbacks recreating a released MPV subtitle directory, nonblocking retirement and serialized off-main cleanup, two targeted deterministic tests. Predecessor [52360606233](https://github.com/decopa-eng/eRKVision/actions/runs/52360606233) active at review. New gate conditional on exact predecessor SUCCESS, no test replay; no cross-process cleanup, product or field qualification inferred.
 
