@@ -11,6 +11,8 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmission
+import dev.jdtech.jellyfin.player.local.engine.mpv.MPVPlayer
+import dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleFiles
 import java.lang.reflect.Proxy
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -227,5 +229,35 @@ class EngineChangePlaybackStateTest {
             native(audioId = "no", textId = "no"), true, 1))
         assertFalse(snapshot.verifiesPreparedReplacement(identity, expectedItem, candidate,
             native(audioId = "auto", textId = "no"), true, 1))
+    }
+
+    private fun parsedMpvTracks(extraAudio: String = ""): Tracks =
+        MPVPlayer.getTracks(
+            """[{"id":11,"type":"audio","selected":true,"codec":"aac","title":"Original","lang":"eng","demux-channel-count":2,"demux-samplerate":48000},
+                {"id":12,"type":"sub","selected":true,"codec":"subrip","title":"Turkish","lang":"tur"}$extraAudio]""",
+            MpvSubtitleFiles(),
+        )
+
+    @Test fun realMpvTrackParserMatchesKnownExoAacAndSubripAliases() {
+        val source = Tracks(listOf(group(audio.buildUpon().setCodecs("mp4a.40.2").build(), true), group(text, true)))
+        val snapshot = assertNotNull(EngineChangePlaybackState.capture(player(source), identity, -350, true))
+        val target = parsedMpvTracks()
+        val mapped = assertNotNull(snapshot.replacementTrackParameters(identity, target, defaults, true))
+        assertEquals(setOf("11", "12"), mapped.overrides.keys.map { it.getFormat(0).id }.toSet())
+        val candidate = player(target, mapped, mediaItem = expectedItem)
+        assertTrue(snapshot.verifiesPreparedReplacement(identity, expectedItem, candidate, native(), true, 1))
+    }
+
+    @Test fun aliasesDoNotCollapseDuplicateTracksOrConflictingCodecMetadata() {
+        val snapshot = assertNotNull(EngineChangePlaybackState.capture(
+            player(Tracks(listOf(group(audio, true), group(text, true)))), identity, -350, true))
+        val duplicate = parsedMpvTracks(""",{"id":13,"type":"audio","selected":false,"codec":"aac","title":"Original","lang":"eng","demux-channel-count":2,"demux-samplerate":48000}""")
+        assertNull(snapshot.replacementTrackParameters(identity, duplicate, defaults, true))
+        val wrong = Tracks(listOf(group(audio.buildUpon().setId("11").setCodecs("mp4a.40.5").build(), true),
+            group(text.buildUpon().setId("12").build(), true)))
+        assertNull(snapshot.replacementTrackParameters(identity, wrong, defaults, true))
+        val unknown = Tracks(listOf(group(audio.buildUpon().setId("11").setSampleRate(Format.NO_VALUE).build(), true),
+            group(text.buildUpon().setId("12").build(), true)))
+        assertNull(snapshot.replacementTrackParameters(identity, unknown, defaults, true))
     }
 }

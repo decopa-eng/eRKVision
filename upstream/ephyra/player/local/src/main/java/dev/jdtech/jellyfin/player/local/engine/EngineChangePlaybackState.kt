@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.player.local.engine
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
@@ -13,8 +14,8 @@ import kotlin.math.abs
 /**
  * Snapshot and preparation only. Never reuse old backend track-group IDs. Require an authoritative
  * complete track inventory at both ends; an incomplete inventory during a decoder error is not
- * evidence that a track is absent. Exact metadata matching is deliberately conservative: aliases
- * or ambiguous tracks must be explicitly resolved by a later, proven identity mapping.
+ * evidence that a track is absent. Exact metadata matching is deliberately conservative:
+ * only explicitly known parser aliases are normalized, never ambiguous track identities.
  */
 internal data class EngineChangePlaybackState private constructor(
     val identity: EngineChangeAdmission.Identity,
@@ -175,7 +176,24 @@ internal data class EngineChangePlaybackState private constructor(
 
         private fun Format.key(): TrackKey? {
             val mime = sampleMimeType?.takeIf { it.isNotBlank() } ?: return null
-            return TrackKey(label, language, mime, codecs, channelCount, sampleRate,
+            val codec = codecs?.takeIf { it.isNotBlank() }
+            // Exo's container MIME and MPV's FFmpeg codec MIME differ for the same
+            // elementary stream. This equivalence is for track identity only, not
+            // decoder/profile/output capability. Keep all other identity fields exact.
+            val family = when {
+                mime == MimeTypes.AUDIO_AAC && codec in setOf(null, "aac", "mp4a.40.2") -> "aac"
+                mime == "audio/aac" && codec == "aac" -> "aac"
+                mime == MimeTypes.APPLICATION_SUBRIP && codec in setOf(null, "subrip", "srt") -> "subrip"
+                mime == "text/subrip" && codec == "subrip" -> "subrip"
+                else -> null
+            }
+            if (family == "aac" && (channelCount <= 0 || sampleRate <= 0)) return null
+            val keyMime = when (family) {
+                "aac" -> MimeTypes.AUDIO_AAC
+                "subrip" -> MimeTypes.APPLICATION_SUBRIP
+                else -> mime
+            }
+            return TrackKey(label, language, keyMime, family ?: codec, channelCount, sampleRate,
                 selectionFlags, roleFlags)
         }
 
