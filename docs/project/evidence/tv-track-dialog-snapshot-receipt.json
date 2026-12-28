@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "scope": "TV track dialog stale snapshot selection policy and actual TV compile",
+  "qualification": "SOFTWARE_QUALIFIED (bounded component and compile)",
+  "source": "90847e1292695877417015d9948423a34dea4b82",
+  "tree": "0f89028c81849d2aebfe1acf0a05b0b2d6de0240",
+  "parent": "78ff5231f3e0c7fa4a8781902f7ed0f9dfd0268a",
+  "workflow_head": "a15d51138537173e2cc8a53fcfb4a1c7c003d577",
+  "run_id": 52332236684,
+  "job_id": 161854002452,
+  "artifact_id": 18066535897,
+  "archive_bytes": 8580,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "ae0392bcf5c6c073aef8c0e1726dc04390f1450e01ddfb116b34dbfaaf55c54b",
+  "xml_sha256": "f0aecfe107198b3e1ffdef961dc0269f2077559872abf859b1731da7b4fa09a6",
+  "cases": 3,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 5m 57s",
+  "compile_task": ":app:tv:compileLibreDebugKotlin",
+  "paths": [
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvTrackDialogSnapshot.kt",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvTrackDialogSnapshotTest.kt"
+  ],
+  "limits": [
+    "Not installed TV UI focus/layout after list replacement, successful picker or physical behavior",
+    "Gradle future deprecation warning retained"
+  ]
+}
