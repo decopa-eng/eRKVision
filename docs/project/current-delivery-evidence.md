@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 617 checkpoint
+# Current delivery evidence register — revision 618 checkpoint
+
+**Revision 618 F-084 isolated implementation:** [52ef7700](https://github.com/decopa-eng/eRKVision/commit/52ef7700c45921ddac1cb50de69e5ff88aff69c2) adds account-bound authenticated token envelope and separate AndroidKeyStore key management, no DB wiring or schema change. Six new JVM tests plus lexical persistence-reference inventory TESTING. Current stored tokens remain plaintext; existing installed source and 91 historical classes retained. No installed, physical or migration acceptance.
 
 **Revision 617 current installed optimized phone and TV qualification (scoped):** [52372725461](https://github.com/decopa-eng/eRKVision/actions/runs/52372725461) both jobs successful on exact [cfd486f5](https://github.com/decopa-eng/eRKVision/commit/cfd486f59eb651c87762074b5980d73e11713764), raw archives independently verified ([phone](evidence/current-subtitle-installed-phone-receipt.json), [TV](evidence/current-subtitle-installed-tv-receipt.json)). Current shared installed source for these two scenarios is now cfd486f5, not a promotion of unrelated historical cancellation/reopen acceptance. Actual optimized binary permission names match 14/6 merged inventory. F-071/F-076/F-083/F-084 evidence descriptions updated; 91 historical classes unchanged. F-084 [migration contract](jellyfin-credential-storage-migration.md) DESIGN_REVIEWED, implementation open. No product release, physical or full-feature acceptance.
 

@@ -1,0 +1,122 @@
+name: Jellyfin credential crypto and persistence inventory
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/jellyfin-token-crypto.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-jellyfin-token-crypto
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Verify both installed platform predecessors and exact isolated crypto candidate
+        timeout-minutes: 7
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52372725461 | jq -e '.id==52372725461 and .head_sha=="e40707ee624b6546e79d550616b616e2752f2a80" and .path==".github/workflows/current-subtitle-installed-integration.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52372725461/jobs | jq -e '[.jobs[] | select(.id==161992832761 or .id==161992833084)] | length==2 and all(.[]; .status=="completed" and .conclusion=="success")' > evidence/predecessor-jobs.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/current-subtitle-installed-integration.yml?ref=e40707ee624b6546e79d550616b616e2752f2a80' | jq -e '.sha=="ca93c2016d62f31c7ab2bb18db2493808b076da4"' > evidence/predecessor-workflow.json
+          git init project
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/jellyfin-token-crypto
+          test "$(git -C project rev-parse FETCH_HEAD)" = 52ef7700c45921ddac1cb50de69e5ff88aff69c2
+          timeout 90 git -C project checkout --detach 52ef7700c45921ddac1cb50de69e5ff88aff69c2
+          test "$(git -C project rev-parse HEAD^{tree})" = 9fbba7ba78e1bb81cdf5810091591f2f27a06f48
+          test "$(git -C project rev-parse HEAD^)" = cfd486f59eb651c87762074b5980d73e11713764
+          test "$(git -C project rev-parse HEAD^^{tree})" = 81a99c72959ede109e1bad451b52647a591ed66e
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/JellyfinTokenCipher.kt' 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/JellyfinTokenKeyStore.kt' 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/JellyfinTokenCipherTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/JellyfinTokenCipher.kt')" = e12866fd2d148d382c6fcab9341647eb70d56bf7
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/JellyfinTokenKeyStore.kt')" = 2c89c4ed2b19eac8a69dcf903e5ce14961deabcd
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/JellyfinTokenCipherTest.kt')" = 91c7ce3e61cf04b1150daf7b0051da59f08977cc
+      - name: Inventory tracked production credential and DAO reference locations
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,re,subprocess
+          patterns={
+            "token_reference":r"\baccessToken\b|\baccess_token\b|\bapiKey\b|\bapi_key\b",
+            "user_row_and_mapper":r"\bUserEntity\b|\btoUserEntity\b|\btoUser\s*\(",
+            "server_relation":r"\b(?:getServerWithAddressesAndUsers|getServerWithAddressAndUser|observeServerWithAddressAndUser|getServersWithAddresses|getServerWithAddresses|toServerWithAddresses|toServerWithAddressAndUser)\b",
+            "dao_user_access":r"\b(?:getUser|getUsers|getServerCurrentUser|observeServerCurrentUser|insertUser|deleteUser)\b",
+            "database_wiring":r"\b(?:ServerDatabaseDao|ServerDatabaseStartup|RoomServerStore|ServerDatabase)\b",
+            "credential_storage":r"\b(?:SharedPreferences|EncryptedSharedPreferences|KeyStore|DataStore|noBackupFilesDir)\b",
+            "sql_users":r"\b(?:UPDATE|INSERT\s+INTO|SELECT.+FROM|DELETE\s+FROM)\s+[`\"]?users\b"
+          }
+          compiled={k:re.compile(v,re.I if k=="sql_users" else 0) for k,v in patterns.items()}
+          paths=subprocess.check_output(["git","ls-files","-z","--","." ]).decode().split("\0")
+          hits=[]
+          scanned=0
+          for name in paths:
+              if not name: continue
+              p=pathlib.Path(name)
+              if p.suffix not in (".kt",".java",".xml",".sql"): continue
+              parts=p.parts
+              if "src" not in parts: continue
+              i=parts.index("src")
+              if i+1>=len(parts) or parts[i+1] not in ("main","libre","libreRelease","release","proprietary"): continue
+              scanned+=1
+              for n,line in enumerate(p.read_text(encoding="utf-8").splitlines(),1):
+                  matches=[k for k,pattern in compiled.items() if pattern.search(line)]
+                  if matches: hits.append({"path":name,"line":n,"categories":matches})
+          assert scanned>1000 and hits
+          assert any(h["path"].endswith("/RoomServerStore.kt") and "dao_user_access" in h["categories"] for h in hits)
+          assert any(h["path"].endswith("/UserEntity.kt") and "token_reference" in h["categories"] for h in hits)
+          counts={k:sum(k in h["categories"] for h in hits) for k in patterns}
+          report={"source":"52ef7700c45921ddac1cb50de69e5ff88aff69c2","files_scanned":scanned,"counts":counts,"locations":hits,"limits":"Lexical inventory only; no claim of complete call graph or all token persistence; no source line contents or credentials exported."}
+          pathlib.Path("../../../evidence/credential-reference-inventory.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps({"files_scanned":scanned,"counts":counts},indent=2))
+          PY
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile data module and test only the new token envelope
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :data:testDebugUnitTest --tests dev.jdtech.jellyfin.database.JellyfinTokenCipherTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require exact six passing token-envelope cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.database.JellyfinTokenCipherTest"
+          expected=set(["nullable tokens are preserved without touching key storage","round trip preserves empty legacy unicode and envelope shaped plaintext","repeated encryption generates different IVs and both envelopes decrypt","envelopes cannot be moved between users servers or ambiguous identity pairs","tampering wrong key and invalid encodings fail without plaintext fallback","missing key fails closed and provider details do not escape"])
+          folder=pathlib.Path("data/build/test-results/testDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==len(expected)==6
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.strip()=="> Task :data:testDebugUnitTest" for line in log.splitlines())
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"52ef7700c45921ddac1cb50de69e5ff88aff69c2","cases":6,"failures":0,"errors":0,"skips":0,"scope":"software-key envelope; AndroidKeyStore runtime and DB integration not tested"},indent=2)+"\n")
+          PY
+      - name: Preserve raw tests and reference inventory
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: jellyfin-token-crypto-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/data/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn

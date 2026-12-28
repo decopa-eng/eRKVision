@@ -1,5 +1,5 @@
 # F-084 — Jellyfin credential storage migration
-Status: DESIGN_REVIEWED / IMPLEMENTATION OPEN. Baseline: cfd486f59eb651c87762074b5980d73e11713764. Revision 617.
+Status: CRYPTO PRIMITIVES STAGED / MIGRATION IMPLEMENTATION OPEN. Baseline: cfd486f59eb651c87762074b5980d73e11713764. Revision 617.
 
 ## Observed boundaries
 Room ServerDatabase version 27 uses database "servers" and AndroidSQLiteDriver. UserEntity.accessToken is a nullable String, directly mapped to/from domain User. RoomServerStore is the visible production adapter for StoredUsers and StoredServers: insertUser; user/users/currentUser; observeCurrentUser; serverWithAddressAndUser/observeServerWithAddressAndUser; serversWithAddresses/serverWithAddresses. The last four relation paths return a UserEntity through ServerWithAddressAndUserDto or ServerWithAddressesDto. DAO also exposes getServerWithAddressesAndUsers. Repository code search returned no matches for sampled symbols; this does not establish absence of other callers. Perform a full exact-source caller and token persistence audit in CI before admitting a migration. DatabaseStartup currently only checks Room can open. Both apps exclude servers, WAL, SHM and shared preferences from backup; that is not at-rest encryption. Household and TMDB vaults already use noBackupFilesDir, separate purpose keys. Do not reuse those keys.
@@ -15,3 +15,6 @@ Key lifecycle: explicitly provision for fresh DB and legacy migration only; a fa
 3. Existing affected migration/store suites, architecture checks and both app compiles once on exact cumulative source; one representative installed upgrade/login scenario only if needed to establish behavior not covered by the tests. Do not rerun unrelated 287 cases or assemble both apps solely for isolated crypto tests.
 
 SQLite historical pages, WAL, filesystem snapshots and flash wear-leveling may retain pre-migration plaintext. Investigate supported secure_delete/checkpoint/maintenance behavior separately; do not promise forensic erasure or run destructive maintenance on owner data. Prior backups, raw native logs and other persisted token copies remain distinct audit boundaries. Production release only after verified migration and owner release admission; physical tests last.
+
+## Revision 618 implementation checkpoint
+Isolated crypto candidate 52ef7700c45921ddac1cb50de69e5ff88aff69c2, exact parent cfd486f59eb651c87762074b5980d73e11713764; no schema, DAO or application wiring. Explicit key provisioning currently has no callers. Six software-key tests and lexical reference inventory pending. Actual AndroidKeyStore behavior must be verified with the migration gate, including fresh/legacy admission, missing-key refusal and rollback. Stored credentials are not yet encrypted.
