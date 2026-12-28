@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 627 checkpoint
+# Current delivery evidence register — revision 628 checkpoint
+
+**Revision 628 WP-03:** cumulative [phone upgrade](https://github.com/decopa-eng/eRKVision/actions/runs/52395632925) active at review; ratings raw archive independently rechecked. Optimized cold-process launch/PSS helper added and three local parser tests passed; not an actual startup measurement. Use in the next necessary installed TV comparison without additional package build. No production or installed acceptance change.
 
 **Revision 627 F-084:** [52393998801](https://github.com/decopa-eng/eRKVision/actions/runs/52393998801) 82/82 and one actual Android method/three markers, both compiles, verified archive ([receipt](evidence/ratings-credential-storage-receipt.json)). Test-only fixture [457a5fd2](https://github.com/decopa-eng/eRKVision/commit/457a5fd2757b9b72a08b41f02413dd4db98e9868) has no production delta. Cumulative optimized phone upgrade with strict signer verification and one representative fixture regression TESTING; no installed acceptance change.
 
