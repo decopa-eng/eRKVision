@@ -161,16 +161,18 @@ internal class DeviceSubtitleTracks(
 }
 
 /** CE (#853): [DeviceSubtitleTracks.TextTracks] of a media3 [Player]. */
-internal class PlayerTextTracks(private val player: Player) : DeviceSubtitleTracks.TextTracks {
-    private fun groups(): List<Tracks.Group> =
+internal class PlayerTextTracks(private val currentPlayer: () -> Player) : DeviceSubtitleTracks.TextTracks {
+    private fun groups(player: Player): List<Tracks.Group> =
         player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
 
-    override fun labels(): List<String?> = groups().map { it.mediaTrackGroup.getFormat(0).label }
+    override fun labels(): List<String?> = groups(currentPlayer()).map { it.mediaTrackGroup.getFormat(0).label }
 
-    override fun isSelected(index: Int): Boolean = groups().getOrNull(index)?.isSelected == true
+    override fun isSelected(index: Int): Boolean = groups(currentPlayer()).getOrNull(index)?.isSelected == true
 
     override fun select(index: Int) {
-        val group = groups().getOrNull(index) ?: return
+        // Resolve once: never build an override from one engine and apply it to another.
+        val player = currentPlayer()
+        val group = groups(player).getOrNull(index) ?: return
         player.trackSelectionParameters =
             player.trackSelectionParameters
                 .buildUpon()

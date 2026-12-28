@@ -174,6 +174,7 @@ constructor(
 ) : ViewModel(), Player.Listener {
     val player: Player
     private val playbackSurface = PlaybackSurfaceOwner<Player>()
+    private val playbackCallbacks = PlaybackCallbackOwner(this)
 
     fun bindPlaybackSurface(owner: Any, apply: (Player?) -> Unit) {
         playbackSurface.bind(owner, player, apply)
@@ -717,7 +718,7 @@ constructor(
         deviceSubtitles =
             DeviceSubtitleTracks(
                 deviceSubtitleFiles,
-                PlayerTextTracks(player),
+                PlayerTextTracks { player },
                 viewModelScope,
                 currentItemId = { currentPlayerItem()?.itemId },
                 // mpv adds it to the file that plays; ExoPlayer loads the item again.
@@ -765,8 +766,8 @@ constructor(
         mediaSourceId: MediaSourceId? = null,
         shuffle: Boolean = false,
     ) {
+        if (!playbackCallbacks.bind(player)) return
         playbackLog.startItem(listOf("Item: $itemKind ${itemId.asString()}"))
-        player.addListener(this)
 
         viewModelScope.launch {
             var failure: Exception? = null
@@ -956,7 +957,7 @@ constructor(
         mediaSession = null
         releasePlayerOwnership(
             detachSurface = playbackSurface::close,
-            detachListener = { player.removeListener(this) },
+            detachListener = playbackCallbacks::close,
             stopBackground = { if (isBackgroundAudioEnabled && released != null) mediaSessions.stopBackground(released) },
             releaseSession = { released?.release() },
             releaseEngine = engineLifetime::release,
