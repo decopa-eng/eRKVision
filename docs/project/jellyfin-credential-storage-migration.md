@@ -24,3 +24,6 @@ Crypto 6/6 qualified on 52ef7700c45921ddac1cb50de69e5ff88aff69c2; reference inve
 
 ## Revision 620 architecture correction
 Initial migration gate stopped at R10/R11/R20 before data tests. Device owns platform keys; application port is connected by each app composition root to data-owned key callbacks. No direct data-to-device dependency, no foreign adapter port in data, no weakened architecture checks. Typed IDs preserve original AAD bytes, alias and envelope. Candidate 98b65bbaba764e45725d886daca195bee4ff3ec3; 50 data cases (including changed typed cipher), architecture and app compiles pending. Actual migration and Keystore runtime remain open.
+
+## Revision 621 qualification checkpoint
+Corrected 98b65bbaba764e45725d886daca195bee4ff3ec3: 125/125 raw cases, both app compiles, schema 28 shape matches version-only export. Actual Android diagnostic 58f96b015375b5619bd222fc014b5e47084538d1 uses test-only schema assets and production DatabaseModule/device key provider on a fresh standalone test APK. One synthetic v27 migration, reopen, encrypted replacement and missing-key refusal, with key removal confined to the newly created alias in disposable test package. No installed update or physical acceptance; no forensic erasure claim. See receipt and exact workflow.

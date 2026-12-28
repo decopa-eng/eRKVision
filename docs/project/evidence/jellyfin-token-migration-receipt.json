@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "scope": "Corrected schema 28 credential migration and store integration",
+  "qualification": "SOFTWARE_QUALIFIED (Robolectric Room and synthetic key, architecture and both app compiles)",
+  "source": "98b65bbaba764e45725d886daca195bee4ff3ec3",
+  "tree": "568e923401e7f2214a0994e8833b4c270e63866e",
+  "parent": "9c5bee8b92dc48b8e14f2bb68a1516ba35260947",
+  "installed_common_base": "cfd486f59eb651c87762074b5980d73e11713764",
+  "workflow_head": "e311a141b7fd6baed02a9456e154acd586b6bcec",
+  "run_id": 52381579144,
+  "job_id": 162023206095,
+  "artifact_id": 18087560491,
+  "archive_bytes": 41377,
+  "archive_entries": 46,
+  "archive_crc_valid": true,
+  "archive_sha256": "875e97454a4d22e2241e20ce2791ac9b0450d109016de9192dead34cc0c4ff77",
+  "data_xml_sha256": {
+    "RoomServerStoreTest": "1b1ef40e048bbf13a96840e9ef05077739789c10bb588908a5ded22c1c939856",
+    "RoomStoredReadsTest": "21fcd477a83208fa28dd2198a0883fdff204a52ac04df34c2c6489165da2bf9b",
+    "ServerDatabaseMigrationTest": "07052ab77156d93bd4f0b2f0ae776665388852d5d7b4d81996b1355c498e02b6",
+    "StoredTokenCipherTest": "26a0b59237a0bde592b60e7815ef2c2e03e9b386e2c79997df49d4df614640e9"
+  },
+  "schema28_sha256": "87016b1d618f000b7766136b4e47b9d9132f993f309457fa132e13aec786e971",
+  "schema_shape_unchanged": true,
+  "prerequisite_booleans": 5,
+  "changed_paths": 22,
+  "data_cases": 50,
+  "architecture_cases": 75,
+  "total_distinct_cases": 125,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "phone_compile": true,
+  "tv_compile": true,
+  "build": "BUILD SUCCESSFUL in 5m 42s",
+  "limits": [
+    "Real Room under Robolectric, synthetic software key, not actual AndroidKeyStore",
+    "No installed product upgrade or owner data change",
+    "No forensic erasure of historical plaintext pages or raw-log coverage"
+  ]
+}
