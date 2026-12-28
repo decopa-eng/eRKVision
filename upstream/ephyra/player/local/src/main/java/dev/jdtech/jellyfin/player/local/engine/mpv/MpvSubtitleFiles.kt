@@ -117,14 +117,15 @@ internal class MpvSubtitleFiles {
     }
 
     /**
-     * Forgets the downloads that are not files of the current item, and returns their paths to
-     * delete: one item's files do not pile up over a whole queue. An item loaded again (a quality
-     * switch, a reload after an error) keeps its own.
+     * Retires paths and failure counters outside the current item. Only downloaded copies are
+     * returned for deletion, never caller-owned local files. Reloading an item with the same URL
+     * retains its download and retry budget. In-flight entries remain until their callbacks finish.
      */
     fun dropOtherDownloads(): List<String> {
         val current = files.mapTo(HashSet()) { it.url }
         val dropped = paths.filter { (url, path) -> url !in current && url != path }
-        dropped.keys.forEach { paths -= it }
+        paths.keys.retainAll(current)
+        failures.keys.retainAll(current)
         return dropped.values.toList()
     }
 
@@ -197,6 +198,8 @@ internal class MpvSubtitleFiles {
      */
     fun downloadFailed(url: String, retriable: Boolean = true): Boolean {
         downloading -= url
+        // A late failure must not recreate state retired by a media transition.
+        if (!isFileOfItem(url)) return false
         val count = if (retriable) (failures[url] ?: 0) + 1 else MAX_AUTOMATIC_RETRIES
         failures[url] = count
         return count < MAX_AUTOMATIC_RETRIES && url in toFetch()

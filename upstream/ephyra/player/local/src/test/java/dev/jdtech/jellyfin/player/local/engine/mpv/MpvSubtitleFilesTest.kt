@@ -344,7 +344,8 @@ class MpvSubtitleFilesTest {
 
     @Test
     fun `the next item drops the downloads of the one before`() {
-        val files = files(pgs, srt)
+        val local = srt.copy(url = "/storage/item/subtitle.srt")
+        val files = files(pgs, srt, local)
         files.downloaded(pgs.url, "/cache/0-Stream.pgssub")
         files.downloaded(srt.url, "/cache/1-Stream.srt")
         val next = srt.copy(url = "$server/9/0/Stream.srt?ApiKey=k")
@@ -358,6 +359,43 @@ class MpvSubtitleFilesTest {
             "both go",
         )
         assertEquals(emptyList(), files.dropOtherDownloads(), "once")
+        files.reset(listOf(local), null)
+        assertEquals(emptyList(), files.toFetch(), "local file is not a download")
+        assertEquals(listOf(0 to local.url), files.takeToAdd(), "local source stays usable")
+    }
+
+    @Test
+    fun `retry budget survives same URL reload but is retired when the item leaves`() {
+        val files = files(pgs, srt)
+        files.downloadStarted(pgs.url)
+        assertFalse(files.downloadFailed(pgs.url, retriable = false))
+
+        files.reset(listOf(pgs), null)
+        assertEquals(emptyList(), files.dropOtherDownloads())
+        assertEquals(emptyList(), files.toFetch(), "same URL reload preserves terminal failure")
+        assertFalse(files.isWaitingFor(0))
+
+        files.reset(listOf(srt), null)
+        files.dropOtherDownloads()
+        files.reset(listOf(pgs), null)
+        files.dropOtherDownloads()
+        assertEquals(listOf(pgs.url), files.toFetch(), "returning after another item can fetch afresh")
+        assertTrue(files.isWaitingFor(0))
+    }
+
+    @Test
+    fun `late failure from departed item cannot poison its next visit`() {
+        val files = files(pgs)
+        files.downloadStarted(pgs.url)
+
+        files.reset(listOf(srt), null)
+        files.dropOtherDownloads()
+        assertFalse(files.downloadFailed(pgs.url, retriable = false), "retired URL")
+        files.reset(listOf(pgs), null)
+        files.dropOtherDownloads()
+
+        assertEquals(listOf(pgs.url), files.toFetch(), "late failure did not resurrect old budget")
+        assertTrue(files.isWaitingFor(0))
     }
 
     @Test
