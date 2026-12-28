@@ -1,0 +1,82 @@
+name: Engine change native readback
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/engine-change-native-readback.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact four-path candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git 876314dab6544605f88e7dfdd7b4ad8467b02aad
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 876314dab6544605f88e7dfdd7b4ad8467b02aad
+          test "$(git -C project rev-parse HEAD^{tree})" = f865c8185fbf2802f739a07a96f224da6c8d11fe
+          test "$(git -C project rev-parse HEAD^)" = 037814c72a47d6344939f4eaaa9b13f8fdb8e7a6
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackStateTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt')" = dca5f6b6985f7e4e1287e4592bc3218046281459
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = e3bc38e3763d09e212ab657998eec28d82e1d822
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt')" = d5ce96ea9c9b58072703a59ab4a6e027f5370ca8
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackStateTest.kt')" = 014f46640e4f3a389804d10eab7025df77d71b6c
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test prepared engine state and native readback admission
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackStateTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require ten distinct passing state and readback cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackStateTest":{"capturesPositionPauseSpeedAndDelayAndRemapsNewGroupIds","preservesOffAndPlayIntentWithoutCopyingOldOverrides","refusesUnknownInventoryWrongGenerationAndInvalidPlaybackState","refusesAmbiguousOrUnidentifiedSourceSelection","refusesMissingDuplicateOrUnsupportedReplacementWithoutMutatingParameters","refusesPendingOrContradictoryTrackIntent","acceptsOnlyMatchingPreparedNativeAndMedia3State","rejectsNativeWrongPathPositionSpeedDelayAndTrackSelection","rejectsCachedParametersWithoutActualSelectedTrackAndUnreadyCandidate","disabledTracksRequireNativeOffRatherThanUnconfirmedAuto"}}
+          base=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")
+          for cls,names in expected.items():
+              path=base/("TEST-"+cls+".xml")
+              cases=ET.parse(path).getroot().findall("testcase")
+              assert len(cases)==len(names)
+              assert {c.attrib["name"].removesuffix("()") for c in cases}==names
+              assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS ten distinct state and readback cases and shared player compile")
+          PY
+      - name: Preserve raw XML even after failure
+        if: always()
+        run: |
+          mkdir -p evidence
+          for cls in dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackStateTest; do
+            report="project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-$cls.xml"
+            if test -f "$report"; then cp "$report" evidence/; fi
+          done
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: engine-change-native-readback-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn

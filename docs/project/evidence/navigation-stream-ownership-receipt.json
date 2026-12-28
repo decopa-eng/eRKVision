@@ -1,0 +1,46 @@
+{
+  "feature": "F-058",
+  "source": "037814c72a47d6344939f4eaaa9b13f8fdb8e7a6",
+  "tree": "2a221f7ce58ed448b65f341680361ed53051eef6",
+  "parent": "026f717e7685d8ae5e9539840f96155abae5ad46",
+  "cumulative_base": "6962a56e1aa2b1c66943d9e40db0bd97a4ddef0e",
+  "run": 52221927492,
+  "job": 161489633574,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 73,
+    "play_queue": 34,
+    "playback_navigation": 3,
+    "rebuild_queue": 7,
+    "stream_switches": 27,
+    "local_queue_rebuild": 2,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": [
+    ":application:compileKotlin",
+    ":player:local:compileDebugKotlin"
+  ],
+  "artifact": {
+    "id": 18019094989,
+    "bytes": 9036,
+    "runner_reported_sha256": "0b64b5858bb54e26f73032b25c6e2b57a8de9813c44beeac05ddf155d31ef364",
+    "independently_downloaded": false
+  },
+  "superseded_failure": {
+    "source": "026f717e7685d8ae5e9539840f96155abae5ad46",
+    "run": 52221713099,
+    "job": 161488946524,
+    "failed_task": ":player:local:compileDebugKotlin",
+    "diagnostic": "same ensureActive receiver mismatch in PlayerViewModel.kt:904",
+    "artifact": {
+      "id": 18018939709,
+      "bytes": 5842,
+      "runner_reported_sha256": "51789e4ead438297e67be1eeddfbc19d033ada3c0069a946f91974983eb9ec03"
+    }
+  },
+  "limits": [
+    "component tests and shared-player compile; no live automatic engine switch, native playback or installed app acceptance"
+  ]
+}
