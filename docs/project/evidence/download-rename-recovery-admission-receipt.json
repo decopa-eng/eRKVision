@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "scope": "Interrupted download rename recovery rejects linked final files",
+  "qualification": "SOFTWARE_QUALIFIED (JVM/Robolectric recovery and row admission)",
+  "source": "108c9925b8da293dd234a1e5f1649e4c2764dc39",
+  "tree": "ad1532e3321fb490ab355ec3ca5aaea2471edcd0",
+  "parent": "ddd7a445b4e97a66eac9262646f26e40adaecae8",
+  "workflow_head": "5e7b990e14ee1e7858088a6e945698491e75960b",
+  "workflow_blob": "bc3cab3786eb85fc6d657c15945ce3865d46bc77",
+  "run_id": 52411548095,
+  "job_id": 162124562536,
+  "artifact_id": 18098332109,
+  "archive_bytes": 8575,
+  "archive_entries": 12,
+  "archive_crc_valid": true,
+  "archive_sha256": "58938c0146312eff1ef05796416bfc31ba4353047a8e7a4499f8481f24c3a43c",
+  "xml_sha256": {
+    "DownloadFinalizeFailureTest": "43ba871bb6c4bf548f824f70d2f0c8237a82a76bcee69e7e72df839fe940bb2d",
+    "SubtitleFinalizeTest": "7234a6bb70a16514b7bb33da8f0508381d4176e10fb2550e4e26e584f969d058",
+    "CompletedDownloadMoveTest": "6249ae974d8dba7ea147d6a4945b76cc62c7e04e8c0123407fa01a4026a7a29a"
+  },
+  "prerequisite_booleans": 3,
+  "video_cases": 13,
+  "subtitle_cases": 11,
+  "move_cases": 4,
+  "cases": 28,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 3m 2s",
+  "downloads_compile": true,
+  "limits": [
+    "Point-in-time leaf-file admission in app-owned paths, not hostile concurrent filesystem race prevention",
+    "No installed offline playback or actual media completeness claim"
+  ]
+}
