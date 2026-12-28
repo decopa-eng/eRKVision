@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "scope": "Actual MPV external PGS native admission and manual selection through production download/cache path",
+  "qualification": "SOFTWARE_QUALIFIED (bounded actual Android native track state)",
+  "source": "8825b958df0a3c3694bdac4dfdc11e923ac7f62c",
+  "tree": "daedcaf7ee87d47c9edd66de72b80f9ba4302d22",
+  "production_parent": "a30b4dc241127f0202bf1cf105bc295829aebbeb",
+  "workflow_head": "286e36960b1c1744b69ad8fd5dcec5160d58ae35",
+  "run_id": 52365077271,
+  "job_id": 161966555939,
+  "artifact_id": 18080545772,
+  "archive_bytes": 123638,
+  "archive_entries": 15,
+  "archive_crc_valid": true,
+  "archive_sha256": "b23c9ab20c59cc2bc6a1b80ed277f5f6a993be034da7add81212ee8d76ec2bb3",
+  "runtime_sha256": "451f01698dca290ac47f2ffac3b7be84b4d2ada5396df76b2c1ed59d553c8c83",
+  "markers_sha256": "27581f084137abd432cb547e3aeb9aeb46b0cf7872e7e0ce57c14bcd09c87d9a",
+  "test_apk_sha256": "4217ea87da40dc1492e717c6017908282d3488aefc4be5ae95d167e4706f9923",
+  "fixture_sup_sha256": "f2d9a50b0c937f971a923b5f3e784d015b75505451fb098a2a8964e4a507e36b",
+  "fixture_wav_sha256": "dc8cc6d5259237197532fe2812269e05643ed901196a26382e4d255d46f17b3e",
+  "paths": [
+    "upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvExternalPgsInstrumentedTest.kt"
+  ],
+  "methods": 1,
+  "instrumentation_status_codes": [
+    1,
+    0
+  ],
+  "instrumentation_final_code": -1,
+  "runtime_seconds": 3.705,
+  "markers": [
+    "PASS downloaded PGS admitted as actual libmpv codec and selected",
+    "PASS playback advances with actual native PGS selected",
+    "PASS manual PGS off retains native track and advancing item",
+    "PASS explicit PGS reselection uses existing native track without download"
+  ],
+  "pretest_crash_bytes": 0,
+  "posttest_crash_bytes": 0,
+  "build": "BUILD SUCCESSFUL in 3m 40s",
+  "limits": [
+    "Actual libmpv native codec and track selection, not bitmap cue timing or rendered screen pixels",
+    "Controlled OkHttp interceptor, not real server HTTP transport",
+    "Test-only source on qualified MPV cache parent before pending independent Exo and application changes",
+    "APK and fixture bytes not retained, hashes recorded; not installed product or physical acceptance"
+  ]
+}
