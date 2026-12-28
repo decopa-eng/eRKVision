@@ -104,7 +104,7 @@ class SubtitleFileMediaPeriodTest {
     private val loader = HeldLoader()
 
     private fun period() =
-        SubtitleFileMediaPeriod(format, parse = { cues }, loader = loader, read = { ByteArray(0) })
+        SubtitleFileMediaPeriod(format, parse = { _, _ -> cues }, loader = loader, read = { ByteArray(0) })
             .also { it.prepare(NoCallback, 0L) }
 
     private object NoCallback : MediaPeriod.Callback {
@@ -311,7 +311,7 @@ class SubtitleFileMediaPeriodTest {
     fun `the real loader starts a new load after a timeout and delivers the cues`() {
         val reads = AtomicInteger()
         val period =
-            SubtitleFileMediaPeriod(format, parse = { cues }) {
+            SubtitleFileMediaPeriod(format, parse = { _, _ -> cues }) {
                     if (reads.incrementAndGet() <= 2) throw SocketTimeoutException("timeout")
                     ByteArray(0)
                 }
@@ -330,7 +330,7 @@ class SubtitleFileMediaPeriodTest {
     fun `the real loader gives up after the limit, and the track ends without cues`() {
         val reads = AtomicInteger()
         val period =
-            SubtitleFileMediaPeriod(format, parse = { cues }) {
+            SubtitleFileMediaPeriod(format, parse = { _, _ -> cues }) {
                     reads.incrementAndGet()
                     throw SocketTimeoutException("timeout")
                 }
@@ -349,7 +349,7 @@ class SubtitleFileMediaPeriodTest {
         val started = CountDownLatch(1)
         val ended = CountDownLatch(1)
         val period =
-            SubtitleFileMediaPeriod(format, parse = { cues }) { canceled ->
+            SubtitleFileMediaPeriod(format, parse = { _, _ -> cues }) { canceled ->
                     started.countDown()
                     try {
                         // As a request the server holds while it extracts.
@@ -366,6 +366,56 @@ class SubtitleFileMediaPeriodTest {
         period.release()
 
         assertTrue(ended.await(5, TimeUnit.SECONDS), "the load ended with the period")
+    }
+
+    @Test
+    fun `releasing the period propagates cancellation to an active parse`() {
+        val started = CountDownLatch(1)
+        val ended = CountDownLatch(1)
+        val observed = CountDownLatch(1)
+        val period = SubtitleFileMediaPeriod(
+            format,
+            parse = { _, canceled ->
+                started.countDown()
+                try {
+                    val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+                    while (!canceled() && System.nanoTime() < until) {
+                        Thread.yield()
+                    }
+                    if (canceled()) observed.countDown()
+                    cues
+                } finally {
+                    ended.countDown()
+                }
+            },
+            read = { ByteArray(0) },
+        ).also { it.prepare(NoCallback, 0L) }
+        try {
+            period.select()
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            period.release()
+            assertTrue(ended.await(5, TimeUnit.SECONDS))
+            assertTrue(observed.await(0, TimeUnit.SECONDS), "parse received actual loader cancellation")
+        } finally {
+            period.release()
+        }
+    }
+
+    @Test
+    fun `actual cue parsing checks cancellation and does not return partial samples`() {
+        val srt = (1..8).joinToString("\n\n") {
+            "$it\n00:00:01,000 --> 00:00:04,000\nLine $it"
+        }.toByteArray()
+        val parser = DefaultSubtitleParserFactory()
+            .create(Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_SUBRIP).build())
+        var checks = 0
+        val error = runCatching {
+            parseSubtitleFile(parser, srt) { ++checks >= 3 }
+        }.exceptionOrNull()
+        assertTrue(error is InterruptedIOException)
+        assertFalse(SubtitleFileMediaPeriod.isRetriable(error))
+        assertEquals(3, checks, "stop at the cancellation boundary")
+        assertEquals(8, parseSubtitleFile(parser, srt).size, "parser reusable after cancellation")
     }
 
     @Test

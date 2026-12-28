@@ -121,9 +121,9 @@ class SubtitleFileMediaSource(
         allocator: Allocator,
         startPositionUs: Long,
     ): MediaPeriod {
-        val parse: ((ByteArray) -> List<SubtitleFileMediaPeriod.Sample>)? =
+        val parse: ((ByteArray, () -> Boolean) -> List<SubtitleFileMediaPeriod.Sample>)? =
             if (parsed) {
-                { data -> parseSubtitleFile(parserFactory.create(fileFormat), data) }
+                { data, canceled -> parseSubtitleFile(parserFactory.create(fileFormat), data, canceled) }
             } else {
                 null
             }
@@ -181,11 +181,14 @@ private class SubtitleReadContractException : IOException("Invalid subtitle sour
 internal fun parseSubtitleFile(
     parser: SubtitleParser,
     data: ByteArray,
+    canceled: () -> Boolean = { false },
 ): List<SubtitleFileMediaPeriod.Sample> {
     val encoder = CueEncoder()
     val samples = mutableListOf<SubtitleFileMediaPeriod.Sample>()
     try {
+        checkSubtitleParseCancellation(canceled)
         parser.parse(data, SubtitleParser.OutputOptions.allCues()) { cues ->
+            checkSubtitleParseCancellation(canceled)
             samples +=
                 SubtitleFileMediaPeriod.Sample(
                     timeUs = cues.startTimeUs,
@@ -193,12 +196,19 @@ internal fun parseSubtitleFile(
                     data = encoder.encode(cues.cues, cues.durationUs),
                 )
         }
+        checkSubtitleParseCancellation(canceled)
     } catch (e: RuntimeException) {
         throw ParserException.createForMalformedContainer("SubtitleParser failed.", e)
     } finally {
         parser.reset()
     }
-    return samples.sortedBy { it.timeUs }
+    return samples.sortedBy { it.timeUs }.also { checkSubtitleParseCancellation(canceled) }
+}
+
+private class SubtitleParseCanceledException : InterruptedIOException("Subtitle parsing canceled")
+
+private fun checkSubtitleParseCancellation(canceled: () -> Boolean) {
+    if (canceled()) throw SubtitleParseCanceledException()
 }
 
 /**
@@ -221,7 +231,7 @@ internal fun parseSubtitleFile(
 @OptIn(UnstableApi::class)
 class SubtitleFileMediaPeriod(
     private val format: Format,
-    private val parse: ((ByteArray) -> List<Sample>)?,
+    private val parse: ((ByteArray, () -> Boolean) -> List<Sample>)?,
     private val loader: FileLoader = MediaLoader(),
     /** Reads the file; the argument says when the load was canceled. */
     private val read: (canceled: () -> Boolean) -> ByteArray,
@@ -299,7 +309,14 @@ class SubtitleFileMediaPeriod(
         if (released || samples != null || failed || loader.isLoading) return
         Timber.d("Subtitle file loading (${format.label ?: format.language})")
         // The bytes go out of scope once parsed; only the samples are kept.
-        loader.start(load = { canceled -> parse(read(canceled)) }, callback = ::onLoadResult)
+        loader.start(
+            load = { canceled ->
+                val data = read(canceled)
+                checkSubtitleParseCancellation(canceled)
+                parse(data, canceled).also { checkSubtitleParseCancellation(canceled) }
+            },
+            callback = ::onLoadResult,
+        )
     }
 
     /** Returns whether to try again; when not, a failed load leaves the track without cues. */
@@ -483,6 +500,7 @@ class SubtitleFileMediaPeriod(
                 is ParserException,
                 is FileNotFoundException,
                 is SubtitleReadContractException,
+                is SubtitleParseCanceledException,
                 // A bug in the load or the parser, which a retry repeats.
                 is Loader.UnexpectedLoaderException -> false
                 is HttpDataSource.InvalidResponseCodeException -> error.responseCode !in 400..499
