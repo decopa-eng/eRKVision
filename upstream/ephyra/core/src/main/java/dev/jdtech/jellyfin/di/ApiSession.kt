@@ -156,7 +156,10 @@ internal fun mirrorApiSession(
                 }
             }
             .distinctUntilChanged()
-            .catch { e -> Timber.e(e, "Failed to watch the current session") }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                Timber.w("Failed to watch the current session")
+            }
             .collect { session ->
                 if (first) {
                     first = false

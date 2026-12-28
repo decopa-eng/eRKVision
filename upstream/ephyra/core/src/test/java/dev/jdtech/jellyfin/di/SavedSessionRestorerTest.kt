@@ -178,14 +178,18 @@ class SavedSessionRestorerTest {
         storeServer()
         session.afterUse = {
             if (session.uses.size == 1) {
-                runBlocking { store.insertUser(checkNotNull(store.user(USER_ID)).copy(accessToken = "new-token")) }
+                runBlocking {
+                    store.insertUser(checkNotNull(store.user(USER_ID)).copy(accessToken = "new-token"))
+                    val newAddress = "00000000-0000-0000-0000-0000000000ae".toServerAddressId()
+                    database.insertServerAddress(ServerAddressEntity(newAddress, SERVER.toServerId(), "http://127.0.0.1:8097"))
+                    database.updateServerCurrentAddress(SERVER.toServerId(), newAddress)
+                }
                 session.accessToken = "switched"
             }
         }
         restorer.restore(session.active)
-        // A metadata change observed through Room proves the mirror was active.
-        runBlocking { store.insertUser(checkNotNull(store.user(USER_ID)).copy(accessToken = "new-token")) }
-        Thread.sleep(200)
+        // The observed metadata proves the first Room observation finished.
+        eventually { preferences.savedApiSession()?.baseUrl == "http://127.0.0.1:8097" }
         assertEquals("switched", session.accessToken)
         assertNull(preferences.savedApiSession()?.accessToken)
         assertNoLegacyToken()
