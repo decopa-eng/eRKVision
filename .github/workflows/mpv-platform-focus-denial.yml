@@ -30,16 +30,16 @@ jobs:
           assert p["head_sha"]=="0f32bbe86a83127524518bf1e332de83bb47566f" and p["path"]==".github/workflows/playback-ownership-tv-runtime.yml" and p["status"]=="completed" and p["conclusion"]=="success"
           PY
           git init project
-          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git 8944ba5e64c2a95c462f15482cb8fb48bf7cbd5a
+          git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git 0f2ecb6d9a440e91828fac0fca81cfa07eab3feb
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = 8944ba5e64c2a95c462f15482cb8fb48bf7cbd5a
-          test "$(git -C project rev-parse HEAD^{tree})" = d18814c38bc935bc6ab7cd63cdb887605e21efdf
-          test "$(git -C project rev-parse HEAD~2)" = 6f15689cc3898ef89fdd17f054b3cb62a2273d07
-          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          test "$(git -C project rev-parse HEAD)" = 0f2ecb6d9a440e91828fac0fca81cfa07eab3feb
+          test "$(git -C project rev-parse HEAD^{tree})" = 1ace581f3c9a10da196f3dc90519cb2c1fde14ec
+          test "$(git -C project rev-parse HEAD~3)" = 6f15689cc3898ef89fdd17f054b3cb62a2273d07
+          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/paths.txt
           printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineFocusDenialInstrumentedTest.kt' > expected.txt
           diff -u expected.txt evidence/paths.txt
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineFocusDenialInstrumentedTest.kt')" = 4e61493cc1c08c616246dd8a7a1c2277c2c753c3
-          git -C project rev-parse HEAD HEAD^{tree} HEAD~2 > evidence/source.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineFocusDenialInstrumentedTest.kt')" = bdd6ccd0d2c5707dc028d10d8b488d8165ebaee8
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~3 > evidence/source.txt
           git init harness
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git ddf1de11cc9f7d21794621c8e7231b504514fa83
           git -C harness checkout --detach FETCH_HEAD
