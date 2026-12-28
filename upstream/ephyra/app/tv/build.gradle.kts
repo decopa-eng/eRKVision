@@ -232,6 +232,8 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 
+    testImplementation(libs.androidx.room3.runtime)
+    testImplementation(libs.androidx.work.testing)
     testImplementation(libs.junit)
     testImplementation(projects.testing)
     testImplementation(libs.robolectric)
