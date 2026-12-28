@@ -637,6 +637,13 @@ class TrackPreferencesTest {
         assertEquals(listOf(false, true), started.map { it.disabled })
         assertTrue(store.rows.single().disabled)
         assertEquals(listOf(TrackPick(TrackKind.SUBTITLE, null)), next.picks())
+        // Completed writes must not become a permanent cache across a later series switch.
+        preferences.onTracks(other.itemId.toString(), 2, other)
+        advanceUntilIdle()
+        store.rows.clear()
+        store.rows += saved(TrackKind.SUBTITLE, "eng", null, 0)
+        val reloaded = assertIs<TracksChoice.Apply>(preferences.onTracks(episode.itemId.toString(), 2, episode))
+        assertEquals(listOf(TrackPick(TrackKind.SUBTITLE, StoredChoice("eng", null, 0))), reloaded.picks())
     }
 
     @Test

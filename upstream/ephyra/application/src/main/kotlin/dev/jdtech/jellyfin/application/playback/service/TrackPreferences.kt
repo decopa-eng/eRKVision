@@ -334,6 +334,7 @@ class TrackPreferences(
     private fun seriesChoice(seriesId: ItemId): Deferred<List<SeriesTrackPreference>>? {
         if (signedInUserId() == null) return null
         series?.let { (id, preferences) -> if (id == seriesId) return preferences }
+        pendingSaves.entries.removeAll { it.value.isCompleted }
         pendingSaves[seriesId]?.let { preferences ->
             series = seriesId to preferences
             return preferences
