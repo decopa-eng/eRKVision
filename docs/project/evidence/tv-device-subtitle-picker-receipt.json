@@ -1,0 +1,24 @@
+{
+  "scope": "TV subtitle picker admission, actual TV compile and pure admission cases",
+  "run_id": 52313409247,
+  "job_id": 161789421703,
+  "artifact_id": 18057503300,
+  "archive_bytes": 8675,
+  "archive_entries": 9,
+  "archive_sha256": "6fa94f37f9f6687a1c204f02d1ed873048e631788e043c11b6360e87f1e6f426",
+  "archive_crc_valid": true,
+  "source": "ef7491da392a3d29f89b805f9e153f5cdbf80bd8",
+  "tree": "aab8874546fa0ea6dbb0cfde133753a7c38f6147",
+  "parent": "e68b0eecee9946ddeb773d71ab698d9db59aca1e",
+  "xml_sha256": "63500a5438a511a1c29e52410dd09880b2cb5681cfaf5c85e5eefdb97bbe4a54",
+  "cases": 3,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 21s",
+  "qualification": "SOFTWARE_QUALIFIED (bounded component/compile)",
+  "limitations": [
+    "No installed APK, D-pad picker or subtitle rendering runtime",
+    "Same-ID transition during outstanding picker not covered; successor addresses this"
+  ]
+}
