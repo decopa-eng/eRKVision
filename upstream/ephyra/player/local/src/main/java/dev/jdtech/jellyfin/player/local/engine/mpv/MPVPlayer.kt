@@ -1174,9 +1174,16 @@ class MPVPlayer(
         @Player.PlayWhenReadyChangeReason
         playWhenReadyChangeReason: Int = PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
         @Player.State playbackState: Int = getPlaybackState(),
+        @Player.PlaybackSuppressionReason suppression: Int = suppressionReason,
     ) {
         var playerStateChanged = false
         val wasPlaying = isPlaying
+        if (suppression != suppressionReason) {
+            suppressionReason = suppression
+            listeners.queueEvent(EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED) { listener ->
+                listener.onPlaybackSuppressionReasonChanged(suppression)
+            }
+        }
         // An error holds the player in IDLE until prepare(): mpv's events for the file it was
         // stopped on (a seek, a restart, the cache) can still arrive after it.
         val state = if (playerError != null) STATE_IDLE else playbackState
@@ -1509,10 +1516,10 @@ class MPVPlayer(
             // playWhenReady stayed false, so the player said paused while audio played (#305).
             AudioManager.AUDIOFOCUS_LOSS -> {
                 mpv.setPropertyBoolean("pause", true)
-                setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_NONE)
                 setPlayerStateAndNotifyIfChanged(
                     playWhenReady = false,
                     playWhenReadyChangeReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS,
+                    suppression = PLAYBACK_SUPPRESSION_REASON_NONE,
                 )
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
@@ -1937,30 +1944,30 @@ class MPVPlayer(
      * @param playWhenReady Whether playback should proceed when ready.
      */
     override fun setPlayWhenReady(playWhenReady: Boolean) {
-        if (currentPlayWhenReady != playWhenReady) {
-            setPlayerStateAndNotifyIfChanged(
-                playWhenReady = playWhenReady,
-                playWhenReadyChangeReason = PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
-            )
-            // #474: in the error state mpv holds the broken file paused; playing it would run
-            // what is left in the cache while the player reports the error. prepare() applies
-            // playWhenReady when the item is loaded again.
-            if (isPlayerReady && playerError == null) {
-                // Request audio focus when starting playback
-                if (handleAudioFocus && playWhenReady) {
-                    val res = AudioManagerCompat.requestAudioFocus(audioManager, audioFocusRequest)
-                    if (stagingSurface != null) Timber.tag("EngineStage").d("Explicit play audio focus result=%d", res)
-                    if (res != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                        mpv.setPropertyBoolean("pause", true)
-                    } else {
-                        setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_NONE)
-                        mpv.setPropertyBoolean("pause", false)
-                    }
-                } else {
-                    mpv.setPropertyBoolean("pause", !playWhenReady)
+        // Resolve focus before publishing play intent, including Play before the first frame.
+        // Native pause/unpause is queued before listener notification so reentrant Pause wins.
+        applyMpvPlayRequest(
+            released = released,
+            current = currentPlayWhenReady,
+            requested = playWhenReady,
+            ready = isPlayerReady && playerError == null,
+            requestFocus = {
+                if (!handleAudioFocus) true else {
+                    val result = AudioManagerCompat.requestAudioFocus(audioManager, audioFocusRequest)
+                    if (stagingSurface != null) Timber.tag("EngineStage").d("Explicit play audio focus result=%d", result)
+                    result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
                 }
-            }
-        }
+            },
+            setPaused = { mpv.setPropertyBoolean("pause", it) },
+            publish = { accepted ->
+                setPlayerStateAndNotifyIfChanged(
+                    playWhenReady = accepted,
+                    playWhenReadyChangeReason = PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
+                    suppression = if (accepted && handleAudioFocus) PLAYBACK_SUPPRESSION_REASON_NONE
+                        else suppressionReason,
+                )
+            },
+        )
     }
 
     /**
