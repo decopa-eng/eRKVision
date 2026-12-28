@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "scope": "Failed credential migration gate, architecture enforcement",
+  "qualification": "FAILED (architecture only; data cases and app compiles not executed)",
+  "source": "9c5bee8b92dc48b8e14f2bb68a1516ba35260947",
+  "tree": "6fcc27cb052600ae4aa8682876b9da7a0480af61",
+  "workflow_head": "8edb8898b86787c9ed65611f5a25db71c0caabf6",
+  "run_id": 52379935241,
+  "job_id": 162017565390,
+  "artifact_id": 18083909013,
+  "archive_bytes": 28660,
+  "archive_entries": 36,
+  "archive_crc_valid": true,
+  "archive_sha256": "9c3c6f570cce352cd6ba5e1090bcec7c0f9efae9ff976af6e151a4ed65e8a062",
+  "architecture_cases": 75,
+  "passed": 72,
+  "failures": 3,
+  "errors": 0,
+  "skips": 0,
+  "data_cases_executed": 0,
+  "phone_compile": false,
+  "tv_compile": false,
+  "failed_rules": [
+    "R11 adapter-neutral type names",
+    "R20 Android Keystore belongs in device",
+    "R10 typed server identifiers"
+  ],
+  "build": "BUILD FAILED in 3m 3s"
+}

@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 619 checkpoint
+# Current delivery evidence register — revision 620 checkpoint
+
+**Revision 620 F-084 architecture correction:** [52379935241](https://github.com/decopa-eng/eRKVision/actions/runs/52379935241) failed three architecture rules before any data regression ([receipt](evidence/jellyfin-token-migration-architecture-failure-receipt.json)). [98b65bba](https://github.com/decopa-eng/eRKVision/commit/98b65bbaba764e45725d886daca195bee4ff3ec3) moves Keystore to device, composes at both app roots and uses typed identities without weakening rules; 50 affected data cases, architecture and both compiles TESTING. No installed migration acceptance.
 
 **Revision 619 F-084:** [52377387909](https://github.com/decopa-eng/eRKVision/actions/runs/52377387909) six exact crypto tests SOFTWARE_QUALIFIED, 1954-file lexical inventory ([receipt](evidence/jellyfin-token-crypto-receipt.json)). New [9c5bee8b](https://github.com/decopa-eng/eRKVision/commit/9c5bee8b92dc48b8e14f2bb68a1516ba35260947) stages schema 28 transactional encryption and all reviewed data-store/relationship/sync token boundaries. Actual 44 affected Room cases, architecture and both app compiles TESTING; AndroidKeyStore/installed upgrade remain open. No current installed pointer or feature class change.
 

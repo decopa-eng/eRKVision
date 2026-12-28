@@ -25,47 +25,65 @@ jobs:
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52377387909 | jq -e '.id==52377387909 and .head_sha=="23c59123d5eb0a8f20f885decbd50cf27dd281cc" and .path==".github/workflows/jellyfin-token-crypto.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
           timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/jellyfin-token-crypto.yml?ref=23c59123d5eb0a8f20f885decbd50cf27dd281cc' | jq -e '.sha=="227526f231d1d50cbd1348567558e727b46cc6d6"' > evidence/predecessor-workflow.json
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52377387909/artifacts | jq -e 'any(.artifacts[]; .id==18084531576 and .size_in_bytes==8196 and .digest=="sha256:bcb288bb17a87f9b8d81c9dfb518a04b95473f63d66260627c0d73b537a499e5")' > evidence/predecessor-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52379935241 | jq -e '.id==52379935241 and .head_sha=="8edb8898b86787c9ed65611f5a25db71c0caabf6" and .path==".github/workflows/jellyfin-token-migration.yml" and .status=="completed" and .conclusion=="failure"' > evidence/failed-attempt.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52379935241/artifacts | jq -e 'any(.artifacts[]; .id==18083909013 and .size_in_bytes==28660 and .digest=="sha256:9c3c6f570cce352cd6ba5e1090bcec7c0f9efae9ff976af6e151a4ed65e8a062")' > evidence/failed-artifact.json
           git init project
-          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/jellyfin-token-migration
-          test "$(git -C project rev-parse FETCH_HEAD)" = 9c5bee8b92dc48b8e14f2bb68a1516ba35260947
-          timeout 90 git -C project checkout --detach 9c5bee8b92dc48b8e14f2bb68a1516ba35260947
-          test "$(git -C project rev-parse HEAD^{tree})" = 6fcc27cb052600ae4aa8682876b9da7a0480af61
-          test "$(git -C project rev-parse HEAD^)" = f043ef73819c0646c1d59b29748e11f7c2c30119
-          test "$(git -C project rev-parse HEAD~2)" = 52ef7700c45921ddac1cb50de69e5ff88aff69c2
-          test "$(git -C project rev-parse HEAD~2^{tree})" = 9fbba7ba78e1bb81cdf5810091591f2f27a06f48
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
-          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/jellyfin-token-migration
+          test "$(git -C project rev-parse FETCH_HEAD)" = 98b65bbaba764e45725d886daca195bee4ff3ec3
+          timeout 90 git -C project checkout --detach 98b65bbaba764e45725d886daca195bee4ff3ec3
+          test "$(git -C project rev-parse HEAD^{tree})" = 568e923401e7f2214a0994e8833b4c270e63866e
+          test "$(git -C project rev-parse HEAD^)" = 9c5bee8b92dc48b8e14f2bb68a1516ba35260947
+          test "$(git -C project rev-parse HEAD~4)" = cfd486f59eb651c87762074b5980d73e11713764
+          test "$(git -C project rev-parse HEAD~4^{tree})" = 81a99c72959ede109e1bad451b52647a591ed66e
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~4 > evidence/source.txt
+          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > evidence/paths.txt
           cat > expected.txt <<'PATHS'
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/di/StoredCredentialModule.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/di/StoredCredentialModule.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/server/port/ServerCredentialKeys.kt
           upstream/ephyra/data/schemas/dev.jdtech.jellyfin.database.ServerDatabase/28.json
           upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/data/di/DatabaseModule.kt
           upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/JellyfinCredentialMigration.kt
           upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/RoomPendingUserDataStore.kt
           upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/RoomServerStore.kt
           upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/ServerDatabase.kt
+          upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/StoredCredentialKeyAccess.kt
+          upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/StoredTokenCipher.kt
           upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/ServerWithAddressAndUserDto.kt
           upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/ServerWithAddressesDto.kt
           upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/UserEntity.kt
           upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/RoomServerStoreTest.kt
           upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/RoomStoredReadsTest.kt
           upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/ServerDatabaseMigrationTest.kt
-          upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/TestJellyfinTokenCipher.kt
+          upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/StoredTokenCipherTest.kt
+          upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/TestStoredTokenCipher.kt
           upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/repository/RoomRepository.kt
+          upstream/ephyra/device/src/main/java/dev/jdtech/jellyfin/device/AndroidServerCredentialKeys.kt
+          upstream/ephyra/device/src/main/java/dev/jdtech/jellyfin/device/di/DeviceModule.kt
           PATHS
           diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/di/StoredCredentialModule.kt')" = f2e11ed18f1bbafed8ef29fd8ef5b68611cbb3c8
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/di/StoredCredentialModule.kt')" = f2e11ed18f1bbafed8ef29fd8ef5b68611cbb3c8
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/server/port/ServerCredentialKeys.kt')" = 3186ffa37862c28e3dfc267642323afe8d959a74
           test "$(git -C project hash-object 'upstream/ephyra/data/schemas/dev.jdtech.jellyfin.database.ServerDatabase/28.json')" = d42f8064c63c89bbb3f85632573b3df32e898d5f
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/data/di/DatabaseModule.kt')" = 9078d07211c2bddf458edd9e5d80f018735fa75b
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/JellyfinCredentialMigration.kt')" = bac4e802216ab540c4b88c2949c5d2621249cf27
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/RoomPendingUserDataStore.kt')" = 53524f3ec25112e7664410978937c2d6468ec411
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/RoomServerStore.kt')" = e7500adb011d366a662fb93574662a2764eb23ca
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/data/di/DatabaseModule.kt')" = 8ca2eb856947a855a62d4e7181ecd022949ef040
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/JellyfinCredentialMigration.kt')" = 5d7e99e14f6492c37dde3f25d158f741cb690fbb
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/RoomPendingUserDataStore.kt')" = 2fdadad4434328f3eee4a5b6a3aa614c50f22ec8
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/RoomServerStore.kt')" = cff25d2db7921f80fce6dd24700ee195d786befa
           test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/ServerDatabase.kt')" = 5a9a96c9cc2dd9307dd914b71450766579dfd163
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/ServerWithAddressAndUserDto.kt')" = dad058592a027dceba3bd8406839cdbc87a49376
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/ServerWithAddressesDto.kt')" = 59eeb1a1ade37b8fcd9f7ba71ee3050affad83af
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/UserEntity.kt')" = 5a41f33d142ebe335e481305e8824678ad12aa1f
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/RoomServerStoreTest.kt')" = 686dae470825242c52c857c9a06a9a42a596870b
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/RoomStoredReadsTest.kt')" = da48fd9cb150b150d23f504acb606c71b1602452
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/ServerDatabaseMigrationTest.kt')" = 6b32777889bbdee664a8a4dcaebe2e8805390b1f
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/TestJellyfinTokenCipher.kt')" = bdafeaa44908bb5a68132d3e85a0ed13cf6fe90c
-          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/repository/RoomRepository.kt')" = 1528913f0c19cc722df1a1244987c59df597f7c5
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/StoredCredentialKeyAccess.kt')" = 667eb6984c7b4b1736efd808b6c5c5b0faa5fde1
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/database/StoredTokenCipher.kt')" = a02cb42296ae56069039ed759f24e2772d9a144c
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/ServerWithAddressAndUserDto.kt')" = 83626cba6c7151fd853f04cf6d6126f83671bc7d
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/ServerWithAddressesDto.kt')" = 78833d46f5386a3f6c30d4f06dad281ce4371b91
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/models/UserEntity.kt')" = bee8785652f7ad7fbb92ef68c2d3f20bc2580721
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/RoomServerStoreTest.kt')" = c98227239e04ed0adc62d88bcabcc04f8d38fb5e
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/RoomStoredReadsTest.kt')" = c0bced9db325d7d74979d5ac398950d4f9a8eb7d
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/ServerDatabaseMigrationTest.kt')" = 237ad8f8abeb2d7cae4f3fbcc93fc17b287c798b
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/StoredTokenCipherTest.kt')" = 217fe321eb1ca4bbfcb727d19cbcd00240ea24a1
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/database/TestStoredTokenCipher.kt')" = 60641a153be8bf8ce2bf0a0581222008ffbc9d3a
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/test/java/dev/jdtech/jellyfin/repository/RoomRepository.kt')" = 8e16d46ae077e574cd233428fde0b997e54f32cc
+          test "$(git -C project hash-object 'upstream/ephyra/device/src/main/java/dev/jdtech/jellyfin/device/AndroidServerCredentialKeys.kt')" = 020e83c30291a77b05a617ddd07f607568a63e94
+          test "$(git -C project hash-object 'upstream/ephyra/device/src/main/java/dev/jdtech/jellyfin/device/di/DeviceModule.kt')" = e1c4c108d01cbb346fb989d1bc562653854c4405
       - name: Restore Gradle dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -79,7 +97,7 @@ jobs:
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          ./gradlew --no-daemon --max-workers=2 --console=plain :data:testDebugUnitTest --tests dev.jdtech.jellyfin.database.ServerDatabaseMigrationTest --tests dev.jdtech.jellyfin.database.RoomServerStoreTest --tests dev.jdtech.jellyfin.database.RoomStoredReadsTest :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+          ./gradlew --no-daemon --max-workers=2 --console=plain :data:testDebugUnitTest --tests dev.jdtech.jellyfin.database.ServerDatabaseMigrationTest --tests dev.jdtech.jellyfin.database.RoomServerStoreTest --tests dev.jdtech.jellyfin.database.RoomStoredReadsTest --tests dev.jdtech.jellyfin.database.StoredTokenCipherTest :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
           git diff --exit-code HEAD -- data/schemas
           test -z "$(git ls-files --others --exclude-standard -- data/schemas)"
           cp data/schemas/dev.jdtech.jellyfin.database.ServerDatabase/28.json ../../../evidence/schema-28.json
@@ -98,8 +116,8 @@ jobs:
           data=read("data/build/test-results/testDebugUnitTest")
           require(data)
           actual=dict(collections.Counter(c.attrib["classname"] for c in data))
-          assert actual=={"dev.jdtech.jellyfin.database.ServerDatabaseMigrationTest":22,"dev.jdtech.jellyfin.database.RoomServerStoreTest":9,"dev.jdtech.jellyfin.database.RoomStoredReadsTest":13},actual
-          assert len(data)==44
+          assert actual=={"dev.jdtech.jellyfin.database.ServerDatabaseMigrationTest":22,"dev.jdtech.jellyfin.database.RoomServerStoreTest":9,"dev.jdtech.jellyfin.database.RoomStoredReadsTest":13,"dev.jdtech.jellyfin.database.StoredTokenCipherTest":6},actual
+          assert len(data)==50
           arch=read("architecture/build/test-results/test")
           require(arch)
           assert len(arch)>=75
@@ -112,7 +130,7 @@ jobs:
           assert "BUILD SUCCESSFUL" in log
           for task in (":data:testDebugUnitTest",":architecture:test",":app:phone:compileLibreDebugKotlin",":app:tv:compileLibreDebugKotlin"):
               assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
-          (out/"regression.json").write_text(json.dumps({"source":"9c5bee8b92dc48b8e14f2bb68a1516ba35260947","data_cases":44,"classes":actual,"architecture_cases":len(arch),"failures":0,"errors":0,"skips":0,"schema_shape_unchanged":True,"phone_compile":True,"tv_compile":True,"limits":"Robolectric Room and synthetic key; actual AndroidKeyStore and installed upgrade not yet qualified"},indent=2)+"\n")
+          (out/"regression.json").write_text(json.dumps({"source":"98b65bbaba764e45725d886daca195bee4ff3ec3","data_cases":50,"classes":actual,"architecture_cases":len(arch),"failures":0,"errors":0,"skips":0,"schema_shape_unchanged":True,"phone_compile":True,"tv_compile":True,"limits":"Robolectric Room and synthetic key; actual AndroidKeyStore and installed upgrade not yet qualified"},indent=2)+"\n")
           PY
       - name: Preserve actual migration and compile evidence
         if: always()
