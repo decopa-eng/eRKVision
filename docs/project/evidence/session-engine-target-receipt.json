@@ -1,0 +1,32 @@
+{
+  "feature": "F-058",
+  "source": "f1525999ef6827e0ad64e5a9db0ad4152127ef5b",
+  "tree": "77cee5e01c761b78d458300158f83781e9f96643",
+  "parent": "76704fd3fcf01a2911676ca7286530c00c3c7194",
+  "run": 52224864533,
+  "job": 161499025268,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 102,
+    "resolve": 29,
+    "queue": 34,
+    "transcode_audio": 21,
+    "playlist": 18,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": [
+    ":application:compileKotlin",
+    ":player:local:compileDebugKotlin"
+  ],
+  "artifact": {
+    "id": 18022056433,
+    "bytes": 9479,
+    "runner_reported_sha256": "a217532ec2af2abc60a788b7da28bbcad8582c113682bcdaa95b2d615cdb4ad3",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "session target and shared player compile only; no native MPV switch"
+  ]
+}
