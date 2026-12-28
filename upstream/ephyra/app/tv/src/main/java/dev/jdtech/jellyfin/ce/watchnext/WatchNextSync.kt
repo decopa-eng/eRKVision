@@ -161,7 +161,7 @@ constructor(
     }
 
     private fun cleanupPrivacy(): Result {
-        val account = activeServer.get().value.account
+        val account = validWatchNextAccount(activeServer.get().value.account)
         val enabled = appPreferences.getValue(appPreferences.tvWatchNext)
         val hideSpoilers = appPreferences.getValue(appPreferences.hideSpoilers)
         return if (preparePrivacy(enabled, account, hideSpoilers)) Result.success()
@@ -215,7 +215,8 @@ constructor(
                 publishCurrentWatchNext(isCurrent) {
                     // Mark potentially revealing publication before the first provider mutation.
                     // If it fails partway, stricter privacy still requires verified cleanup.
-                    if (!hideSpoilers) store.spoilerSafe = false
+                    if (!hideSpoilers && (plan.inserts.isNotEmpty() || plan.updates.isNotEmpty()) &&
+                        !store.markSpoilerUnsafe()) return cleanupFailure()
                     store.programs = publisher.apply(plan, published, account)
                     store.updateDismissed(before = dismissedBefore, after = plan.dismissed)
                 }
@@ -240,8 +241,9 @@ constructor(
         if (!reconcileWatchNextPrivacy(enabled, account, store.ownerAccount) { target ->
                 resetWatchNextOwner(publisher, store, target)
             }) return false
-        return !enabled || account == null || !hideSpoilers || store.spoilerSafe ||
-            clearWatchNextKeepingDismissals(store, publisher::readPublished, publisher::clear)
+        return !enabled || account == null || ensureWatchNextSpoilerPrivacy(
+            hideSpoilers, store, publisher::readPublished, publisher::clear,
+        )
     }
 
     private fun clearStalePublication(): Boolean {
@@ -274,7 +276,7 @@ internal fun resetWatchNextOwner(
     store.clear()
     if (ownerAccount != null) {
         store.ownerAccount = ownerAccount
-        store.spoilerSafe = true // verified empty provider
+        store.markPrivacyCleared() // verified empty provider
     }
     return true
 }
@@ -336,3 +338,12 @@ internal fun clearWatchNextKeepingDismissals(
     store.markPrivacyCleared()
     return true
 }
+
+/** A stricter setting cannot reuse rows whose spoiler policy is unknown or revealing. */
+internal fun ensureWatchNextSpoilerPrivacy(
+    hideSpoilers: Boolean,
+    store: WatchNextStore,
+    read: () -> List<PublishedProgram>?,
+    clear: () -> Boolean,
+): Boolean =
+    !hideSpoilers || store.spoilerSafe || clearWatchNextKeepingDismissals(store, read, clear)

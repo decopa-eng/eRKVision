@@ -31,9 +31,12 @@ class WatchNextStore @Inject constructor(@ApplicationContext context: Context) {
         }
 
     /** True only when rows are known empty or were published under hidden-spoiler policy. */
-    var spoilerSafe: Boolean
+    val spoilerSafe: Boolean
         get() = prefs.getBoolean(KEY_SPOILER_SAFE, false)
-        set(value) = prefs.edit { putBoolean(KEY_SPOILER_SAFE, value) }
+
+    /** Persist the unsafe marker before publishing revealing data, even across process death. */
+    fun markSpoilerUnsafe(): Boolean =
+        prefs.edit().putBoolean(KEY_SPOILER_SAFE, false).commit()
 
     /** Program id per item id. */
     var programs: Map<String, Long>

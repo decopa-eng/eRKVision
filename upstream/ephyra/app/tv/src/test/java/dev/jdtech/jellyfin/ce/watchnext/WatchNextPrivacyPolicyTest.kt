@@ -30,15 +30,17 @@ class WatchNextPrivacyPolicyTest {
     fun `unknown policy stays unsafe until verified clear`() {
         setup()
         assertFalse(store.spoilerSafe)
-        assertFalse(clearWatchNextKeepingDismissals(store, { emptyList() }, { false }))
+        assertTrue(ensureWatchNextSpoilerPrivacy(false, store, { error("unexpected read") }, { error("unexpected clear") }))
+        assertFalse(ensureWatchNextSpoilerPrivacy(true, store, { emptyList() }, { false }))
         assertFalse(store.spoilerSafe)
         assertEquals(mapOf("visible" to 1L, "hidden" to 2L), store.programs)
-        assertTrue(clearWatchNextKeepingDismissals(store, { emptyList() }, { true }))
+        assertTrue(ensureWatchNextSpoilerPrivacy(true, store, { emptyList() }, { true }))
         assertTrue(store.spoilerSafe)
         assertTrue(store.programs.isEmpty())
         assertEquals(account, store.ownerAccount)
         assertEquals(mapOf("previous" to 500L), store.dismissed)
-        store.spoilerSafe = false
+        assertTrue(ensureWatchNextSpoilerPrivacy(true, store, { error("unexpected read") }, { error("unexpected clear") }))
+        assertTrue(store.markSpoilerUnsafe())
         assertFalse(WatchNextStore(RuntimeEnvironment.getApplication()).spoilerSafe)
     }
 
