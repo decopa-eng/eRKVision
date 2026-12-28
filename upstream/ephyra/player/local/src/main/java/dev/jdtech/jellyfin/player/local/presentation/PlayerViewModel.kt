@@ -901,7 +901,7 @@ constructor(
                 Timber.e(e, "Could not jump to queue item ${itemId.asString()}")
                 null
             }
-        ensureActive()
+        kotlin.coroutines.coroutineContext.ensureActive()
         if (playerItem == null) return false
         refreshPlayingSnapshot()
         streamSwitches.onQueueReplaced(playerItem.streamCap)
