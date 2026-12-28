@@ -1,0 +1,54 @@
+{
+  "revision": 507,
+  "source": "6f15689cc3898ef89fdd17f054b3cb62a2273d07",
+  "tree": "8d1e54ed5a407a80cd1e99b91997c7c22c2a4508",
+  "scope": "Review of the four updated source invariants, independent of active integrated CI",
+  "prior_failure_artifacts": [
+    {
+      "id": 18028868248,
+      "sha256": "0cbe4f9fc7898e53624a1ed54e42fd0ce10e62f877b06f3fd959ae721b2cee66",
+      "zip_integrity": "pass"
+    },
+    {
+      "id": 18030421772,
+      "sha256": "2c9f526265714aa1a374440013c5cc2d57074479e6af0bbcc259404583485011",
+      "zip_integrity": "pass",
+      "raw_xml": {
+        "architecture": 75,
+        "application": 558,
+        "player": 750,
+        "failures": 4
+      }
+    }
+  ],
+  "method": "Direct source inspection and equivalent predicate evaluation in JavaScript; exact candidate source fetched from GitHub, in-memory mutations only. Not execution of the Kotlin JUnit tests.",
+  "positive_controls": {
+    "count": 4,
+    "passed": 4
+  },
+  "negative_controls": {
+    "count": 10,
+    "rejected": 10,
+    "cases": [
+      "unserialized native snapshot",
+      "extra direct native getter",
+      "extra snapshot caller",
+      "destroy bypasses queue",
+      "no decoder deselection",
+      "no detach barrier",
+      "no initial stream-generation guard",
+      "no locked item identity guard",
+      "engine teardown reordered",
+      "no segment generation invalidation"
+    ]
+  },
+  "active_integration": {
+    "run": 52247048787,
+    "job": 161569406618,
+    "status": "in_progress",
+    "source_gate": "pass",
+    "scope_integrity_run": 52247048808,
+    "scope_integrity": "pass"
+  },
+  "decision": "No source change justified by review. No repeat Gradle or emulator run. Retain existing integrated baseline until actual CI result. Actual OS focus denial not established; library instrumentation target SDK is not explicitly pinned in the module defaultConfig, so do not infer Android 15 background denial from that setup. No additional physical or paid work."
+}
