@@ -36,7 +36,11 @@ class TmdbCatalog(
     private val lock = Any()
     private var cacheToken: String? = null
     private var generation = 0L
-    private data class Session(val token: String, val generation: Long)
+    private data class Session(val token: String, val generation: Long) {
+        // One operation may resolve artwork for many rows. Even an unusable configuration
+        // is fetched at most once in that operation, but must not poison later operations.
+        var imageConfiguration: JsonObject? = null
+    }
     private val ttl = TimeUnit.MINUTES.toNanos(30)
     private val maxBytes = 512L * 1024L
 
@@ -78,6 +82,7 @@ class TmdbCatalog(
     private suspend fun request(
         session: Session,
         url: HttpUrl,
+        cacheIf: (JsonObject) -> Boolean = { true },
         validate: (JsonObject) -> Unit = {},
     ): JsonObject {
         currentCoroutineContext().ensureActive()
@@ -122,8 +127,10 @@ class TmdbCatalog(
             // Reject endpoint-specific identity mismatches before retaining
             // the response; a later valid response must be able to recover.
             validate(value)
-            cache[url] = Entry(value, clock())
-            while (cache.size > 24) cache.remove(cache.keys.first())
+            if (cacheIf(value)) {
+                cache[url] = Entry(value, clock())
+                while (cache.size > 24) cache.remove(cache.keys.first())
+            }
         }
         return value
     }
@@ -137,13 +144,25 @@ class TmdbCatalog(
         (get(key) as? JsonArray)?.take(100)?.mapNotNull { it as? JsonObject }.orEmpty()
     private fun kindPath(kind: MetadataKind) = if (kind == MetadataKind.MOVIE) "movie" else "tv"
 
+    private fun imageWidths(config: JsonObject, key: String): List<String> =
+        (config[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+            .orEmpty().filter { Regex("w[0-9]{2,4}").matches(it) }
+
+    private fun validImageConfiguration(envelope: JsonObject): Boolean {
+        val config = envelope.obj("images") ?: return false
+        return config.string("secure_base_url") == "https://image.tmdb.org/t/p/" &&
+            listOf("poster_sizes", "backdrop_sizes", "still_sizes").all { imageWidths(config, it).isNotEmpty() }
+    }
+
     /** Only paths supplied by TMDB, and supported configuration size strings. No arbitrary URLs. */
     private suspend fun image(session: Session, path: String?, size: String, sizeKey: String): String? {
         if (path == null || !Regex("/[A-Za-z0-9_-]{1,150}\\.(jpg|jpeg|png|webp)").matches(path)) return null
-        val config = request(session, url("configuration").build()).obj("images") ?: return null
+        val envelope = session.imageConfiguration ?: request(session, url("configuration").build(),
+            cacheIf = { validImageConfiguration(it) }).also { session.imageConfiguration = it }
+        val config = envelope.obj("images") ?: return null
         if (config.string("secure_base_url") != "https://image.tmdb.org/t/p/") return null
-        val sizes = (config[sizeKey] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
-        val selected = if (size in sizes) size else sizes.filter { Regex("w[0-9]{2,4}").matches(it) }
+        val sizes = imageWidths(config, sizeKey)
+        val selected = if (size in sizes) size else sizes
             .minByOrNull { kotlin.math.abs(it.drop(1).toInt() - size.drop(1).toInt()) } ?: return null
         return "https://image.tmdb.org/t/p/$selected$path"
     }

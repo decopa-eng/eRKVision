@@ -259,6 +259,50 @@ class TmdbCatalogTest {
         assertEquals(2, f.requests.size)
     }
 
+    @Test fun invalidArtworkConfigurationDoesNotPoisonRetryOrRepeatWithinOperation() = runBlocking {
+        val f = Fixture()
+        val invalid = listOf(
+            "{}",
+            """{"images":{"secure_base_url":"https://invalid.example/","poster_sizes":["w500"]}}""",
+            """{"images":{"secure_base_url":"https://image.tmdb.org/t/p/","poster_sizes":["original"]}}""",
+        )
+        var configBody = invalid.first()
+        f.respond = { if (it.url.encodedPath == "/3/configuration") 200 to configBody
+            else 200 to """{"results":[$movie,$movie]}""" }
+        for (body in invalid) {
+            configBody = body
+            assertTrue(f.catalog.search("Film", MetadataKind.MOVIE).all { it.poster == null })
+        }
+        assertEquals(3, f.requests.count { it.url.encodedPath == "/3/configuration" })
+        configBody = config
+        repeat(2) {
+            val results = f.catalog.search("Film", MetadataKind.MOVIE)
+            assertEquals(2, results.size)
+            assertTrue(results.all { it.poster == "https://image.tmdb.org/t/p/w500/poster.jpg" })
+        }
+        assertEquals(4, f.requests.count { it.url.encodedPath == "/3/configuration" })
+        assertEquals(1, f.requests.count { it.url.encodedPath == "/3/search/movie" })
+    }
+
+    @Test fun partialArtworkConfigurationIsUsableButNotRetainedAcrossOperations() = runBlocking {
+        val f = Fixture()
+        var configBody = """{"images":{"secure_base_url":"https://image.tmdb.org/t/p/","poster_sizes":["w342"]}}"""
+        f.respond = { if (it.url.encodedPath == "/3/configuration") 200 to configBody
+            else 200 to movie.dropLast(1) + ""","backdrop_path":"/back.jpg"}""" }
+        val id = MetadataId(MetadataKind.MOVIE, 12)
+        val partial = f.catalog.details(id)
+        assertEquals("https://image.tmdb.org/t/p/w342/poster.jpg", partial.match.poster)
+        assertNull(partial.backdrop)
+        assertEquals(2, f.requests.size)
+        configBody = config
+        repeat(2) {
+            val result = f.catalog.details(id)
+            assertEquals("https://image.tmdb.org/t/p/w500/poster.jpg", result.match.poster)
+            assertEquals("https://image.tmdb.org/t/p/w1280/back.jpg", result.backdrop)
+        }
+        assertEquals(3, f.requests.size)
+    }
+
     @Test fun conservativeUniqueMatch() {
         val a = MetadataMatch(MetadataId(MetadataKind.MOVIE, 12), "Örnek", "Example", 2020, null)
         assertEquals(a, uniqueMetadataSuggestion(" example ", 2020, listOf(a)))
