@@ -1,0 +1,19 @@
+{
+  "feature": "F-058",
+  "source": "6962a56e1aa2b1c66943d9e40db0bd97a4ddef0e",
+  "tree": "f5a5bc5efa921c2414539b0173e8ac8ba35d571b",
+  "parent": "0c4353ceb20ef97f47a9a286af9fb086f366c283",
+  "run": 52221180678,
+  "job": 161487226801,
+  "conclusion": "failure",
+  "failed_task": ":player:local:compileDebugKotlin",
+  "diagnostic": "PlayerViewModel.kt:903 NONE_APPLICABLE ensureActive receiver PlayerViewModel; suspend function needs current coroutine context",
+  "exact_37_case_gate": "skipped",
+  "artifact": {
+    "id": 18021195115,
+    "bytes": 5238,
+    "runner_reported_sha256": "0e4112bc8bf78980daa71cb441ce659d9573729db3dbaa590ce499d4e2e4f067",
+    "independently_downloaded": false
+  },
+  "corrected_source": "037814c72a47d6344939f4eaaa9b13f8fdb8e7a6"
+}
