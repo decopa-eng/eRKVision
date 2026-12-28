@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "scope": "Watch Next WorkManager test scheduler queue isolation",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "a6ecce7c01ff14c1deee9976d2286cb410ed4b7e",
+  "tree": "aef2bbb44fc8140da27172d4fe07dcd80b26d913",
+  "parent": "49ecdf74ebf7bc9c64583f7f391d4e3c12081d79",
+  "workflow_head": "ebcdbbaeacb71cc8bcacfb74cdf2ab2cbfb2420c",
+  "run_id": 52290425582,
+  "job_id": 161712386850,
+  "artifact_id": 18048416625,
+  "archive_bytes": 13224,
+  "archive_sha256": "5b67c72569484212445770d081c06b95dbddb561dca52674599c1e99bb62cd3b",
+  "archive_entries": 9,
+  "crc_valid": true,
+  "xml_sha256": "4f596ca62d7eaa1f67b131102fc132d188e528f2e80b503136ee08d3ab9cd020",
+  "cases": 1,
+  "case_names": [
+    "WorkManager runs local cleanup while connected sync remains constrained"
+  ],
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 5m 50s",
+  "paths": [
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextWorkerRunTest.kt"
+  ],
+  "limits": [
+    "AndroidX WorkManager test scheduler with production work request and real worker entrypoint, controlled provider and catalog",
+    "not real Android OS scheduling or physical launcher timing",
+    "does not exercise account observer emission",
+    "test-only source successor; installed optimized TV baseline remains f7ce3c60",
+    "existing Gradle 10 incompatibility/deprecation warnings do not fail current build"
+  ]
+}
