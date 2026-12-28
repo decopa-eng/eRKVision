@@ -1,0 +1,83 @@
+name: Exo subtitle parse cancellation
+on:
+  workflow_run:
+    workflows: ['Exo bitmap sample read contract']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-exo-subtitle-parse-cancellation
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52363076543 && github.event.workflow_run.head_sha == '9eb5be0068ff0a78b1e288aaf3ceb8d8e2be771b' && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified bitmap predecessor and exact parse cancellation successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52363076543 | jq -e '.id==52363076543 and .head_sha=="9eb5be0068ff0a78b1e288aaf3ceb8d8e2be771b" and .path==".github/workflows/exo-bitmap-sample-read-contract.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/exo-bitmap-sample-read-contract.yml?ref=9eb5be0068ff0a78b1e288aaf3ceb8d8e2be771b' | jq -e '.sha=="35952ab9c3d5885cff4b524cd5c9d5f2e940a253"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/exo-subtitle-parse-cancellation
+          test "$(git -C project rev-parse FETCH_HEAD)" = 12ce2be2ba73ea2090476ddc2beead131400912f
+          git -C project checkout --detach 12ce2be2ba73ea2090476ddc2beead131400912f
+          test "$(git -C project rev-parse HEAD^{tree})" = 10a7bc45107bd38541fc4bf28cc1674d7ad7ebc8
+          test "$(git -C project rev-parse HEAD^)" = 400b37cd754ef29df039247ef466c8529988e1d4
+          test "$(git -C project rev-parse HEAD~2)" = df6e72b8dc76dd368bdb0ff87aed28fe7b421efd
+          test "$(git -C project rev-parse HEAD~2^{tree})" = c9beb46ba970021d99ca1f062d7df602e7573f97
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaSource.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaPeriodTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaSource.kt')" = 829657ac7f8779074a80a0872018a35461fceb86
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaPeriodTest.kt')" = 2e83f2059d6d6b35b499f9f147e825c7c9c95831
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify affected subtitle file loader and parser lifecycle
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.exo.SubtitleFileMediaPeriodTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require twenty exact subtitle file lifecycle cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.player.local.engine.exo.SubtitleFileMediaPeriodTest"
+          expected=set(["nothing is loaded before the track is selected","a file that is still loading holds nothing up","the video goes on loading while the file loads","a child that waits where playback started holds the video back","the cue that is due shows once the file is there, without selecting it again","a seek before the file is there starts at the cue for the new position","a seek after the file is there goes back to the cue for that position","the stream ends after the last cue","a read that times out is tried again, up to the limit, then the track has no cues","a file that is not there leaves the track without cues, and picking it again retries","only errors that can pass are tried again","the real loader starts a new load after a timeout and delivers the cues","the real loader gives up after the limit, and the track ends without cues","releasing the period ends a load that waits for the server","releasing the period propagates cancellation to an active parse","actual cue parsing checks cancellation and does not return partial samples","a read gets the whole file, and stops when the load is canceled","invalid source read counts close the source and do not retry","the first cue for a position includes a long one that still shows","a file is parsed into its cues in time order, with their text"])
+          folder=pathlib.Path("player/local/build/test-results/testDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==20
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:testDebugUnitTest") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"12ce2be2ba73ea2090476ddc2beead131400912f","cases":20,"failures":0,"errors":0,"skips":0},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: exo-subtitle-parse-cancellation-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn

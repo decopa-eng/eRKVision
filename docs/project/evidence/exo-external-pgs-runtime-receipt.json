@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "scope": "Actual ExoPlayer external PGS cue timing and manual off through production sidecar source factory",
+  "qualification": "SOFTWARE_QUALIFIED (bounded Android cue output)",
+  "source": "07d9d14f008019473bbbd4bd018d7965d645d455",
+  "tree": "eb5c9710b7a43de9ba58e1abad045734904cb2a1",
+  "production_parent": "826d731c5fda837ce95a09052eab76696ee7936f",
+  "workflow_head": "cdb22ea6d2232d053ab963969958060d56b54686",
+  "run_id": 52362230436,
+  "job_id": 161956844325,
+  "artifact_id": 18079245979,
+  "archive_bytes": 69930,
+  "archive_entries": 15,
+  "archive_crc_valid": true,
+  "archive_sha256": "9ac8691250a3f61afceb356da5b0ffb6d1faa5257eb04e4a95ff3f63c73c6c33",
+  "runtime_sha256": "c0708080efe98222fe257394b6abe6fafcd18975f8656e6ba7b3f57dab9eab12",
+  "markers_sha256": "dc891dfefd60dae620ce938e56be615bf2427a802d1ae9d6a2fd00a4479586b3",
+  "test_apk_sha256": "f24e88d95ab7978b1c93dfe0b30c68d9b019c6ef937cd239beb7cdd47853f1ee",
+  "fixture_sup_sha256": "f2d9a50b0c937f971a923b5f3e784d015b75505451fb098a2a8964e4a507e36b",
+  "fixture_wav_sha256": "dc8cc6d5259237197532fe2812269e05643ed901196a26382e4d255d46f17b3e",
+  "paths": [
+    "upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/ExoExternalPgsInstrumentedTest.kt"
+  ],
+  "methods": 1,
+  "instrumentation_status_codes": [
+    1,
+    0
+  ],
+  "instrumentation_final_code": -1,
+  "runtime_seconds": 7.026,
+  "markers": [
+    "PASS actual production sidecar factory selected PGS track",
+    "PASS first timed bitmap cue reached actual Media3 output",
+    "PASS timed PGS clear interval without stopping playback",
+    "PASS next timed bitmap cue reached actual Media3 output",
+    "PASS manual PGS off cleared cues and retained advancing item"
+  ],
+  "pretest_crash_bytes": 0,
+  "posttest_crash_bytes": 0,
+  "build": "BUILD SUCCESSFUL in 4m 6s",
+  "limits": [
+    "Actual Media3 cue output, not screen pixels or physical output",
+    "Local synthetic SUP/WAV only, not MPV, external server or full F-070 matrix",
+    "Test-only source before later bitmap and cache changes; hashes retained, APK bytes not retained"
+  ]
+}
