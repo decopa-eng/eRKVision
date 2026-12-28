@@ -1,0 +1,72 @@
+{
+  "feature": "F-058",
+  "revision": 504,
+  "source": "5738fbfe4f899df03223346cf0c98d20d4f4adf5",
+  "tree": "1adaf6dd3299a3d55aa35a626135eabe40fc5a30",
+  "production_parent": "df0e6c07f265a863771c79bfe428f56ad38ef17e",
+  "qualified_predecessor": "482f0608480cb1c248f1bf4ae68d67e8b2854058",
+  "workflow_head": "9a9c6a45699d6100294264daf4aef7248a728610",
+  "run": 52243439013,
+  "job": 161557971212,
+  "conclusion": "success",
+  "unit_tests": {
+    "distinct": 4,
+    "passed": 4,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "names": [
+      "duplicateDuckRestoresExactlyOnce",
+      "permanentLossOrExplicitGrantConsumesOldInterruption",
+      "transientPauseCannotBeOverwrittenByDuck",
+      "duckThenTransientRetainsBothRestorationObligations"
+    ]
+  },
+  "compile": {
+    "task": ":player:local:compileDebugKotlin",
+    "result": "BUILD SUCCESSFUL in 5m 45s"
+  },
+  "native": {
+    "executed": 1,
+    "failed": 0,
+    "scope": "API35 x86_64 synthetic loopback HEVC Main10 SDR silent 1080p24",
+    "primary_error": 4003,
+    "explicit_focus_result": 1,
+    "resume_observed_position_ms": [
+      4000,
+      5875
+    ],
+    "markers": [
+      "primary decoder and inventory admission",
+      "native paused staging and readback",
+      "same session token and paused publication",
+      "explicit play advances and renders replacement",
+      "injected focus interruptions restore native volume and preserve explicit pause"
+    ],
+    "instrumentation_status_codes": [
+      1,
+      0
+    ],
+    "instrumentation_result": -1,
+    "crash_buffer_bytes": 0,
+    "pretest_crash_buffer_bytes": 0,
+    "fixture_sha256": "4356ccf7853332160cc7eb247fcd7d3c4371e4f7eaf891eeecd80604b57b466b",
+    "test_apk_sha256": "2e75c5226033b6948f3dbaae8545d35f28b091dfc411310310e9fabc5fab501e"
+  },
+  "artifact": {
+    "id": 18028474938,
+    "bytes": 126225,
+    "sha256": "be306cc43ce3b19dc41862c43229ac27fe93ee8f35e1863da4d958cc0d6913a1",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "zip_integrity_verified": true,
+    "xml_sha256": "95fad336c906bde284359fc07b6ffcbc8ebc92c0170c6abb2d5f1b5736c7ecb3",
+    "handoff_log_sha256": "ed5f5abf1931077d199f9d407567f0c3b1489b7894b0689c87673e97cc71e0f2",
+    "runtime_log_sha256": "2106429a4e2fe6d531ec3ec41f0eebd06a079fa738b5965dabf4b1d043642b05"
+  },
+  "limits": [
+    "Actual focus grant and injected Android focus callback handling, not an actual OS-generated focus denial or actual audio output quality/AVR/HDR acceptance",
+    "Exact diagnostic overlay differs from production parent by test-only source",
+    "No full ViewModel/Jellyfin end-to-end, physical device, product APK or production automatic fallback acceptance"
+  ]
+}
