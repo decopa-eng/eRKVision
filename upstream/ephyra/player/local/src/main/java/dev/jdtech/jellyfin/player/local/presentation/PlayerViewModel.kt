@@ -1128,6 +1128,7 @@ constructor(
 
         // Report the departed item stopped.
         val newId = mediaItem?.mediaId?.takeIf { it.isNotEmpty() }?.toItemId()
+        deviceSubtitles.onItemTransition(newId)
         // CE (#853): the same stream with another subtitle file is no new start.
         val transition =
             if (playlistSwap.reportsTransition()) playbackReporter.onItemTransition(newId) else null

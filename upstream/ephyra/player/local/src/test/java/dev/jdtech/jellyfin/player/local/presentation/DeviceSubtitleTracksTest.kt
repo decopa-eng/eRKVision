@@ -247,4 +247,47 @@ class DeviceSubtitleTracksTest {
         assertTrue(s.deviceSubtitles.of(movie).isEmpty())
         assertEquals(1, s.files.closeCalls)
     }
+
+    @Test
+    fun `copy from an item left and revisited cannot attach to the new visit`() = runTest {
+        val s = setup()
+        val uri = "content://dutch"
+        s.files.pending[uri] = CompletableDeferred()
+        s.files.copies[uri] = DeviceSubtitleCopy.Copied(dutch)
+        s.deviceSubtitles.load(uri)
+        runCurrent()
+
+        s.currentItemId = episode
+        s.deviceSubtitles.onItemTransition(episode)
+        s.currentItemId = movie
+        s.deviceSubtitles.onItemTransition(movie)
+        s.files.pending.getValue(uri).complete(Unit)
+        runCurrent()
+
+        assertTrue(s.added.isEmpty())
+        assertTrue(s.deviceSubtitles.of(movie).isEmpty())
+        assertTrue(s.tracks.selections.isEmpty())
+        assertEquals(listOf(DeviceSubtitleFailure.UNREADABLE), s.failures)
+        s.load("content://fresh", french, this)
+        assertEquals(listOf(french), s.added)
+        assertEquals(listOf(french), s.deviceSubtitles.of(movie))
+    }
+
+    @Test
+    fun `same item reload does not retire a pending copy`() = runTest {
+        val s = setup()
+        val uri = "content://dutch"
+        s.files.pending[uri] = CompletableDeferred()
+        s.files.copies[uri] = DeviceSubtitleCopy.Copied(dutch)
+        s.deviceSubtitles.load(uri)
+        runCurrent()
+
+        s.deviceSubtitles.onItemTransition(movie)
+        s.files.pending.getValue(uri).complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf(dutch), s.added)
+        assertEquals(listOf(dutch), s.deviceSubtitles.of(movie))
+        assertTrue(s.failures.isEmpty())
+    }
 }

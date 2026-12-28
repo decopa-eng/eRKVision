@@ -15,7 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * CE (#853): the subtitle files the user loads from the device in the phone player. A new file is
+ * CE (#853): the subtitle files the user loads from the device in the local player. A new file is
  * copied to the cache and added to the playing item ([addToPlaying]: mpv adds it to the file that
  * plays, ExoPlayer loads the item again at the same position). Its track is then the item's
  * subtitle until the user picks another track: the item's track choice is applied again whenever
@@ -39,6 +39,15 @@ internal class DeviceSubtitleTracks(
     private val list = DeviceSubtitleList()
 
     private var closed = false
+    private var observedItemId: ItemId? = null
+    private var itemEpoch = 0L
+
+    /** A different playing item retires pending copies, even if the original item returns. */
+    fun onItemTransition(itemId: ItemId?) {
+        if (closed || observedItemId == itemId) return
+        observedItemId = itemId
+        itemEpoch++
+    }
 
     /** The device file that is the subtitle of each item, until the user picks another track. */
     private val chosen = HashMap<ItemId, DeviceSubtitle>()
@@ -58,9 +67,17 @@ internal class DeviceSubtitleTracks(
                     failed(DeviceSubtitleFailure.UNREADABLE)
                     return
                 }
+        onItemTransition(itemId)
+        val epoch = itemEpoch
         scope.launch {
             val copy = files.copy(uri)
             if (closed) return@launch
+            // A copy may finish after A -> B -> A. Matching the ID alone is not sufficient.
+            // Keep the cached copy until close; another request may use the same content.
+            if (epoch != itemEpoch || currentItemId() != itemId) {
+                failed(DeviceSubtitleFailure.UNREADABLE)
+                return@launch
+            }
             when (copy) {
                 is DeviceSubtitleCopy.Failed -> failed(copy.reason)
                 is DeviceSubtitleCopy.Copied -> add(itemId, copy.subtitle)
@@ -69,13 +86,6 @@ internal class DeviceSubtitleTracks(
     }
 
     private fun add(itemId: ItemId, subtitle: DeviceSubtitle) {
-        // The player moved on while the file was read: the file was for the item left, so the
-        // user hears it was not loaded. The copy goes when the player closes: a copy is named
-        // after its content, so another item may use the same one.
-        if (currentItemId() != itemId) {
-            failed(DeviceSubtitleFailure.UNREADABLE)
-            return
-        }
         when (val added = list.add(itemId, subtitle)) {
             DeviceSubtitleList.Added.New -> {
                 chosen[itemId] = subtitle
