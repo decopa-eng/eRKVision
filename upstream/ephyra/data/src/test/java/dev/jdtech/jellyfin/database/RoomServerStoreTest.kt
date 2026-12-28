@@ -14,6 +14,11 @@ import dev.jdtech.jellyfin.domain.server.model.ServerWithAddressAndUser
 import dev.jdtech.jellyfin.domain.server.model.ServerWithAddresses
 import dev.jdtech.jellyfin.domain.server.model.User
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.assertNotEquals
+import kotlin.test.assertFailsWith
+import dev.jdtech.jellyfin.application.userdata.port.SyncServer
+import dev.jdtech.jellyfin.application.userdata.port.SyncUser
 import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -48,7 +53,8 @@ class RoomServerStoreTest {
             )
             .setDriver(AndroidSQLiteDriver())
             .build()
-    private val store = RoomServerStore(room.getServerDatabaseDao())
+    private val cipher = testJellyfinTokenCipher()
+    private val store = RoomServerStore(room.getServerDatabaseDao(), cipher)
 
     @AfterEach fun close() = room.close()
 
@@ -113,6 +119,32 @@ class RoomServerStoreTest {
         assertEquals(ServerWithAddresses(server, withAddresses.addresses, user), withAddresses)
         assertEquals(setOf(address, other), withAddresses.addresses.toSet())
         assertEquals(listOf(withAddresses), store.serversWithAddresses())
+    }
+
+    @Test
+    fun `stored credentials are encrypted and the sync relation returns only decoded tokens`() = runBlocking {
+        save()
+        val dao = room.getServerDatabaseDao()
+        val initial = dao.getUser(user.id)?.accessToken
+        assertTrue(initial?.startsWith("erkv-jellyfin-v1:") == true)
+        assertNotEquals(user.accessToken, initial)
+        assertNull(dao.getUser(bob.id)?.accessToken)
+        val sync = RoomPendingUserDataStore(dao, cipher)
+        assertEquals(
+            setOf(SyncUser(user.id, user.accessToken), SyncUser(bob.id, null)),
+            sync.targetOf(SyncServer(serverId, server.type))?.users?.toSet(),
+        )
+        val replacement = user.copy(accessToken = "new-synthetic-token")
+        store.insertUser(replacement)
+        assertEquals(replacement, store.user(user.id))
+        assertNotEquals(initial, dao.getUser(user.id)?.accessToken)
+        val unavailable = RoomServerStore(dao, JellyfinTokenCipher { error("missing key") })
+        assertFailsWith<JellyfinCredentialStorageException> { unavailable.user(user.id) }
+        assertFailsWith<JellyfinCredentialStorageException> { unavailable.insertUser(user) }
+        assertEquals(replacement, store.user(user.id))
+        store.deleteUser(user.id)
+        assertNull(dao.getUser(user.id))
+        assertEquals(bob, store.user(bob.id))
     }
 
     @Test

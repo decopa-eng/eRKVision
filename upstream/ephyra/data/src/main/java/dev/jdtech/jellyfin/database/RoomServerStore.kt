@@ -33,7 +33,10 @@ import kotlinx.coroutines.flow.map
  * its roles are [StoredServers], [ServerAddresses], [StoredUsers] and [UserLocks]; #966: and
  * [StoredTrackPreferences], the tracks each user picked by hand in a series.
  */
-class RoomServerStore(private val database: ServerDatabaseDao) :
+class RoomServerStore internal constructor(
+    private val database: ServerDatabaseDao,
+    private val cipher: JellyfinTokenCipher,
+) :
     StoredServers, ServerAddresses, StoredUsers, UserLocks, StoredTrackPreferences {
     override suspend fun server(id: ServerId): Server? = database.getServer(id)?.toServer()
 
@@ -41,16 +44,16 @@ class RoomServerStore(private val database: ServerDatabaseDao) :
         database.observeServer(id).map { it?.toServer() }
 
     override suspend fun serversWithAddresses(): List<ServerWithAddresses> =
-        database.getServersWithAddresses().map { it.toServerWithAddresses() }
+        database.getServersWithAddresses().map { it.toServerWithAddresses(cipher) }
 
     override suspend fun serverWithAddresses(id: ServerId): ServerWithAddresses =
-        database.getServerWithAddresses(id).toServerWithAddresses()
+        database.getServerWithAddresses(id).toServerWithAddresses(cipher)
 
     override suspend fun serverWithAddressAndUser(id: ServerId): ServerWithAddressAndUser? =
-        database.getServerWithAddressAndUser(id)?.toServerWithAddressAndUser()
+        database.getServerWithAddressAndUser(id)?.toServerWithAddressAndUser(cipher)
 
     override fun observeServerWithAddressAndUser(id: ServerId): Flow<ServerWithAddressAndUser?> =
-        database.observeServerWithAddressAndUser(id).map { it?.toServerWithAddressAndUser() }
+        database.observeServerWithAddressAndUser(id).map { it?.toServerWithAddressAndUser(cipher) }
 
     override fun observeServersCount(): Flow<Int> = database.observeServersCount()
 
@@ -85,19 +88,19 @@ class RoomServerStore(private val database: ServerDatabaseDao) :
 
     override suspend fun deleteAddress(id: ServerAddressId) = database.deleteServerAddress(id)
 
-    override suspend fun user(id: UserId): User? = database.getUser(id)?.toUser()
+    override suspend fun user(id: UserId): User? = database.getUser(id)?.toUser(cipher)
 
     override suspend fun users(serverId: ServerId): List<User> =
-        database.getUsers(serverId).map { it.toUser() }
+        database.getUsers(serverId).map { it.toUser(cipher) }
 
     override fun observeUsersCount(serverId: ServerId): Flow<Int> =
         database.observeUsersCount(serverId)
 
     override suspend fun currentUser(serverId: ServerId): User? =
-        database.getServerCurrentUser(serverId)?.toUser()
+        database.getServerCurrentUser(serverId)?.toUser(cipher)
 
     override fun observeCurrentUser(serverId: ServerId): Flow<User?> =
-        database.observeServerCurrentUser(serverId).map { it?.toUser() }
+        database.observeServerCurrentUser(serverId).map { it?.toUser(cipher) }
 
     override fun observeCurrentUserId(serverId: ServerId): Flow<UserId?> =
         database.observeServerCurrentUserId(serverId)
@@ -108,7 +111,12 @@ class RoomServerStore(private val database: ServerDatabaseDao) :
     override suspend fun clearCurrentUser(serverId: ServerId) =
         database.clearServerCurrentUser(serverId)
 
-    override suspend fun insertUser(user: User) = database.insertUser(user.toUserEntity())
+    override suspend fun insertUser(user: User) {
+        // Opening Room must finish fresh/legacy key admission before encryption,
+        // even if this is the first store call in a new process.
+        database.getServersCount()
+        database.insertUser(user.toUserEntity(cipher))
+    }
 
     override suspend fun deleteUser(id: UserId) = database.deleteUser(id)
 

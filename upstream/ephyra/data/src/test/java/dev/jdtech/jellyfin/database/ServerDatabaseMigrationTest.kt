@@ -88,6 +88,46 @@ class ServerDatabaseMigrationTest {
     /** #1294: the last schema before a source row says what version it took. */
     @Test fun `schema 26 migrates with its data`() = migratesWithData(26)
 
+    @Test fun `schema 27 migrates with its data`() = migratesWithData(27)
+
+    @Test
+    fun `schema 27 token migration rolls back all writes on second row failure`() = runBlocking {
+        helper.createDatabase(27).use { connection ->
+            connection.insertRows(27)
+            connection.insertSecondServer()
+            connection.execSQL(
+                "CREATE TRIGGER reject_second_token BEFORE UPDATE OF accessToken ON users " +
+                    "WHEN OLD.id = '$SECOND_USER' BEGIN SELECT RAISE(ABORT, 'synthetic rejection'); END",
+            )
+        }
+        val database = Room.databaseBuilder(context, ServerDatabase::class.java, dbFile.path)
+            .setDriver(AndroidSQLiteDriver())
+            .addMigrations(*MIGRATIONS.toTypedArray())
+            .build()
+        try {
+            assertTrue(runCatching { database.getServerDatabaseDao().getServers() }.isFailure)
+        } finally {
+            database.close()
+        }
+        AndroidSQLiteDriver().open(dbFile.path).use { connection ->
+            assertEquals(27L, connection.long("PRAGMA user_version"))
+            assertEquals(TOKEN, connection.text("SELECT accessToken FROM users WHERE id = '$USER'"))
+            assertEquals(SECOND_TOKEN, connection.text("SELECT accessToken FROM users WHERE id = '$SECOND_USER'"))
+            connection.execSQL("DROP TRIGGER reject_second_token")
+        }
+        val retry = Room.databaseBuilder(context, ServerDatabase::class.java, dbFile.path)
+            .setDriver(AndroidSQLiteDriver())
+            .addMigrations(*MIGRATIONS.toTypedArray())
+            .build()
+        try {
+            val store = RoomServerStore(retry.getServerDatabaseDao(), CIPHER)
+            assertEquals(TOKEN, store.user(USER.toUserId())!!.accessToken)
+            assertEquals(SECOND_TOKEN, store.user(SECOND_USER.toUserId())!!.accessToken)
+        } finally {
+            retry.close()
+        }
+    }
+
     @Test
     fun `an older build leaves a newer database intact`() = runBlocking {
         val file = context.getDatabasePath("servers")
@@ -141,7 +181,9 @@ class ServerDatabaseMigrationTest {
                 )
                 assertEquals(
                     listOf(USER to TOKEN, SECOND_USER to SECOND_TOKEN),
-                    rows("SELECT id, accessToken FROM users ORDER BY id"),
+                    rows("SELECT id, accessToken FROM users ORDER BY id").map { (id, envelope) ->
+                        id to CIPHER.decrypt(if (id == USER) SERVER else SECOND_SERVER, id, envelope)
+                    },
                 )
                 assertEquals(
                     listOf(USER to ADDRESS_ID, SECOND_USER to SECOND_ADDRESS_ID),
@@ -663,7 +705,9 @@ class ServerDatabaseMigrationTest {
                 ServerType.JELLYFIN,
                 dao.getServer(SERVER.toServerId())!!.toServer().serverType,
             )
-            assertEquals(TOKEN, dao.getServerCurrentUser(SERVER.toServerId())!!.accessToken)
+            val rawToken = dao.getServerCurrentUser(SERVER.toServerId())!!.accessToken
+            assertTrue(rawToken?.startsWith("erkv-jellyfin-v1:") == true)
+            assertEquals(TOKEN, RoomServerStore(dao, CIPHER).currentUser(SERVER.toServerId())!!.accessToken)
             assertEquals(ADDRESS, dao.getServerCurrentAddress(SERVER.toServerId())!!.address)
             assertEquals("Movie", dao.getMovie(MOVIE.toItemId()).name)
             val source = dao.getSources(MOVIE.toItemId()).single()
@@ -766,7 +810,9 @@ class ServerDatabaseMigrationTest {
         assertEquals("jellyfin", text("SELECT type FROM servers WHERE id = '$SERVER'"))
         assertEquals(USER, text("SELECT currentUserId FROM servers WHERE id = '$SERVER'"))
         assertEquals(ADDRESS, text("SELECT address FROM serverAddresses WHERE id = '$ADDRESS_ID'"))
-        assertEquals(TOKEN, text("SELECT accessToken FROM users WHERE id = '$USER'"))
+        val envelope = text("SELECT accessToken FROM users WHERE id = '$USER'")
+        assertTrue(envelope?.startsWith("erkv-jellyfin-v1:") == true)
+        assertEquals(TOKEN, CIPHER.decrypt(SERVER, USER, envelope))
         assertEquals(1L, long("SELECT COUNT(*) FROM episodes WHERE seasonId = '$SEASON'"))
         assertEquals(PATH, text("SELECT path FROM sources WHERE itemId = '$MOVIE'"))
         assertEquals(42L, long("SELECT downloadId FROM sources WHERE itemId = '$MOVIE'"))
@@ -897,7 +943,8 @@ class ServerDatabaseMigrationTest {
         const val SCHEMA_DIR = "dev.jdtech.jellyfin.database.ServerDatabase"
 
         /** The hand-written migrations `DatabaseModule` adds; the rest are auto-migrations. */
-        val MIGRATIONS = listOf(MIGRATION_6_7)
+        val CIPHER = testJellyfinTokenCipher()
+        val MIGRATIONS = listOf(MIGRATION_6_7, jellyfinCredentialMigration(CIPHER) {})
 
         const val SERVER = "server"
         const val ADDRESS = "https://jellyfin.example"

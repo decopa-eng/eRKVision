@@ -42,7 +42,7 @@ import dev.jdtech.jellyfin.models.UserEntity
             PendingDownloadDto::class,
             SeriesTrackPreferenceDto::class,
         ],
-    version = 27,
+    version = 28,
     autoMigrations =
         [
             AutoMigration(from = 2, to = 3),

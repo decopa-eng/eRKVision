@@ -4,6 +4,8 @@ import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.PrimaryKey
+import dev.jdtech.jellyfin.database.JellyfinTokenCipher
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.ServerId
 import dev.jdtech.jellyfin.domain.common.model.UserId
 import dev.jdtech.jellyfin.domain.server.model.ProfileLockType
@@ -26,6 +28,7 @@ data class UserEntity(
     @PrimaryKey val id: UserId,
     val name: String,
     @ColumnInfo(index = true) val serverId: ServerId,
+    /** At schema 28 and later, an authenticated envelope, not a usable server token. */
     val accessToken: String? = null,
     /** Tag of the user's Jellyfin profile picture; null when they have none. */
     val primaryImageTag: String? = null,
@@ -37,12 +40,12 @@ data class UserEntity(
     @ColumnInfo(defaultValue = "pin") val lockType: String = ProfileLockType.PIN.value,
 )
 
-fun UserEntity.toUser(): User =
+internal fun UserEntity.toUser(cipher: JellyfinTokenCipher): User =
     User(
         id = id,
         name = name,
         serverId = serverId,
-        accessToken = accessToken,
+        accessToken = cipher.decrypt(serverId.asString(), id.asString(), accessToken),
         primaryImageTag = primaryImageTag,
         pinHash = pinHash,
         pinSalt = pinSalt,
@@ -50,12 +53,12 @@ fun UserEntity.toUser(): User =
         lockType = lockType,
     )
 
-fun User.toUserEntity(): UserEntity =
+internal fun User.toUserEntity(cipher: JellyfinTokenCipher): UserEntity =
     UserEntity(
         id = id,
         name = name,
         serverId = serverId,
-        accessToken = accessToken,
+        accessToken = cipher.encrypt(serverId.asString(), id.asString(), accessToken),
         primaryImageTag = primaryImageTag,
         pinHash = pinHash,
         pinSalt = pinSalt,
