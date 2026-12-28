@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "scope": "Device subtitle staging and nonprogressing stream component",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "fff4c3b2bad254c207321ee4506d1ada63c94973",
+  "tree": "db6a60dd692978c21014b3132c6e9f418deb29a8",
+  "parent": "33797e1b722e2f9cf772b0118ae95fc41bb0534e",
+  "workflow_head": "671d0c3915f0b028c8d335effcf16d7328f781ea",
+  "run_id": 52273633731,
+  "job_id": 161656443186,
+  "artifact_id": 18040897078,
+  "archive_bytes": 7934,
+  "archive_sha256": "bb63a2305a2d8f16b4b0a94cb53d2db0f045b589520dc51783c3ee64bccc4f23",
+  "archive_entries": 8,
+  "crc_valid": true,
+  "xml_sha256": "8423106fbaa6ac387ce06d0369b3617f89d8aa6796ca71e2176152c667e0243b",
+  "cases": 25,
+  "new_cases": [
+    "concurrent imports own separate staging files and publish a complete copy",
+    "nonprogressing document stream fails without spinning or publishing"
+  ],
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 3m 41s",
+  "limits": [
+    "component and shared player compilation only",
+    "not actual device content provider or installed runtime",
+    "does not address blocking reads or process-death cache recovery"
+  ]
+}

@@ -1,0 +1,89 @@
+name: Device subtitle session isolation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/device-subtitle-session-isolation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-device-subtitle-session-isolation
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify exact qualified import base and six-file session correction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52273633731 | jq -e '.head_sha=="671d0c3915f0b028c8d335effcf16d7328f781ea" and .path==".github/workflows/device-subtitle-import-staging.yml" and .status=="completed" and .conclusion=="success"' > evidence/parent-run.json
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-session-cache
+          test "$(git -C project rev-parse FETCH_HEAD)" = f7ce3c60f320724c4213d73773826642c5b3c626
+          git -C project checkout --detach f7ce3c60f320724c4213d73773826642c5b3c626
+          test "$(git -C project rev-parse HEAD^{tree})" = b19e8417f7cf02684d1d85fe4f0bd1ebf8c333ea
+          test "$(git -C project rev-parse HEAD^)" = c92cae990872e93365619a6924f35acf5dc69db5
+          test "$(git -C project rev-parse HEAD^^)" = fff4c3b2bad254c207321ee4506d1ada63c94973
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD^^ > evidence/source.txt
+          git -C project diff --name-only HEAD^^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/DeviceSubtitleFiles.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/di/DeviceSubtitleFilesModule.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracksTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCache.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCacheTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/DeviceSubtitleFiles.kt')" = 4eb126eb22e227db8e4ebe7dedd18d1d52ae5c66
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/di/DeviceSubtitleFilesModule.kt')" = c6d5e8dd18255b099fdfeb68f24cd115014ea410
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt')" = a8e8b91fe489582a13f791fbd47baf31d65dc54d
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracksTest.kt')" = ddea9f7b9fa87df96eef8a0807698b2cfffa1ad4
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCache.kt')" = 8bd49f79dd95c2f0956b1cf5585ed9ad6667b3de
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCacheTest.kt')" = b63cf880d5b23dfb512ac6236cf2b2c4d3fa0a47
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile shared player, verify changed lifetime tests and both Hilt graphs
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.presentation.DeviceSubtitleTracksTest --tests dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleSessionCacheTest :architecture:test --tests dev.jdtech.jellyfin.architecture.UuidBoundaryTest :app:phone:hiltJavaCompileLibreDebug :app:tv:hiltJavaCompileLibreDebug 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require twelve exact lifecycle cases and relevant architecture and DI checks
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.player.local.presentation.DeviceSubtitleTracksTest":set(["a new file becomes a track of the item and is selected","the same file again is the same track, selected again","a pick of a device track is not remembered for the series","the device file is selected again after a reload or the series' choice","a pick of the item's own track ends the device file's hold","a file read while the player moved on is not added, and the user hears so","without an item a file is refused as unreadable, and not read","a file that fails is reported with its reason","close retires only its own session and is idempotent","late copy after close never attaches or reports failure"]),"dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleSessionCacheTest":set(["same content in two sessions has separate lifetimes","retirement during blocked import cannot publish or recreate cache after cleanup"])}
+          folder=pathlib.Path("player/local/build/test-results/testDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==12
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for cls,ns in expected.items() for n in ns}
+          arch=[c for p in pathlib.Path("architecture/build/test-results/test").glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(arch)==2 and all(c.attrib["classname"]=="dev.jdtech.jellyfin.architecture.UuidBoundaryTest" for c in arch)
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases+arch)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for target in ("phone","tv"):
+              assert any(line.startswith("> Task :app:"+target+":hiltJavaCompileLibreDebug") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines()),target
+          result={"source":"f7ce3c60f320724c4213d73773826642c5b3c626","cases":12,"architecture_cases":2,"failures":0,"errors":0,"skips":0,"hilt_graphs":["phone","tv"]}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS exact subtitle session isolation",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: device-subtitle-session-isolation-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
