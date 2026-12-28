@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "scope": "Actual ExoPlayer embedded automatic Turkish audio/text selection and manual text off",
+  "qualification": "SOFTWARE_QUALIFIED (bounded engine emulator)",
+  "source": "3fc323ba1bcb9301db6f108177094b7e6987f3ca",
+  "tree": "2ca83471cec5eb997a50421d0d6eec65ebd82120",
+  "production_parent": "93b7804e05f8469c4c1f441e1f1f5eef8f993ddf",
+  "workflow_head": "7de8c03a713565263612f2e39b16835d0d2541ed",
+  "workflow_blob": "f23ddb2acc99847bd6ac9753803b114f48d0031c",
+  "run_id": 52347909737,
+  "job_id": 161907730051,
+  "artifact_id": 18071033760,
+  "archive_bytes": 121579,
+  "archive_entries": 16,
+  "archive_crc_valid": true,
+  "archive_sha256": "10465e5764a9f90fbb5d84c0a1e4001c5a08bd4624945e5e5c862eee2c3946d9",
+  "test_path": "upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/ExoLanguageSelectionInstrumentedTest.kt",
+  "fixture_sha256": "87c3001bcdbba7f369c8d79858aead2ac162330f8987191544fa7df453a0840a",
+  "fixture_duration_seconds": 35.021,
+  "test_apk_sha256": "e018c4b279a3ee6c66626a0dbe5e4a8db9beb521d7e4038ffd209bb3409fa35e",
+  "build": "BUILD SUCCESSFUL in 3m 23s",
+  "instrumentation_seconds": 4.014,
+  "methods": 1,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "markers": [
+    "PASS actual embedded audio and subtitle inventory eng,tur",
+    "PASS regional preference selected Media3 Turkish audio and subtitles",
+    "PASS manual subtitle off retained Turkish audio and advancing same item"
+  ],
+  "pretest_crash_buffer_empty": true,
+  "posttest_crash_buffer_empty": true,
+  "limits": [
+    "Test APK and fixture bytes not retained in archive; hashes recorded by CI",
+    "Direct actual ExoPlayer with explicit preference parameters, not installed product settings or PlayerViewModel integration",
+    "Not rendered pixels, physical audio output or external subtitle runtime"
+  ]
+}
