@@ -179,4 +179,56 @@ class SubtitleSyncDialogTest {
             assertEquals(500, expected)
             assertEquals(expected, appliedDelayMs)
         }
+
+    @Test
+    fun `cue effect refreshes on a new track snapshot even at the same index`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            var selected by mutableIntStateOf(0)
+            var version by mutableIntStateOf(0)
+            val loads = mutableListOf<Int>()
+            setContent {
+                SubtitleCueLoadEffect(selected, version) { loads += it }
+            }
+            waitForIdle()
+            runOnIdle {
+                assertEquals(listOf(0), loads)
+                version++
+            }
+            waitForIdle()
+            runOnIdle {
+                assertEquals(listOf(0, 0), loads)
+                selected = -1
+            }
+            waitForIdle()
+            runOnIdle {
+                assertEquals(listOf(0, 0, -1), loads)
+            }
+        }
+
+    @Test
+    fun `normal and Turkish document actions invoke only their own callback`() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val requests = mutableListOf<Boolean>()
+            setContent {
+                FindroidTheme(darkTheme = true) {
+                    PlayerSubtitleSyncSheet(
+                        tracks = emptyList(),
+                        selectedTrackIndex = -1,
+                        subtitleDelayMs = 0,
+                        availableCues = emptyList(),
+                        onTrackSelected = {},
+                        onDelayChanged = {},
+                        onDismiss = {},
+                        onLoadFromDevice = { requests += false },
+                        onLoadTurkishFromDevice = { requests += true },
+                    )
+                }
+            }
+            onNodeWithText("Load from device").performClick()
+            waitForIdle()
+            runOnIdle { assertEquals(listOf(false), requests) }
+            onNodeWithText("Load Turkish (Windows-1254)").performClick()
+            waitForIdle()
+            runOnIdle { assertEquals(listOf(false, true), requests) }
+        }
 }

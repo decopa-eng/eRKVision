@@ -6,6 +6,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -53,10 +54,7 @@ class SubtitleSyncDialogFragment : DialogFragment() {
                         val cues by viewModel.activeCues.collectAsStateWithLifecycle()
                         val isLoadingCues by viewModel.isLoadingCues.collectAsStateWithLifecycle()
 
-                        // The view model loads a track once and ignores asking again for it.
-                        LaunchedEffect(selectedTrackIndex) {
-                            viewModel.loadCuesForActiveTrack(selectedTrackIndex)
-                        }
+                        SubtitleCueLoadEffect(selectedTrackIndex, tracksVersion, viewModel::loadCuesForActiveTrack)
 
                         val tracks =
                             remember(choices, selectedTrackIndex) {
@@ -133,5 +131,19 @@ class SubtitleSyncDialogFragment : DialogFragment() {
 
     companion object {
         fun newInstance(): SubtitleSyncDialogFragment = SubtitleSyncDialogFragment()
+    }
+}
+
+/** A stream replacement can change the selected track's identity without changing its index. */
+@Composable
+internal fun SubtitleCueLoadEffect(
+    selectedTrackIndex: Int,
+    tracksVersion: Int,
+    loadCues: (Int) -> Unit,
+) {
+    // The ViewModel deduplicates unchanged cue keys. A new track snapshot must get a
+    // chance to reload after onTracksChanged has cleared the previous track's cues.
+    LaunchedEffect(selectedTrackIndex, tracksVersion) {
+        loadCues(selectedTrackIndex)
     }
 }
