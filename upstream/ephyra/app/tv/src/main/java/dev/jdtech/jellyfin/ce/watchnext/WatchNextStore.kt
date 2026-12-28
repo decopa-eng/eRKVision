@@ -41,7 +41,17 @@ class WatchNextStore @Inject constructor(@ApplicationContext context: Context) {
      */
     @Synchronized
     fun updateDismissed(before: Map<String, Long>, after: Map<String, Long>) {
-        dismissed = dismissed.filterKeys { it !in before } + after
+        val current = dismissed
+        val merged = after.toMutableMap()
+        // A launcher callback can add a dismissal or replace its position after the
+        // planner took its snapshot. Its observed change takes precedence over that plan.
+        for ((itemId, position) in current) {
+            if (before[itemId] != position) merged[itemId] = position
+        }
+        for (itemId in before.keys) {
+            if (itemId !in current) merged.remove(itemId)
+        }
+        dismissed = merged
     }
 
     fun clear() {
