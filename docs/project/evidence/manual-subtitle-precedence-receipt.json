@@ -1,0 +1,32 @@
+{
+  "name": "manual-subtitle-precedence",
+  "source": "5ce743574bd89f4f6f596ad88a5189775e1abca2",
+  "tree": "89788282ecbf0dc5c1ba26866e26becd55597f2b",
+  "parent": "74b14d0cc6c53c74111b49a03d8b1cf9d720c9f0",
+  "workflow_head": "4fcded893447b4f11aa9b5352ad915fddc69da66",
+  "run_id": 52335587891,
+  "job_id": 161865433513,
+  "artifact_id": 18066083051,
+  "archive_bytes": 7933,
+  "archive_sha256": "6341ffd085f42243596023f43f7adf01384760415c503aec043cd750d0304316",
+  "xml_sha256": "d4b6fb15b96db6853703aa465c3823102b8a3472b1f0f37f52c5f69bf0eb4e50",
+  "cases": 36,
+  "vm_lines": 2413,
+  "build": "BUILD SUCCESSFUL in 4m 1s",
+  "schema": 1,
+  "qualification": "SOFTWARE_QUALIFIED (bounded application service and shared player compile)",
+  "paths": [
+    "upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferences.kt",
+    "upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferencesTest.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt"
+  ],
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "compile_task": ":player:local:compileDebugKotlin",
+  "limits": [
+    "Not actual installed engine behavior, full automatic subtitle matrix or physical acceptance"
+  ]
+}

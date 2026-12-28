@@ -1,0 +1,81 @@
+name: Series track write order
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/series-track-write-order.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-series-track-write-order
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified preference predecessor and exact ordered write successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52336507333 | jq -e '.id==52336507333 and .head_sha=="a802ca05f820d5af0b6b828007556aa935721762" and .path==".github/workflows/track-preference-decision-epoch.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/track-preference-decision-epoch.yml?ref=a802ca05f820d5af0b6b828007556aa935721762' | jq -e '.sha=="490e621516f2dafa254edd2304cc15a9d1a2731f"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/series-track-write-order
+          test "$(git -C project rev-parse FETCH_HEAD)" = caede02ae2ef50324ad973b1b3294bbea66c865d
+          git -C project checkout --detach caede02ae2ef50324ad973b1b3294bbea66c865d
+          test "$(git -C project rev-parse HEAD^{tree})" = 3b21ceb634f432c5aed8db8bec3cc63dfbf6fe55
+          test "$(git -C project rev-parse HEAD^)" = 365aed3bacd3c706de0e49ba9896155994d28030
+          test "$(git -C project rev-parse HEAD~2)" = ec2628bf83c4ab14d63f1070bb1be231e603ade6
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferences.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferencesTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferences.kt')" = 8e7435eb1d0f138437d62148db079d3854729ff1
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferencesTest.kt')" = 271d41b4deb5fae3f6d7e92ee65d6d83314007be
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify affected series track preference service
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests dev.jdtech.jellyfin.application.playback.service.TrackPreferencesTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 40 exact preference cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.application.playback.service.TrackPreferencesTest"
+          expected=set(["an item without a series and without picks is only reset","an item the player has no item for is only reset","a series without a signed-in user is only reset and reads nothing","the series' choice read ahead is applied with the reset in one selection","a choice still being read is applied after the reset, once it is read","the series' choice is read once and kept for its next items","another series is read on its own","a read that fails gives no choice, as if none was saved","a series with nothing saved applies no pick after the reset","an item with a start language starts in it when nothing was picked","the series' audio choice wins over the start language","a series' subtitle choice keeps the start language for audio","an audio track picked while the series' choice is read keeps the start language out","audio turned off while the series' choice is read keeps the start language out","a saved audio choice read after a pick by hand is not applied over it","an audio track picked in a movie wins over the start language","the same tracks of an item get their choice once","an item that gets more tracks gets its choice again","new streams for the queue get their choice again","a pick in a movie is kept for the open player and applied at once","a nameless track picked in a movie forgets the earlier pick of its kind","picks in a movie belong to that item","audio switched off is never remembered","a pick in a series is saved, read back, and applied to the next episode","subtitles switched off in a series are saved as off","a nameless track picked in a series is not saved","without a signed-in user a pick in a series is not saved","a save that fails still reads the series' choice back","a switch in a series waits until the pick is written and read back","a switch in a movie has nothing to wait for","a pick selects the track its choice matches","a pick of no track turns subtitles off and leaves audio alone","a pick that matches no track is left out, and the others keep their order","a late saved subtitle cannot replace a manual Turkish selection","late saved subtitle cannot undo None and later episodes retain None","device subtitle protects current manual choice without saving it to the series","leaving and returning before tracks arrive retires the older pending decision","a newer track set or same-item stream replacement retires the previous decision","rapid same-series picks persist in selection order across a series switch","queued preferences do not start a save after the account changes"])
+          folder=pathlib.Path("application/build/test-results/test")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==40
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith('> Task :application:test') and 'SKIPPED' not in line and 'NO-SOURCE' not in line for line in log.splitlines())
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"caede02ae2ef50324ad973b1b3294bbea66c865d","cases":40,"failures":0,"errors":0,"skips":0},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: series-track-write-order-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/application/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
