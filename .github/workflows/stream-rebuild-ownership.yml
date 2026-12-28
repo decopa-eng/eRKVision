@@ -1,0 +1,83 @@
+name: Stream rebuild ownership
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stream-rebuild-ownership.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact five-path candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git 026f717e7685d8ae5e9539840f96155abae5ad46
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 026f717e7685d8ae5e9539840f96155abae5ad46
+          test "$(git -C project rev-parse HEAD^{tree})" = 5400ee1d932f338ba2b3eb8c829ffd34f4d57723
+          test "$(git -C project rev-parse HEAD^)" = 6962a56e1aa2b1c66943d9e40db0bd97a4ddef0e
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/QueueRebuild.kt' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitches.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/RebuildQueueTest.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitchesTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/QueueRebuild.kt')" = 73f6049d4a29f4dfc25f01764e81f8c681964c5b
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitches.kt')" = 61b4732482f0db73584111c55badb0c3ecb0c020
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/RebuildQueueTest.kt')" = e7670705c9bc7023cd1cee9d080cd7733303cb17
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitchesTest.kt')" = 60e9d84e3717cda8cda1bf2a7932d580381df0f6
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = 1e8dd1c27d79c17bcc1019682621a48e49a939a5
+          test "$(wc -l < 'project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" -le 2424
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test stream source identity and queue replacement ownership
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests dev.jdtech.jellyfin.application.playback.service.RebuildQueueTest --tests dev.jdtech.jellyfin.application.playback.service.StreamSwitchesTest :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.domain.QueueRebuildTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 36 distinct passing stream rebuild cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.application.playback.service.RebuildQueueTest":("project/upstream/ephyra/application/build/test-results/test/TEST-dev.jdtech.jellyfin.application.playback.service.RebuildQueueTest.xml",["every item gets a new stream, in the queue's order","items that come in while a stream is asked for get one too, in the queue's order","an item that left the queue meanwhile is forgotten and not returned","a failed rebuild still forgets what left the queue","changedSourceWithSameIdGetsFreshStream","duplicateIdsAreRejectedBeforeRecreatingAnything","wrongResultIdentityCannotBePublished"]),"dev.jdtech.jellyfin.application.playback.service.StreamSwitchesTest":("project/upstream/ephyra/application/build/test-results/test/TEST-dev.jdtech.jellyfin.application.playback.service.StreamSwitchesTest.xml",["a second quality switch wins when the first one's streams come in last","a failed older switch does not roll the newer one back","a failed switch rolls back to the quality that plays","a quality switch after an audio pick keeps the pick","the playing item keeps its track on a quality switch","picking the playing track again undoes a pick on its way","closing the player during a switch changes no setting","a cancelled switch still forgets the items that left the queue","following the network asks for the queue under its cap and stores nothing","a failed follow stores nothing","a pick after a follow is stored and wins","following again while that follow is on its way asks once","a failed pick puts back the setting of its own network","picking the quality that plays stores it","an item asked for under another cap shows that cap and a failed pick goes back to it","a failed pick puts back each network's own setting","a follow keeps the pick it cancels, also when it fails","a failed switch goes back to the cap of an item that started meanwhile","playingAt changes nothing while a switch is on its way","an item asked for under the setting of the network in use shows its cap","an item asked for on the other network has the queue asked for again","the same item again is not looked at, so a reload during an item keeps its stream","a download has no cap to follow","an item after a download is looked at again","replacementCancelsOldAudioAndPreservesExplicitQualityPreference","retiredNonCooperativeRequestCannotForgetReplacementReservationsOrPublish","replacementOfSameItemReevaluatesNetworkCap"]),"dev.jdtech.jellyfin.player.local.domain.QueueRebuildTest":("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-dev.jdtech.jellyfin.player.local.domain.QueueRebuildTest.xml",["neighbours that arrive while the queue is rebuilt are in it, around the playing item","a jump in the queue while the queue is rebuilt is not undone"])}
+          for cls,(report,names) in expected.items():
+              path=pathlib.Path(report)
+              cases=ET.parse(path).getroot().findall("testcase")
+              assert len(cases)==len(names)
+              assert {c.attrib["name"].removesuffix("()") for c in cases}==set(names)
+              assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":application:compileKotlin",":player:local:compileDebugKotlin"):
+              assert any(line.startswith("> Task "+task) and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS 36 distinct stream rebuild cases and application/local compile")
+          PY
+      - name: Preserve raw XML even after failure
+        if: always()
+        run: |
+          mkdir -p evidence
+          for report in 'project/upstream/ephyra/application/build/test-results/test/TEST-dev.jdtech.jellyfin.application.playback.service.RebuildQueueTest.xml' 'project/upstream/ephyra/application/build/test-results/test/TEST-dev.jdtech.jellyfin.application.playback.service.StreamSwitchesTest.xml' 'project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-dev.jdtech.jellyfin.player.local.domain.QueueRebuildTest.xml'; do
+            if test -f "$report"; then cp "$report" evidence/; fi
+          done
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: stream-rebuild-ownership-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
