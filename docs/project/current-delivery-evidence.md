@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 609 checkpoint
+# Current delivery evidence register — revision 610 checkpoint
+
+**Revision 610 bounded diagnostic privacy:** [c398e668](https://github.com/decopa-eng/eRKVision/commit/c398e6686d02744480fa341e8d0efbec4649a6ef) masks incomplete trailing URL authority when log scan truncation would lose the credential delimiter, retaining bounded scan and ordinary complete paths. One new case, 13 affected JVM cases, TESTING. Original bitmap preflight still active; conditional recovery unchanged. No new product or field qualification.
 
 **Revision 609 preflight recovery:** original bitmap [52363076543](https://github.com/decopa-eng/eRKVision/actions/runs/52363076543) remains active before compilation. Added a fail-closed completion-trigger recovery path only if exact original preflight failed before any test; combined 6+20 cases on pinned cumulative source in one compile, no manual replay. Original SUCCESS still triggers normal parse gate; no new result claimed. Scope 52366772226 successful, no production or installed change.
 

@@ -1,0 +1,81 @@
+name: Playback log truncated authority
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/playback-log-truncated-authority.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-playback-log-truncated-authority
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified URL privacy predecessor and exact bounded-scan successor
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52366031045 | jq -e '.id==52366031045 and .head_sha=="2837b0184ae9ddf9c72b657ac764f931b6f5a231" and .path==".github/workflows/playback-log-url-privacy.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/playback-log-url-privacy.yml?ref=2837b0184ae9ddf9c72b657ac764f931b6f5a231' | jq -e '.sha=="967e869d190ae0d3a4031b41aac5185628886349"' > evidence/predecessor-workflow.json
+          git init project
+          timeout 180 git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/playback-log-truncated-authority
+          test "$(git -C project rev-parse FETCH_HEAD)" = c398e6686d02744480fa341e8d0efbec4649a6ef
+          git -C project checkout --detach c398e6686d02744480fa341e8d0efbec4649a6ef
+          test "$(git -C project rev-parse HEAD^{tree})" = dd881858c5ba65483483cf6fecc9a87fe70c81f4
+          test "$(git -C project rev-parse HEAD^)" = 287313b8f052577eba820c97cfbcd4f24962c1ad
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLog.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLogTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLog.kt')" = cf5d34908fc5f9e03293025bbcb6b08d1d1e2437
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLogTest.kt')" = d45637b8669619776afd20e1ace56f2b745d62d1
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify affected playback log privacy and retention
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests dev.jdtech.jellyfin.application.log.service.PlaybackLogTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require thirteen exact playback log cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.application.log.service.PlaybackLogTest"
+          expected=set(["nothing is kept while no playback is open","lines are kept for a while after the end, for the stop report","setting the wall clock back does not reopen an ended attempt","the export has the header, each attempt and its lines with time and level","each attempt starts with the attempt header, read when it begins","the first item joins the attempt begun before the engine, a later one begins anew","only the last two attempts are kept","a long attempt keeps its start and its end and counts what was left out","an error adds its causes","long lines are cut","URL user info and fragment credentials are masked in exported diagnostics","bounded log scan masks authority even when truncation hides the at delimiter","tokens and query strings never reach the log"])
+          folder=pathlib.Path("application/build/test-results/test")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==13
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :application:test") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"c398e6686d02744480fa341e8d0efbec4649a6ef","cases":13,"failures":0,"errors":0,"skips":0},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: playback-log-truncated-authority-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/application/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
