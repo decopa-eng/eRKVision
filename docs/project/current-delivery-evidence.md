@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 630 checkpoint
+# Current delivery evidence register — revision 631 checkpoint
+
+**Revision 631:** [52399784030](https://github.com/decopa-eng/eRKVision/actions/runs/52399784030) source-fetch timeout (124) before TV assembly; actual archive and branch identities verified ([receipt](evidence/credential-cumulative-tv-fetch-timeout-receipt.json)). Phone installed receipt independently rechecked; TV retry uses one bounded two-ref fetch and verifies no prior build. No TV runtime result or performance claim.
 
 **Revision 630 F-084/F-086:** [52395632925](https://github.com/decopa-eng/eRKVision/actions/runs/52395632925) actual same-signer optimized phone update retained account and playback without login, five fixture cases and zero crashes ([receipt](evidence/credential-cumulative-phone-upgrade-receipt.json)). Exact TV upgrade and bounded startup comparison now TESTING. No release or feature-wide acceptance inferred.
 
