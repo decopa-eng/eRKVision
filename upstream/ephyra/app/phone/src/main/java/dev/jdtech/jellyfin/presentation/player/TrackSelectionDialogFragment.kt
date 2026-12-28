@@ -10,6 +10,7 @@ import androidx.media3.common.C
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.jdtech.jellyfin.BasePlayerActivity
 import dev.jdtech.jellyfin.player.local.R
+import dev.jdtech.jellyfin.player.local.mapping.TrackDialogSnapshot
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
 import java.lang.IllegalStateException
 
@@ -30,18 +31,19 @@ class TrackSelectionDialogFragment : DialogFragment() {
         return activity?.let { activity ->
             // CE (#596): the view model says what to list: during a transcode the audio tracks
             // are the file's, not the one track the stream carries.
-            val choices = viewModel.trackChoices(type)
+            val vm = viewModel
+            val snapshot = TrackDialogSnapshot(vm.player.currentMediaItem?.mediaId, vm.tracksVersion.value)
+            val choices = vm.trackChoices(type)
             val builder = MaterialAlertDialogBuilder(activity)
             builder.setTitle(getString(titleResource)).setSingleChoiceItems(
                 arrayOf(getString(R.string.none)) +
                     choices.names, // Add "None" at the top of the list
                 choices.selected + 1, // Add 1 to the index to account for the "None" item
             ) { dialog, which ->
-                viewModel.switchToTrack(
-                    type,
-                    which - 1, // Minus 1 to get the correct group without the "None" item. "None"
-                    // becomes -1
-                )
+                // Do not apply an old list position to a new item or replaced stream.
+                if (snapshot.canSelect(vm.player.currentMediaItem?.mediaId, vm.tracksVersion.value, which, choices.names.size + 1)) {
+                    vm.switchToTrack(type, which - 1)
+                }
                 dialog.dismiss()
             }
             builder.create()

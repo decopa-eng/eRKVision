@@ -108,6 +108,7 @@ import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
 import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
 import dev.jdtech.jellyfin.player.local.R as PlayerR
 import dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleFailure
+import dev.jdtech.jellyfin.player.local.mapping.TrackDialogSnapshot
 import dev.jdtech.jellyfin.player.local.presentation.PlayerAction
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
@@ -905,7 +906,7 @@ fun TvPlayerScreen(
             PlayerDialog.AUDIO -> {
                 val version by viewModel.tracksVersion.collectAsStateWithLifecycle()
                 val snapshot = remember(uiState.currentItemId, version) {
-                    TvTrackDialogSnapshot(viewModel.player.currentMediaItem?.mediaId, viewModel.tracksVersion.value)
+                    TrackDialogSnapshot(viewModel.player.currentMediaItem?.mediaId, viewModel.tracksVersion.value)
                 }
                 val choices = remember(snapshot) { viewModel.trackChoices(C.TRACK_TYPE_AUDIO) }
                 TvSelectionDialog(
@@ -923,7 +924,7 @@ fun TvPlayerScreen(
             PlayerDialog.SUBTITLES -> {
                 val version by viewModel.tracksVersion.collectAsStateWithLifecycle()
                 val snapshot = remember(uiState.currentItemId, version) {
-                    TvTrackDialogSnapshot(viewModel.player.currentMediaItem?.mediaId, viewModel.tracksVersion.value)
+                    TrackDialogSnapshot(viewModel.player.currentMediaItem?.mediaId, viewModel.tracksVersion.value)
                 }
                 val choices = remember(snapshot) { viewModel.trackChoices(C.TRACK_TYPE_TEXT) }
                 // Observed: the next item starts at 0 also while the dialog is open.

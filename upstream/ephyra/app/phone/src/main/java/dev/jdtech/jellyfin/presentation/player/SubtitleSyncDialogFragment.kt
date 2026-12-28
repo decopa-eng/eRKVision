@@ -24,6 +24,7 @@ import androidx.media3.common.C
 import com.google.android.material.R as MaterialR
 import dev.jdtech.jellyfin.BasePlayerActivity
 import dev.jdtech.jellyfin.PlayerActivity
+import dev.jdtech.jellyfin.player.local.mapping.TrackDialogSnapshot
 
 class SubtitleSyncDialogFragment : DialogFragment() {
     private val playerActivity by lazy { requireActivity() as BasePlayerActivity }
@@ -45,8 +46,11 @@ class SubtitleSyncDialogFragment : DialogFragment() {
                         // Read again on each track change: the next item's tracks come after
                         // its id, and a pick here is only playing once the tracks change.
                         val tracksVersion by viewModel.tracksVersion.collectAsStateWithLifecycle()
+                        val snapshot = remember(tracksVersion) {
+                            TrackDialogSnapshot(viewModel.player.currentMediaItem?.mediaId, viewModel.tracksVersion.value)
+                        }
                         val choices =
-                            remember(tracksVersion) { viewModel.trackChoices(C.TRACK_TYPE_TEXT) }
+                            remember(snapshot) { viewModel.trackChoices(C.TRACK_TYPE_TEXT) }
                         var selectedTrackIndex by
                             remember(choices) { mutableIntStateOf(choices.selected) }
                         val delayMs by viewModel.subtitleDelay.collectAsStateWithLifecycle()
@@ -79,8 +83,14 @@ class SubtitleSyncDialogFragment : DialogFragment() {
                             initialTab = playerActivity.subtitleSheetTab,
                             onTabChanged = { playerActivity.subtitleSheetTab = it },
                             onTrackSelected = { newIndex ->
-                                selectedTrackIndex = newIndex
-                                viewModel.switchToTrack(C.TRACK_TYPE_TEXT, newIndex)
+                                if (snapshot.canSelect(
+                                        viewModel.player.currentMediaItem?.mediaId,
+                                        viewModel.tracksVersion.value, newIndex + 1, choices.names.size + 1,
+                                    )
+                                ) {
+                                    selectedTrackIndex = newIndex
+                                    viewModel.switchToTrack(C.TRACK_TYPE_TEXT, newIndex)
+                                }
                             },
                             onDelayChanged = { newDelay -> viewModel.setSubtitleDelay(newDelay) },
                             onDismiss = { dismiss() },
