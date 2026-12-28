@@ -28,13 +28,20 @@ jobs:
           p=json.load(open("evidence/parent-run.json"))
           assert p["head_sha"]=="9a9c6a45699d6100294264daf4aef7248a728610" and p["status"]=="completed" and p["conclusion"]=="success"
           PY
+          gh api repos/decopa-eng/eRKVision/actions/runs/52245652252 > evidence/previous-integration-run.json
+          python3 - <<'PY'
+          import json
+          p=json.load(open("evidence/previous-integration-run.json"))
+          assert p["head_sha"]=="bb6acbe99808a3c9589a77d38b4fea270461e0bc" and p["status"]=="completed" and p["conclusion"]=="failure"
+          PY
           git init project
-          git -C project fetch --depth=53 --no-tags https://github.com/decopa-eng/eRKVision.git 482f9c41bed75474d935ed0acc75818759185c42
+          git -C project fetch --depth=55 --no-tags https://github.com/decopa-eng/eRKVision.git 6f15689cc3898ef89fdd17f054b3cb62a2273d07
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = 482f9c41bed75474d935ed0acc75818759185c42
-          test "$(git -C project rev-parse HEAD^{tree})" = 4a0f2cf47fc9577653110ab1226567f671613712
-          test "$(git -C project rev-parse HEAD~52)" = 701144a55e5041ef9a99327fab1a20c04671c67f
-          test "$(git -C project rev-list --count 701144a55e5041ef9a99327fab1a20c04671c67f..HEAD)" = 52
+          test "$(git -C project rev-parse HEAD)" = 6f15689cc3898ef89fdd17f054b3cb62a2273d07
+          test "$(git -C project rev-parse HEAD^{tree})" = 8d1e54ed5a407a80cd1e99b91997c7c22c2a4508
+          test "$(git -C project rev-parse HEAD~2)" = 482f9c41bed75474d935ed0acc75818759185c42
+          test "$(git -C project rev-parse HEAD~54)" = 701144a55e5041ef9a99327fab1a20c04671c67f
+          test "$(git -C project rev-list --count 701144a55e5041ef9a99327fab1a20c04671c67f..HEAD)" = 54
           git -C project diff --name-only 701144a55e5041ef9a99327fab1a20c04671c67f HEAD | LC_ALL=C sort > evidence/paths.txt
           cat > expected.txt <<'PATHS'
           upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt
@@ -83,6 +90,7 @@ jobs:
           upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerMediaSessions.kt
           upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
           upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/PlaybackServiceOwnershipTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/PlayerInvariantsTest.kt
           upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmissionTest.kt
           upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/NeighbourLoaderTest.kt
           upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerResolvedStreamTest.kt
@@ -106,19 +114,14 @@ jobs:
           PATHS
           diff -u expected.txt evidence/paths.txt
           git -C project diff --exit-code 701144a55e5041ef9a99327fab1a20c04671c67f HEAD -- upstream/ephyra/docs/architecture upstream/ephyra/architecture/size-ceilings.txt
-          test "$(git -C project rev-parse HEAD^)" = df0e6c07f265a863771c79bfe428f56ad38ef17e
-          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/correction-paths.txt
-          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmission.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeLive.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeTransaction.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmissionTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackStateTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt' | LC_ALL=C sort > expected-correction.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/correction-paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackSurfaceOwner.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/PlayerInvariantsTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackSurfaceOwnerTest.kt' | LC_ALL=C sort > expected-correction.txt
           diff -u expected-correction.txt evidence/correction-paths.txt
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmission.kt')" = 72f87733f8c5099bce889245a9944b3a54dfead0
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt')" = fcb7f127cf8fab9aa1dfaa13fbe1e781d9aa815c
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt')" = 7feac218f076992c9873b710d4ebae50c52f62dc
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeLive.kt')" = 7fb455c9d69d96ff49953e147076f4e9872644fc
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeTransaction.kt')" = 2548ed5e21c5ffdbacd5c4df66e952b3f730768e
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmissionTest.kt')" = 9773b6f907aaafc001f80615eb5f502700b8e416
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackStateTest.kt')" = 52353804dddfda1023e5f679af44124d9e380444
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt')" = 0ae2fd10e09b38499906b211461e03a6357c661b
-          git -C project rev-parse HEAD HEAD^{tree} HEAD~52 > evidence/source.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackSurfaceOwner.kt')" = 54a45aed095321bea153e460360123fcc552a462
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/PlayerInvariantsTest.kt')" = 4f07533a603872133a6b0a5148d02278b120fbc8
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackSurfaceOwnerTest.kt')" = 9cd369c206b1f6166f9a660092d0366aae453fe5
+          git -C project diff --exit-code HEAD~2 HEAD -- upstream/ephyra/application upstream/ephyra/domain upstream/ephyra/app
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~2 HEAD~54 > evidence/source.txt
           git -C project log --format='%H %s' 701144a55e5041ef9a99327fab1a20c04671c67f..HEAD > evidence/commits.txt
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -127,26 +130,25 @@ jobs:
           key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
           restore-keys: |
             erkvision-gradle-modules-v1-Linux-X64-
-      - name: Execute affected module regressions and compile both actual apps after typed ID correction
+      - name: Execute affected module regressions and compile both actual apps after invariant and surface correction
         working-directory: project/upstream/ephyra
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
-          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest :application:test :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
       - name: Require complete affected suite results and actual app compiles
         working-directory: project/upstream/ephyra
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json, pathlib, xml.etree.ElementTree as ET
-          required=set(["dev.jdtech.jellyfin.application.playback.service.PlayQueueTest","dev.jdtech.jellyfin.application.playback.service.PlaybackReporterTest","dev.jdtech.jellyfin.application.playback.service.RebuildQueueTest","dev.jdtech.jellyfin.application.playback.service.ResolvePlaybackTest","dev.jdtech.jellyfin.application.playback.service.StreamSwitchesTest","dev.jdtech.jellyfin.application.playback.service.TranscodeAudioTest","dev.jdtech.jellyfin.player.local.PlaybackServiceOwnershipTest","dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmissionTest","dev.jdtech.jellyfin.player.local.domain.NeighbourLoaderTest","dev.jdtech.jellyfin.player.local.domain.PlaylistManagerResolvedStreamTest","dev.jdtech.jellyfin.player.local.engine.AudioDelayEngineContractTest","dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackStateTest","dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest","dev.jdtech.jellyfin.player.local.engine.EngineLifetimeTest","dev.jdtech.jellyfin.player.local.engine.exo.DolbyVisionBaseLayerTest","dev.jdtech.jellyfin.player.local.engine.exo.VideoDecoderFailureTest","dev.jdtech.jellyfin.player.local.engine.mpv.MpvAudioFocusInterruptionTest","dev.jdtech.jellyfin.player.local.engine.mpv.MpvPlayRequestTest","dev.jdtech.jellyfin.player.local.mapping.PlaybackErrorsTest","dev.jdtech.jellyfin.player.local.presentation.EngineChangeLiveTest","dev.jdtech.jellyfin.player.local.presentation.PlaybackCallbackOwnerTest","dev.jdtech.jellyfin.player.local.presentation.PlaybackEngineOwnerTest","dev.jdtech.jellyfin.player.local.presentation.PlaybackNavigationTest","dev.jdtech.jellyfin.player.local.presentation.PlaybackSurfaceOwnerTest","dev.jdtech.jellyfin.player.local.presentation.PlayerMediaSessionsTest","dev.jdtech.jellyfin.player.local.presentation.PlayerOwnershipReleaseTest","dev.jdtech.jellyfin.player.local.presentation.PlayerTextTracksTest"])
+          required=set(["dev.jdtech.jellyfin.player.local.PlaybackServiceOwnershipTest","dev.jdtech.jellyfin.player.local.PlayerInvariantsTest","dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmissionTest","dev.jdtech.jellyfin.player.local.domain.NeighbourLoaderTest","dev.jdtech.jellyfin.player.local.domain.PlaylistManagerResolvedStreamTest","dev.jdtech.jellyfin.player.local.engine.AudioDelayEngineContractTest","dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackStateTest","dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest","dev.jdtech.jellyfin.player.local.engine.EngineLifetimeTest","dev.jdtech.jellyfin.player.local.engine.exo.DolbyVisionBaseLayerTest","dev.jdtech.jellyfin.player.local.engine.exo.VideoDecoderFailureTest","dev.jdtech.jellyfin.player.local.engine.mpv.MpvAudioFocusInterruptionTest","dev.jdtech.jellyfin.player.local.engine.mpv.MpvPlayRequestTest","dev.jdtech.jellyfin.player.local.mapping.PlaybackErrorsTest","dev.jdtech.jellyfin.player.local.presentation.EngineChangeLiveTest","dev.jdtech.jellyfin.player.local.presentation.PlaybackCallbackOwnerTest","dev.jdtech.jellyfin.player.local.presentation.PlaybackEngineOwnerTest","dev.jdtech.jellyfin.player.local.presentation.PlaybackNavigationTest","dev.jdtech.jellyfin.player.local.presentation.PlaybackSurfaceOwnerTest","dev.jdtech.jellyfin.player.local.presentation.PlayerMediaSessionsTest","dev.jdtech.jellyfin.player.local.presentation.PlayerOwnershipReleaseTest","dev.jdtech.jellyfin.player.local.presentation.PlayerTextTracksTest"])
           seen=set()
           counts={}
           for name,folder,minimum in [
-              ("player","player/local/build/test-results/testDebugUnitTest",637),
-              ("application","application/build/test-results/test",529),
+              ("player","player/local/build/test-results/testDebugUnitTest",753),
               ("architecture","architecture/build/test-results/test",75),
           ]:
               cases=[c for p in pathlib.Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
@@ -155,12 +157,16 @@ jobs:
               assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases),name
               seen.update(c.attrib["classname"] for c in cases)
               counts[name]=len(cases)
+              if name=="player":
+                  surface=[c for c in cases if c.attrib["classname"].endswith(".PlaybackSurfaceOwnerTest")]
+                  assert len(surface)==11
+                  assert {"closeDuringDetachCannotReattachClosedSession","closeDuringAttachRevokesInFlightBinding","nestedBindDuringDetachCannotReplaceCleanupOwnership"}<={c.attrib["name"].removesuffix("()") for c in surface}
           assert required<=seen,sorted(required-seen)
           log=pathlib.Path("../../../evidence/regression.txt").read_text()
           assert "BUILD SUCCESSFUL" in log
-          for task in (":player:local:compileDebugKotlin",":application:compileKotlin",":app:phone:compileLibreDebugKotlin",":app:tv:compileLibreDebugKotlin"):
+          for task in (":player:local:compileDebugKotlin",":app:phone:compileLibreDebugKotlin",":app:tv:compileLibreDebugKotlin"):
               assert "> Task "+task in log.splitlines(),task
-          result={"counts":counts,"total":sum(counts.values()),"failures":0,"errors":0,"skips":0,"changed_test_classes":len(required),"phone_compile":True,"tv_compile":True}
+          result={"counts":counts,"total":sum(counts.values()),"failures":0,"errors":0,"skips":0,"changed_player_test_classes":len(required),"retained_application_cases":558,"retained_application_source":"482f9c41bed75474d935ed0acc75818759185c42","phone_compile":True,"tv_compile":True}
           pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
           print("PASS cumulative playback ownership",result)
           PY
@@ -172,7 +178,6 @@ jobs:
           path: |
             evidence/
             project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
-            project/upstream/ephyra/application/build/test-results/test/
             project/upstream/ephyra/architecture/build/test-results/test/
           retention-days: 3
           if-no-files-found: warn

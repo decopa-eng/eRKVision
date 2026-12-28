@@ -1,0 +1,65 @@
+{
+  "revision": 506,
+  "source": "482f9c41bed75474d935ed0acc75818759185c42",
+  "tree": "4a0f2cf47fc9577653110ab1226567f671613712",
+  "baseline": "701144a55e5041ef9a99327fab1a20c04671c67f",
+  "workflow_head": "bb6acbe99808a3c9589a77d38b4fea270461e0bc",
+  "run": 52245652252,
+  "job": 161564988440,
+  "conclusion": "failure",
+  "counts": {
+    "architecture": {
+      "total": 75,
+      "passed": 75,
+      "failed": 0
+    },
+    "application": {
+      "total": 558,
+      "passed": 558,
+      "failed": 0
+    },
+    "player": {
+      "total": 750,
+      "passed": 746,
+      "failed": 4
+    }
+  },
+  "failed_cases": [
+    "segment responses belong to a transition generation not only an item id",
+    "mpv is not called on the main thread after init",
+    "mpv deselects video before it drops the video output",
+    "the start report waits for the item to load"
+  ],
+  "phone_tv_compile_tasks_observed": true,
+  "artifact": {
+    "id": 18030421772,
+    "bytes": 227229,
+    "sha256": "2c9f526265714aa1a374440013c5cc2d57074479e6af0bbcc259404583485011",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "zip_integrity_verified": true,
+    "failed_xml_sha256": "58bec9c92db243db7912e591348d7e2a6727d6e061e8b80dbcc87683ce00ece9"
+  },
+  "corrected_source": "6f15689cc3898ef89fdd17f054b3cb62a2273d07",
+  "corrected_tree": "8d1e54ed5a407a80cd1e99b91997c7c22c2a4508",
+  "correction_paths": [
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackSurfaceOwner.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/PlayerInvariantsTest.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackSurfaceOwnerTest.kt"
+  ],
+  "local_surface": {
+    "original_blob": "fd45a9946ad898e1f57375bcbee1a298f3c0cc5b",
+    "corrected_blob": "54a45aed095321bea153e460360123fcc552a462",
+    "reproduction": "accepted=true detachCount=2 lateAttach=1",
+    "compiler": "kotlinc-jvm 1.9.0, JRE 21",
+    "direct_checks_passed": 5,
+    "checks": [
+      "closeDuringDetachCannotReattachClosedSession",
+      "closeDuringAttachRevokesInFlightBinding",
+      "nestedBindDuringDetachCannotReplaceCleanupOwnership",
+      "retained cleanup after detach and attach failure",
+      "normal handoff, stale unbind and close"
+    ],
+    "limits": "Direct Kotlin checks of exact source blob, not full Gradle/JUnit or Android runtime"
+  }
+}
