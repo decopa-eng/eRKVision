@@ -2,8 +2,9 @@ package dev.jdtech.jellyfin.player.local.domain
 
 import java.io.File
 import java.io.InputStream
-import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * A private cache namespace per player. A close marks retirement without blocking the UI;
@@ -13,8 +14,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Abandoned directories after process death remain evictable Android cache. Never sweep
  * the shared parent while another player or process may be using it.
  */
+@OptIn(ExperimentalUuidApi::class)
 internal class DeviceSubtitleSessionCache(parent: File) {
-    private val importer = DeviceSubtitleImport(File(parent, UUID.randomUUID().toString()))
+    private val importer = DeviceSubtitleImport(File(parent, Uuid.random().toString()))
     private val retired = AtomicBoolean(false)
 
     @Synchronized

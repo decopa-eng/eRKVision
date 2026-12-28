@@ -44,7 +44,7 @@ internal class DeviceSubtitleTracks(
     private val chosen = HashMap<ItemId, DeviceSubtitle>()
 
     /** The device files of [itemId], which its media item loads after its own subtitles. */
-    fun of(itemId: ItemId): List<DeviceSubtitle> = list.of(itemId)
+    fun of(itemId: ItemId): List<DeviceSubtitle> = if (closed) emptyList() else list.of(itemId)
 
     /**
      * Copies the document at [uri] and adds it to the playing item. Without an item there is
@@ -106,6 +106,7 @@ internal class DeviceSubtitleTracks(
      * the item, or null for a track of the item itself.
      */
     fun fileOfTrack(index: Int): DeviceSubtitle? {
+        if (closed) return null
         val itemId = currentItemId() ?: return null
         return positionOfTrack(itemId, index)?.let { list.of(itemId)[it] }
     }
