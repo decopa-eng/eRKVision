@@ -1,0 +1,79 @@
+name: Device subtitle import staging
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/device-subtitle-import-staging.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-device-subtitle-import-staging
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify exact successful TV component base and two-file subtitle correction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52271806825 | jq -e '.head_sha=="66792f0479da74d4939fd6dc5b7ec4b38a5e2681" and .path==".github/workflows/watch-next-recovery-readback.yml" and .status=="completed" and .conclusion=="success"' > evidence/parent-run.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-import-staging
+          test "$(git -C project rev-parse FETCH_HEAD)" = fff4c3b2bad254c207321ee4506d1ada63c94973
+          git -C project checkout --detach fff4c3b2bad254c207321ee4506d1ada63c94973
+          test "$(git -C project rev-parse HEAD^{tree})" = db6a60dd692978c21014b3132c6e9f418deb29a8
+          test "$(git -C project rev-parse HEAD^)" = 33797e1b722e2f9cf772b0118ae95fc41bb0534e
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt')" = dd222a82b39adacb53ed36cbaab26e6de8aa6495
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt')" = f129be2b51312289977db978483a7951df9c41f8
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile shared player and run only affected subtitle import class
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 25 exact subtitle import cases and zero nonpass
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest"
+          names=set(["a file whose name and content agree keeps its format, in any case","the content decides the format over a wrong extension","the extension decides only when the content says nothing","a file without a known extension is read by its content","the copy keeps the name for the track and is named after its content","a file that is not a subtitle fails as such","malformed ASS dialogue schemas are rejected without cache files or exceptions","valid ASS text retains commas and exact cue timestamps","ttmlContentAndTurkishTextArePreserved","ttmlRejectsMalformedXmlEntitiesWrongRootsAndConflictingEncodings","an empty file is not a subtitle","a file larger than the limit cannot be read","a file that cannot be opened or read fails as unreadable","concurrent imports own separate staging files and publish a complete copy","nonprogressing document stream fails without spinning or publishing","UTF-8 Turkish subtitle text is copied without loss","explicit Turkish legacy fallback copies dotted and dotless I and Turkish consonants without collision","explicit legacy mode still honors Unicode before fallback","a Windows-1252 SRT is copied as UTF-8","a UTF-16 SRT with a byte order mark is copied as UTF-8 without it","a copy that is there is not written again","delete removes the copy, and nothing outside the cache","a file is added once per item, and the same content again is the same track","an item keeps its files while another item plays","a device file's track is found at the end of the track list"])
+          folder=pathlib.Path("player/local/build/test-results/testDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==len(names)==25
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==names
+          assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
+          result={"source":"fff4c3b2bad254c207321ee4506d1ada63c94973","cases":25,"failures":0,"errors":0,"skips":0}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS exact device subtitle import",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: device-subtitle-import-staging-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
