@@ -74,6 +74,8 @@ internal class SessionTrackPicks {
     }
 
     fun of(itemId: ItemId): List<TrackPick> = picks[itemId]?.values?.toList().orEmpty()
+
+    fun clear() = picks.clear()
 }
 
 /**
@@ -199,10 +201,12 @@ class TrackPreferences(
      * CE (#296): the playing series' saved audio and subtitle choice, read from the store while its
      * first item buffers. See [seriesChoice].
      */
-    private var series: Pair<ItemId, Deferred<List<SeriesTrackPreference>>>? = null
+    private data class SeriesOwner(val userId: UserId, val seriesId: ItemId)
+    private var series: Pair<SeriesOwner, Deferred<List<SeriesTrackPreference>>>? = null
+    private var observedUserId: UserId? = null
 
     // Serialize writes for each series in selection order, even across a temporary series switch.
-    private val pendingSaves = mutableMapOf<ItemId, Deferred<List<SeriesTrackPreference>>>()
+    private val pendingSaves = mutableMapOf<SeriesOwner, Deferred<List<SeriesTrackPreference>>>()
 
     /** CE (#596): the tracks picked by hand in an item without a series, such as a movie. */
     private val sessionPicks = SessionTrackPicks()
@@ -218,7 +222,8 @@ class TrackPreferences(
      * Reads the saved choice of [seriesId] alongside buffering, so it is there when the tracks are.
      */
     fun readAhead(seriesId: ItemId) {
-        seriesChoice(seriesId)
+        val userId = observeAccount() ?: return
+        seriesChoice(SeriesOwner(userId, seriesId))
     }
 
     /**
@@ -229,12 +234,13 @@ class TrackPreferences(
      * what the result says.
      */
     fun onTracks(mediaId: String, selectableTracks: Int, item: TrackedItem?): TracksChoice? {
+        val userId = observeAccount()
         onItemTransition(mediaId)
         val key = trackPreferenceKey(mediaId, selectableTracks)
         if (key == appliedKey) return null
         appliedKey = key
         val epoch = ++decisionEpoch
-        val preferences = item?.seriesId?.let { seriesChoice(it) }
+        val preferences = item?.seriesId?.let { id -> userId?.let { seriesChoice(SeriesOwner(it, id)) } }
         // CE (#596): an item without a series has the picks of this session instead.
         val session =
             if (item != null && item.seriesId == null) sessionPicks.of(item.itemId) else emptyList()
@@ -249,7 +255,7 @@ class TrackPreferences(
         return TracksChoice.Apply(preferences, session, start,
             noAudioPickSince = { audioPicks == audioPicksNow },
             noSubtitlePickSince = { subtitlePicks == subtitlePicksNow },
-            stillCurrent = { decisionEpoch == epoch })
+            stillCurrent = { decisionEpoch == epoch && signedInUserId() == userId })
     }
 
     /**
@@ -267,6 +273,7 @@ class TrackPreferences(
      * quality switch, or an audio switch while the server transcodes. -1 is the kind turned off.
      */
     fun remember(item: TrackedItem, kind: TrackKind, candidates: List<TrackCandidate>, index: Int) {
+        val currentUser = observeAccount()
         // CE (#1215): also audio turned off, which is not remembered but is still a pick.
         if (kind == TrackKind.AUDIO) audioPicks++ else subtitlePicks++
         // Only subtitles can be remembered as off. Silent audio for a whole series is never wanted.
@@ -282,7 +289,8 @@ class TrackPreferences(
             }
             return
         }
-        val userId = signedInUserId() ?: return
+        val userId = currentUser ?: return
+        val owner = SeriesOwner(userId, seriesId)
         val preference =
             if (index == -1) {
                 SeriesTrackPreference(userId, seriesId, kind.storedType, disabled = true)
@@ -300,7 +308,7 @@ class TrackPreferences(
             }
         // Also the choice for the series' next items, read back once written (#296).
         pendingSaves.entries.removeAll { it.value.isCompleted }
-        val previous = pendingSaves[seriesId]
+        val previous = pendingSaves[owner]
         val write = scope.async(io) {
             previous?.await()
             // The port writes for the current account; never replay a queued pick into another.
@@ -312,10 +320,10 @@ class TrackPreferences(
             } catch (e: Exception) {
                 log.error(e)
             }
-            read(seriesId)
+            read(owner)
         }
-        pendingSaves[seriesId] = write
-        series = seriesId to write
+        pendingSaves[owner] = write
+        series = owner to write
     }
 
     /**
@@ -324,24 +332,37 @@ class TrackPreferences(
      */
     suspend fun awaitSaved(item: TrackedItem) {
         val seriesId = item.seriesId ?: return
-        (pendingSaves[seriesId] ?: series?.takeIf { it.first == seriesId }?.second)?.await()
+        val userId = observeAccount() ?: return
+        val owner = SeriesOwner(userId, seriesId)
+        (pendingSaves[owner] ?: series?.takeIf { it.first == owner }?.second)?.await()
     }
 
     /**
      * The saved choice for [seriesId], read on [io] once per series and kept for its next items.
      * Null without a logged-in user. A read error gives no choice, as if none was saved.
      */
-    private fun seriesChoice(seriesId: ItemId): Deferred<List<SeriesTrackPreference>>? {
-        if (signedInUserId() == null) return null
-        series?.let { (id, preferences) -> if (id == seriesId) return preferences }
+    private fun seriesChoice(owner: SeriesOwner): Deferred<List<SeriesTrackPreference>> {
+        series?.let { (id, preferences) -> if (id == owner) return preferences }
         pendingSaves.entries.removeAll { it.value.isCompleted }
-        pendingSaves[seriesId]?.let { preferences ->
-            series = seriesId to preferences
+        pendingSaves[owner]?.let { preferences ->
+            series = owner to preferences
             return preferences
         }
-        val preferences = scope.async(io) { read(seriesId) }
-        series = seriesId to preferences
+        val preferences = scope.async(io) { read(owner) }
+        series = owner to preferences
         return preferences
+    }
+
+    /** Retire cached series and movie decisions when the player observes a different account. */
+    private fun observeAccount(): UserId? {
+        val userId = signedInUserId()
+        if (observedUserId != userId) {
+            observedUserId = userId
+            series = null
+            sessionPicks.clear()
+            tracksReplaced()
+        }
+        return userId
     }
 
     /**
@@ -355,9 +376,14 @@ class TrackPreferences(
             null
         }
 
-    private suspend fun read(seriesId: ItemId): List<SeriesTrackPreference> =
+    private suspend fun read(owner: SeriesOwner): List<SeriesTrackPreference> =
         try {
-            saved.getSeriesTrackPreferences(seriesId)
+            if (signedInUserId() != owner.userId) emptyList()
+            else {
+                val rows = saved.getSeriesTrackPreferences(owner.seriesId)
+                if (signedInUserId() != owner.userId) emptyList()
+                else rows.filter { it.userId == owner.userId && it.seriesId == owner.seriesId }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

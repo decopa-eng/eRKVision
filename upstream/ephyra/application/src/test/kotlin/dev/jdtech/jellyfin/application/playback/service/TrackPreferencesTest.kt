@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.application.playback.service
 import dev.jdtech.jellyfin.application.log.port.AppLog
 import dev.jdtech.jellyfin.application.playback.port.SeriesTrackPreferences
 import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
 import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
 import dev.jdtech.jellyfin.domain.playback.rule.TrackCandidate
@@ -666,6 +667,45 @@ class TrackPreferencesTest {
         advanceUntilIdle()
         assertEquals(1, started.size)
         assertFalse(store.rows.single().disabled)
+    }
+
+    @Test
+    fun `account change reloads same item instead of reusing previous account choices`() = runTest {
+        val oldUser = account.getUserId()
+        store.rows += saved(TrackKind.SUBTITLE, "tur", null, 0)
+        val preferences = preferences()
+        val first = assertIs<TracksChoice.Apply>(preferences.onTracks(episode.itemId.toString(), 2, episode))
+        assertEquals(listOf(TrackPick(TrackKind.SUBTITLE, StoredChoice("tur", null, 0))), first.picks())
+        account.user = UUID.randomUUID().toString().toUserId()
+        // Fake deliberately returns rows from both accounts, unlike the real scoped store.
+        store.rows += saved(TrackKind.SUBTITLE, "eng", null, 0)
+        assertFalse(first.isCurrent)
+        val next = assertIs<TracksChoice.Apply>(preferences.onTracks(episode.itemId.toString(), 2, episode))
+        assertEquals(listOf(TrackPick(TrackKind.SUBTITLE, StoredChoice("eng", null, 0))), next.picks())
+        assertEquals(listOf("read $series", "read $series"), store.calls)
+        account.user = oldUser
+        val returned = assertIs<TracksChoice.Apply>(preferences.onTracks(episode.itemId.toString(), 2, episode))
+        assertEquals(listOf(TrackPick(TrackKind.SUBTITLE, StoredChoice("tur", null, 0))), returned.picks())
+        assertFalse(next.isCurrent)
+        assertFalse(first.isCurrent)
+    }
+
+    @Test
+    fun `pending read cannot apply after account loss and movie picks are retired`() = runTest {
+        store.rows += saved(TrackKind.SUBTITLE, "tur", null, 0)
+        store.readGate = CompletableDeferred()
+        val preferences = preferences()
+        preferences.remember(movie, TrackKind.SUBTITLE, listOf(english), -1)
+        val old = assertIs<TracksChoice.Apply>(preferences.onTracks(episode.itemId.toString(), 2, episode))
+        val picks = async { old.picks() }
+        advanceUntilIdle()
+        account.user = null
+        assertFalse(old.isCurrent)
+        store.readGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(emptyList(), picks.await())
+        assertSame(TracksChoice.Reset, preferences.onTracks(episode.itemId.toString(), 2, episode))
+        assertSame(TracksChoice.Reset, preferences.onTracks(movie.itemId.toString(), 2, movie))
     }
 
     private fun id() = UUID.randomUUID().toString().toItemId()
