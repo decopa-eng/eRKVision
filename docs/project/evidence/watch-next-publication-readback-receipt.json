@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "scope": "Watch Next provider publication reconciliation",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "e2c4e1abf0c3790adf477a642377225c72181f53",
+  "tree": "0ceb0ad70fc8b914d29667336aae0508ac8c2d87",
+  "parent": "7327298d6b20202de3cf2f0e07fb6eb36348764f",
+  "qualified_base": "dc38f0b57766b95201f6846ed61fd8fcbe59ea5f",
+  "workflow_head": "869ce7e46362221c4bde53586db4f5c73599d8ed",
+  "run_id": 52284594132,
+  "job_id": 161692850910,
+  "artifact_id": 18044489110,
+  "archive_bytes": 8564,
+  "archive_sha256": "c5f0cef3a05a95a767aa5f270de4218c8e085bf14d8d84aa549a85eb23c4fbc3",
+  "archive_entries": 9,
+  "crc_valid": true,
+  "xml_sha256": "b1435b8175aaa4fc8958cb5a10583ccc897e01e13f26a90956d36f4fce5a6ca7",
+  "cases": 2,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 5m 38s",
+  "limits": [
+    "actual TV compilation and Robolectric ContentProvider cases",
+    "not physical TvProvider or WorkManager timing",
+    "readback confirms tested row metadata, not independent full launcher rendering or all provider fields"
+  ]
+}
