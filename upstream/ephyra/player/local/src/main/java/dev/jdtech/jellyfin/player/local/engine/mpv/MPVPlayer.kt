@@ -1250,11 +1250,16 @@ class MPVPlayer(
     /** CE (#711): starts the downloads of the subtitle files that are wanted and not there. */
     private fun fetchSubtitleFiles() {
         for (url in subtitles.toFetch()) {
-            subtitles.downloadStarted(url)
+            val request = admitSubtitleRequest(url, subtitles)
+            if (request == null) {
+                Timber.w("Subtitle file download rejected: invalid HTTP URL")
+                publishSubtitleTrackChanges()
+                continue
+            }
             val name = subtitleFileName(url)
             val target = File(subtitleDir, "${subtitleDownloadCount++}-$name")
             Timber.d("Subtitle file downloading: $name")
-            val call = subtitleHttpClient.newCall(Request.Builder().url(url).build())
+            val call = subtitleHttpClient.newCall(request)
             subtitleDownloads[url] = call
             call.enqueue(
                 object : Callback {
@@ -3263,6 +3268,18 @@ class MPVPlayer(
             } catch (_: JSONException) {
                 emptyList()
             }
+
+        /** A malformed remote URL is a terminal failure, not an exception on the main thread. */
+        internal fun admitSubtitleRequest(url: String, subtitles: MpvSubtitleFiles): Request? {
+            val request = try {
+                Request.Builder().url(url).build()
+            } catch (_: IllegalArgumentException) {
+                subtitles.downloadFailed(url, retriable = false)
+                return null
+            }
+            subtitles.downloadStarted(url)
+            return request
+        }
 
         /** The name of the file at [url], for the log: without the query, which has the key. */
         private fun subtitleFileName(url: String): String =
