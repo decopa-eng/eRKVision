@@ -1,0 +1,26 @@
+{
+  "feature": "F-058",
+  "source": "1b7ab53e388c80b1448368dc3b4d32213033e0c5",
+  "tree": "825bef8668439c937368e07f2300f399f366aa2f",
+  "parent": "ea8063e98024c7def11c5e7067b3d85fdcf95d8b",
+  "run": 52219479825,
+  "job": 161481763879,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 8,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 18019927134,
+    "bytes": 4905,
+    "runner_reported_sha256": "c083a7977f58e8c306f948a0a9d5d03a1f72878137bbdfd10bcf0b4f4800e74f",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "surface owner unit contracts only",
+    "no native surface transfer or live engine switch"
+  ]
+}
