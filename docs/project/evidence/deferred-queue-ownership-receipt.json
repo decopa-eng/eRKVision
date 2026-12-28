@@ -1,0 +1,26 @@
+{
+  "source": "aeb6d9364796da2c55924a4b56eac0c9072a6895",
+  "tree": "345dd72574cafdcd19b1b9e65db86bc58e4376f0",
+  "parent": "a82f47a5dfb7aa2203c9be178d6602aa1aab993c",
+  "run": 52230274990,
+  "job": 161516261428,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 45,
+    "queue": 36,
+    "neighbour": 9,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": [
+    ":application:compileKotlin",
+    ":player:local:compileDebugKotlin"
+  ],
+  "artifact": {
+    "id": 18022973936,
+    "bytes": 6720,
+    "runner_reported_sha256": "0a06e7d269f427ab4e2465308992a5f5a743cc01835055badf60b4a4d13e7227",
+    "independently_downloaded": false
+  }
+}

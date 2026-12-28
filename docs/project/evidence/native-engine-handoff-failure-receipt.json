@@ -1,0 +1,29 @@
+{
+  "feature": "F-058",
+  "source": "5999e3fcee11b18e9c1847f3a3d85535f8c8ac45",
+  "parent": "01970a390a57aabdc323619f13b73bd6a4eb7fbe",
+  "tree": "b8668a77fa94cfd44797c9a4b09302deee089f89",
+  "run": 52229294442,
+  "job": 161513180847,
+  "conclusion": "failure",
+  "tests": {
+    "executed": 1,
+    "failed": 1
+  },
+  "primary_error_code": 4003,
+  "primary_inventory": "pass",
+  "candidate_staging": "failed",
+  "session_transfer": "not reached",
+  "rendered": "not reached",
+  "artifact": {
+    "id": 18024236523,
+    "bytes": 110175,
+    "sha256": "4a328b8a23e76842ec61d5c82b1ea1bbb1706c0b1b629c74b77285ce88b0a28f",
+    "independently_downloaded": true,
+    "sha256_verified": true
+  },
+  "observations": [
+    "Native libmpv loaded; start-file then idle; no FILE_LOADED or staging acceptance marker; loopback server GET 200/206; exact native error not logged. Source inspection identifies missing candidate surface before load, not proven sole cause."
+  ],
+  "candidate": "3f93b3093c4cffc1bd1647ee4108be8cb464ead4"
+}

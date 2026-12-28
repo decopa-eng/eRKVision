@@ -1,0 +1,208 @@
+name: Native staging surface
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/native-staging-surface.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-native-staging-surface
+  cancel-in-progress: false
+jobs:
+  compare:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Verify exact cumulative source and qualified parent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52230274990 > evidence/parent-run.json
+          python3 - <<'PY'
+          import json
+          p=json.load(open("evidence/parent-run.json"))
+          assert p["head_sha"]=="518665fcf917cca18624345ce8147bb7374bd31e" and p["status"]=="completed" and p["conclusion"]=="success"
+          PY
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git 97feb6d1726ecafe42793a0c23f07a3f3fbb76f8
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 97feb6d1726ecafe42793a0c23f07a3f3fbb76f8
+          test "$(git -C project rev-parse HEAD^{tree})" = ada2e073e15b095262ee96b2296c8fee9736d103
+          test "$(git -C project rev-parse HEAD^)" = 3f93b3093c4cffc1bd1647ee4108be8cb464ead4
+          test "$(git -C project rev-parse HEAD~2)" = aeb6d9364796da2c55924a4b56eac0c9072a6895
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineHandoffInstrumentedTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineHandoffInstrumentedTest.kt')" = 677b31cc364c00937f5afa3f0437da5dcfd4e199
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt')" = 7242c021cd39d5c09889e396af79631296b2eb11
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt')" = ce31e601605c4f7ecaaabbdae06e442c20d19064
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = 343cad294d14a26540d1d2cda85bf2db7f5f0912
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt')" = 2425d7dfa825b59cfe97b06170a024097018c6f2
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt')" = 2aea75ae15047fa09d9f25fb4d8bc927627e1d48
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git init harness
+          git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git ddf1de11cc9f7d21794621c8e7231b504514fa83
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = ddf1de11cc9f7d21794621c8e7231b504514fa83
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Generate one HEVC Main10 SDR fixture
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/handoff"
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          target="$RUNNER_TEMP/handoff/media.mp4"
+          ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=24 -t 24 -an -pix_fmt yuv420p10le -c:v libx265 -preset ultrafast -profile:v main10 -x265-params 'pools=2:frame-threads=2:log-level=error' -g 48 -bf 0 -tag:v hvc1 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -movflags +faststart "$target"
+          ffprobe -v error -show_streams -show_format -of json "$target" > ../../../evidence/fixture.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=json.loads(Path("../../../evidence/fixture.json").read_text())
+          assert len(p["streams"])==1
+          s=p["streams"][0]
+          assert (s["codec_name"],s["profile"],s["width"],s["height"],s["pix_fmt"],s["avg_frame_rate"],s["nb_frames"],s["color_transfer"],s["color_primaries"])==("hevc","Main 10",1920,1080,"yuv420p10le","24/1","576","bt709","bt709"),s
+          assert abs(float(p["format"]["duration"])-24)<=0.1
+          PY
+          sha256sum "$target" > ../../../evidence/fixture.sha256
+      - name: Test affected staging cases and assemble only instrumentation APK
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest :player:local:assembleDebugAndroidTest 2>&1 | tee ../../../evidence/assembly.txt
+      - name: Require 15 distinct passing staging and transaction cases before emulator
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          report=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest.xml")
+          cases=ET.parse(report).getroot().findall("testcase")
+          expected=set(["verifiedCandidateRemainsPausedAndTransfersOwnershipWithoutConsumingAttempt","timeoutWhileWaitingForNativeCallbackReleasesAndIgnoresLateResult","invalidationDuringReadbackPreventsTransfer","cancellationWhilePreparingReleasesOnceAndPropagates","preparationExceptionReleasesAndDoesNotReplenishAttempt","nativeMismatchOrUnknownInventoryCannotTransfer","staleIdentityAndDisallowedUriDoNotAllocateCandidate","duplicatePreparationCannotAllocateOrCancelTheFirstCandidate","transactionStagesThenTransfersAndRefreshesBeforeResuming","transactionRejectsStaleResolutionWithoutAllocatingOrTransferring","transactionClosesPartialHandoffWithoutReleasingBeforeSessionCleanup","transactionDoesNotResumeAfterHostRefreshInvalidatesResumeIntent","sourceResolutionTimeoutDoesNotAllocateAndCannotRetryAttempt","thrownTransferClosesBeforeLastResortCandidateCleanup","unavailablePrivateOutputRejectsCandidateBeforeOpeningMedia"])
+          assert len(cases)==15 and {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          shutil.copyfile(report,pathlib.Path("evidence")/report.name)
+          log=pathlib.Path("evidence/assembly.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS 15 distinct staging cases and shared player compile")
+          PY
+      - name: Boot disposable API35 emulator
+        run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-native-handoff
+      - name: Exercise one actual decoder error and staged native handoff
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx x86_64
+          mapfile -d '' apks < <(find player/local/build/outputs/apk/androidTest/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          sha256sum "${apks[0]}" > ../../../evidence/test-apk.sha256
+          adb install -t "${apks[0]}"
+          cat > "$RUNNER_TEMP/handoff-server.py" <<'PY'
+          import os,re
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
+          data=(Path(os.environ["RUNNER_TEMP"])/"handoff/media.mp4").read_bytes()
+          class Handler(BaseHTTPRequestHandler):
+              def do_HEAD(self): self.serve(False)
+              def do_GET(self): self.serve(True)
+              def serve(self,body):
+                  if self.path!="/media.mp4":
+                      self.send_error(404); return
+                  start,end,status=0,len(data)-1,200
+                  value=self.headers.get("Range")
+                  if value:
+                      match=re.fullmatch(r"bytes=(\d+)-(\d*)",value)
+                      if not match:
+                          self.send_error(416); return
+                      start=int(match[1])
+                      end=min(int(match[2]) if match[2] else len(data)-1,len(data)-1)
+                      if not 0<=start<=end:
+                          self.send_error(416); return
+                      status=206
+                  self.send_response(status)
+                  self.send_header("Content-Type","video/mp4")
+                  self.send_header("Accept-Ranges","bytes")
+                  self.send_header("Content-Length",str(end-start+1))
+                  self.send_header("Connection","close")
+                  if status==206: self.send_header("Content-Range",f"bytes {start}-{end}/{len(data)}")
+                  self.end_headers()
+                  if body:
+                      try: self.wfile.write(data[start:end+1])
+                      except (BrokenPipeError,ConnectionResetError): pass
+          ThreadingHTTPServer(("127.0.0.1",18765),Handler).serve_forever()
+          PY
+          python3 -u "$RUNNER_TEMP/handoff-server.py" > ../../../evidence/http-server.txt 2>&1 &
+          server=$!
+          trap 'adb reverse --remove tcp:18765 || true; kill "$server" 2>/dev/null || true' EXIT
+          python3 - <<'PY'
+          import socket,time
+          for _ in range(50):
+              try:
+                  with socket.create_connection(("127.0.0.1",18765),timeout=1): pass
+                  break
+              except OSError: time.sleep(0.2)
+          else: raise SystemExit("Loopback server unavailable")
+          PY
+          adb reverse tcp:18765 tcp:18765
+          adb reverse --list | grep -F 'tcp:18765 tcp:18765'
+          adb logcat -d -b crash > ../../../evidence/pretest-crash.txt
+          adb logcat -b main -c
+          runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell pm list instrumentation | tee ../../../evidence/instrumentation.txt
+          grep -F "instrumentation:$runner" ../../../evidence/instrumentation.txt
+          set +e
+          timeout 200 adb shell am instrument -w -r -e class 'dev.jdtech.jellyfin.player.local.engine.EngineHandoffInstrumentedTest#actualDecoderErrorThroughStagedHandoff' "$runner" | tr -d '\r' | tee ../../../evidence/runtime.txt
+          instrument_rc=$?
+          set -e
+          adb logcat -d -s eRKVISION.EngineHandoff:I '*:S' > ../../../evidence/handoff.txt
+          test "$instrument_rc" -eq 0
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p=Path("../../../evidence")
+          s=(p/"runtime.txt").read_text()
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$",s)==["actualDecoderErrorThroughStagedHandoff"]*2
+          assert re.findall(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s)==["1","0"]
+          assert re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$",s)
+          t=(p/"handoff.txt").read_text()
+          markers=["PASS primary decoder and inventory admission","PASS native paused staging and readback","PASS same session token and paused publication","PASS explicit play advances and renders replacement"]
+          assert all(t.count(m)==1 for m in markers)
+          assert [t.index(m) for m in markers]==sorted(t.index(m) for m in markers)
+          assert re.search(r"OBSERVED primary_error=(4001|4003|4004|4005)\b",t)
+          print("PASS actual production engine transaction and explicit resumed surface playback")
+          PY
+      - name: Preserve diagnostics and stop disposable emulator
+        if: always()
+        run: |
+          mkdir -p evidence
+          if test -f 'project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest.xml'; then cp 'project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest.xml' evidence/; fi
+          timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
+          timeout 25 adb logcat -d -t 4000 > evidence/android-logcat.txt 2>&1 || true
+          cp "$RUNNER_TEMP/emulator.log" evidence/emulator.log 2>/dev/null || true
+          adb emu kill || true
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-staging-surface-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
