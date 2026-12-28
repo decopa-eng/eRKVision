@@ -1,0 +1,87 @@
+name: Backup credential journal exclusion
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/backup-journal-exclusion.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify qualified Watch Next parent and exact backup policy change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52408088306 | jq -e '.id==52408088306 and .head_sha=="44ef62083dcc0fbc4f502cae35d1342f3fe1dfd0" and .path==".github/workflows/watch-next-dismissal-admission.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/watch-next-dismissal-admission.yml?ref=44ef62083dcc0fbc4f502cae35d1342f3fe1dfd0' | jq -e '.sha=="b8cb14ee87a08b71c586cbd268c2fa13eb3362b1"' > evidence/predecessor-workflow.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52408088306/artifacts | jq -e 'any(.artifacts[]; .id==18097511521 and .size_in_bytes==10483 and .digest=="sha256:c151a441d0eedc73e842b57a3f4c69161cf1a6a52360b7247410700b991f0c9a")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --filter=blob:none --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/backup-journal-exclusion
+          test "$(git -C project rev-parse FETCH_HEAD)" = ddd7a445b4e97a66eac9262646f26e40adaecae8
+          test "$(git -C project rev-parse FETCH_HEAD^{tree})" = 30c3f06b097441d421a13c0ccb5c53f5e4cb338d
+          test "$(git -C project rev-parse FETCH_HEAD^)" = c1ce1b96fb7a886bb8615ed866c8301c984ef996
+          test "$(git -C project rev-parse FETCH_HEAD^^{tree})" = 0230def643a4f02fda199cedf1502f90848e945e
+          git -C project rev-parse FETCH_HEAD FETCH_HEAD^{tree} FETCH_HEAD^ > evidence/source.txt
+          git -C project diff --name-only FETCH_HEAD^ FETCH_HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/phone/src/main/res/xml/backup_rules.xml' 'upstream/ephyra/app/phone/src/main/res/xml/data_extraction_rules.xml' 'upstream/ephyra/app/phone/src/test/java/dev/jdtech/jellyfin/DeviceTransferRulesTest.kt' 'upstream/ephyra/app/tv/src/main/res/xml/backup_rules.xml' 'upstream/ephyra/app/tv/src/main/res/xml/data_extraction_rules.xml' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/DeviceTransferRulesTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project rev-parse FETCH_HEAD:upstream/ephyra/app/phone/src/main/res/xml/backup_rules.xml)" = 8bacf15924063fa57f595753ed52c60eef7ddb66
+          test "$(git -C project rev-parse FETCH_HEAD:upstream/ephyra/app/phone/src/main/res/xml/data_extraction_rules.xml)" = 87062460e08c90826df6578c5b2a70b5a1726922
+          test "$(git -C project rev-parse FETCH_HEAD:upstream/ephyra/app/phone/src/test/java/dev/jdtech/jellyfin/DeviceTransferRulesTest.kt)" = 39632e9cb76a045039f9bf78e801e363701071ff
+          test "$(git -C project rev-parse FETCH_HEAD:upstream/ephyra/app/tv/src/main/res/xml/backup_rules.xml)" = 8bacf15924063fa57f595753ed52c60eef7ddb66
+          test "$(git -C project rev-parse FETCH_HEAD:upstream/ephyra/app/tv/src/main/res/xml/data_extraction_rules.xml)" = 87062460e08c90826df6578c5b2a70b5a1726922
+          test "$(git -C project rev-parse FETCH_HEAD:upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/DeviceTransferRulesTest.kt)" = 39632e9cb76a045039f9bf78e801e363701071ff
+          # Only the six changed source files and their prior versions are read.
+      - name: Validate six actual XML policies without an Android build
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,subprocess,xml.etree.ElementTree as ET
+          from pathlib import Path
+          def read(ref,path):
+              return subprocess.check_output(["git","-C","project","show",ref+":"+path],timeout=60)
+          def policy(ref,path,section):
+              root=ET.fromstring(read(ref,path))
+              if section=="legacy":
+                  assert root.tag=="full-backup-content"
+                  node=root
+              else:
+                  assert root.tag=="data-extraction-rules"
+                  matches=root.findall(section)
+                  assert len(matches)==1
+                  node=matches[0]
+              rows=[(child.attrib["domain"],child.attrib["path"]) for child in node if child.tag=="exclude"]
+              assert len(rows)==len(set(rows))
+              assert all(child.tag=="exclude" for child in node)
+              return set(rows)
+          required={("database",x) for x in ("servers","servers-wal","servers-shm","servers-journal")}
+          required|={("sharedpref","."),("external","downloads"),("file","images"),("file","trickplay"),("file","home-cache")}
+          results=[]
+          for role in ("phone","tv"):
+              prefix=f"upstream/ephyra/app/{role}/src/"
+              for section in ("legacy","cloud-backup","device-transfer"):
+                  path=prefix+"main/res/xml/"+("backup_rules.xml" if section=="legacy" else "data_extraction_rules.xml")
+                  before=policy("FETCH_HEAD^",path,section)
+                  after=policy("FETCH_HEAD",path,section)
+                  assert after==required
+                  assert after-before=={("database","servers-journal")} and not before-after
+                  results.append({"role":role,"scope":section,"exclusions":sorted(after),"only_added_journal":True})
+              test=read("FETCH_HEAD",prefix+"test/java/dev/jdtech/jellyfin/DeviceTransferRulesTest.kt")
+              assert test.count(b'"database" to "servers-journal"')==1
+          assert len(results)==6
+          Path("evidence/backup-policy.json").write_text(json.dumps({"source":"ddd7a445b4e97a66eac9262646f26e40adaecae8","policies":results,"scope":"XML policy only, not Android backup transport runtime or Gradle test execution"},indent=2)+"\n")
+          PY
+      - name: Preserve backup policy evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: backup-journal-exclusion-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn

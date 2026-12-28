@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "scope": "Watch Next provider-observed dismissal and privacy cleanup",
+  "qualification": "SOFTWARE_QUALIFIED (TV unit tests and compile)",
+  "source": "c1ce1b96fb7a886bb8615ed866c8301c984ef996",
+  "tree": "0230def643a4f02fda199cedf1502f90848e945e",
+  "parent": "9afe32c84b7edeaf3c4aa3c93de82e5bba4fb623",
+  "workflow_head": "44ef62083dcc0fbc4f502cae35d1342f3fe1dfd0",
+  "workflow_blob": "b8cb14ee87a08b71c586cbd268c2fa13eb3362b1",
+  "run_id": 52408088306,
+  "job_id": 162112997895,
+  "artifact_id": 18097511521,
+  "archive_bytes": 10483,
+  "archive_entries": 14,
+  "archive_crc_valid": true,
+  "archive_sha256": "c151a441d0eedc73e842b57a3f4c69161cf1a6a52360b7247410700b991f0c9a",
+  "xml_sha256": {
+    "WatchNextPrivacyPolicyTest": "e0791981b0886d98101feec139c80c4e2f489423a6f08fa24b1d96d738024f00",
+    "WatchNextStoreTest": "94b9db28314a2476162cc817b823b9bd7356f2613f1907de7608bd7e53ce2b49"
+  },
+  "store_cases": 5,
+  "privacy_cases": 3,
+  "cases": 8,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 17s",
+  "limits": [
+    "Robolectric preferences and injected provider observations; not system-broadcast sender authentication or actual launcher runtime",
+    "No new installed acceptance"
+  ]
+}
