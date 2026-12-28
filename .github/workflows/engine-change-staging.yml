@@ -1,0 +1,82 @@
+name: Engine change staging
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/engine-change-staging.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact three-path cumulative candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git 9c9bafc2f90afb0f51df1cb51c7b243f56651322
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 9c9bafc2f90afb0f51df1cb51c7b243f56651322
+          test "$(git -C project rev-parse HEAD^{tree})" = 12dba72c38dabf31330c40be6eb20ece379dd405
+          test "$(git -C project rev-parse HEAD^)" = 398d02b5ca06d21e5a9d9953e840ca076d37ee8f
+          test "$(git -C project rev-parse HEAD~2)" = 876314dab6544605f88e7dfdd7b4ad8467b02aad
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmission.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/EngineChangeAdmission.kt')" = ec44142a0d114974c560d2ccabad597699519dde
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt')" = 5cf87cbdd8bf21d55eb6ad02d29a969b27ebc520
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt')" = d9564108917995c7c4f7595e7640e34d74cbe3c9
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test candidate preparation, cleanup and admission
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest --tests dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmissionTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 14 distinct passing staging and admission cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest":{"verifiedCandidateRemainsPausedAndTransfersOwnershipWithoutConsumingAttempt","timeoutWhileWaitingForNativeCallbackReleasesAndIgnoresLateResult","invalidationDuringReadbackPreventsTransfer","cancellationWhilePreparingReleasesOnceAndPropagates","preparationExceptionReleasesAndDoesNotReplenishAttempt","nativeMismatchOrUnknownInventoryCannotTransfer","staleIdentityAndDisallowedUriDoNotAllocateCandidate","duplicatePreparationCannotAllocateOrCancelTheFirstCandidate"},"dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmissionTest":{"oneReservationAndOneConsumptionForEntireSession","allPolicyVetoesFailClosedWithoutSpendingBudget","staleCallbacksAndForgedTokensCannotConsumeAttempt","reloadAndInvalidationNeverReactivateOldGeneration","cancellationAndClosureDoNotRestoreBudget","invalidBindingsAndUnboundSessionCannotReserve"}}
+          base=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")
+          for cls,names in expected.items():
+              path=base/("TEST-"+cls+".xml")
+              cases=ET.parse(path).getroot().findall("testcase")
+              assert len(cases)==len(names)
+              assert {c.attrib["name"].removesuffix("()") for c in cases}==names
+              assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS 14 distinct staging and admission cases and shared player compile")
+          PY
+      - name: Preserve raw XML even after failure
+        if: always()
+        run: |
+          mkdir -p evidence
+          for cls in dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmissionTest; do
+            report="project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-$cls.xml"
+            if test -f "$report"; then cp "$report" evidence/; fi
+          done
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: engine-change-staging-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
