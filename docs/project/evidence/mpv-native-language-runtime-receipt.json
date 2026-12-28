@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "scope": "Actual MPV embedded automatic Turkish audio/text selection and manual text off",
+  "qualification": "SOFTWARE_QUALIFIED (bounded native engine emulator)",
+  "source": "5e302768b95ca51b49d2c8cd98e770f3771fc507",
+  "tree": "9c0caf28f0eafd7633d6ca34232f7147117812f6",
+  "production_parent": "93b7804e05f8469c4c1f441e1f1f5eef8f993ddf",
+  "workflow_head": "dcad903738c3eb46078c2054b3c1a2a8c94d5fc0",
+  "workflow_blob": "49eb93ef6a58d85cbd38102b275db146f9e05e99",
+  "run_id": 52345683921,
+  "job_id": 161900051480,
+  "artifact_id": 18072740463,
+  "archive_bytes": 97014,
+  "archive_entries": 16,
+  "archive_crc_valid": true,
+  "archive_sha256": "70aba38d1d147b74fa096061ce2d89f27d1eee683c170c1dd829e0faf72cfba4",
+  "test_path": "upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvLanguageSelectionInstrumentedTest.kt",
+  "fixture_sha256": "82aa70ac2d421bba2d8c51c50ac6f17aa2b2a0307e9924c9d5fa1de624590923",
+  "fixture_duration_seconds": 35.021,
+  "test_apk_sha256": "10a6ae629c6086c5e92bfea9e50a6d690528e8ddaea6c50c861626e6f31c5521",
+  "build": "BUILD SUCCESSFUL in 3m 59s",
+  "instrumentation_seconds": 6.442,
+  "methods": 1,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "markers": [
+    "PASS actual embedded audio and subtitle inventory eng,tur",
+    "PASS regional preference selected native Turkish audio and subtitles",
+    "PASS manual subtitle off retained Turkish audio and advancing same item"
+  ],
+  "pretest_crash_buffer_empty": true,
+  "posttest_crash_buffer_empty": true,
+  "limits": [
+    "Test APK and fixture bytes not retained in archive; hashes recorded by CI",
+    "Actual MPV selection via engine track state; not rendered pixels, physical audio output or installed product APK",
+    "Not external server subtitle file playback or ExoPlayer acceptance"
+  ]
+}
