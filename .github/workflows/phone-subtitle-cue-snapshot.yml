@@ -1,0 +1,78 @@
+name: Phone subtitle cue snapshot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/phone-subtitle-cue-snapshot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-phone-subtitle-cue-snapshot
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified importer and exact phone cue successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52330136569 | jq -e '.id==52330136569 and .head_sha=="51a201f8060f4b4de656999b48c2984920fb3daa" and .path==".github/workflows/subtitle-encoding-identity-evidence-audit.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/subtitle-encoding-identity-evidence-audit.yml?ref=51a201f8060f4b4de656999b48c2984920fb3daa' | jq -e '.sha=="07fdcc535426bc3d38e41f87171efcb861a341cb"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-cue-snapshot
+          test "$(git -C project rev-parse FETCH_HEAD)" = 78ff5231f3e0c7fa4a8781902f7ed0f9dfd0268a
+          git -C project checkout --detach 78ff5231f3e0c7fa4a8781902f7ed0f9dfd0268a
+          test "$(git -C project rev-parse HEAD^{tree})" = 47a9ac0ae5acdee241175d90080f84e5c8d7551b
+          test "$(git -C project rev-parse HEAD^)" = fba7e05237168be7d39f5f90736be163ac5b5022
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogFragment.kt' 'upstream/ephyra/app/phone/src/test/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogFragment.kt')" = ede946dc83dc7ee6e1cdb6b2bb557dd7cea12166
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/test/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogTest.kt')" = fc4d0e921728620948697500c354e6a3d1487bc2
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile phone and run affected Compose sheet suite
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:phone:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.presentation.player.SubtitleSyncDialogTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require six exact passing Compose cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.presentation.player.SubtitleSyncDialogTest"
+          expected=set(["opens on the track list and stays there after a pick","opens on the sync tab used last, unless no subtitle plays","manual delay stepper adjusts and resets delay","capture line displays nearest cues and calculates reaction compensated delay","cue effect refreshes on a new track snapshot even at the same index","normal and Turkish document actions invoke only their own callback"])
+          folder=pathlib.Path("app/phone/build/test-results/testLibreDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==6
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"78ff5231f3e0c7fa4a8781902f7ed0f9dfd0268a","cases":6,"failures":0,"errors":0,"skips":0},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: phone-subtitle-cue-snapshot-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/app/phone/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
