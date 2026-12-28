@@ -126,6 +126,7 @@ fun PlayerSubtitleSyncSheet(
     onDismiss: () -> Unit,
     /** CE (#853): opens the system's file picker for a subtitle file; null hides the entry. */
     onLoadFromDevice: (() -> Unit)? = null,
+    onLoadTurkishFromDevice: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val sheetWidth = (maxWidth * 0.38f).coerceIn(340.dp, 440.dp)
@@ -158,6 +159,7 @@ fun PlayerSubtitleSyncSheet(
                 onDelayChanged = onDelayChanged,
                 onDismiss = onDismiss,
                 onLoadFromDevice = onLoadFromDevice,
+                onLoadTurkishFromDevice = onLoadTurkishFromDevice,
             )
         }
     }
@@ -177,6 +179,7 @@ private fun SubtitleSyncSheetContent(
     onDelayChanged: (Int) -> Unit,
     onDismiss: () -> Unit,
     onLoadFromDevice: (() -> Unit)?,
+    onLoadTurkishFromDevice: (() -> Unit)?,
 ) {
     // #1223: the sheet opens on the track list, or on the tab used last in this playback.
     var selectedTab by remember { mutableStateOf(openingTab(initialTab, selectedTrackIndex)) }
@@ -291,6 +294,7 @@ private fun SubtitleSyncSheetContent(
                 selectedTrackIndex = selectedTrackIndex,
                 onTrackSelected = onTrackSelected,
                 onLoadFromDevice = onLoadFromDevice,
+                onLoadTurkishFromDevice = onLoadTurkishFromDevice,
             )
         } else {
             SubtitleTimingPanel(
@@ -310,6 +314,7 @@ private fun SubtitleTrackPicker(
     selectedTrackIndex: Int,
     onTrackSelected: (Int) -> Unit,
     onLoadFromDevice: (() -> Unit)?,
+    onLoadTurkishFromDevice: (() -> Unit)?,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -356,6 +361,23 @@ private fun SubtitleTrackPicker(
                         )
                     },
                     onClick = onLoadFromDevice,
+                )
+            }
+        }
+        if (onLoadTurkishFromDevice != null) {
+            item {
+                TrackRow(
+                    title = stringResource(PlayerR.string.ce_subtitle_load_turkish_legacy),
+                    isSelected = false,
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(CoreR.drawable.ic_plus),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    onClick = onLoadTurkishFromDevice,
                 )
             }
         }

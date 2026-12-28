@@ -40,10 +40,12 @@ class DeviceSubtitleTracksTest {
         val copies = mutableMapOf<String, DeviceSubtitleCopy>()
         val pending = mutableMapOf<String, CompletableDeferred<Unit>>()
         val copied = mutableListOf<String>()
+        val legacyChoices = mutableListOf<Boolean>()
         var closeCalls = 0
 
-        override suspend fun copy(uri: String): DeviceSubtitleCopy {
+        override suspend fun copy(uri: String, preferTurkishLegacy: Boolean): DeviceSubtitleCopy {
             copied += uri
+            legacyChoices += preferTurkishLegacy
             pending[uri]?.await()
             return copies.getValue(uri)
         }
@@ -339,5 +341,22 @@ class DeviceSubtitleTracksTest {
         runCurrent()
         assertTrue(s.files.copied.isEmpty())
         assertTrue(s.failures.isEmpty())
+    }
+
+    @Test
+    fun `picker retains explicit Turkish fallback only for its own result`() = runTest {
+        val s = setup()
+        s.files.copies["content://old"] = DeviceSubtitleCopy.Copied(dutch)
+        s.files.copies["content://normal"] = DeviceSubtitleCopy.Copied(french)
+        assertTrue(s.deviceSubtitles.beginPicker(true))
+        assertFalse(s.deviceSubtitles.beginPicker(false))
+        s.deviceSubtitles.finishPicker(null)
+        assertTrue(s.deviceSubtitles.beginPicker())
+        s.deviceSubtitles.finishPicker("content://normal")
+        assertTrue(s.deviceSubtitles.beginPicker(true))
+        s.deviceSubtitles.finishPicker("content://old")
+        runCurrent()
+        assertEquals(listOf("content://normal", "content://old"), s.files.copied)
+        assertEquals(listOf(false, true), s.files.legacyChoices)
     }
 }

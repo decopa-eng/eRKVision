@@ -19,7 +19,7 @@ import timber.log.Timber
  */
 interface DeviceSubtitleFiles {
     /** Reads the document at [uri] (a content URI from the system picker) and copies it. */
-    suspend fun copy(uri: String): DeviceSubtitleCopy
+    suspend fun copy(uri: String, preferTurkishLegacy: Boolean = false): DeviceSubtitleCopy
 
     /** Retires this player's session and removes only its own copies off the calling thread. */
     fun close()
@@ -34,7 +34,7 @@ class AndroidDeviceSubtitleFiles(
 ) : DeviceSubtitleFiles {
     private val cache = DeviceSubtitleSessionCache(File(application.cacheDir, DEVICE_SUBTITLES_FOLDER))
 
-    override suspend fun copy(uri: String): DeviceSubtitleCopy =
+    override suspend fun copy(uri: String, preferTurkishLegacy: Boolean): DeviceSubtitleCopy =
         withContext(io) {
             val documentUri = uri.toUri()
             // A document id names its folder too ("primary:Download/x.srt"): only "x.srt".
@@ -42,7 +42,7 @@ class AndroidDeviceSubtitleFiles(
                 displayName(uri)
                     ?: documentUri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null }
                     ?: "subtitle"
-            cache.copy(name) {
+            cache.copy(name, preferTurkishLegacy) {
                 application.contentResolver.openInputStream(documentUri)
                     ?: throw FileNotFoundException("No stream for $uri")
             }

@@ -74,4 +74,21 @@ class DeviceSubtitleSessionCacheTest {
             pool.shutdownNow()
         }
     }
+
+    @Test
+    fun `explicit Turkish decoding travels through the session cache without replacing normal copy`() {
+        val cache = DeviceSubtitleSessionCache(root)
+        val text = "1\n00:00:01,000 --> 00:00:02,000\nİstanbul ışık ŞĞÜÖÇ\n"
+        val legacy = text.toByteArray(charset("windows-1254"))
+        val original = assertIs<DeviceSubtitleCopy.Copied>(cache.copy("old.srt") { ByteArrayInputStream(legacy) }).subtitle
+        val turkish = assertIs<DeviceSubtitleCopy.Copied>(cache.copy("old.srt", true) { ByteArrayInputStream(legacy) }).subtitle
+        assertNotEquals(original.path, turkish.path)
+        assertNotEquals(text, File(original.path).readText())
+        assertEquals(text, File(turkish.path).readText())
+        val unicode = assertIs<DeviceSubtitleCopy.Copied>(cache.copy("utf8.srt", true) { ByteArrayInputStream(text.toByteArray()) }).subtitle
+        assertEquals(text, File(unicode.path).readText())
+        cache.retire()
+        cache.cleanRetired()
+        assertTrue(root.listFiles().isNullOrEmpty())
+    }
 }

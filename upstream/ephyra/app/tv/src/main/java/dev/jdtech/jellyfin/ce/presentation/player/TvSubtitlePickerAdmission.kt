@@ -8,10 +8,14 @@ package dev.jdtech.jellyfin.ce.presentation.player
 internal class TvSubtitlePickerAdmission {
     private var pendingItem: String? = null
     private var invalidated = false
+    private var preferTurkishLegacy = false
 
-    fun begin(mediaId: String?): Boolean {
+    data class Pick(val uri: String, val preferTurkishLegacy: Boolean)
+
+    fun begin(mediaId: String?, preferTurkishLegacy: Boolean = false): Boolean {
         if (pendingItem != null || mediaId.isNullOrBlank()) return false
         pendingItem = mediaId
+        this.preferTurkishLegacy = preferTurkishLegacy
         invalidated = false
         return true
     }
@@ -21,11 +25,14 @@ internal class TvSubtitlePickerAdmission {
         if (pendingItem != null) invalidated = true
     }
 
-    fun finish(currentMediaId: String?, uri: String?): String? {
+    fun finish(currentMediaId: String?, uri: String?): Pick? {
         val expected = pendingItem
         val valid = !invalidated
+        val legacy = preferTurkishLegacy
+        preferTurkishLegacy = false
         pendingItem = null
         invalidated = false
         return uri?.takeIf { valid && expected != null && expected == currentMediaId && it.isNotBlank() }
+            ?.let { Pick(it, legacy) }
     }
 }

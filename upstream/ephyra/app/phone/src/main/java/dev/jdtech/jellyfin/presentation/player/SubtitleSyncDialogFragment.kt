@@ -88,7 +88,9 @@ class SubtitleSyncDialogFragment : DialogFragment() {
                             onDismiss = { dismiss() },
                             // CE (#853): the sheet stays open; the new track shows up in it.
                             onLoadFromDevice =
-                                (playerActivity as? PlayerActivity)?.let { it::pickDeviceSubtitle },
+                                (playerActivity as? PlayerActivity)?.let { player -> { player.pickDeviceSubtitle() } },
+                            onLoadTurkishFromDevice =
+                                (playerActivity as? PlayerActivity)?.let { player -> { player.pickDeviceSubtitle(true) } },
                         )
                     }
                 }

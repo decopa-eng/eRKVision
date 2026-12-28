@@ -20,9 +20,9 @@ internal class DeviceSubtitleSessionCache(parent: File) {
     private val retired = AtomicBoolean(false)
 
     @Synchronized
-    fun copy(name: String, open: () -> InputStream): DeviceSubtitleCopy {
+    fun copy(name: String, preferTurkishLegacy: Boolean = false, open: () -> InputStream): DeviceSubtitleCopy {
         if (retired.get()) return unavailable()
-        val result = importer.import(name, open)
+        val result = importer.import(name, preferTurkishLegacy, open)
         return if (retired.get()) unavailable() else result
     }
 

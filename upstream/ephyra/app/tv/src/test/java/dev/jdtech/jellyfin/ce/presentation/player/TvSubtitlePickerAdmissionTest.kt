@@ -14,7 +14,7 @@ class TvSubtitlePickerAdmissionTest {
         assertFalse(picker.begin(""))
         assertTrue(picker.begin("first"))
         assertFalse(picker.begin("second"))
-        assertEquals("content://subtitle/1", picker.finish("first", "content://subtitle/1"))
+        assertEquals(TvSubtitlePickerAdmission.Pick("content://subtitle/1", false), picker.finish("first", "content://subtitle/1"))
         assertNull(picker.finish("first", "content://subtitle/1"))
     }
 
@@ -26,7 +26,7 @@ class TvSubtitlePickerAdmissionTest {
         assertTrue(picker.begin("second"))
         assertNull(picker.finish("second", null))
         assertTrue(picker.begin("second"))
-        assertEquals("content://subtitle/2", picker.finish("second", "content://subtitle/2"))
+        assertEquals(TvSubtitlePickerAdmission.Pick("content://subtitle/2", false), picker.finish("second", "content://subtitle/2"))
     }
 
     @Test
@@ -46,6 +46,21 @@ class TvSubtitlePickerAdmissionTest {
         assertFalse(picker.begin("first"))
         assertNull(picker.finish("first", "content://subtitle/stale"))
         assertTrue(picker.begin("first"))
-        assertEquals("content://subtitle/fresh", picker.finish("first", "content://subtitle/fresh"))
+        assertEquals(TvSubtitlePickerAdmission.Pick("content://subtitle/fresh", false), picker.finish("first", "content://subtitle/fresh"))
+    }
+
+    @Test
+    fun `explicit encoding belongs to one admitted picker request`() {
+        val picker = TvSubtitlePickerAdmission()
+        assertTrue(picker.begin("first", true))
+        assertFalse(picker.begin("first", false))
+        assertEquals(TvSubtitlePickerAdmission.Pick("content://old", true), picker.finish("first", "content://old"))
+        assertTrue(picker.begin("first", true))
+        picker.invalidate()
+        assertNull(picker.finish("first", "content://stale"))
+        assertTrue(picker.begin("first", true))
+        assertNull(picker.finish("first", null))
+        assertTrue(picker.begin("first"))
+        assertEquals(TvSubtitlePickerAdmission.Pick("content://normal", false), picker.finish("first", "content://normal"))
     }
 }

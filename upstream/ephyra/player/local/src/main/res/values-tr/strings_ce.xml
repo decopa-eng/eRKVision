@@ -48,6 +48,7 @@
     <string name="ce_tv_track_audio">Ses: %1$s</string>
     <string name="ce_tv_track_subtitles">Altyazı: %1$s</string>
     <string name="ce_subtitle_load_from_device">Cihazdan yükle</string>
+    <string name="ce_subtitle_load_turkish_legacy">Türkçe yükle (Windows-1254)</string>
     <string name="ce_subtitle_file_unreadable">Bu dosya okunamadı</string>
     <string name="ce_subtitle_file_not_subtitle">Bu bir altyazı dosyası değil (SRT, ASS, SSA veya VTT)</string>
 </resources>

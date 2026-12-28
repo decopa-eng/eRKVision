@@ -157,8 +157,8 @@ class PlayerActivity : BasePlayerActivity() {
     private val pickingDeviceSubtitle: Boolean get() = viewModel.deviceSubtitlePickerPending
 
     /** CE (#853): opens the file picker for a subtitle file from the device. */
-    fun pickDeviceSubtitle() {
-        if (!viewModel.beginDeviceSubtitlePicker()) return
+    fun pickDeviceSubtitle(preferTurkishLegacy: Boolean = false) {
+        if (!viewModel.beginDeviceSubtitlePicker(preferTurkishLegacy)) return
         updatePipParams()
         try {
             deviceSubtitlePicker.launch(arrayOf("*/*"))

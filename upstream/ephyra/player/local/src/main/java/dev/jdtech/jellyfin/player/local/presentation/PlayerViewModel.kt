@@ -1954,11 +1954,11 @@ constructor(
     }
 
     /** CE (#853): adds the subtitle file at [uri], picked on the device, to the playing item. */
-    fun loadDeviceSubtitle(uri: String) = deviceSubtitles.load(uri)
+    fun loadDeviceSubtitle(uri: String, preferTurkishLegacy: Boolean = false) = deviceSubtitles.load(uri, preferTurkishLegacy)
 
     val deviceSubtitlePickerPending: Boolean get() = deviceSubtitles.pickerPending
 
-    fun beginDeviceSubtitlePicker(): Boolean = deviceSubtitles.beginPicker()
+    fun beginDeviceSubtitlePicker(preferTurkishLegacy: Boolean = false): Boolean = deviceSubtitles.beginPicker(preferTurkishLegacy)
 
     fun finishDeviceSubtitlePicker(uri: String?) = deviceSubtitles.finishPicker(uri)
 

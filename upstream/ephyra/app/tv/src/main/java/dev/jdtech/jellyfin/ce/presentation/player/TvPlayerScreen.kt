@@ -357,7 +357,7 @@ fun TvPlayerScreen(
     }
     val subtitleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val current = viewModel.player.currentMediaItem?.mediaId
-        subtitlePicker.finish(current, uri?.toString())?.let(viewModel::loadDeviceSubtitle)
+        subtitlePicker.finish(current, uri?.toString())?.let { viewModel.loadDeviceSubtitle(it.uri, it.preferTurkishLegacy) }
     }
 
 
@@ -924,8 +924,8 @@ fun TvPlayerScreen(
                         viewModel.switchToTrack(C.TRACK_TYPE_TEXT, index - 1)
                     },
                     onDelayChanged = { newDelay -> viewModel.setSubtitleDelay(newDelay) },
-                    onLoadFromDevice = {
-                        if (subtitlePicker.begin(viewModel.player.currentMediaItem?.mediaId)) {
+                    onLoadFromDevice = { legacy ->
+                        if (subtitlePicker.begin(viewModel.player.currentMediaItem?.mediaId, legacy)) {
                             try {
                                 val types = arrayOf("*/*")
                                 val intent = ActivityResultContracts.OpenDocument().createIntent(context, types)

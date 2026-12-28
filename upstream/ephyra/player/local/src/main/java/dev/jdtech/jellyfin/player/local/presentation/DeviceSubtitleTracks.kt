@@ -41,17 +41,17 @@ internal class DeviceSubtitleTracks(
     private var closed = false
     private var observedItemId: ItemId? = null
     private var itemEpoch = 0L
-    private data class PickerRequest(val itemId: ItemId, val epoch: Long)
+    private data class PickerRequest(val itemId: ItemId, val epoch: Long, val preferTurkishLegacy: Boolean)
     private var pickerRequest: PickerRequest? = null
 
     val pickerPending: Boolean get() = pickerRequest != null
 
     /** Reserve a single external picker until its result (including cancellation) arrives. */
-    fun beginPicker(): Boolean {
+    fun beginPicker(preferTurkishLegacy: Boolean = false): Boolean {
         if (closed || pickerPending) return false
         val itemId = currentItemId() ?: return false
         onItemTransition(itemId)
-        pickerRequest = PickerRequest(itemId, itemEpoch)
+        pickerRequest = PickerRequest(itemId, itemEpoch, preferTurkishLegacy)
         return true
     }
 
@@ -63,7 +63,7 @@ internal class DeviceSubtitleTracks(
             failed(DeviceSubtitleFailure.UNREADABLE)
             return
         }
-        load(uri)
+        load(uri, request.preferTurkishLegacy)
     }
 
     /** A different playing item retires pending copies, even if the original item returns. */
@@ -83,7 +83,7 @@ internal class DeviceSubtitleTracks(
      * Copies the document at [uri] and adds it to the playing item. Without an item there is
      * nothing to add it to, which the user hears as a file that could not be read.
      */
-    fun load(uri: String) {
+    fun load(uri: String, preferTurkishLegacy: Boolean = false) {
         if (closed) return
         val itemId =
             currentItemId()
@@ -94,7 +94,7 @@ internal class DeviceSubtitleTracks(
         onItemTransition(itemId)
         val epoch = itemEpoch
         scope.launch {
-            val copy = files.copy(uri)
+            val copy = files.copy(uri, preferTurkishLegacy)
             if (closed) return@launch
             // A copy may finish after A -> B -> A. Matching the ID alone is not sufficient.
             // Keep the cached copy until close; another request may use the same content.

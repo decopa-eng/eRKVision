@@ -78,6 +78,7 @@
     <string name="ce_tv_track_subtitles">Subtitles: %1$s</string>
     <!-- CE (#853): the subtitle sheet's entry that loads a subtitle file from the device, and why a file did not load. -->
     <string name="ce_subtitle_load_from_device">Load from device</string>
+    <string name="ce_subtitle_load_turkish_legacy">Load Turkish (Windows-1254)</string>
     <string name="ce_subtitle_file_unreadable">Could not read this file</string>
     <string name="ce_subtitle_file_not_subtitle">This is not a subtitle file (SRT, ASS, SSA or VTT)</string>
 </resources>

@@ -46,7 +46,7 @@ fun TvSubtitleDialog(
     subtitleDelayMs: Int,
     onSelectTrack: (index: Int) -> Unit,
     onDelayChanged: (delayMs: Int) -> Unit,
-    onLoadFromDevice: () -> Unit,
+    onLoadFromDevice: (preferTurkishLegacy: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -142,11 +142,16 @@ fun TvSubtitleDialog(
                     }
                 }
 
-                Button(
-                    onClick = onLoadFromDevice,
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(bottom = MaterialTheme.spacings.medium),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(stringResource(PlayerR.string.ce_subtitle_load_from_device))
+                    Button(onClick = { onLoadFromDevice(false) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(PlayerR.string.ce_subtitle_load_from_device))
+                    }
+                    Button(onClick = { onLoadFromDevice(true) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(PlayerR.string.ce_subtitle_load_turkish_legacy))
+                    }
                 }
 
                 val initial = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
