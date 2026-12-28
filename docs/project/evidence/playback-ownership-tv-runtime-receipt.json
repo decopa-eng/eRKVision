@@ -1,0 +1,69 @@
+{
+  "revision": 513,
+  "scope": "exact installed Android TV playback runtime",
+  "source": "6f15689cc3898ef89fdd17f054b3cb62a2273d07",
+  "tree": "8d1e54ed5a407a80cd1e99b91997c7c22c2a4508",
+  "baseline": "701144a55e5041ef9a99327fab1a20c04671c67f",
+  "workflow_head": "0f32bbe86a83127524518bf1e332de83bb47566f",
+  "run": 52250190181,
+  "job": 161579427421,
+  "conclusion": "success",
+  "apk": {
+    "abi": "x86_64",
+    "sdk": 36,
+    "image": "system-images;android-36;google-tv;x86_64",
+    "build": "LibreDebug",
+    "sha256": "a1ba04f1d957de2cb2c45bbfb928032f7313997ca11579c121631ab1bb860221",
+    "installed_digest_equal": true,
+    "assembly": "BUILD SUCCESSFUL in 4m 47s",
+    "signature_check": "pass",
+    "native_archive_check": "pass",
+    "license_metadata_sha256": "007b359145bda81e72e3cbf7da83b17102cbc87235ba44ef7920117db68a8897"
+  },
+  "tv_cases": [
+    {
+      "width": 1280,
+      "height": 720,
+      "decoder": "c2.goldfish.h264.decoder",
+      "input_and_reported_size_match": true,
+      "first_frame": true,
+      "same_session_advanced_at_least_seconds": 3,
+      "play_method": "DirectPlay",
+      "decoder_log_sha256": "ea8309beacfad4afff3b82b7edb9a898eb1dfe72b8ff082098629ea4ac6976da"
+    },
+    {
+      "width": 640,
+      "height": 360,
+      "decoder": "c2.goldfish.h264.decoder",
+      "input_and_reported_size_match": true,
+      "first_frame": true,
+      "same_session_advanced_at_least_seconds": 3,
+      "play_method": "DirectPlay",
+      "decoder_log_sha256": "3edc0c6179a3300b4b8b1a58cb2b0256e4e8c81fe77f7913994ae97f1f3891dd"
+    }
+  ],
+  "navigation": {
+    "owned_focus_guard_cases": 5,
+    "source_locator_guard_cases": 5,
+    "remote_server_action": true,
+    "authenticated_catalog": true,
+    "exact_version_selection": true
+  },
+  "artifact": {
+    "id": 18031438076,
+    "bytes": 149811,
+    "sha256": "afc5623152455920c4bccd87aede07d4697e8d0d4ffd2adbf278665730da6323",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "zip_integrity_verified": true,
+    "entries": 20,
+    "raw_decoder_and_session_markers_reviewed": true,
+    "version_log_sha256": "95afa0a50a7142730665738430f109d271ff8cbe7cba8c6802a417b360a4a8c8",
+    "android_crash_bytes": 0
+  },
+  "limits": [
+    "Synthetic API36 Google TV x86_64 only; emulator decoder is not physical hardware decoder or HDR/AVR output qualification",
+    "Exact installed phone and TV have separate APK identities and scoped runtime results; no release acceptance or general fallback activation",
+    "Actual platform denial/retry diagnostic 52251988528 active, no result yet"
+  ]
+}
