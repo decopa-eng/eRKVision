@@ -201,6 +201,9 @@ class TrackPreferences(
      */
     private var series: Pair<ItemId, Deferred<List<SeriesTrackPreference>>>? = null
 
+    // Serialize writes for each series in selection order, even across a temporary series switch.
+    private val pendingSaves = mutableMapOf<ItemId, Deferred<List<SeriesTrackPreference>>>()
+
     /** CE (#596): the tracks picked by hand in an item without a series, such as a movie. */
     private val sessionPicks = SessionTrackPicks()
 
@@ -296,16 +299,23 @@ class TrackPreferences(
                 )
             }
         // Also the choice for the series' next items, read back once written (#296).
-        series =
-            seriesId to
-                scope.async(io) {
-                    try {
-                        saved.saveSeriesTrackPreference(preference)
-                    } catch (e: Exception) {
-                        log.error(e)
-                    }
-                    read(seriesId)
-                }
+        pendingSaves.entries.removeAll { it.value.isCompleted }
+        val previous = pendingSaves[seriesId]
+        val write = scope.async(io) {
+            previous?.await()
+            // The port writes for the current account; never replay a queued pick into another.
+            if (signedInUserId() != userId) return@async emptyList()
+            try {
+                saved.saveSeriesTrackPreference(preference)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.error(e)
+            }
+            read(seriesId)
+        }
+        pendingSaves[seriesId] = write
+        series = seriesId to write
     }
 
     /**
@@ -313,7 +323,8 @@ class TrackPreferences(
      * finds it. An item without a series has nothing to wait for.
      */
     suspend fun awaitSaved(item: TrackedItem) {
-        if (item.seriesId != null) series?.second?.await()
+        val seriesId = item.seriesId ?: return
+        (pendingSaves[seriesId] ?: series?.takeIf { it.first == seriesId }?.second)?.await()
     }
 
     /**
@@ -321,8 +332,12 @@ class TrackPreferences(
      * Null without a logged-in user. A read error gives no choice, as if none was saved.
      */
     private fun seriesChoice(seriesId: ItemId): Deferred<List<SeriesTrackPreference>>? {
-        series?.let { (id, preferences) -> if (id == seriesId) return preferences }
         if (signedInUserId() == null) return null
+        series?.let { (id, preferences) -> if (id == seriesId) return preferences }
+        pendingSaves[seriesId]?.let { preferences ->
+            series = seriesId to preferences
+            return preferences
+        }
         val preferences = scope.async(io) { read(seriesId) }
         series = seriesId to preferences
         return preferences

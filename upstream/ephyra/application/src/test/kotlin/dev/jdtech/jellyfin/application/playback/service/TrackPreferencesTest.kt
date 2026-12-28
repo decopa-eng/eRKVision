@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.application.playback.service
 
 import dev.jdtech.jellyfin.application.log.port.AppLog
+import dev.jdtech.jellyfin.application.playback.port.SeriesTrackPreferences
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
 import dev.jdtech.jellyfin.domain.playback.rule.StoredChoice
@@ -47,10 +48,10 @@ class TrackPreferencesTest {
      * The player's scope as a scope of the test's scheduler, so [advanceUntilIdle] runs its saves
      * and reads; a read left waiting at the end does not fail the test.
      */
-    private fun TestScope.preferences(): TrackPreferences {
+    private fun TestScope.preferences(port: SeriesTrackPreferences = store): TrackPreferences {
         val dispatcher = StandardTestDispatcher(testScheduler)
         return TrackPreferences(
-            store,
+            port,
             account,
             CoroutineScope(SupervisorJob() + dispatcher),
             dispatcher,
@@ -604,6 +605,60 @@ class TrackPreferencesTest {
         preferences.tracksReplaced()
         assertFalse(newer.isCurrent)
         assertEquals(emptyList(), newer.picks())
+    }
+
+    @Test
+    fun `rapid same-series picks persist in selection order across a series switch`() = runTest {
+        val firstWrite = CompletableDeferred<Unit>()
+        val started = mutableListOf<SeriesTrackPreference>()
+        val port = object : SeriesTrackPreferences by store {
+            override suspend fun saveSeriesTrackPreference(preference: SeriesTrackPreference) {
+                started += preference
+                if (started.size == 1) firstWrite.await()
+                store.saveSeriesTrackPreference(preference)
+            }
+        }
+        val preferences = preferences(port)
+        preferences.remember(episode, TrackKind.SUBTITLE, listOf(english), 0)
+        advanceUntilIdle()
+        assertEquals(1, started.size)
+        preferences.remember(episode, TrackKind.SUBTITLE, listOf(english), -1)
+        val other = TrackedItem(id(), id())
+        preferences.onTracks(other.itemId.toString(), 2, other)
+        val next = assertIs<TracksChoice.Apply>(preferences.onTracks(nextEpisode.itemId.toString(), 2, nextEpisode))
+        val waited = async { preferences.awaitSaved(nextEpisode) }
+        advanceUntilIdle()
+        assertEquals(1, started.size, "newer write must not pass the suspended first write")
+        assertFalse(next.ready)
+        assertFalse(waited.isCompleted)
+        firstWrite.complete(Unit)
+        advanceUntilIdle()
+        waited.await()
+        assertEquals(listOf(false, true), started.map { it.disabled })
+        assertTrue(store.rows.single().disabled)
+        assertEquals(listOf(TrackPick(TrackKind.SUBTITLE, null)), next.picks())
+    }
+
+    @Test
+    fun `queued preferences do not start a save after the account changes`() = runTest {
+        val firstWrite = CompletableDeferred<Unit>()
+        val started = mutableListOf<SeriesTrackPreference>()
+        val port = object : SeriesTrackPreferences by store {
+            override suspend fun saveSeriesTrackPreference(preference: SeriesTrackPreference) {
+                started += preference
+                firstWrite.await()
+                store.saveSeriesTrackPreference(preference)
+            }
+        }
+        val preferences = preferences(port)
+        preferences.remember(episode, TrackKind.SUBTITLE, listOf(english), 0)
+        advanceUntilIdle()
+        preferences.remember(episode, TrackKind.SUBTITLE, listOf(english), -1)
+        account.user = null
+        firstWrite.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, started.size)
+        assertFalse(store.rows.single().disabled)
     }
 
     private fun id() = UUID.randomUUID().toString().toItemId()
