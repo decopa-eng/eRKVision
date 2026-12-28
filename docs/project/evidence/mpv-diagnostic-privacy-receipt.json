@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "scope": "Bounded MPV diagnostic publication privacy",
+  "qualification": "SOFTWARE_QUALIFIED (JVM sanitizer and local player compile)",
+  "source": "21f0a5d27523529e94f5f4f1b627297a1e47e3d0",
+  "tree": "7ba56fc31c65afd359e27c91e9bf9a8e96595928",
+  "parent": "457a5fd2757b9b72a08b41f02413dd4db98e9868",
+  "workflow_head": "0125cd93fb520512d242f0d4a0069529d41149c8",
+  "workflow_blob": "1c812fff4eaa8387277668f18256f54b04afa411",
+  "run_id": 52402933264,
+  "job_id": 162095693623,
+  "artifact_id": 18096315361,
+  "archive_bytes": 7019,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "af0f9f0b212067496517fdc7abe2f46e53541eb3b8e4be98a8042efd36ef5a83",
+  "xml_sha256": "1ef0a58b1dfcbd0e61e1129309309cc43f205713d607aaac5479da431de64960",
+  "cases": 15,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "local_player_compile": true,
+  "build": "BUILD SUCCESSFUL in 3m 4s",
+  "limits": [
+    "No native error-path runtime or comprehensive credential coverage",
+    "Follow-up identified general PlaybackLog multiline retention gap"
+  ]
+}
