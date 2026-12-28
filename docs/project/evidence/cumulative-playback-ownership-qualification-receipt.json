@@ -1,0 +1,54 @@
+{
+  "revision": 508,
+  "scope": "cumulative playback ownership software integration",
+  "source": "6f15689cc3898ef89fdd17f054b3cb62a2273d07",
+  "tree": "8d1e54ed5a407a80cd1e99b91997c7c22c2a4508",
+  "baseline": "701144a55e5041ef9a99327fab1a20c04671c67f",
+  "commits": 54,
+  "paths": 67,
+  "workflow_head": "6875f62dcd64175dd03b8a0f7e508ef33e20803b",
+  "run": 52247048787,
+  "job": 161569406618,
+  "conclusion": "success",
+  "new_tests": {
+    "player": 753,
+    "architecture": 75,
+    "total": 828,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "changed_player_test_classes": 22,
+    "surface_tests": 11
+  },
+  "retained_application": {
+    "source": "482f9c41bed75474d935ed0acc75818759185c42",
+    "run": 52245652252,
+    "artifact": 18030421772,
+    "sha256": "2c9f526265714aa1a374440013c5cc2d57074479e6af0bbcc259404583485011",
+    "passed": 558,
+    "unchanged_application_domain_app_paths": true,
+    "raw_xml_verified": true
+  },
+  "distinct_module_qualified_total": 1386,
+  "compile": {
+    "phone": "pass",
+    "tv": "pass",
+    "player": "pass",
+    "duration": "4m19s"
+  },
+  "artifact": {
+    "id": 18031250956,
+    "bytes": 156832,
+    "sha256": "b320edd5a513e0910b1ff967f819c552ade1dbf8253453dd4c5b1af0eaa24e28",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "zip_integrity_verified": true,
+    "entries": 138,
+    "raw_xml_verified": true
+  },
+  "limits": [
+    "Software suite and compilation qualification only; prior native runtime is scoped to df0e6c07, not this exact source",
+    "No installed exact candidate, actual OS focus denial, physical acceptance, production auto-switch or release claim",
+    "Next exact-source phone runtime uses existing pinned synthetic harness, no repeat JVM suites"
+  ]
+}
