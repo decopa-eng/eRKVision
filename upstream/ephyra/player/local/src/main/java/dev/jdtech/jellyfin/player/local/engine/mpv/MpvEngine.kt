@@ -88,6 +88,8 @@ private class MpvEnginePlayer(private val mpvPlayer: MPVPlayer) : EnginePlayer, 
     override val player: Player
         get() = mpvPlayer
 
+    override fun beginEngineChangeStaging(): Boolean = mpvPlayer.beginEngineChangeStaging()
+
     override fun requestEngineChangeReadback(expected: MediaItem, result: (EngineChangeNativeReadback?) -> Unit): Boolean =
         mpvPlayer.requestEngineChangeReadback(expected, result)
 

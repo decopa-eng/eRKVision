@@ -73,7 +73,7 @@ internal class EngineChangeStaging(
             val player = adapter.player
             check(Looper.myLooper() === player.applicationLooper)
             val readback = adapter as? EngineChangeReadbackProvider ?: return null
-            if (!owns()) return null
+            if (!owns() || !readback.beginEngineChangeStaging()) return null
 
             val verified = withTimeoutOrNull(timeoutMs) {
                 player.playWhenReady = false
@@ -85,7 +85,12 @@ internal class EngineChangeStaging(
                     if (player.playerError != null || player.playWhenReady || player.isPlaying ||
                         player.currentMediaItem != expected || player.mediaItemCount != 1 ||
                         player.currentMediaItemIndex != 0 || player.playbackState == Player.STATE_ENDED
-                    ) return@withTimeoutOrNull false
+                    ) {
+                        Timber.tag("EngineStage").d("Candidate invalid: error=%s state=%d count=%d index=%d paused=%b",
+                            player.playerError?.errorCode, player.playbackState, player.mediaItemCount,
+                            player.currentMediaItemIndex, !player.playWhenReady)
+                        return@withTimeoutOrNull false
+                    }
                     if (player.playbackState == Player.STATE_READY && inventoryComplete(player)) {
                         if (!applied) {
                             val parameters = snapshot.replacementTrackParameters(
@@ -103,7 +108,10 @@ internal class EngineChangeStaging(
                         if (!readback.requestEngineChangeReadback(expected) { pending.complete(it) }) {
                             return@withTimeoutOrNull false
                         }
-                        val native = pending.await() ?: return@withTimeoutOrNull false
+                        val native = pending.await() ?: run {
+                            Timber.tag("EngineStage").d("Native readback unavailable")
+                            return@withTimeoutOrNull false
+                        }
                         if (!owns()) return@withTimeoutOrNull false
                         if (snapshot.verifiesPreparedReplacement(snapshot.identity, expected,
                                 player, native, inventoryComplete(player), positionToleranceMs)) {
@@ -115,7 +123,10 @@ internal class EngineChangeStaging(
                 false
             } == true
             currentCoroutineContext().ensureActive()
-            if (!verified || !owns()) return null
+            if (!verified || !owns()) {
+                Timber.tag("EngineStage").d("Candidate did not qualify")
+                return null
+            }
             transferred = true
             return candidate
         } finally {

@@ -50,6 +50,9 @@ class EngineChangeStagingTest {
         var accept = true
         var wrongPath = false
         var failPrepare = false
+        var allowStagingOutput = true
+        var stagingOutputCalls = 0
+        var prepareCalls = 0
         var playIntent = false
         var position = 1234L
         var parameters = off
@@ -74,7 +77,7 @@ class EngineChangeStagingTest {
                 "getCurrentTracks" -> Tracks.EMPTY
                 "setPlayWhenReady" -> { playIntent = args!![0] as Boolean; null }
                 "setMediaItem" -> { loaded = args!![0] as MediaItem; position = args[1] as Long; null }
-                "prepare" -> { if (failPrepare) error("prepare fixture"); null }
+                "prepare" -> { prepareCalls++; if (failPrepare) error("prepare fixture"); null }
                 "play" -> { playIntent = true; null }
                 "setTrackSelectionParameters" -> { parameters = args!![0] as TrackSelectionParameters; null }
                 "setPlaybackParameters" -> { playback = args!![0] as PlaybackParameters; null }
@@ -87,6 +90,11 @@ class EngineChangeStagingTest {
             return object : EnginePlayer, EngineChangeReadbackProvider {
                 override val player: Player get() = fake
                 override fun setSubtitleDelayMs(delayMs: Int) { delay = delayMs }
+                override fun beginEngineChangeStaging(): Boolean {
+                    stagingOutputCalls++
+                    check(prepareCalls == 0)
+                    return allowStagingOutput
+                }
                 override fun requestEngineChangeReadback(expected: MediaItem, result: (EngineChangeNativeReadback?) -> Unit): Boolean {
                     requests++
                     onRead?.invoke()
@@ -380,5 +388,16 @@ class EngineChangeStagingTest {
         assertEquals(EngineChangeTransaction.Outcome.SessionClosed, result)
         assertEquals(1, closes)
         assertEquals(1, next.released)
+    }
+
+    @Test fun unavailablePrivateOutputRejectsCandidateBeforeOpeningMedia() = runTest {
+        val (admission, attempt) = admission()
+        val fixture = Fixture(item, off).apply { allowStagingOutput = false }
+        assertNull(stage(this, fixture, admission, attempt))
+        assertEquals(1, fixture.stagingOutputCalls)
+        assertEquals(0, fixture.prepareCalls)
+        assertEquals(0, fixture.requests)
+        assertEquals(1, fixture.released)
+        assertFalse(admission.consume(attempt, identity))
     }
 }

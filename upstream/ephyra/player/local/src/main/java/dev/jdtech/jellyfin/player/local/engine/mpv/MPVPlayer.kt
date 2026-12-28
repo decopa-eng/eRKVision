@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.SurfaceTexture
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
@@ -168,6 +169,9 @@ class MPVPlayer(
     private val appContext: Context = context.applicationContext
     private var becomingNoisyRegistered = false
     private var currentSurface: Surface? = null
+    private var boundSurfaceHolder: SurfaceHolder? = null
+    private var stagingTexture: SurfaceTexture? = null
+    private var stagingSurface: Surface? = null
     private var currentFrameRate: Float = 0f
 
     /**
@@ -2265,6 +2269,8 @@ class MPVPlayer(
         // Detach while mpv still exists; surfaceDestroyed comes later and is a no-op then.
         if (currentSurface != null) detachVideoSurface()
         currentSurface = null
+        boundSurfaceHolder?.removeCallback(surfaceHolder)
+        boundSurfaceHolder = null
         if (handleAudioFocus) {
             AudioManagerCompat.abandonAudioFocusRequest(audioManager, audioFocusRequest)
         }
@@ -2292,7 +2298,18 @@ class MPVPlayer(
         released = true
         // #460: after the calls before it, and not on the main thread: destroy() waits for mpv's
         // core to quit, and a core stuck on a dead connection or a wedged decoder never does.
-        calls.close { mpvLib.destroy() }
+        val privateSurface = stagingSurface
+        val privateTexture = stagingTexture
+        stagingSurface = null
+        stagingTexture = null
+        calls.close {
+            try {
+                mpvLib.destroy()
+            } finally {
+                privateSurface?.release()
+                privateTexture?.release()
+            }
+        }
     }
 
     private fun detachVideoSurface() {
@@ -2534,8 +2551,18 @@ class MPVPlayer(
      * @param surfaceHolder The surface holder.
      */
     override fun setVideoSurfaceHolder(surfaceHolder: SurfaceHolder?) {
-        if (released) return
-        surfaceHolder?.addCallback(this.surfaceHolder)
+        if (released || boundSurfaceHolder === surfaceHolder) return
+        clearVideoSurfaceHolder(boundSurfaceHolder)
+        if (surfaceHolder == null) return
+        boundSurfaceHolder = surfaceHolder
+        surfaceHolder.addCallback(this.surfaceHolder)
+        // The view may already own a valid surface when the replacement is committed.
+        // Registration alone does not promise another surfaceCreated callback.
+        if (surfaceHolder.surface.isValid) {
+            this.surfaceHolder.surfaceCreated(surfaceHolder)
+            val frame = surfaceHolder.surfaceFrame
+            this.surfaceHolder.surfaceChanged(surfaceHolder, 0, frame.width(), frame.height())
+        }
     }
 
     /**
@@ -2545,7 +2572,12 @@ class MPVPlayer(
      * @param surfaceHolder The surface holder to clear.
      */
     override fun clearVideoSurfaceHolder(surfaceHolder: SurfaceHolder?) {
-        surfaceHolder?.removeCallback(this.surfaceHolder)
+        if (surfaceHolder == null || boundSurfaceHolder !== surfaceHolder) return
+        if (currentSurface != null && currentSurface !== stagingSurface) {
+            this.surfaceHolder.surfaceDestroyed(surfaceHolder)
+        }
+        boundSurfaceHolder = null
+        surfaceHolder.removeCallback(this.surfaceHolder)
     }
 
     /**
@@ -2556,7 +2588,7 @@ class MPVPlayer(
      */
     override fun setVideoSurfaceView(surfaceView: SurfaceView?) {
         if (released) return
-        surfaceView?.holder?.addCallback(surfaceHolder)
+        setVideoSurfaceHolder(surfaceView?.holder)
     }
 
     /**
@@ -2566,7 +2598,7 @@ class MPVPlayer(
      * @param surfaceView The texture view to clear.
      */
     override fun clearVideoSurfaceView(surfaceView: SurfaceView?) {
-        surfaceView?.holder?.removeCallback(surfaceHolder)
+        clearVideoSurfaceHolder(surfaceView?.holder)
     }
 
     /**
@@ -2764,6 +2796,42 @@ class MPVPlayer(
     }
 
     /**
+     * A GPU-backed candidate cannot open a silent video with no native window. Give it a
+     * private non-displayed surface and assert native pause before any load command.
+     * Keep the private resources until serialized native destruction, including failures.
+     * This is not a public raw-Surface API; production display still uses SurfaceHolder.
+     */
+    internal fun beginEngineChangeStaging(): Boolean {
+        check(Looper.myLooper() == handler.looper)
+        if (released || currentSurface != null || stagingSurface != null ||
+            internalMediaItems.isNotEmpty() || playbackState != STATE_IDLE || playWhenReady
+        ) return false
+        val texture = SurfaceTexture(false)
+        val surface = try {
+            texture.setDefaultBufferSize(16, 16)
+            Surface(texture)
+        } catch (error: Exception) {
+            texture.release()
+            throw error
+        }
+        if (!surface.isValid) {
+            surface.release()
+            texture.release()
+            return false
+        }
+        stagingTexture = texture
+        stagingSurface = surface
+        currentSurface = surface
+        mpv.setPropertyBoolean("pause", true)
+        mpv.attachSurface(surface)
+        mpv.setOptionString("force-window", "yes")
+        mpv.setOptionString("vo", videoOutput)
+        mpv.setPropertyString("android-surface-size", "16x16")
+        selectTrack(MPVTrackType.VIDEO, videoTrackSelection(trackSelectionParameters))
+        return true
+    }
+
+    /**
      * Staging-only, asynchronous native readback behind previously queued setters.
      * Never block the application thread with a series of native getters. The caller
      * owns an exclusive paused candidate and a bounded timeout; no callback is a failure
@@ -2882,7 +2950,10 @@ class MPVPlayer(
              * @param holder The SurfaceHolder whose surface is being created.
              */
             override fun surfaceCreated(holder: SurfaceHolder) {
-                if (released) return
+                if (released || boundSurfaceHolder !== holder || !holder.surface.isValid ||
+                    currentSurface === holder.surface
+                ) return
+                if (currentSurface === stagingSurface && stagingSurface != null) mpv.detachSurface()
                 currentSurface = holder.surface
                 if (currentFrameRate > 0f) {
                     applyFrameRateToSurface(holder.surface, currentFrameRate)
@@ -2912,7 +2983,7 @@ class MPVPlayer(
                 width: Int,
                 height: Int,
             ) {
-                if (released) return
+                if (released || boundSurfaceHolder !== holder || width <= 0 || height <= 0) return
                 mpv.setPropertyString("android-surface-size", "${width}x$height")
             }
 
@@ -2926,8 +2997,10 @@ class MPVPlayer(
              */
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 // release() detached the surface already.
-                if (released) return
-                applyFrameRateToSurface(holder.surface, 0f)
+                if (released || boundSurfaceHolder !== holder ||
+                    currentSurface == null || currentSurface === stagingSurface
+                ) return
+                applyFrameRateToSurface(currentSurface, 0f)
                 currentSurface = null
                 detachVideoSurface()
             }

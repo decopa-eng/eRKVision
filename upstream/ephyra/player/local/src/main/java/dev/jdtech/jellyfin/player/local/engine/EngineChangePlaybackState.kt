@@ -244,5 +244,7 @@ internal class EngineChangeNativeReadback(
 
 /** Optional staging-only port. No native readback means no automatic handoff. */
 internal interface EngineChangeReadbackProvider {
+    /** Establish a private paused video output before opening a candidate file. */
+    fun beginEngineChangeStaging(): Boolean
     fun requestEngineChangeReadback(expected: MediaItem, result: (EngineChangeNativeReadback?) -> Unit): Boolean
 }
