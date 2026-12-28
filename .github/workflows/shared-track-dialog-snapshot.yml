@@ -1,0 +1,88 @@
+name: Shared track dialog snapshot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/shared-track-dialog-snapshot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-shared-track-dialog-snapshot
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified TV snapshot predecessor and exact shared guard successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52332236684 | jq -e '.id==52332236684 and .head_sha=="a15d51138537173e2cc8a53fcfb4a1c7c003d577" and .path==".github/workflows/tv-track-dialog-snapshot.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/tv-track-dialog-snapshot.yml?ref=a15d51138537173e2cc8a53fcfb4a1c7c003d577' | jq -e '.sha=="6895946a4c6b136d25c5ca6431c2990f99af98d3"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/shared-track-dialog-snapshot
+          test "$(git -C project rev-parse FETCH_HEAD)" = 74b14d0cc6c53c74111b49a03d8b1cf9d720c9f0
+          git -C project checkout --detach 74b14d0cc6c53c74111b49a03d8b1cf9d720c9f0
+          test "$(git -C project rev-parse HEAD^{tree})" = d05e3af56df5574a589f5341f2bdea748cb8ac14
+          test "$(git -C project rev-parse HEAD^)" = 90847e1292695877417015d9948423a34dea4b82
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --no-renames --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogFragment.kt' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/TrackSelectionDialogFragment.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvTrackDialogSnapshotTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/mapping/TrackDialogSnapshot.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvTrackDialogSnapshot.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test ! -e 'project/upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvTrackDialogSnapshot.kt'
+          git -C project cat-file -e 'HEAD^:upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvTrackDialogSnapshot.kt'
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogFragment.kt')" = eaf6a31b4cf58af15fca3ea02801a92c13fc6dd6
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/TrackSelectionDialogFragment.kt')" = e3454cad5606b1aa073b430869756b4b1a8bcae8
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt')" = 90877b26b7888167625c58fa5a6f7aabf4f6f3f6
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvTrackDialogSnapshotTest.kt')" = 65dfbae329e50c115cab7f9154bf85507ea5bb10
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/mapping/TrackDialogSnapshot.kt')" = f3b3d559ff7bfda9989306cf1b6d1e3503627173
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile actual phone and TV and verify relocated shared guard
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.presentation.player.TvTrackDialogSnapshotTest :app:tv:compileLibreDebugKotlin :app:phone:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require three exact snapshot cases and both app compiles
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.ce.presentation.player.TvTrackDialogSnapshotTest"
+          expected=set(["only current displayed row can be selected","new item rejects old displayed index even at the same revision","new track revision rejects old rows even on the same item"])
+          folder=pathlib.Path("app/tv/build/test-results/testLibreDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==3
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for module in ("phone","tv"):
+              assert any(line.startswith(f"> Task :app:{module}:compileLibreDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          result={"source":"74b14d0cc6c53c74111b49a03d8b1cf9d720c9f0","cases":3,"failures":0,"errors":0,"skips":0}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS relocated shared track snapshot cases",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shared-track-dialog-snapshot-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
