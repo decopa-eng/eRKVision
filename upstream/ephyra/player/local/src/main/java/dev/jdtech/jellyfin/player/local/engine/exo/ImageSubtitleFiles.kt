@@ -286,7 +286,7 @@ internal fun parseMatroskaFile(
     timing.finish()
 }
 
-private class EncodedCues(val timeUs: Long, val data: ByteArray)
+internal class EncodedCues(val timeUs: Long, val data: ByteArray)
 
 @OptIn(UnstableApi::class)
 private fun byteInput(data: ByteArray, offset: Int, length: Int, position: Long) =
@@ -329,7 +329,7 @@ private class SubtitleTracksOutput : ExtractorOutput {
  * parser knows the format: they are then encoded cues ([MimeTypes.APPLICATION_MEDIA3_CUES]).
  */
 @OptIn(UnstableApi::class)
-private class CueTrackOutput : TrackOutput {
+internal class CueTrackOutput : TrackOutput {
     val samples = mutableListOf<EncodedCues>()
     private var parsed = false
     private var buffer = ByteArray(4096)
@@ -345,18 +345,27 @@ private class CueTrackOutput : TrackOutput {
         allowEndOfInput: Boolean,
         sampleDataPart: Int,
     ): Int {
-        ensureCapacity(size + length)
-        val read = input.read(buffer, size, length)
+        if (length < 0) throw IOException("Invalid subtitle sample read length")
+        if (length == 0) return 0
+        // DataReader permits partial reads. Do not allocate an entire declared sample
+        // before the extractor has actually supplied its bytes.
+        val count = minOf(length, SAMPLE_READ_BLOCK_BYTES)
+        ensureAdditionalCapacity(count)
+        val read = input.read(buffer, size, count)
         if (read == C.RESULT_END_OF_INPUT) {
             if (allowEndOfInput) return C.RESULT_END_OF_INPUT
             throw EOFException()
         }
+        if (read !in 1..count) throw IOException("Invalid subtitle sample read count")
         size += read
         return read
     }
 
     override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
-        ensureCapacity(size + length)
+        if (length < 0 || length > data.bytesLeft()) {
+            throw IOException("Invalid subtitle sample buffer length")
+        }
+        ensureAdditionalCapacity(length)
         data.readBytes(buffer, size, length)
         size += length
     }
@@ -368,6 +377,9 @@ private class CueTrackOutput : TrackOutput {
         offset: Int,
         cryptoData: TrackOutput.CryptoData?,
     ) {
+        if (size < 0 || offset < 0 || offset > this.size || size > this.size - offset) {
+            throw IOException("Invalid subtitle sample metadata")
+        }
         val start = this.size - offset - size
         if (parsed) samples += EncodedCues(timeUs, buffer.copyOfRange(start, start + size))
         // Keep only what follows the sample: the start of the next one.
@@ -375,7 +387,18 @@ private class CueTrackOutput : TrackOutput {
         this.size = offset
     }
 
-    private fun ensureCapacity(capacity: Int) {
-        if (capacity > buffer.size) buffer = buffer.copyOf(maxOf(capacity, buffer.size * 2))
+    private fun ensureAdditionalCapacity(additional: Int) {
+        if (additional < 0 || additional > Int.MAX_VALUE - size) {
+            throw IOException("Subtitle sample exceeds addressable buffer")
+        }
+        val capacity = size + additional
+        if (capacity > buffer.size) {
+            val grown = maxOf(capacity.toLong(), buffer.size.toLong() * 2)
+            buffer = buffer.copyOf(grown.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        }
+    }
+
+    private companion object {
+        const val SAMPLE_READ_BLOCK_BYTES = 64 * 1024
     }
 }

@@ -1,12 +1,17 @@
 package dev.jdtech.jellyfin.player.local.engine.exo
 
 import androidx.media3.common.C
+import androidx.media3.common.DataReader
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.text.Cue
+import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.extractor.text.CuesWithTiming
 import androidx.media3.extractor.text.SubtitleParser
+import java.io.IOException
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
@@ -87,6 +92,50 @@ class ImageSubtitleFilesTest {
             listOf(5L, 9L, 0L, 4L),
             order(SubtitleParser.OutputOptions.cuesAfterThenRemainingCuesBefore(6)),
         )
+    }
+
+    @Test
+    fun `huge declared sample length reads bounded chunks and preserves actual bytes`() {
+        val output = CueTrackOutput()
+        output.format(Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_MEDIA3_CUES).build())
+        val first = byteArrayOf(1, 2, 3)
+        val second = byteArrayOf(4, 5)
+        fun readBytes(bytes: ByteArray) = DataReader { buffer, offset, length ->
+            assertTrue(length in bytes.size..64 * 1024)
+            bytes.copyInto(buffer, offset)
+            bytes.size
+        }
+        assertEquals(first.size, output.sampleData(readBytes(first), Int.MAX_VALUE, false, 0))
+        assertEquals(second.size, output.sampleData(readBytes(second), Int.MAX_VALUE, false, 0))
+        output.sampleMetadata(10L, C.BUFFER_FLAG_KEY_FRAME, 3, 2, null)
+        output.sampleMetadata(20L, C.BUFFER_FLAG_KEY_FRAME, 2, 0, null)
+        assertEquals(listOf(10L, 20L), output.samples.map { it.timeUs })
+        assertContentEquals(first, output.samples[0].data)
+        assertContentEquals(second, output.samples[1].data)
+    }
+
+    @Test
+    fun `invalid sample reads and metadata fail before buffer mutation`() {
+        val output = CueTrackOutput()
+        output.format(Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_MEDIA3_CUES).build())
+        val untouched = DataReader { _, _, _ -> error("must not read") }
+        assertEquals(0, output.sampleData(untouched, 0, false, 0))
+        assertFailsWith<IOException> { output.sampleData(untouched, -1, false, 0) }
+        for (invalid in listOf(0, -2, Int.MAX_VALUE)) {
+            assertFailsWith<IOException> {
+                output.sampleData(DataReader { _, _, _ -> invalid }, 4, false, 0)
+            }
+        }
+        assertEquals(C.RESULT_END_OF_INPUT, output.sampleData(DataReader { _, _, _ -> -1 }, 4, true, 0))
+        assertFailsWith<IOException> {
+            output.sampleData(ParsableByteArray(byteArrayOf(1)), Int.MAX_VALUE, 0)
+        }
+        output.sampleData(ParsableByteArray(byteArrayOf(7, 8)), 2, 0)
+        assertFailsWith<IOException> { output.sampleMetadata(0L, 0, Int.MAX_VALUE, 1, null) }
+        assertFailsWith<IOException> { output.sampleMetadata(0L, 0, 1, -1, null) }
+        assertTrue(output.samples.isEmpty())
+        output.sampleMetadata(1L, 0, 2, 0, null)
+        assertContentEquals(byteArrayOf(7, 8), output.samples.single().data)
     }
 
     private fun parse(resource: String, mimeType: String): List<CuesWithTiming> {
