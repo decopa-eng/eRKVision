@@ -100,18 +100,19 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
             null,
         )
 
-    /** Removes all of this app's programs. */
-    fun clear() {
+    /** Removes all of this app's programs; do not claim success until no rows remain. */
+    fun clear(): Boolean =
         try {
-            context.contentResolver.delete(
+            val deleted = context.contentResolver.delete(
                 TvContractCompat.WatchNextPrograms.CONTENT_URI,
                 null,
                 null,
             )
+            deleted >= 0 && readPublished()?.isEmpty() == true
         } catch (e: Exception) {
             Timber.w(e, "Watch Next: could not clear the programs")
+            false
         }
-    }
 
     /** The position the program [programId] showed, if it is still there. */
     fun positionOf(programId: Long): Long? =

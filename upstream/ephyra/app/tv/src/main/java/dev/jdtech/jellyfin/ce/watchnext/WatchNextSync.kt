@@ -128,15 +128,12 @@ constructor(
     private suspend fun sync(): Result {
         val userId = serverSession.get().userId?.asString()
         if (!appPreferences.getValue(appPreferences.tvWatchNext) || userId == null) {
-            publisher.clear()
-            store.clear()
+            if (!resetWatchNextOwner(publisher, store, null)) return cleanupFailure()
             return Result.success()
         }
         if (store.ownerUserId != userId) {
             // Another user's items must not stay on the launcher.
-            publisher.clear()
-            store.clear()
-            store.ownerUserId = userId
+            if (!resetWatchNextOwner(publisher, store, userId)) return cleanupFailure()
         }
         val published = publisher.readPublished() ?: return Result.success()
 
@@ -168,6 +165,9 @@ constructor(
         return Result.success()
     }
 
+    private fun cleanupFailure(): Result =
+        if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()
+
     private companion object {
         const val MAX_RETRIES = 3
         val syncLock = Mutex()
@@ -175,3 +175,15 @@ constructor(
 }
 
 private const val RECOVERY_CLEANUP = "recovery_cleanup"
+
+/** Keep the old owner and reconciliation state until the provider confirms removal. */
+internal fun resetWatchNextOwner(
+    publisher: WatchNextPublisher,
+    store: WatchNextStore,
+    ownerUserId: String?,
+): Boolean {
+    if (!publisher.clear()) return false
+    store.clear()
+    if (ownerUserId != null) store.ownerUserId = ownerUserId
+    return true
+}

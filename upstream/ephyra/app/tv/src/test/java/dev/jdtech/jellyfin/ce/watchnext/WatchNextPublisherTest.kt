@@ -72,4 +72,67 @@ class WatchNextPublisherTest {
 
         assertEquals(List(3) { TvContractCompat.buildWatchNextProgramUri(12L) }, deleted)
     }
+    @Test
+    fun `owner transition preserves old reconciliation state until provider is empty`() {
+        var attempt = 0
+        var rows = true
+        val provider =
+            object : ContentProvider() {
+                override fun onCreate() = true
+
+                override fun query(
+                    uri: Uri,
+                    projection: Array<out String>?,
+                    selection: String?,
+                    selectionArgs: Array<out String>?,
+                    sortOrder: String?,
+                ) = MatrixCursor(arrayOf("_id", "browsable")).apply {
+                    if (rows) addRow(arrayOf(12L, 1))
+                }
+
+                override fun delete(
+                    uri: Uri,
+                    selection: String?,
+                    selectionArgs: Array<out String>?,
+                ): Int {
+                    assertEquals(TvContractCompat.WatchNextPrograms.CONTENT_URI, uri)
+                    return when (++attempt) {
+                        1 -> -1
+                        2 -> error("Temporary provider failure")
+                        3 -> 1 // Provider reports success but a row remains.
+                        else -> { rows = false; 1 }
+                    }
+                }
+
+                override fun getType(uri: Uri): String? = null
+                override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+                override fun update(
+                    uri: Uri,
+                    values: ContentValues?,
+                    selection: String?,
+                    selectionArgs: Array<out String>?,
+                ) = 0
+            }
+        ShadowContentResolver.registerProviderInternal("android.media.tv", provider)
+        val context = RuntimeEnvironment.getApplication()
+        val publisher = WatchNextPublisher(context)
+        val store = WatchNextStore(context)
+        store.clear()
+        store.ownerUserId = "old"
+        store.programs = mapOf("old-item" to 12L)
+        store.dismissed = mapOf("old-item" to 100L)
+
+        repeat(3) {
+            assertFalse(resetWatchNextOwner(publisher, store, "new"))
+            assertEquals("old", store.ownerUserId)
+            assertEquals(mapOf("old-item" to 12L), store.programs)
+            assertEquals(mapOf("old-item" to 100L), store.dismissed)
+        }
+        assertTrue(resetWatchNextOwner(publisher, store, "new"))
+        assertEquals("new", store.ownerUserId)
+        assertTrue(store.programs.isEmpty())
+        assertTrue(store.dismissed.isEmpty())
+        assertTrue(resetWatchNextOwner(publisher, store, null))
+        assertEquals(null, store.ownerUserId)
+    }
 }
