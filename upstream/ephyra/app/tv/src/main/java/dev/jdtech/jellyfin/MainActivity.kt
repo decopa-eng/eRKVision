@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var serverSession: Lazy<ServerSession>
 
-    @Inject lateinit var activeServer: ActiveServerHolder
+    @Inject lateinit var activeServer: Lazy<ActiveServerHolder>
 
     @Inject lateinit var householdProfiles: HouseholdProfileService
     @Inject lateinit var tmdbUi: dev.jdtech.jellyfin.core.presentation.household.TmdbUiAccess
@@ -197,7 +197,7 @@ class MainActivity : ComponentActivity() {
 
     /** A stale or foreign account link opens the app without playing it. */
     private fun isCurrentAccountLink(link: WatchNextLink): Boolean =
-        link.matchesAccount(activeServer.value.account)
+        link.matchesAccount(activeServer.get().value.account)
 
     private companion object {
         const val PENDING_WATCH_NEXT = "pending_watch_next"

@@ -12,6 +12,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import dagger.Lazy
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
@@ -31,6 +32,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,7 +51,12 @@ import timber.log.Timber
 @Singleton
 class WatchNextSync
 @Inject
-constructor(private val workManager: WorkManager, private val playbackEvents: PlaybackEvents) {
+constructor(
+    private val workManager: WorkManager,
+    private val playbackEvents: PlaybackEvents,
+    private val activeServer: Lazy<ActiveServerHolder>,
+    private val appPreferences: AppPreferences,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var started = false
 
@@ -64,6 +73,16 @@ constructor(private val workManager: WorkManager, private val playbackEvents: Pl
         )
         requestSync()
         scope.launch { playbackEvents.stopped.collect { requestSync() } }
+        // Cleanup must not wait for a server connection. Observe only account and enablement,
+        // not address/token refreshes or playback events.
+        scope.launch {
+            combine(
+                activeServer.get().flow.map { it.account }.distinctUntilChanged(),
+                appPreferences.observe(appPreferences.tvWatchNext).distinctUntilChanged(),
+            ) { account, enabled -> account to enabled }
+                .distinctUntilChanged()
+                .collect { requestPrivacyCleanup() }
+        }
     }
 
     /** Runs a sync once there is a network, after the one that is running, if any. */
@@ -74,6 +93,14 @@ constructor(private val workManager: WorkManager, private val playbackEvents: Pl
             OneTimeWorkRequestBuilder<WatchNextSyncWorker>()
                 .setConstraints(networkConstraints)
                 .build(),
+        )
+    }
+
+    private fun requestPrivacyCleanup() {
+        workManager.enqueueUniqueWork(
+            PRIVACY_WORK_NAME,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            watchNextPrivacyCleanupRequest(),
         )
     }
 
@@ -92,6 +119,7 @@ constructor(private val workManager: WorkManager, private val playbackEvents: Pl
         const val WORK_NAME = "watch_next_sync"
         const val PERIODIC_WORK_NAME = "watch_next_sync_periodic"
         const val RECOVERY_WORK_NAME = "watch_next_recovery_cleanup"
+        const val PRIVACY_WORK_NAME = "watch_next_privacy_cleanup"
         const val PERIODIC_HOURS = 3L
         val networkConstraints =
             Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -105,7 +133,7 @@ constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
     private val appPreferences: AppPreferences,
-    private val activeServer: ActiveServerHolder,
+    private val activeServer: Lazy<ActiveServerHolder>,
     private val databaseStartup: ServerDatabaseStartup,
     private val lists: Provider<ItemLists>,
     private val catalog: Provider<ItemCatalog>,
@@ -122,19 +150,28 @@ constructor(
                 runAttemptCount < MAX_RETRIES -> Result.retry()
                 else -> Result.failure()
             }
+        } else if (inputData.getBoolean(PRIVACY_CLEANUP, false)) {
+            if (ready) cleanupPrivacy() else Result.success()
         } else {
             if (ready) sync() else Result.success()
         }
     }
 
+    private fun cleanupPrivacy(): Result {
+        val account = activeServer.get().value.account
+        val enabled = appPreferences.getValue(appPreferences.tvWatchNext)
+        return if (reconcileWatchNextPrivacy(enabled, account, store.ownerAccount) { target ->
+                resetWatchNextOwner(publisher, store, target)
+            }) Result.success() else cleanupFailure()
+    }
+
     private suspend fun sync(): Result {
-        val session = activeServer.value
-        val account = session.account?.takeIf {
-            it.serverId.value.isNotBlank() && it.userId.value.isNotBlank()
-        }
+        val holder = activeServer.get()
+        val session = holder.value
+        val account = validWatchNextAccount(session.account)
         val hideSpoilers = appPreferences.getValue(appPreferences.hideSpoilers)
         val isCurrent = {
-            activeServer.value === session &&
+            holder.value === session &&
                 appPreferences.getValue(appPreferences.tvWatchNext) &&
                 appPreferences.getValue(appPreferences.hideSpoilers) == hideSpoilers
         }
@@ -208,6 +245,7 @@ constructor(
 }
 
 private const val RECOVERY_CLEANUP = "recovery_cleanup"
+private const val PRIVACY_CLEANUP = "privacy_cleanup"
 
 /** Keep the old owner and reconciliation state until the provider confirms removal. */
 internal fun resetWatchNextOwner(
@@ -244,4 +282,24 @@ internal inline fun publishCurrentWatchNext(
     if (!isCurrent()) return false
     publish()
     return isCurrent()
+}
+
+/** This local-only request must never be gated on network availability. */
+internal fun watchNextPrivacyCleanupRequest() =
+    OneTimeWorkRequestBuilder<WatchNextSyncWorker>()
+        .setInputData(workDataOf(PRIVACY_CLEANUP to true))
+        .build()
+
+internal fun validWatchNextAccount(account: AccountKey?): AccountKey? =
+    account?.takeIf { it.serverId.value.isNotBlank() && it.userId.value.isNotBlank() }
+
+/** Unknown legacy ownership is not evidence of an empty provider, even when signed out. */
+internal fun reconcileWatchNextPrivacy(
+    enabled: Boolean,
+    current: AccountKey?,
+    stored: AccountKey?,
+    reset: (AccountKey?) -> Boolean,
+): Boolean {
+    val target = validWatchNextAccount(current).takeIf { enabled }
+    return if (target != null && target == stored) true else reset(target)
 }
