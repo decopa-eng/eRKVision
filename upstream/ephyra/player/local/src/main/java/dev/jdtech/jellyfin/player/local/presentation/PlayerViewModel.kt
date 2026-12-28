@@ -176,7 +176,7 @@ constructor(
     val player: Player
     private val playbackSurface = PlaybackSurfaceOwner<Player>()
     private val playbackCallbacks = PlaybackCallbackOwner(this)
-    private var initializeJob: Job? = null
+    private val navigation = PlaybackNavigation(viewModelScope)
 
     fun bindPlaybackSurface(owner: Any, apply: (Player?) -> Unit) {
         playbackSurface.bind(owner, player, apply)
@@ -771,8 +771,7 @@ constructor(
         if (!playbackCallbacks.bind(player)) return
         playbackLog.startItem(listOf("Item: $itemKind ${itemId.asString()}"))
 
-        initializeJob?.cancel()
-        initializeJob = viewModelScope.launch {
+        navigation.launch {
             var failure: Exception? = null
             val startItem =
                 try {
@@ -826,8 +825,7 @@ constructor(
             player.prepare()
             player.play()
 
-            // The first item started without the episode list; fetch it now, while the player
-            // buffers. The neighbour lookups wait for it either way.
+            // Fetch the deferred episode list while playback buffers.
             launch { playlistManager.loadQueue() }
         }
     }
@@ -864,14 +862,10 @@ constructor(
         return mediaItem
     }
 
-    /**
-     * CE (#131): play [itemId], an item from [queue], from its beginning. The player's playlist
-     * starts over at that item, and [onMediaItemTransition] queues its neighbours as usual and
-     * reports the item being left as stopped.
-     */
+    /** CE (#131): restart at a queued item; the normal transition loads neighbours. */
     fun playQueueItem(itemId: ItemId) {
         markUserInteraction()
-        viewModelScope.launch { jumpToQueued(itemId) }
+        navigation.launch { jumpToQueued(itemId) }
     }
 
     /**
@@ -882,8 +876,9 @@ constructor(
      */
     fun playEpisode(itemId: ItemId) {
         markUserInteraction()
-        viewModelScope.launch {
+        navigation.launch {
             playlistManager.loadQueue()
+            ensureActive()
             if (!jumpToQueued(itemId)) {
                 initializePlayer(
                     itemId = itemId,
@@ -904,7 +899,9 @@ constructor(
             } catch (e: Exception) {
                 Timber.e(e, "Could not jump to queue item ${itemId.asString()}")
                 null
-            } ?: return false
+            }
+        ensureActive()
+        if (playerItem == null) return false
         refreshPlayingSnapshot()
         items = mutableListOf(playerItem)
         player.setMediaItems(listOf(playerItem.toMediaItem()), 0, 0L)
@@ -940,6 +937,7 @@ constructor(
     }
 
     private fun releasePlayer() {
+        navigation.close()
         stillWatchingPrompt.invalidate()
         endDecisionEpoch++
         segmentLoadEpoch++

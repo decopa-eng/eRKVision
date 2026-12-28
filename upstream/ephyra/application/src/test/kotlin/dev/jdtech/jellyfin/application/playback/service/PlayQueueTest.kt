@@ -487,6 +487,69 @@ class PlayQueueTest {
         assertEquals(second.id, queue.previousItem()?.id)
     }
 
+    @Test fun newerJumpWinsWithinSameQueueWhenOlderConversionReturnsLast() = runBlocking {
+        val queue = queue()
+        queue.startWith(first.id, ItemKind.EPISODE)
+        queue.loadQueue()
+        val entered = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val old = async {
+            queue.jumpTo(third.id) {
+                entered.complete(Unit)
+                resume.await()
+                it
+            }
+        }
+        entered.await()
+        assertEquals(second.id, queue.jumpToItem(second.id)?.id)
+        resume.complete(Unit)
+        assertNull(old.await())
+        assertEquals(listOf(third.id), queue.upcomingItems().map { it.id })
+        assertEquals(third.id, queue.nextItem()?.id)
+    }
+
+    @Test fun newerFailedJumpLeavesCurrentQueueAndSupersedesOlderJump() = runBlocking {
+        val queue = queue()
+        queue.startWith(first.id, ItemKind.EPISODE)
+        queue.loadQueue()
+        val entered = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val old = async {
+            queue.jumpTo(third.id) {
+                entered.complete(Unit)
+                resume.await()
+                it
+            }
+        }
+        entered.await()
+        assertFailsWith<IllegalStateException> {
+            queue.jumpTo(second.id) { error("conversion failed") }
+        }
+        resume.complete(Unit)
+        assertNull(old.await())
+        assertEquals(listOf(second.id, third.id), queue.upcomingItems().map { it.id })
+    }
+
+    @Test fun validJumpSupersedesPendingStartBeforeItCanReplaceQueue() = runBlocking {
+        val queue = queue()
+        queue.startWith(first.id, ItemKind.EPISODE)
+        queue.loadQueue()
+        val entered = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val old = async {
+            queue.start(movie.id, ItemKind.MOVIE) {
+                entered.complete(Unit)
+                resume.await()
+                it
+            }
+        }
+        entered.await()
+        assertEquals(second.id, queue.jumpToItem(second.id)?.id)
+        resume.complete(Unit)
+        assertNull(old.await())
+        assertEquals(listOf(third.id), queue.upcomingItems().map { it.id })
+    }
+
     private suspend fun awaitHeld() {
         repeat(1000) {
             if (releaseHeld != null) return

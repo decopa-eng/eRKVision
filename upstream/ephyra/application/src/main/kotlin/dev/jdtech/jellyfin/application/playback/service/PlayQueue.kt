@@ -55,7 +55,7 @@ class PlayQueue(
 ) {
     private var startItem: Item? = null
     private var items: List<Item> = emptyList()
-    private var startRequest = 0L
+    private var navigationRequest = 0L
     private var generation = 0L
 
     /** CE (#638): the order of a shuffle; tests set a seeded one. */
@@ -133,7 +133,7 @@ class PlayQueue(
 
         // Stage the entire replacement locally. A failed or superseded start must not
         // overwrite the currently admitted queue or its handed-out ownership.
-        val request = ++startRequest
+        val request = ++navigationRequest
         var nextItems: List<Item> = emptyList()
         var nextLoader: (suspend () -> List<Item>)? = null
         var nextLightQueue = false
@@ -268,7 +268,7 @@ class PlayQueue(
             return null
         }
 
-        if (request != startRequest) return null
+        if (request != navigationRequest) return null
         currentCoroutineContext().ensureActive()
         val playbackPosition =
             if (shuffle || startFromBeginning) 0L
@@ -276,7 +276,7 @@ class PlayQueue(
         val converted =
             convert(QueueStart(initialItem, playbackPosition, prefetchedSources, maxBitrate))
         currentCoroutineContext().ensureActive()
-        if (request != startRequest) return null
+        if (request != navigationRequest) return null
         generation++
         startItem = initialItem
         items = nextItems
@@ -479,12 +479,13 @@ class PlayQueue(
     suspend fun <T : Any> jumpTo(itemId: ItemId, convert: suspend (Item) -> T): T? {
         val index = items.indexOfFirst { it.id == itemId }
         if (index < 0) return null
+        val request = ++navigationRequest
         val expected = generation
         val full = queued(items[index])
-        if (expected != generation) return null
+        if (expected != generation || request != navigationRequest) return null
         val converted = convert(full)
         currentCoroutineContext().ensureActive()
-        if (expected != generation) return null
+        if (expected != generation || request != navigationRequest) return null
         // The deferred season list may have expanded while conversion was suspended.
         val currentIndex = items.indexOfFirst { it.id == itemId }
         if (currentIndex < 0) return null
