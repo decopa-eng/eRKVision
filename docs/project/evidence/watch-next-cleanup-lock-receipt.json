@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "scope": "Watch Next local cleanup lock isolation",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "dc38f0b57766b95201f6846ed61fd8fcbe59ea5f",
+  "tree": "9e3b83d4d9f9bcc893b65bcbad3d036a611be076",
+  "parent": "79484248343d585c78f56dc40b5239a9b731557a",
+  "qualified_base": "f7ce3c60f320724c4213d73773826642c5b3c626",
+  "workflow_head": "b6baa9d4a7395d86eea131648902cb008eff89f4",
+  "run_id": 52283665897,
+  "job_id": 161689762692,
+  "artifact_id": 18043769160,
+  "archive_bytes": 8517,
+  "archive_sha256": "3b6405c249b257d995b6770090242782c94af81e4b2f424a8830d57734f3cc97",
+  "archive_entries": 9,
+  "crc_valid": true,
+  "xml_sha256": "e781ef18194a924c088c9eb2e81aa1903417ac52f677092fe092cc62ca97f90f",
+  "cases": 2,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 22s",
+  "limits": [
+    "actual TV compile and coroutine lock/guard cases only",
+    "not actual WorkManager scheduling or TvProvider integration",
+    "no bounded wall-clock cleanup guarantee or physical acceptance"
+  ]
+}
