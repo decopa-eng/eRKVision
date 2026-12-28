@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "scope": "Optimized installed TV provider lifecycle second attempt",
+  "status": "PARTIAL_RUNTIME_QUALIFIED_REPUBLISH_NOT_RUN",
+  "source": "e68b0eecee9946ddeb773d71ab698d9db59aca1e",
+  "tree": "fa66ba92037df3e467b1a867fa8ed5f35dc2534b",
+  "parent": "e2c4e1abf0c3790adf477a642377225c72181f53",
+  "installed_base": "f7ce3c60f320724c4213d73773826642c5b3c626",
+  "workflow_head": "d9d5595d964d38cebc02752b0fce4f88c21e100e",
+  "run_id": 52296543967,
+  "job_id": 161732655748,
+  "artifact_id": 18052755324,
+  "archive_bytes": 17605,
+  "archive_sha256": "fe30d63057e2f5391e8cad394569dcdaa9f5aab8643bf1d48af2d1d5cf939246",
+  "archive_entries": 26,
+  "crc_valid": true,
+  "build": "BUILD SUCCESSFUL in 9m 28s",
+  "unsigned_apk_sha256": "ed7a5821c9a41cea0c108a9166f6348ed0250ec1865bbde3e6a1b11515b0e9f7",
+  "signed_and_installed_apk_sha256": "4fbb6919b162d1116335dda20c03dfc864bc79163fb038f487953ac1b6b95cbf",
+  "installed_apk_bytes": 78310373,
+  "r8_mapping_sha256": "ec9468436117dfba99c24f20199f30e294455c8622c5ad1a5ec18e05c562019e",
+  "reader_apk_sha256": "47b1c359479a89e30cd8f264df32acea9f7c1985cb16cb97345e882ece0471df",
+  "signer_certificate_sha256": "4ccd2816223a7e8219d2b6dcb921af90f29ba563a258c008d8dcb1c3222118be",
+  "runtime": {
+    "published": true,
+    "cleared_server_unreachable": true,
+    "republished": null,
+    "position_ms": 120000,
+    "provider_before_count": 1,
+    "provider_offline_before_count": 1,
+    "provider_after_disable_count": 0
+  },
+  "raw_sha256": {
+    "provider-before.json": "7c4c90aea064ab034a0945a36e0cb66222a0e819d3a2a0c9c5bf5958babe720c",
+    "provider-offline-before.json": "7c4c90aea064ab034a0945a36e0cb66222a0e819d3a2a0c9c5bf5958babe720c",
+    "provider-after-disable.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "setting-before.xml": "d4b42a86f9b5aba0629711873388ced4f2418b471fe11c8332584bfcc57df73a",
+    "setting-disabled.xml": "0fd95531140c13b30253a7cd0988958ecbdc21f2342c478960e8dd8c91bf83b6"
+  },
+  "failure": "ConnectionResetError 104 on first authenticated /Items request after Docker start; re-enable action not reached",
+  "app_crash_observed": false,
+  "systemui_crash_observed": true,
+  "limits": [
+    "report archive only, APK bytes not retained",
+    "actual independent permitted searchable provider rows only; no nonsearchable or hidden rows guarantee",
+    "UI XML contains focused setting but does not expose checked state; independent row change is the evidence",
+    "server unreachable, not OS network disconnected",
+    "full three-phase lifecycle and physical launcher remain unqualified"
+  ]
+}

@@ -59,7 +59,7 @@ jobs:
           test "$(git -C harness hash-object 'ci/prepare-jellyfin-contract-fixture.py')" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
           test "$(git -C harness hash-object 'ci/prepare-tv-emulator.sh')" = 1317e7313f75ebdd482caa155a58216a46f28702
           test "$(git -C harness hash-object 'ci/tv-profile-smoke.py')" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
-          test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-provider-smoke.py')" = dcb29335458c5b0d4869e6b6bf5aa2016766b8f3
+          test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-provider-smoke.py')" = 481fbfc69cea6ece74869f32ffdbe0f19f876dea
           test "$(git -C harness hash-object 'ci/watch-next-reader/ReadRows.java')" = b02f5b5436bf9d1844f8b5bcd6d18e2f32c05df9
           test "$(git -C harness hash-object 'ci/watch-next-reader/AndroidManifest.xml')" = be66a40d49b463932ba4f4671419219a820827e2
           python3 -m py_compile harness/ci/optimized-tv-watch-next-provider-smoke.py
@@ -223,6 +223,7 @@ jobs:
           grep -Fx 'PASS actual provider republishes after re-enable' evidence/runtime.txt
           jq -e '.published and .cleared_server_unreachable and .republished and .target_position_ms==120000' evidence/watch-next-provider-runtime.json
           jq -e 'length==0' evidence/provider-after-disable.json
+          jq -e '.same_server and .authenticated_checkpoint_ticks==1200000000 and (.favorite==false) and (.played==false)' evidence/server-restart-ready.json
       - name: Clean disposable fixtures
         if: always()
         run: |

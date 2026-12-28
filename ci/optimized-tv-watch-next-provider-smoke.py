@@ -2,6 +2,7 @@
 import base64
 import json
 import subprocess
+import urllib.error
 import urllib.request
 import os
 from pathlib import Path
@@ -125,10 +126,19 @@ def run():
     assert server_name == "erkvision-contract-jellyfin"
     subprocess.run(["docker", "stop", "-t", "5", server_name], check=True, timeout=25)
     def server_unreachable():
+        running = subprocess.check_output(
+            ["docker", "inspect", "-f", "{{.State.Running}}", server_name],
+            text=True, timeout=10,
+        ).strip()
+        if running != "false":
+            return False
         try:
             with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=2):
                 return False
-        except (OSError, urllib.error.URLError):
+        except urllib.error.HTTPError:
+            # An HTTP response is not evidence of a disconnected server.
+            return False
+        except OSError:
             return True
     until(server_unreachable, "synthetic server stopped", seconds=20)
     still = published()
@@ -146,8 +156,29 @@ def run():
     print("PASS actual readable rows cleared with server unreachable", flush=True)
 
     subprocess.run(["docker", "start", server_name], check=True, timeout=30)
-    until(lambda: not server_unreachable(), "synthetic server restarted", seconds=90)
-    assert peer.state(raw_item) == (target, False, False)
+
+    def restarted_checkpoint():
+        # A successful TCP connection or a running container is not API readiness.
+        # Retry only transient startup/transport errors; a wrong identity, a changed
+        # checkpoint or an authorization error must fail immediately.
+        try:
+            info = peer.request("GET", "/System/Info/Public")
+            assert info["Id"] == server, "restarted fixture identity changed"
+            if info.get("StartupWizardCompleted") is not True:
+                return None
+            checkpoint = peer.state(raw_item)
+        except urllib.error.HTTPError as error:
+            if error.code in (502, 503, 504):
+                return None
+            raise
+        except (OSError, TimeoutError):
+            return None
+        assert checkpoint == (target, False, False), checkpoint
+        return {"same_server": True, "authenticated_checkpoint_ticks": checkpoint[0],
+                "favorite": checkpoint[1], "played": checkpoint[2]}
+
+    ready = until(restarted_checkpoint, "restarted fixture authenticated API and unchanged checkpoint", seconds=90)
+    record("server-restart-ready", ready)
     h["focus"](label)
     assert owned_action_focused(until(tree, "focused Watch Next setting before re-enable"), label)
     h["key"](23)
