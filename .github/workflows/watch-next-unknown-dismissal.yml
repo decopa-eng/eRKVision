@@ -1,9 +1,8 @@
 name: Watch Next unknown dismissal position
 on:
-  workflow_run:
-    workflows: ["Watch Next publication readback"]
-    types: [completed]
+  push:
     branches: [main]
+    paths: ['.github/workflows/watch-next-unknown-dismissal.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.id == 52284594132 && github.event.workflow_run.conclusion == 'success'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
