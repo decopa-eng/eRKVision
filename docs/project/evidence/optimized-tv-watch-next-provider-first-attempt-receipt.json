@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "scope": "Optimized TV provider runtime first attempt",
+  "status": "TESTING_FAILED_READER_PACKAGING",
+  "source": "e68b0eecee9946ddeb773d71ab698d9db59aca1e",
+  "tree": "fa66ba92037df3e467b1a867fa8ed5f35dc2534b",
+  "workflow_head": "6b2921abb5cbebb76d0644b0d9b4f66ae5c852bd",
+  "run_id": 52293111478,
+  "job_id": 161721245518,
+  "artifact_id": 18049252382,
+  "archive_bytes": 10663,
+  "archive_sha256": "867bfc152d4eabc79e88e67deb98119db9272a0e97a00eb8533c6192bc97b2fd",
+  "archive_entries": 15,
+  "crc_valid": true,
+  "build": "BUILD SUCCESSFUL in 6m 39s",
+  "unsigned_apk_sha256": "ed7a5821c9a41cea0c108a9166f6348ed0250ec1865bbde3e6a1b11515b0e9f7",
+  "signed_apk_sha256": "f2449d61c3f8333b877632a736f640fc32f760c0e9f4227cc969b531c349076a",
+  "r8_mapping_sha256": "f23321f3b8f8a0836444bb7d49558a08596fc87c0b022806a486c4809a13437d",
+  "signer_certificate_sha256": "bba3fa6b19d63dcaaae24ed37305f287d9a24362c79a73165601c6193f684938",
+  "failure": "AAPT1 AndroidManifest.xml:5: Tag <provider> missing required attribute name",
+  "installed": false,
+  "runtime_executed": false,
+  "limits": [
+    "report archive only; signed APK bytes not retained",
+    "no crash assessment: emulator never started, adb unavailable in cleanup",
+    "reader manifest packaging failure, not a production compile failure"
+  ]
+}

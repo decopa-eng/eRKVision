@@ -103,6 +103,31 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
               print(f"TV emulator image: {image}", file=out)
           PY
+      - name: Package independent reader before expensive TV assembly
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          reader="$(realpath harness/ci/watch-next-reader)"
+          platform="$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -1)"
+          test -f "$platform"
+          aapt2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -1)"
+          test -x "$aapt2"
+          bt="$(dirname "$aapt2")"
+          work="$RUNNER_TEMP/watch-next-reader-build"
+          mkdir -m 700 "$work"
+          mkdir "$work/reader-classes" "$work/reader-dex"
+          javac --release 8 -classpath "$platform" -d "$work/reader-classes" "$reader/ReadRows.java"
+          "$bt/d8" --lib "$platform" --min-api 26 --output "$work/reader-dex" "$work/reader-classes/dev/erkvision/ci/watchnextreader/ReadRows.class"
+          # AAPT1 misinterprets provider declarations inside <queries>.
+          "$aapt2" link --manifest "$reader/AndroidManifest.xml" -I "$platform" -o "$work/reader-unsigned.apk"
+          (cd "$work/reader-dex" && zip -q -0 "$work/reader-unsigned.apk" classes.dex)
+          unzip -tq "$work/reader-unsigned.apk"
+          "$aapt2" dump xmltree --file AndroidManifest.xml "$work/reader-unsigned.apk" > evidence/reader-manifest.txt
+          grep -F 'android.permission.READ_TV_LISTINGS' evidence/reader-manifest.txt
+          grep -F 'android.media.tv' evidence/reader-manifest.txt
+          "$bt/zipalign" -f 4 "$work/reader-unsigned.apk" "$work/reader-aligned.apk"
+          "$bt/zipalign" -c 4 "$work/reader-aligned.apk"
       - name: Build once and sign only the x86_64 fixture with a disposable key
         working-directory: project/upstream/ephyra
         run: |
@@ -131,17 +156,10 @@ jobs:
           grep -F "package: name='com.decopa.erkvision' versionCode='2110101' versionName='2.11.1'" ../../../evidence/badging.txt
           grep -Fx "native-code: 'x86_64'" ../../../evidence/badging.txt
           sha256sum "$work/tv.apk" > ../../../evidence/signed-apk.sha256
-          # Build an independent, read-only observer, not an instrumented production APK.
-          reader="$(realpath ../../../harness/ci/watch-next-reader)"
-          platform="$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -1)"
-          test -f "$platform"
-          mkdir -p "$work/reader-classes" "$work/reader-dex"
-          javac --release 8 -classpath "$platform" -d "$work/reader-classes" "$reader/ReadRows.java"
-          "$bt/d8" --lib "$platform" --min-api 26 --output "$work/reader-dex" "$work/reader-classes/dev/erkvision/ci/watchnextreader/ReadRows.class"
-          "$aapt" package -f -M "$reader/AndroidManifest.xml" -I "$platform" -F "$work/reader-unsigned.apk"
-          (cd "$work/reader-dex" && "$aapt" add "$work/reader-unsigned.apk" classes.dex)
-          "$bt/zipalign" -f 4 "$work/reader-unsigned.apk" "$work/reader-aligned.apk"
-          "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/reader.apk" "$work/reader-aligned.apk"
+          # Sign the previously validated independent observer with the same disposable key.
+          reader_build="$RUNNER_TEMP/watch-next-reader-build"
+          test -s "$reader_build/reader-aligned.apk"
+          "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/reader.apk" "$reader_build/reader-aligned.apk"
           "$bt/apksigner" verify "$work/reader.apk"
           sha256sum "$work/reader.apk" > ../../../evidence/reader-apk.sha256
       - name: Prepare and start isolated synthetic Jellyfin
@@ -214,7 +232,7 @@ jobs:
           if docker container inspect "$EPHYRA_TEST_SERVER_NAME" >/dev/null 2>&1; then
             docker rm -f "$EPHYRA_TEST_SERVER_NAME"
           fi
-          rm -rf "$RUNNER_TEMP/watch-next-runtime"
+          rm -rf "$RUNNER_TEMP/watch-next-runtime" "$RUNNER_TEMP/watch-next-reader-build"
       - name: Preserve only synthetic reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
