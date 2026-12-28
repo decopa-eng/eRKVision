@@ -401,4 +401,5 @@
     <string name="ce_playback_log_empty">Nothing has played since the app started</string>
     <string name="ce_playback_log_saved">Playback log saved to %1$s</string>
     <string name="ce_playback_log_save_failed">Could not save the playback log</string>
+    <string name="ce_external_ratings_storage_error">Could not securely save or read the key. Clear the key or restart the app before trying again.</string>
 </resources>

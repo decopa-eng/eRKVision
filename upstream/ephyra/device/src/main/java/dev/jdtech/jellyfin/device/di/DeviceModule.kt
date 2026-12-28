@@ -1,6 +1,9 @@
 package dev.jdtech.jellyfin.device.di
 
 import android.app.Application
+import android.content.SharedPreferences
+import dev.jdtech.jellyfin.application.ratings.port.RatingsCredentialStore
+import dev.jdtech.jellyfin.device.AndroidRatingsCredentialStore
 import dev.jdtech.jellyfin.application.server.port.ServerCredentialKeys
 import dev.jdtech.jellyfin.device.AndroidServerCredentialKeys
 import dagger.Module
@@ -32,6 +35,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DeviceModule {
+    @Singleton @Provides
+    fun provideRatingsCredentialStore(preferences: SharedPreferences): RatingsCredentialStore =
+        AndroidRatingsCredentialStore(preferences)
+
     @Singleton @Provides
     fun provideServerCredentialKeys(): ServerCredentialKeys = AndroidServerCredentialKeys()
 

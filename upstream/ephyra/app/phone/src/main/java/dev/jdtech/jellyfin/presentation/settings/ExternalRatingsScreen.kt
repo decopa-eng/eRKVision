@@ -151,6 +151,12 @@ private fun ExternalRatingsScreenLayout(
                             ),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (state.storageError) {
+                        Text(
+                            stringResource(SettingsR.string.ce_external_ratings_storage_error),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                     TextButton(
                         onClick = {
                             // No browser to open it in: the text says where to go anyway.

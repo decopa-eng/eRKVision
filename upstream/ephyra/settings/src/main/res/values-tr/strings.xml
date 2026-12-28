@@ -98,4 +98,5 @@
     <string name="media_segments_type_outro">Kapanış</string>
     <string name="media_segments_type_intro">Giriş</string>
     <string name="none">Hiçbiri</string>
+    <string name="ce_external_ratings_storage_error">Anahtar güvenli şekilde okunamadı veya kaydedilemedi. Tekrar denemeden önce anahtarı temizleyin veya uygulamayı yeniden başlatın.</string>
 </resources>

@@ -8,6 +8,7 @@ import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.application.catalog.port.NextUpMaxDays
 import dev.jdtech.jellyfin.application.downloads.port.DownloadSettings
 import dev.jdtech.jellyfin.application.ratings.port.ExternalRatingsSettings
+import dev.jdtech.jellyfin.application.ratings.port.RatingsCredentialStore
 import dev.jdtech.jellyfin.application.server.port.CurrentServerId
 import dev.jdtech.jellyfin.application.server.port.CurrentServerSelection
 import dev.jdtech.jellyfin.application.server.port.NetworkTimeouts
@@ -104,12 +105,12 @@ class AppPreferencesNetworkTimeouts @Inject constructor(private val preferences:
 @Singleton
 class AppPreferencesExternalRatingsSettings
 @Inject
-constructor(private val preferences: AppPreferences) : ExternalRatingsSettings {
+constructor(private val preferences: AppPreferences, private val credentials: RatingsCredentialStore) : ExternalRatingsSettings {
     override val enabled: Boolean
         get() = preferences.getValue(preferences.externalRatings)
 
     override val apiKey: String?
-        get() = preferences.getValue(preferences.mdbListApiKey)
+        get() = try { credentials.read() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
 }
 
 /** #969: [PlayerSettings] from the player preferences, read on every call; the cap written too. */

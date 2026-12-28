@@ -140,6 +140,12 @@ private fun TvExternalRatingsScreenLayout(
                 readOnly = !keyEditing.editing,
                 modifier = Modifier.fillMaxWidth().tvTextFieldEditing(keyEditing),
             )
+            if (state.storageError) {
+                Text(
+                    stringResource(SettingsR.string.ce_external_ratings_storage_error),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             Spacer(Modifier.height(MaterialTheme.spacings.small))
             Text(
                 text = stringResource(SettingsR.string.ce_external_ratings_get_key),

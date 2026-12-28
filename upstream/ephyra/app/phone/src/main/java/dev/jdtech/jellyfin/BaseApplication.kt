@@ -25,6 +25,7 @@ import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import dev.jdtech.jellyfin.application.downloads.service.DownloadQueue
 import dev.jdtech.jellyfin.application.log.service.PlaybackLog
+import dev.jdtech.jellyfin.application.ratings.port.RatingsCredentialStore
 import dev.jdtech.jellyfin.core.presentation.downloader.SmartDownloads
 import dev.jdtech.jellyfin.core.reachability.ServerReachability
 import dev.jdtech.jellyfin.core.session.ServerSessionKeeper
@@ -52,6 +53,7 @@ import timber.log.Timber
 @HiltAndroidApp
 class BaseApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
     @Inject lateinit var appPreferences: AppPreferences
+    @Inject lateinit var ratingsCredentials: Lazy<RatingsCredentialStore>
 
     @Inject lateinit var playbackLog: PlaybackLog
 
@@ -84,6 +86,13 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
         // is otherwise a no-op; skip the Hilt path only in an OS-isolated process.
         if (Process.isIsolated()) return
         super.onCreate()
+
+        // Admit or migrate the optional legacy key even when ratings are switched off.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try { ratingsCredentials.get().read() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { Timber.w("Ratings credential storage unavailable") }
+        }
 
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
