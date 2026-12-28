@@ -41,12 +41,18 @@ jobs:
           [[ "$gate_head" =~ ^[0-9a-f]{40}$ ]]
           gh api "repos/decopa-eng/eRKVision/contents/.github/workflows/watch-next-recovery-readback.yml?ref=$gate_head" | jq -e '.sha=="fdaf3b159503188a347c015ae2a997c213efe8d2"' > evidence/recovery-workflow-identity.json
           git init project
-          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/watch-next-recovery-readback
+          git -C project fetch --depth=9 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/watch-next-recovery-readback
           test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
           git -C project checkout --detach "$SOURCE_SHA"
           test "$(git -C project rev-parse HEAD^{tree})" = 7bafb091a17cc871056bb1e393cbfbbde2a95611
           test "$(git -C project rev-parse HEAD^)" = c61165486fccdcd587db973a819c2f5741db94f0
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          test "$(git -C project rev-parse HEAD~8)" = fc4a0c16d1777ad1a5621810564885f214671d81
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~8 > evidence/source.txt
+          git -C project diff --name-only HEAD~8 HEAD | LC_ALL=C sort > evidence/cumulative-paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/MainActivity.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/NavigationRoot.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextLink.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisher.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStore.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextAccountTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextOfflineCleanupTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPrivacyPolicyTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPublisherTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSessionGuardTest.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStoreTest.kt' | LC_ALL=C sort > expected-tv-paths.txt
+          diff -u expected-tv-paths.txt evidence/cumulative-paths.txt
+          grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/tv/build.gradle.kts
+          grep -F 'isShrinkResources = true' project/upstream/ephyra/app/tv/build.gradle.kts
           git init harness
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$GITHUB_SHA"
           git -C harness checkout --detach FETCH_HEAD
@@ -126,7 +132,7 @@ jobs:
           "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/tv.apk" "${apks[0]}"
           "$bt/apksigner" verify --verbose --print-certs "$work/tv.apk" > ../../../evidence/signer.txt
           "$aapt" dump badging "$work/tv.apk" > ../../../evidence/badging.txt
-          grep -F "package: name='com.decopa.erkvision' versionCode='2110100' versionName='2.11.1'" ../../../evidence/badging.txt
+          grep -F "package: name='com.decopa.erkvision' versionCode='2110101' versionName='2.11.1'" ../../../evidence/badging.txt
           grep -Fx "native-code: 'x86_64'" ../../../evidence/badging.txt
           sha256sum "$work/tv.apk" > ../../../evidence/signed-apk.sha256
       - name: Prepare and start isolated synthetic Jellyfin
