@@ -1,0 +1,84 @@
+name: MPV diagnostic privacy
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mpv-diagnostic-privacy.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-mpv-diagnostic-privacy
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified phone predecessor and exact scoped privacy successor
+        timeout-minutes: 7
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52395632925 | jq -e '.id==52395632925 and .head_sha=="0140ded067d46cb8b353ca9a7eef6bf3785dda9d" and .path==".github/workflows/credential-cumulative-phone-upgrade.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/credential-cumulative-phone-upgrade.yml?ref=0140ded067d46cb8b353ca9a7eef6bf3785dda9d' | jq -e '.sha=="89c3688557e51bcb95dda9137b168497f65d9d72"' > evidence/predecessor-workflow.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/mpv-diagnostic-privacy
+          test "$(git -C project rev-parse FETCH_HEAD)" = 21f0a5d27523529e94f5f4f1b627297a1e47e3d0
+          git -C project checkout --detach 21f0a5d27523529e94f5f4f1b627297a1e47e3d0
+          test "$(git -C project rev-parse HEAD^{tree})" = 7ba56fc31c65afd359e27c91e9bf9a8e96595928
+          test "$(git -C project rev-parse HEAD^)" = 457a5fd2757b9b72a08b41f02413dd4db98e9868
+          test "$(git -C project rev-parse HEAD^^{tree})" = 34f113553c6944bf82cf739a795d3ff3361429b1
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLog.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLogTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLog.kt')" = 9671eba9bdac8e7992c652f311b1c9eaf1aade1e
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLogTest.kt')" = 8ab51da1b8c58270633567d94b2f3a306af05eb0
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = 465f4de164a32721e2efe6929926448ac31b5302
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify affected diagnostic cases and local player compile
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests dev.jdtech.jellyfin.application.log.service.PlaybackLogTest :player:local:compileDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact diagnostic cases and actual player compile
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.application.log.service.PlaybackLogTest"
+          expected=set(["nothing is kept while no playback is open","lines are kept for a while after the end, for the stop report","setting the wall clock back does not reopen an ended attempt","the export has the header, each attempt and its lines with time and level","each attempt starts with the attempt header, read when it begins","the first item joins the attempt begun before the engine, a later one begins anew","only the last two attempts are kept","a long attempt keeps its start and its end and counts what was left out","an error adds its causes","long lines are cut","URL user info and fragment credentials are masked in exported diagnostics","bounded log scan masks authority even when truncation hides the at delimiter","native diagnostic masks recognized credentials before publication","native diagnostic bounds input before truncation without leaking partial authority","tokens and query strings never reach the log"])
+          folder=pathlib.Path("application/build/test-results/test")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==15
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":application:test",":player:local:compileDebugKotlin"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"21f0a5d27523529e94f5f4f1b627297a1e47e3d0","cases":15,"failures":0,"errors":0,"skips":0,"player_compile":True,"limits":"JVM bounded sanitizer and local player compile, not native runtime or complete secret-flow coverage"},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mpv-diagnostic-privacy-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/application/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn

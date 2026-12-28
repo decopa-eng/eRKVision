@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 631 checkpoint
+# Current delivery evidence register — revision 632 checkpoint
+
+**Revision 632 F-085:** [TV retry](https://github.com/decopa-eng/eRKVision/actions/runs/52401056616) fetch and dependency cache passed; in_progress at review. New [21f0a5d2](https://github.com/decopa-eng/eRKVision/commit/21f0a5d27523529e94f5f4f1b627297a1e47e3d0) bounds and masks MPV diagnostic text at UI/logger publication without altering recovery classification; 15 affected JVM cases and player compile TESTING. No installed or native runtime acceptance transferred.
 
 **Revision 631:** [52399784030](https://github.com/decopa-eng/eRKVision/actions/runs/52399784030) source-fetch timeout (124) before TV assembly; actual archive and branch identities verified ([receipt](evidence/credential-cumulative-tv-fetch-timeout-receipt.json)). Phone installed receipt independently rechecked; TV retry uses one bounded two-ref fetch and verifies no prior build. No TV runtime result or performance claim.
 
