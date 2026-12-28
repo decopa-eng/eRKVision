@@ -180,6 +180,49 @@ class PlaybackLogTest {
     }
 
     @Test
+    fun `URL user info and fragment credentials are masked in exported diagnostics`() {
+        val cases = mapOf(
+            "GET https://alice:p%40ss@example.com/sub.srt?ApiKey=q123" to
+                "GET https://…@example.com/sub.srt?…",
+            "http://alice:pass123@[::1]:8096/x#private456" to
+                "http://…@[::1]:8096/x#…",
+            "https://alice@example.com/ and https://host/x#private456" to
+                "https://…@example.com/ and https://host/x#…",
+            "https://host/path@name" to "https://host/path@name",
+            "http://host:8096/web/" to "http://host:8096/web/",
+        )
+        for ((line, expected) in cases) assertEquals(expected, PlaybackLog.redact(line))
+
+        val log = log()
+        log.begin(listOf("Item: https://alice:pass123@host/x"))
+        log.record('E', null, "failed", IOException("GET https://host/a#private456"))
+        val text = assertNotNull(log.export(listOf("Source: https://alice:p%40ss@host")))
+        for (secret in listOf("alice", "pass123", "p%40ss", "private456")) {
+            assertFalse(secret in text, text)
+        }
+        assertTrue("https://…@host/x" in text)
+        assertTrue("https://host/a#…" in text)
+    }
+
+    @Test
+    fun `bounded log scan masks authority even when truncation hides the at delimiter`() {
+        val log = log(maxLineLength = 80)
+        val credential = "secret-prefix-" + "x".repeat(500)
+        val url = "https://alice:$credential@host.example/sub.srt"
+        log.begin(listOf("Item: $url"))
+        log.record('E', null, "failed", IOException("GET $url"))
+        log.record('D', null, "https://host.example/" + "p".repeat(500))
+        val text = assertNotNull(log.export(listOf("Source: $url")))
+        assertFalse("alice" in text, text)
+        assertFalse("secret-prefix" in text, text)
+        assertFalse("xxxxxxxx" in text, text)
+        assertTrue("Item: https://…" in text, text)
+        assertTrue("Source: https://…" in text, text)
+        assertTrue("GET https://…" in text, text)
+        assertTrue("https://host.example/" in text, "complete authority and ordinary path retained")
+    }
+
+    @Test
     fun `tokens and query strings never reach the log`() {
         val cases =
             mapOf(
