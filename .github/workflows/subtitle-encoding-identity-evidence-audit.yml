@@ -1,0 +1,73 @@
+name: Subtitle encoding identity evidence audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/subtitle-encoding-identity-evidence-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify original run and exact retained archive without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52328204926 | jq -e '.id==52328204926 and .head_sha=="10e8a1597250f7e5366d31ace713a6fd9c7aeb24" and .path==".github/workflows/subtitle-encoding-identity.yml" and .status=="completed" and .conclusion=="failure"' > evidence/original-run.json
+          gh api repos/decopa-eng/eRKVision/actions/jobs/161840157153 | jq -e '.run_id==52328204926 and any(.steps[]; .name=="Verify changed importer contract only" and .conclusion=="success") and any(.steps[]; .name=="Require 25 exact importer cases" and .conclusion=="failure")' > evidence/original-steps.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/subtitle-encoding-identity.yml?ref=10e8a1597250f7e5366d31ace713a6fd9c7aeb24' | jq -e '.sha=="7ed97c2e6e35d671161f96c7f4a39c5f898e1e0b"' > evidence/original-workflow.json
+          gh api repos/decopa-eng/eRKVision/actions/artifacts/18063843253 | jq -e '.id==18063843253 and .workflow_run.id==52328204926 and .digest=="sha256:ca662266508d6323d3a158a286f143a40c2be96511b5dde16228fc2eafdfe6c7"' > evidence/original-artifact.json
+          gh api repos/decopa-eng/eRKVision/actions/artifacts/18063843253/zip > evidence/original.zip
+          echo 'ca662266508d6323d3a158a286f143a40c2be96511b5dde16228fc2eafdfe6c7  evidence/original.zip' | sha256sum -c -
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-encoding-identity
+          test "$(git -C project rev-parse FETCH_HEAD)" = fba7e05237168be7d39f5f90736be163ac5b5022
+          git -C project checkout --detach fba7e05237168be7d39f5f90736be163ac5b5022
+          test "$(git -C project rev-parse HEAD^{tree})" = 1db92d6a8cc374c3b00b0dd14b9dac251e31fc8e
+          test "$(git -C project rev-parse HEAD^)" = 02b17903cc3e2dbbfc74c65d8969756923d108b9
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt')" = a893cbe953729b0245af520f2086578833650f9d
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt')" = b0687e995b11cdd1771b07dd766dae9a6080509c
+      - name: Reconcile all 27 original test results with pinned source
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,pathlib,re,zipfile,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest"
+          expected=set(["a file whose name and content agree keeps its format, in any case","the content decides the format over a wrong extension","the extension decides only when the content says nothing","a file without a known extension is read by its content","the copy keeps the name for the track and is named after its content","a file that is not a subtitle fails as such","malformed ASS dialogue schemas are rejected without cache files or exceptions","valid ASS text retains commas and exact cue timestamps","ttmlContentAndTurkishTextArePreserved","ttmlRejectsMalformedXmlEntitiesWrongRootsAndConflictingEncodings","an empty file is not a subtitle","a file larger than the limit cannot be read","a file that cannot be opened or read fails as unreadable","concurrent imports own separate staging files and publish a complete copy","nonprogressing document stream fails without spinning or publishing","UTF-8 Turkish subtitle text is copied without loss","explicit Turkish legacy fallback copies dotted and dotless I and Turkish consonants without collision","explicit legacy mode still honors Unicode before fallback","Unicode and equivalent legacy fallback reuse the same device track identity","corrected and original legacy tracks remain distinguishable when one is not listed","a Windows-1252 SRT is copied as UTF-8","a UTF-16 SRT with a byte order mark is copied as UTF-8 without it","a copy that is there is not written again","delete removes the copy, and nothing outside the cache","a file is added once per item, and the same content again is the same track","an item keeps its files while another item plays","a device file's track is found at the end of the track list"])
+          source=pathlib.Path("project/upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt").read_text()
+          names=[m.strip("`") for m in re.findall(r"@Test\s+fun\s+(`[^`]+`|\w+)\s*\(", source)]
+          assert len(names)==len(set(names))==len(expected)==27 and set(names)==expected
+          with zipfile.ZipFile("evidence/original.zip") as z:
+              assert len(z.namelist())==len(set(z.namelist()))==8 and z.testzip() is None
+              assert z.read("evidence/source.txt").decode().splitlines()==["fba7e05237168be7d39f5f90736be163ac5b5022","1db92d6a8cc374c3b00b0dd14b9dac251e31fc8e","02b17903cc3e2dbbfc74c65d8969756923d108b9"]
+              assert z.read("evidence/paths.txt").decode().splitlines()==["upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt","upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt"]
+              assert z.read("evidence/predecessor-gate.json").strip()==z.read("evidence/predecessor-workflow.json").strip()==b"true"
+              assert "BUILD SUCCESSFUL in 4m 17s" in z.read("evidence/regression.txt").decode()
+              files=[n for n in z.namelist() if n.endswith(".xml")]
+              assert len(files)==1
+              raw=z.read(files[0])
+              assert hashlib.sha256(raw).hexdigest()=="def56073dd017087cdb73fc8238d6ad1ce14b5046a3927eb8dfe4c39c4e03afb"
+              root=ET.fromstring(raw)
+              cases=root.findall("testcase")
+              assert root.attrib["tests"]=="27" and all(root.attrib[k]=="0" for k in ("failures","errors","skipped"))
+              assert len(cases)==27 and {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+              assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              pathlib.Path("evidence/verified.xml").write_bytes(raw)
+          result={"source":"fba7e05237168be7d39f5f90736be163ac5b5022","original_run":52328204926,"original_artifact":18063843253,"cases":27,"failures":0,"errors":0,"skips":0,"rebuilt":False,"original_ci_failed_at_counter":True}
+          pathlib.Path("evidence/audit.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS all 27 original importer cases; no build or test replay")
+          PY
+      - name: Preserve audit evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: subtitle-encoding-identity-audit-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn

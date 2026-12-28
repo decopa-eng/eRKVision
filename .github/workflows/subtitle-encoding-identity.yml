@@ -1,8 +1,5 @@
 name: Subtitle encoding identity
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/subtitle-encoding-identity.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -50,21 +47,21 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest 2>&1 | tee ../../../evidence/regression.txt
-      - name: Require 25 exact importer cases
+      - name: Require 27 exact importer cases
         working-directory: project/upstream/ephyra
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json,pathlib,xml.etree.ElementTree as ET
           cls="dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest"
-          expected=set(["a file whose name and content agree keeps its format, in any case","the content decides the format over a wrong extension","the extension decides only when the content says nothing","a file without a known extension is read by its content","the copy keeps the name for the track and is named after its content","a file that is not a subtitle fails as such","malformed ASS dialogue schemas are rejected without cache files or exceptions","valid ASS text retains commas and exact cue timestamps","an empty file is not a subtitle","a file larger than the limit cannot be read","a file that cannot be opened or read fails as unreadable","concurrent imports own separate staging files and publish a complete copy","nonprogressing document stream fails without spinning or publishing","UTF-8 Turkish subtitle text is copied without loss","explicit Turkish legacy fallback copies dotted and dotless I and Turkish consonants without collision","explicit legacy mode still honors Unicode before fallback","Unicode and equivalent legacy fallback reuse the same device track identity","corrected and original legacy tracks remain distinguishable when one is not listed","a Windows-1252 SRT is copied as UTF-8","a UTF-16 SRT with a byte order mark is copied as UTF-8 without it","a copy that is there is not written again","delete removes the copy, and nothing outside the cache","a file is added once per item, and the same content again is the same track","an item keeps its files while another item plays","a device file's track is found at the end of the track list"])
+          expected=set(["a file whose name and content agree keeps its format, in any case","the content decides the format over a wrong extension","the extension decides only when the content says nothing","a file without a known extension is read by its content","the copy keeps the name for the track and is named after its content","a file that is not a subtitle fails as such","malformed ASS dialogue schemas are rejected without cache files or exceptions","valid ASS text retains commas and exact cue timestamps","ttmlContentAndTurkishTextArePreserved","ttmlRejectsMalformedXmlEntitiesWrongRootsAndConflictingEncodings","an empty file is not a subtitle","a file larger than the limit cannot be read","a file that cannot be opened or read fails as unreadable","concurrent imports own separate staging files and publish a complete copy","nonprogressing document stream fails without spinning or publishing","UTF-8 Turkish subtitle text is copied without loss","explicit Turkish legacy fallback copies dotted and dotless I and Turkish consonants without collision","explicit legacy mode still honors Unicode before fallback","Unicode and equivalent legacy fallback reuse the same device track identity","corrected and original legacy tracks remain distinguishable when one is not listed","a Windows-1252 SRT is copied as UTF-8","a UTF-16 SRT with a byte order mark is copied as UTF-8 without it","a copy that is there is not written again","delete removes the copy, and nothing outside the cache","a file is added once per item, and the same content again is the same track","an item keeps its files while another item plays","a device file's track is found at the end of the track list"])
           folder=pathlib.Path("player/local/build/test-results/testDebugUnitTest")
           cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
-          assert len(cases)==25
+          assert len(cases)==27
           assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
           assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
           assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
-          result={"source":"fba7e05237168be7d39f5f90736be163ac5b5022","cases":25,"failures":0,"errors":0,"skips":0}
+          result={"source":"fba7e05237168be7d39f5f90736be163ac5b5022","cases":27,"failures":0,"errors":0,"skips":0}
           pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
           PY
       - name: Preserve raw regression evidence
