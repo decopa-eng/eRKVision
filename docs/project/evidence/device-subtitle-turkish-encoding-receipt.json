@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "scope": "Explicit Turkish legacy device subtitle encoding; picker ownership, cache and both app compiles",
+  "qualification": "SOFTWARE_QUALIFIED (bounded component and compile)",
+  "source": "02b17903cc3e2dbbfc74c65d8969756923d108b9",
+  "tree": "bb82ee544b33427916dd051b7ad1b5f4881c3bf9",
+  "parent": "6654de1687f9d57a83a251eeb33e7ff8b7f93baf",
+  "workflow_head": "f65ec91b1718dd35f43db2676bd2a9c8579a1313",
+  "run_id": 52327410706,
+  "job_id": 161837388281,
+  "artifact_id": 18064576073,
+  "archive_bytes": 14484,
+  "archive_entries": 13,
+  "archive_crc_valid": true,
+  "archive_sha256": "96e0ca5d56c2965595427d45bfd6c7f33b61ec7f689473b362413700a41380ad",
+  "xml_sha256": {
+    "DeviceSubtitleSessionCacheTest": "c3300b43931f1fecc41088e4574677aa2ceacfd45be7a0c73ee1e667f1178c2e",
+    "DeviceSubtitleTracksTest": "fac970be51139e23ca534250bc07d1f1bb4863fca6960475b2972f39d161ad1e",
+    "TvSubtitlePickerAdmissionTest": "72c01ea052b91cbdc0e3d982c787c8da19d6d42bc533da398b68fe6f51088c64"
+  },
+  "paths": [
+    "upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt",
+    "upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialog.kt",
+    "upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogFragment.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitleDialog.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/DeviceSubtitleFiles.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCache.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt",
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt",
+    "upstream/ephyra/player/local/src/main/res/values-tr/strings_ce.xml",
+    "upstream/ephyra/player/local/src/main/res/values/strings.xml",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCacheTest.kt",
+    "upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracksTest.kt"
+  ],
+  "cases": 24,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "vm_lines": 2412,
+  "build": "BUILD SUCCESSFUL in 4m 35s",
+  "compile_tasks": [
+    ":app:phone:compileLibreDebugKotlin",
+    ":app:tv:compileLibreDebugKotlin"
+  ],
+  "limits": [
+    "Not installed successor, rendered cues, new control layout, usable TV picker or physical device qualification",
+    "Importer identity correction child fba7e052 separately TESTING",
+    "First attempt external HTTP429 remains recorded; no repeated successful test"
+  ]
+}
