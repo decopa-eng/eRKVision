@@ -68,6 +68,11 @@ internal class PlaybackEngineOwner(initial: EngineLifetime) {
             release(candidate)
             return Transfer.Rejected
         }
+        // The final preflight callback may synchronously invalidate/close the session.
+        if (closed || poisoned || pending != null || player !== expected) {
+            release(candidate)
+            return Transfer.Rejected
+        }
         pending = candidate
         val old = current
         fun ownsTransfer() = !closed && !poisoned && pending === candidate && current === old

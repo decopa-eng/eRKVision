@@ -56,11 +56,11 @@ class PlaybackEngineOwnerTest {
             }
         }
 
-        private fun lifetime(player: Player): EngineLifetime = EngineLifetime.create(
+        fun lifetime(player: Player): EngineLifetime = EngineLifetime.create(
             object : PlayerEngine {
                 override val id = PlayerEngineId.EXOPLAYER
                 override fun create(config: PlayerEngineConfig) = object : EnginePlayer {
-                    override val player = player
+                    override val player: Player = player
                     override fun setSubtitleDelayMs(delayMs: Int) = Unit
                 }
             },
@@ -168,5 +168,19 @@ class PlaybackEngineOwnerTest {
             assertEquals(0, f.oldReleases)
             assertEquals(0, f.nextReleases)
         } finally { f.close() }
+    }
+
+    @Test fun aliasedCandidateDoesNotReleaseTheOwnedNativePlayer() {
+        val f = Fixture()
+        try {
+            val alias = f.lifetime(f.old)
+            assertEquals(PlaybackEngineOwner.Transfer.Rejected,
+                f.owner.transferPaused(f.old, alias, f.callbacks, f.surface,
+                    f.sessions, f.session) { true })
+            alias.release()
+            assertEquals(0, f.oldReleases)
+            assertSame(f.old, f.session.player)
+        } finally { f.close() }
+        assertEquals(1, f.oldReleases)
     }
 }
