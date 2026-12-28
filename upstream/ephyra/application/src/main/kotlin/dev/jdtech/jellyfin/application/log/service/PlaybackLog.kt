@@ -175,8 +175,16 @@ class PlaybackLog(
     }
 
     private fun clean(line: String): String {
-        // Cut long before redacting: the regexes then never scan a huge line under the lock.
-        val redacted = redact(line.take(maxLineLength * 4))
+        // Bound the regex input under the lock. If cutting inside a URL authority,
+        // the missing '@' could otherwise expose the beginning of a long credential.
+        val scanLimit = (maxLineLength.toLong() * 4).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val bounded = line.take(scanLimit)
+        val safe = if (bounded.length < line.length) {
+            bounded.replace(INCOMPLETE_AUTHORITY, "$1…")
+        } else {
+            bounded
+        }
+        val redacted = redact(safe)
         return if (redacted.length <= maxLineLength) redacted
         else redacted.take(maxLineLength - 1) + "…"
     }
@@ -187,6 +195,9 @@ class PlaybackLog(
 
         /** How many causes of an error are listed. */
         private const val MAX_CAUSES = 6
+
+        /** A truncated authority may have lost the delimiter that identifies user-info. */
+        private val INCOMPLETE_AUTHORITY = Regex("""(\b[a-zA-Z][a-zA-Z0-9+.-]*://)[^\s/?#"'<>]*$""")
 
         /** User-info before the host may contain a username and password, including percent escapes. */
         private val USER_INFO = Regex("""(\b[a-zA-Z][a-zA-Z0-9+.-]*://)[^\s/?#"'<>@]+@""")

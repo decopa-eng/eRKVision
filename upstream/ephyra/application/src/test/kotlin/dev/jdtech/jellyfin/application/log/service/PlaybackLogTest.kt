@@ -205,6 +205,24 @@ class PlaybackLogTest {
     }
 
     @Test
+    fun `bounded log scan masks authority even when truncation hides the at delimiter`() {
+        val log = log(maxLineLength = 80)
+        val credential = "secret-prefix-" + "x".repeat(500)
+        val url = "https://alice:$credential@host.example/sub.srt"
+        log.begin(listOf("Item: $url"))
+        log.record('E', null, "failed", IOException("GET $url"))
+        log.record('D', null, "https://host.example/" + "p".repeat(500))
+        val text = assertNotNull(log.export(listOf("Source: $url")))
+        assertFalse("alice" in text, text)
+        assertFalse("secret-prefix" in text, text)
+        assertFalse("xxxxxxxx" in text, text)
+        assertTrue("Item: https://…" in text, text)
+        assertTrue("Source: https://…" in text, text)
+        assertTrue("GET https://…" in text, text)
+        assertTrue("https://host.example/" in text, "complete authority and ordinary path retained")
+    }
+
+    @Test
     fun `tokens and query strings never reach the log`() {
         val cases =
             mapOf(
