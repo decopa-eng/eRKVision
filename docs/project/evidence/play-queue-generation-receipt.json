@@ -1,0 +1,32 @@
+{
+  "feature": "F-058",
+  "source": "0c4353ceb20ef97f47a9a286af9fb086f366c283",
+  "tree": "b358fdabb7bab612665192e72572244731d9e7a1",
+  "parent": "86df14668dd9383aed1836d6e9cf1d599d184139",
+  "cumulative_base": "4afa72e810487761c1fe4042e14cb378ee8e2f66",
+  "run": 52220398878,
+  "job": 161484710212,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 38,
+    "play_queue": 31,
+    "neighbour_loader": 7,
+    "new_cases": 7,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": [
+    ":application:compileKotlin",
+    ":player:local:compileDebugKotlin"
+  ],
+  "artifact": {
+    "id": 18020242172,
+    "bytes": 6490,
+    "runner_reported_sha256": "6959184d612f5b2579bf51841da6824f62562bd490d95008dde2784a89d792e5",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "queue generations and targeted local neighbour tests; no actual engine transfer"
+  ]
+}

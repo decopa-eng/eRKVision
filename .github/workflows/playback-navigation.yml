@@ -1,0 +1,83 @@
+name: Playback navigation ownership
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/playback-navigation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact five-path candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git 6962a56e1aa2b1c66943d9e40db0bd97a4ddef0e
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 6962a56e1aa2b1c66943d9e40db0bd97a4ddef0e
+          test "$(git -C project rev-parse HEAD^{tree})" = f5a5bc5efa921c2414539b0173e8ac8ba35d571b
+          test "$(git -C project rev-parse HEAD^)" = 0c4353ceb20ef97f47a9a286af9fb086f366c283
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlayQueue.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/PlayQueueTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackNavigation.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackNavigationTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/PlayQueue.kt')" = ea848541ab9d101beaaf129383e6e0b14a667cd0
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/PlayQueueTest.kt')" = e8308e23ba4e77bec4458be40609d98609f2fb03
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = 2742675826a420c8db332c618ce2da9156dbe184
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackNavigation.kt')" = 3ebf68301808b0222421ed5154f7bafb0e5542fc
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackNavigationTest.kt')" = d209088fb0d9dafcfba1ced014df300bbe356617
+          test "$(wc -l < 'project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" -le 2424
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test queue navigation and navigation ownership
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests dev.jdtech.jellyfin.application.playback.service.PlayQueueTest :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.presentation.PlaybackNavigationTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 37 distinct passing navigation cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.application.playback.service.PlayQueueTest":("project/upstream/ephyra/application/build/test-results/test/TEST-dev.jdtech.jellyfin.application.playback.service.PlayQueueTest.xml",["the first episode is returned without fetching the season","loading the queue fills in the upcoming episodes once","the next item waits for the queue","a movie has no previous or next item","the first episode has no previous item","a neighbour is handed out once","the item that started the queue is not handed out as a neighbour","a forgotten neighbour is handed out again","a neighbour whose stream failed is handed out on the next lookup","a cancelled next conversion propagates without logging and can be retried","a cancelled previous conversion propagates without logging and can be retried","a cancelled next season lookup propagates without logging and can be retried","the neighbours of an item that is not queued are none","a jump starts the item over and hands out its neighbours again","a jump to an item that is not queued is nothing","nothing is upcoming while the current item is not queued","an item that is not queued is not asked for again on a switch","a failed episode list leaves the playing item alone and is asked for again","an item starts at its resume position, or at 0 from the beginning","a series without next up starts with its first season's first episode","a series with next up starts there and loads its season afterwards","a series without seasons, or a kind that has no queue, starts nothing","a shuffled season does not go on with the next season","the player starts at its saved position, else where the queue said","newerStartWinsEvenWhenOldConversionReturnsLast","failedReplacementPreservesAdmittedQueueAndSuccessfulStartResetsOwnership","oldEpisodeListCannotReplaceNewMovieQueue","oldNextSeasonCannotAppendToReplacementQueue","oldNeighbourConversionCannotReserveItemInNewQueue","oldJumpAndRecreationCannotChangeReplacementQueue","jumpRecalculatesIndexWhenDeferredSeasonListArrives","newerJumpWinsWithinSameQueueWhenOlderConversionReturnsLast","newerFailedJumpLeavesCurrentQueueAndSupersedesOlderJump","validJumpSupersedesPendingStartBeforeItCanReplaceQueue"]),"dev.jdtech.jellyfin.player.local.presentation.PlaybackNavigationTest":("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-dev.jdtech.jellyfin.player.local.presentation.PlaybackNavigationTest.xml",["latestNavigationCancelsEarlierSuspendedWork","episodeFallbackCanReplaceItsOwnNavigationWithoutCancellingNewLoad","closeCancelsPendingNavigationAndRejectsLateRequests"])}
+          for cls,(report,names) in expected.items():
+              path=pathlib.Path(report)
+              cases=ET.parse(path).getroot().findall("testcase")
+              assert len(cases)==len(names)
+              assert {c.attrib["name"].removesuffix("()") for c in cases}==set(names)
+              assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":application:compileKotlin",":player:local:compileDebugKotlin"):
+              assert any(line.startswith("> Task "+task) and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS 37 distinct navigation cases and application/local compile")
+          PY
+      - name: Preserve raw XML even after failure
+        if: always()
+        run: |
+          mkdir -p evidence
+          for report in 'project/upstream/ephyra/application/build/test-results/test/TEST-dev.jdtech.jellyfin.application.playback.service.PlayQueueTest.xml' 'project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-dev.jdtech.jellyfin.player.local.presentation.PlaybackNavigationTest.xml'; do
+            if test -f "$report"; then cp "$report" evidence/; fi
+          done
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: playback-navigation-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
