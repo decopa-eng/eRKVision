@@ -1,0 +1,29 @@
+{
+  "scope": "TV subtitle picker transition safety; actual TV compile and admission state machine",
+  "run_id": 52317316166,
+  "job_id": 161802822079,
+  "artifact_id": 18060910121,
+  "archive_bytes": 8719,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "e030259c1cfdfa6e1f37065245e7fd9bba2b5394b4e0db342d9f4e55da363a4b",
+  "xml_sha256": "401ae8c35b4919a53658c191148565de8e682c301be0154037d2441f44eef5f4",
+  "source": "871cd32ad6c242870f7db7ff4c3b85ea260f61e6",
+  "tree": "717125e65e3d50fe31ddfd9eceb0f7b096a080cc",
+  "parent": "ef7491da392a3d29f89b805f9e153f5cdbf80bd8",
+  "paths": [
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt",
+    "upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt"
+  ],
+  "cases": 4,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 5m 44s",
+  "qualification": "SOFTWARE_QUALIFIED (bounded component/compile)",
+  "limitations": [
+    "No installed APK, actual OS picker/D-pad or subtitle rendering acceptance",
+    "Asynchronous copy ownership is separately under test in revision 559"
+  ]
+}
