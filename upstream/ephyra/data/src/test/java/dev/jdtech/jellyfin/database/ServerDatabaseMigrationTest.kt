@@ -156,7 +156,7 @@ class ServerDatabaseMigrationTest {
             } finally {
                 fresh.close()
             }
-            val envelope = checkNotNull(CIPHER.encrypt(SERVER, USER, TOKEN))
+            val envelope = checkNotNull(CIPHER.encrypt(SERVER.toServerId(), USER.toUserId(), TOKEN))
             AndroidSQLiteDriver().open(file.path).use { connection ->
                 connection.insertRows(28)
                 connection.prepare("UPDATE users SET accessToken = ? WHERE id = ?").use {
@@ -199,7 +199,7 @@ class ServerDatabaseMigrationTest {
             connection.execSQL("PRAGMA user_version = $newerVersion")
         }
 
-        val database = DatabaseModule.provideServerDatabase(context)
+        val database = DatabaseModule.provideServerDatabase(context, testStoredCredentialKeyAccess())
         try {
             assertFalse(ServerDatabaseStartup(database).canOpen())
             assertTrue(runCatching { database.getServerDatabaseDao().getServers() }.isFailure)
@@ -244,7 +244,7 @@ class ServerDatabaseMigrationTest {
                 assertEquals(
                     listOf(USER to TOKEN, SECOND_USER to SECOND_TOKEN),
                     rows("SELECT id, accessToken FROM users ORDER BY id").map { (id, envelope) ->
-                        id to CIPHER.decrypt(if (id == USER) SERVER else SECOND_SERVER, checkNotNull(id), envelope)
+                        id to CIPHER.decrypt((if (id == USER) SERVER else SECOND_SERVER).toServerId(), checkNotNull(id).toUserId(), envelope)
                     },
                 )
                 assertEquals(
@@ -874,7 +874,7 @@ class ServerDatabaseMigrationTest {
         assertEquals(ADDRESS, text("SELECT address FROM serverAddresses WHERE id = '$ADDRESS_ID'"))
         val envelope = text("SELECT accessToken FROM users WHERE id = '$USER'")
         assertTrue(envelope?.startsWith("erkv-jellyfin-v1:") == true)
-        assertEquals(TOKEN, CIPHER.decrypt(SERVER, USER, envelope))
+        assertEquals(TOKEN, CIPHER.decrypt(SERVER.toServerId(), USER.toUserId(), envelope))
         assertEquals(1L, long("SELECT COUNT(*) FROM episodes WHERE seasonId = '$SEASON'"))
         assertEquals(PATH, text("SELECT path FROM sources WHERE itemId = '$MOVIE'"))
         assertEquals(42L, long("SELECT downloadId FROM sources WHERE itemId = '$MOVIE'"))
@@ -1005,7 +1005,7 @@ class ServerDatabaseMigrationTest {
         const val SCHEMA_DIR = "dev.jdtech.jellyfin.database.ServerDatabase"
 
         /** The hand-written migrations `DatabaseModule` adds; the rest are auto-migrations. */
-        val CIPHER = testJellyfinTokenCipher()
+        val CIPHER = testStoredTokenCipher()
         val MIGRATIONS = listOf(MIGRATION_6_7, jellyfinCredentialMigration(CIPHER) {})
 
         const val SERVER = "server"

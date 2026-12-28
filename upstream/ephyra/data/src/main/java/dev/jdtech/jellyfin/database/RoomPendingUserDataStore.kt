@@ -6,7 +6,6 @@ import dev.jdtech.jellyfin.application.userdata.port.SyncServer
 import dev.jdtech.jellyfin.application.userdata.port.SyncTarget
 import dev.jdtech.jellyfin.application.userdata.port.SyncUser
 import dev.jdtech.jellyfin.domain.common.model.ItemId
-import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.server.model.AccountKey
 import dev.jdtech.jellyfin.domain.userdata.model.PlayState
 import dev.jdtech.jellyfin.models.toPlayState
@@ -14,7 +13,7 @@ import dev.jdtech.jellyfin.models.toPlayState
 /** #899: [PendingUserDataStore] over the Room tables; each method is the DAO call the sync made. */
 class RoomPendingUserDataStore internal constructor(
     private val database: ServerDatabaseDao,
-    private val cipher: JellyfinTokenCipher,
+    private val cipher: StoredTokenCipher,
 ) : PendingUserDataStore {
     override suspend fun servers(): List<SyncServer> =
         database.getServers().map { SyncServer(it.id, it.type) }
@@ -25,7 +24,7 @@ class RoomPendingUserDataStore internal constructor(
             stored.addresses.firstOrNull { it.id == stored.server.currentServerAddressId }
                 ?: return null
         return SyncTarget(address.address, stored.users.map {
-            SyncUser(it.id, cipher.decrypt(it.serverId.asString(), it.id.asString(), it.accessToken))
+            SyncUser(it.id, cipher.decrypt(it.serverId, it.id, it.accessToken))
         })
     }
 

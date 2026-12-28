@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.map
  */
 class RoomServerStore internal constructor(
     private val database: ServerDatabaseDao,
-    private val cipher: JellyfinTokenCipher,
+    private val cipher: StoredTokenCipher,
 ) :
     StoredServers, ServerAddresses, StoredUsers, UserLocks, StoredTrackPreferences {
     override suspend fun server(id: ServerId): Server? = database.getServer(id)?.toServer()

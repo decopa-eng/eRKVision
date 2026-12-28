@@ -57,7 +57,7 @@ class RoomStoredReadsTest {
             .setDriver(AndroidSQLiteDriver())
             .build()
     private val store = RoomDownloadStore(room.getServerDatabaseDao())
-    private val servers = RoomServerStore(room.getServerDatabaseDao(), testJellyfinTokenCipher())
+    private val servers = RoomServerStore(room.getServerDatabaseDao(), testStoredTokenCipher())
 
     @AfterEach fun close() = room.close()
 

@@ -3,6 +3,11 @@ package dev.jdtech.jellyfin.database
 import androidx.room3.RoomDatabase
 import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
+import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.common.model.asString
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -11,7 +16,7 @@ import kotlinx.coroutines.CancellationException
  * No schema fields other than the database version change.
  */
 internal fun jellyfinCredentialMigration(
-    cipher: JellyfinTokenCipher,
+    cipher: StoredTokenCipher,
     provision: () -> Unit,
 ): Migration = object : Migration(startVersion = 27, endVersion = 28) {
     override suspend fun migrate(connection: SQLiteConnection) {
@@ -24,8 +29,8 @@ internal fun jellyfinCredentialMigration(
             ).use { query ->
                 buildList {
                     while (query.step()) {
-                        val id = query.getText(0)
-                        val serverId = query.getText(1)
+                        val id = query.getText(0).toUserId()
+                        val serverId = query.getText(1).toServerId()
                         add(EncryptedRow(id, serverId, checkNotNull(cipher.encrypt(serverId, id, query.getText(2)))))
                     }
                 }
@@ -35,8 +40,8 @@ internal fun jellyfinCredentialMigration(
                     "UPDATE users SET accessToken = ? WHERE id = ? AND serverId = ?",
                 ).use { update ->
                     update.bindText(1, row.envelope)
-                    update.bindText(2, row.id)
-                    update.bindText(3, row.serverId)
+                    update.bindText(2, row.id.asString())
+                    update.bindText(3, row.serverId.asString())
                     check(!update.step())
                 }
                 connection.prepare("SELECT changes()").use { count ->
@@ -47,12 +52,12 @@ internal fun jellyfinCredentialMigration(
             throw e
         } catch (_: Exception) {
             // Avoid leaking old values or provider/SQL diagnostics to startup logs.
-            throw JellyfinCredentialStorageException()
+            throw CredentialStorageException()
         }
     }
 }
 
-private data class EncryptedRow(val id: String, val serverId: String, val envelope: String)
+private data class EncryptedRow(val id: UserId, val serverId: ServerId, val envelope: String)
 
 /**
  * Provision only for newly created or the pre-existing explicitly supported

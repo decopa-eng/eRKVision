@@ -1,5 +1,6 @@
-package dev.jdtech.jellyfin.database
+package dev.jdtech.jellyfin.device
 
+import dev.jdtech.jellyfin.application.server.port.ServerCredentialKeys
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
@@ -11,20 +12,20 @@ import javax.crypto.SecretKey
  * Provisioning must only be called by a verified empty/legacy database admission path.
  * This class does not itself decide whether the database is eligible.
  */
-internal class JellyfinTokenKeyStore {
+internal class AndroidServerCredentialKeys : ServerCredentialKeys {
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
-    fun requireExisting(): SecretKey = synchronized(lock) {
+    override fun requireExisting(): SecretKey = synchronized(lock) {
         protectedOperation {
-            store().getKey(ALIAS, null) as? SecretKey ?: throw JellyfinCredentialStorageException()
+            store().getKey(ALIAS, null) as? SecretKey ?: throw IllegalStateException("Server credential key unavailable")
         }
     }
 
-    fun provisionForEmptyOrLegacyDatabase(): SecretKey = synchronized(lock) {
+    override fun provisionForEmptyOrLegacyDatabase(): SecretKey = synchronized(lock) {
         protectedOperation {
             val ks = store()
             if (ks.containsAlias(ALIAS)) {
-                ks.getKey(ALIAS, null) as? SecretKey ?: throw JellyfinCredentialStorageException()
+                ks.getKey(ALIAS, null) as? SecretKey ?: throw IllegalStateException("Server credential key unavailable")
             } else {
                 KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
                     init(
@@ -49,7 +50,7 @@ internal class JellyfinTokenKeyStore {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
-            throw JellyfinCredentialStorageException()
+            throw IllegalStateException("Server credential key unavailable")
         }
 
     private companion object {

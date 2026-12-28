@@ -28,8 +28,8 @@ import dev.jdtech.jellyfin.application.server.port.StoredUsers
 import dev.jdtech.jellyfin.application.userdata.port.PendingUserDataStore
 import dev.jdtech.jellyfin.data.files.DownloadedFilesOnDisk
 import dev.jdtech.jellyfin.database.MIGRATION_6_7
-import dev.jdtech.jellyfin.database.JellyfinTokenCipher
-import dev.jdtech.jellyfin.database.JellyfinTokenKeyStore
+import dev.jdtech.jellyfin.database.StoredTokenCipher
+import dev.jdtech.jellyfin.database.StoredCredentialKeyAccess
 import dev.jdtech.jellyfin.database.jellyfinCredentialAdmission
 import dev.jdtech.jellyfin.database.jellyfinCredentialMigration
 import dev.jdtech.jellyfin.database.RoomDownloadStore
@@ -48,21 +48,19 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
-    private val tokenKeys = JellyfinTokenKeyStore()
-    private val tokenCipher = JellyfinTokenCipher(tokenKeys::requireExisting)
 
     @Singleton
     @Provides
-    fun provideServerDatabase(@ApplicationContext app: Context): ServerDatabase =
+    fun provideServerDatabase(@ApplicationContext app: Context, keys: StoredCredentialKeyAccess): ServerDatabase =
         Room.databaseBuilder(app.applicationContext, ServerDatabase::class.java, "servers")
             .setDriver(AndroidSQLiteDriver())
             .addMigrations(
                 MIGRATION_6_7,
-                jellyfinCredentialMigration(tokenCipher) { tokenKeys.provisionForEmptyOrLegacyDatabase() },
+                jellyfinCredentialMigration(StoredTokenCipher(keys.requireExisting)) { keys.provisionForEmptyOrLegacyDatabase() },
             )
             .addCallback(jellyfinCredentialAdmission(
-                provision = { tokenKeys.provisionForEmptyOrLegacyDatabase() },
-                requireExisting = { tokenKeys.requireExisting() },
+                provision = { keys.provisionForEmptyOrLegacyDatabase() },
+                requireExisting = { keys.requireExisting() },
             ))
             // Version 1 predates the supported migrations. Newer databases must stay intact.
             .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1)
@@ -75,16 +73,16 @@ object DatabaseModule {
     /** #899: what the user data sync reads and writes in Room. */
     @Singleton
     @Provides
-    fun providePendingUserDataStore(database: ServerDatabaseDao): PendingUserDataStore =
-        RoomPendingUserDataStore(database, tokenCipher)
+    fun providePendingUserDataStore(database: ServerDatabaseDao, keys: StoredCredentialKeyAccess): PendingUserDataStore =
+        RoomPendingUserDataStore(database, StoredTokenCipher(keys.requireExisting))
 
     /**
      * #899: the saved servers, addresses and users. #967: one store, bound as each of its roles.
      */
     @Singleton
     @Provides
-    fun provideRoomServerStore(database: ServerDatabaseDao): RoomServerStore =
-        RoomServerStore(database, tokenCipher)
+    fun provideRoomServerStore(database: ServerDatabaseDao, keys: StoredCredentialKeyAccess): RoomServerStore =
+        RoomServerStore(database, StoredTokenCipher(keys.requireExisting))
 
     @Provides fun provideStoredServers(store: RoomServerStore): StoredServers = store
 

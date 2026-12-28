@@ -53,7 +53,7 @@ class RoomServerStoreTest {
             )
             .setDriver(AndroidSQLiteDriver())
             .build()
-    private val cipher = testJellyfinTokenCipher()
+    private val cipher = testStoredTokenCipher()
     private val store = RoomServerStore(room.getServerDatabaseDao(), cipher)
 
     @AfterEach fun close() = room.close()
@@ -138,9 +138,9 @@ class RoomServerStoreTest {
         store.insertUser(replacement)
         assertEquals(replacement, store.user(user.id))
         assertNotEquals(initial, dao.getUser(user.id)?.accessToken)
-        val unavailable = RoomServerStore(dao, JellyfinTokenCipher { error("missing key") })
-        assertFailsWith<JellyfinCredentialStorageException> { unavailable.user(user.id) }
-        assertFailsWith<JellyfinCredentialStorageException> { unavailable.insertUser(user) }
+        val unavailable = RoomServerStore(dao, StoredTokenCipher { error("missing key") })
+        assertFailsWith<CredentialStorageException> { unavailable.user(user.id) }
+        assertFailsWith<CredentialStorageException> { unavailable.insertUser(user) }
         assertEquals(replacement, store.user(user.id))
         store.deleteUser(user.id)
         assertNull(dao.getUser(user.id))

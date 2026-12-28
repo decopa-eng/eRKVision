@@ -11,7 +11,7 @@ import dev.jdtech.jellyfin.application.userdata.port.UserDataSyncRequester
 import dev.jdtech.jellyfin.data.files.DownloadedFilesOnDisk
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.RoomServerStore
-import dev.jdtech.jellyfin.database.testJellyfinTokenCipher
+import dev.jdtech.jellyfin.database.testStoredTokenCipher
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.domain.server.port.MediaServer
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +33,7 @@ fun roomMediaRepository(
     storedLibraryNames: StoredLibraryNames = StoredLibraryNames.ENGLISH,
 ): MediaRepositoryImpl {
     val downloads = RoomDownloadStore(database)
-    val servers = RoomServerStore(database, testJellyfinTokenCipher())
+    val servers = RoomServerStore(database, testStoredTokenCipher())
     return MediaRepositoryImpl(
         server = server,
         storedItems = downloads,

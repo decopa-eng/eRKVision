@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.device.di
 
 import android.app.Application
+import dev.jdtech.jellyfin.application.server.port.ServerCredentialKeys
+import dev.jdtech.jellyfin.device.AndroidServerCredentialKeys
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -30,6 +32,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DeviceModule {
+    @Singleton @Provides
+    fun provideServerCredentialKeys(): ServerCredentialKeys = AndroidServerCredentialKeys()
+
     @Singleton @Provides
     fun provideHouseholdKeyVault(application:Application):HouseholdKeyVault = HouseholdAndroidKeyVault(application)
 

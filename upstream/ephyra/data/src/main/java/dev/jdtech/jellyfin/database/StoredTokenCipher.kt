@@ -1,5 +1,8 @@
 package dev.jdtech.jellyfin.database
 
+import dev.jdtech.jellyfin.domain.common.model.ServerId
+import dev.jdtech.jellyfin.domain.common.model.UserId
+import dev.jdtech.jellyfin.domain.common.model.asString
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.util.Base64
@@ -8,8 +11,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** An authenticated, account-bound storage envelope. It never accepts plaintext on read. */
-internal class JellyfinTokenCipher(private val existingKey: () -> SecretKey) {
-    fun encrypt(serverId: String, userId: String, token: String?): String? {
+internal class StoredTokenCipher(private val existingKey: () -> SecretKey) {
+    fun encrypt(serverId: ServerId, userId: UserId, token: String?): String? {
         if (token == null) return null
         return protectedOperation {
             val plain = token.encodeToByteArray(throwOnInvalidSequence = true)
@@ -29,7 +32,7 @@ internal class JellyfinTokenCipher(private val existingKey: () -> SecretKey) {
         }
     }
 
-    fun decrypt(serverId: String, userId: String, envelope: String?): String? {
+    fun decrypt(serverId: ServerId, userId: UserId, envelope: String?): String? {
         if (envelope == null) return null
         return protectedOperation {
             check(envelope.startsWith(PREFIX))
@@ -53,11 +56,11 @@ internal class JellyfinTokenCipher(private val existingKey: () -> SecretKey) {
         }
     }
 
-    private fun aad(serverId: String, userId: String): ByteArray =
+    private fun aad(serverId: ServerId, userId: UserId): ByteArray =
         ByteArrayOutputStream().let { output ->
             DataOutputStream(output).use { data ->
                 data.write(AAD_DOMAIN)
-                for (id in listOf(serverId, userId)) {
+                for (id in listOf(serverId.asString(), userId.asString())) {
                     val bytes = id.encodeToByteArray(throwOnInvalidSequence = true)
                     data.writeInt(bytes.size)
                     data.write(bytes)
@@ -73,7 +76,7 @@ internal class JellyfinTokenCipher(private val existingKey: () -> SecretKey) {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
-            throw JellyfinCredentialStorageException()
+            throw CredentialStorageException()
         }
 
     private companion object {
@@ -87,5 +90,5 @@ internal class JellyfinTokenCipher(private val existingKey: () -> SecretKey) {
     }
 }
 
-internal class JellyfinCredentialStorageException :
+internal class CredentialStorageException :
     IllegalStateException("Jellyfin credential storage unavailable or invalid")
