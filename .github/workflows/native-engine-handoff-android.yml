@@ -4,7 +4,6 @@ on:
     workflows: ["Live engine diagnostic"]
     types: [completed]
     branches: [main]
-  workflow_dispatch:
 permissions:
   contents: read
   actions: read
@@ -13,28 +12,31 @@ concurrency:
   cancel-in-progress: false
 jobs:
   compare:
-    if: github.repository == 'decopa-eng/eRKVision' && ((github.event_name == 'workflow_run' && github.event.workflow_run.id == 52227835647 && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == '4b5bb08e5f81cc79badb4cc36ea60af622abb8a7') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: github.repository == 'decopa-eng/eRKVision' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Verify parent qualification, exact test-only overlay and trusted harness
         env:
           GH_TOKEN: ${{ github.token }}
+          PARENT_RUN: ${{ github.event.workflow_run.id }}
+          PARENT_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           mkdir evidence
-          gh api repos/decopa-eng/eRKVision/actions/runs/52227835647 > evidence/parent-run.json
+          gh api "repos/decopa-eng/eRKVision/actions/runs/$PARENT_RUN" > evidence/parent-run.json
+          test "$(gh api "repos/decopa-eng/eRKVision/contents/.github/workflows/live-engine-diagnostic.yml?ref=$PARENT_SHA" --jq .sha)" = b6b6ead87ca737c02d7e341626c6dbac7cb098d2
           python3 - <<'PY'
-          import json
+          import json,os
           p=json.load(open("evidence/parent-run.json"))
-          assert p["head_sha"]=="4b5bb08e5f81cc79badb4cc36ea60af622abb8a7" and p["status"]=="completed" and p["conclusion"]=="success"
+          assert p["head_sha"]==os.environ["PARENT_SHA"] and p["head_branch"]=="main" and p["status"]=="completed" and p["conclusion"]=="success"
           PY
           git init project
-          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git ae9441f1cca1457d98fee915c6294558f79db8e0
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git 5999e3fcee11b18e9c1847f3a3d85535f8c8ac45
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = ae9441f1cca1457d98fee915c6294558f79db8e0
-          test "$(git -C project rev-parse HEAD^{tree})" = d1cea030e9ea6591596bb31c96758faf9d697966
-          test "$(git -C project rev-parse HEAD^)" = c05254217ad548e60b25e85ccc320eb37d888794
+          test "$(git -C project rev-parse HEAD)" = 5999e3fcee11b18e9c1847f3a3d85535f8c8ac45
+          test "$(git -C project rev-parse HEAD^{tree})" = b8668a77fa94cfd44797c9a4b09302deee089f89
+          test "$(git -C project rev-parse HEAD^)" = 01970a390a57aabdc323619f13b73bd6a4eb7fbe
           git -C project diff --name-only HEAD^ HEAD > evidence/paths.txt
           printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineHandoffInstrumentedTest.kt' > expected.txt
           diff -u expected.txt evidence/paths.txt

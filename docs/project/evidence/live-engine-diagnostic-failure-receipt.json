@@ -1,0 +1,18 @@
+{
+  "feature": "F-058",
+  "source": "c05254217ad548e60b25e85ccc320eb37d888794",
+  "tree": "e6867ea571381e028b62ea49a8cfa90fb0ce4a69",
+  "run": 52227835647,
+  "job": 161508487411,
+  "conclusion": "failure",
+  "failed_task": ":player:local:compileDebugUnitTestKotlin",
+  "diagnostic": "EngineChangeLiveTest.kt:73:9 type inference failed in assertEquals list comparison",
+  "acceptance": "skipped",
+  "artifact": {
+    "id": 18022933041,
+    "bytes": 5455,
+    "runner_reported_sha256": "d3eb5ccac485007a78b9209c3417c3632073c68cc206aae5336b36f2bf85a816",
+    "independently_downloaded": false
+  },
+  "corrected_source": "01970a390a57aabdc323619f13b73bd6a4eb7fbe"
+}

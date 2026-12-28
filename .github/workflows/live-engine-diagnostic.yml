@@ -17,14 +17,15 @@ jobs:
           set -euo pipefail
           mkdir evidence
           git init project
-          git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git c05254217ad548e60b25e85ccc320eb37d888794
+          git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git 01970a390a57aabdc323619f13b73bd6a4eb7fbe
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = c05254217ad548e60b25e85ccc320eb37d888794
-          test "$(git -C project rev-parse HEAD^{tree})" = e6867ea571381e028b62ea49a8cfa90fb0ce4a69
-          test "$(git -C project rev-parse HEAD^)" = f82fe2f51da6b7943a4abc0f11e8d9dd665b9b19
-          test "$(git -C project rev-parse HEAD~2)" = d501d557f1e143f0c733e9f341b1d00837f2477c
-          test "$(git -C project rev-parse HEAD~3)" = aa368425b0400eab03eefe3fe20971163235702a
-          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/paths.txt
+          test "$(git -C project rev-parse HEAD)" = 01970a390a57aabdc323619f13b73bd6a4eb7fbe
+          test "$(git -C project rev-parse HEAD^{tree})" = 0a62736791138fcb7a1897efb83af3af3c20615a
+          test "$(git -C project rev-parse HEAD^)" = c05254217ad548e60b25e85ccc320eb37d888794
+          test "$(git -C project rev-parse HEAD~2)" = f82fe2f51da6b7943a4abc0f11e8d9dd665b9b19
+          test "$(git -C project rev-parse HEAD~3)" = d501d557f1e143f0c733e9f341b1d00837f2477c
+          test "$(git -C project rev-parse HEAD~4)" = aa368425b0400eab03eefe3fe20971163235702a
+          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > evidence/paths.txt
           printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManager.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeLive.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackMediaItems.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackNavigation.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerResolvedStreamTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeLiveTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackNavigationTest.kt' | LC_ALL=C sort > expected.txt
           diff -u expected.txt evidence/paths.txt
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManager.kt')" = a5a6323670a9fca768da285c227d70afcec2f424
@@ -33,9 +34,9 @@ jobs:
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackNavigation.kt')" = 9be3623ae3ed7ac9e0505d477ebf3c9d572b503c
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = c050c73c208f90c0e8dbf68e8fc596f2d6178d93
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/PlaylistManagerResolvedStreamTest.kt')" = 118bce8b1320ef3924a24ff01ddff6e858f52976
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeLiveTest.kt')" = 483df9a9480cd8191ddd9cb01887a535fb376a1a
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/EngineChangeLiveTest.kt')" = 2772e2aa24e694528a0731f9292ec755124c558d
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackNavigationTest.kt')" = f7fde16c3edae925e14d6b680ea7d0bd7f8775a4
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 > evidence/source.txt
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 HEAD~4 > evidence/source.txt
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
