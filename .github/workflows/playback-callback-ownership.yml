@@ -1,0 +1,84 @@
+name: Playback callback ownership
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/playback-callback-ownership.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact five-path candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git 4afa72e810487761c1fe4042e14cb378ee8e2f66
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 4afa72e810487761c1fe4042e14cb378ee8e2f66
+          test "$(git -C project rev-parse HEAD^{tree})" = 2c5abe7e9ea9ac9d0847d1421ab6644158348cb7
+          test "$(git -C project rev-parse HEAD^)" = 1b7ab53e388c80b1448368dc3b4d32213033e0c5
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackCallbackOwner.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackCallbackOwnerTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerTextTracksTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = c34e7a2d1fae1eb8fc597158b6d7984fd9c3b13d
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt')" = 6857614f9a81840a8958ec7a5246800129f842f2
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackCallbackOwner.kt')" = 52d3def6223d67f5aea9d66889e8d1e0519c8dda
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackCallbackOwnerTest.kt')" = d53e238dd50b56a79dc05565969c85590c139fd1
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerTextTracksTest.kt')" = 672b808ed045888010f056d42678b22614489a6b
+          test "$(wc -l < 'project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" -le 2424
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test callback fencing and current-player subtitle selection
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.presentation.PlaybackCallbackOwnerTest --tests dev.jdtech.jellyfin.player.local.presentation.PlayerTextTracksTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require six distinct passing callback and subtitle cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.player.local.presentation.PlaybackCallbackOwnerTest":{"replacementFencesRetiredCallbacksAndDeliversNewCallbacks","repeatBindIsIdempotentAndClosePermanentlyFencesEvents","failedDetachRetainsInactiveBindingAndPreventsReplacement","partialRegistrationFailureIsFencedAndCanBeCleanedUp"},"dev.jdtech.jellyfin.player.local.presentation.PlayerTextTracksTest":{"readsAndSelectsOnlyCurrentEngineTracks","selectionResolvesOnePlayerAndInvalidIndexDoesNotWrite"}}
+          base=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")
+          for cls,names in expected.items():
+              path=base/("TEST-"+cls+".xml")
+              cases=ET.parse(path).getroot().findall("testcase")
+              assert len(cases)==len(names)
+              assert {c.attrib["name"].removesuffix("()") for c in cases}==names
+              assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS six distinct callback and subtitle cases and shared player compile")
+          PY
+      - name: Preserve raw XML even after failure
+        if: always()
+        run: |
+          mkdir -p evidence
+          for cls in dev.jdtech.jellyfin.player.local.presentation.PlaybackCallbackOwnerTest dev.jdtech.jellyfin.player.local.presentation.PlayerTextTracksTest; do
+            report="project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-$cls.xml"
+            if test -f "$report"; then cp "$report" evidence/; fi
+          done
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: playback-callback-ownership-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
