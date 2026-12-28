@@ -9,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -87,7 +86,6 @@ import dev.jdtech.jellyfin.player.local.domain.NeighbourLoader
 import dev.jdtech.jellyfin.player.local.domain.NetworkRecovery
 import dev.jdtech.jellyfin.player.local.domain.NowPlaying
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
-import dev.jdtech.jellyfin.player.local.domain.ServerFrameRate
 import dev.jdtech.jellyfin.player.local.domain.TV_TRICKPLAY_WIDTH_DP
 import dev.jdtech.jellyfin.player.local.domain.TrickplayLoader
 import dev.jdtech.jellyfin.player.local.domain.TrickplayRegionLoader
@@ -106,7 +104,6 @@ import dev.jdtech.jellyfin.player.local.mapping.asExternalSubtitles
 import dev.jdtech.jellyfin.player.local.mapping.deviceSubtitleConfiguration
 import dev.jdtech.jellyfin.player.local.mapping.getTrackNames
 import dev.jdtech.jellyfin.player.local.mapping.isNewEndOfItemReport
-import dev.jdtech.jellyfin.player.local.mapping.mediaMetadata
 import dev.jdtech.jellyfin.player.local.mapping.subtitleConfigurations
 import dev.jdtech.jellyfin.player.local.mapping.trackKindOf
 import dev.jdtech.jellyfin.player.local.mapping.trackType
@@ -178,6 +175,7 @@ constructor(
     private val playbackSurface = PlaybackSurfaceOwner<Player>()
     private val playbackCallbacks = PlaybackCallbackOwner(this)
     private val navigation = PlaybackNavigation(viewModelScope)
+    private val engineChange = EngineChangeLive(viewModelScope)
 
     fun bindPlaybackSurface(owner: Any, apply: (Player?) -> Unit) {
         playbackSurface.bind(owner, player, apply)
@@ -513,6 +511,7 @@ constructor(
     fun setSubtitleDelay(delayMs: Int) {
         val clamped = delayMs.coerceIn(-180_000, 180_000)
         if (clamped == subtitleDelayMs) return
+        engineChange.invalidate()
         _subtitleDelay.value = clamped
         // ExoPlayer: SubtitleOffsetRenderer picks the new delay up on its next render, also
         // while paused, so the player is not asked to seek.
@@ -706,13 +705,7 @@ constructor(
         engineOwner = PlaybackEngineOwner(
             EngineLifetime.create(
                 engine,
-                PlayerEngineConfig(
-                    httpClient = mediaHttpClient.client(),
-                    subtitleDelayUs = subtitleOffsetUs::get,
-                    itemDurationUs = itemDurationUs::get,
-                    subtitleDelayUsFor = ::subtitleDelayUsFor,
-                    scope = viewModelScope,
-                ),
+                engineConfig(),
             ),
         )
         playlistManager.bindPlaybackEngine { engineOwner.engineId }
@@ -732,16 +725,12 @@ constructor(
                 eventsChannel.trySend(PlayerEvents.DeviceSubtitleFailed(it))
             }
 
-        // Each player gets a session of its own ID (#187), see PlayerMediaSessions.create.
+        // Each player has its own media session (#187); background audio owns the service.
         val session = mediaSessions.create(player)
         mediaSession = session
-        // PlaybackService keeps the process alive, with a media notification, while the player
-        // activity is in the background. Without background audio the player pauses when the
-        // activity does, so the service is not needed.
         if (isBackgroundAudioEnabled) mediaSessions.startBackground(session)
 
-        // CE (#272): the "Up next" card, on both backends and in the background too, so its
-        // countdown ends the same way whether or not a screen shows it.
+        // CE (#272): the up-next countdown also runs in the background.
         viewModelScope.launch {
             while (true) {
                 updateUpNext(autoPlayNext.await())
@@ -767,6 +756,7 @@ constructor(
         mediaSourceId: MediaSourceId? = null,
         shuffle: Boolean = false,
     ) {
+        engineChange.invalidate()
         if (!playbackCallbacks.bind(player)) return
         playbackLog.startItem(listOf("Item: $itemKind ${itemId.asString()}"))
 
@@ -792,9 +782,7 @@ constructor(
             ensureActive()
             if (startItem == null) {
                 Timber.e("No start item, stopping player initialization")
-                // CE (#131, #374): nothing will play, so tell the screen. The TV player shows the
-                // message; the phone player shows a toast and closes. No toast here, or the
-                // phone showed the raw exception text as a second toast.
+                // CE (#131, #374): the screen handles the sole startup error.
                 eventsChannel.trySend(PlayerEvents.PlayerError.startFailed(failure))
                 return@launch
             }
@@ -818,8 +806,7 @@ constructor(
                     itemMs = items.getOrNull(currentMediaItemIndex)?.playbackPosition,
                 ) ?: C.TIME_UNSET
 
-            // Read the series' track choice alongside buffering, so it is there when the tracks
-            // are.
+            // Read the series track choice alongside buffering.
             startItem.seriesId?.let { trackPreferences.readAhead(it) }
             player.setMediaItems(mediaItems, 0, startPosition)
             player.prepare()
@@ -830,36 +817,13 @@ constructor(
         }
     }
 
-    /**
-     * The player's item for this stream. Every stream goes through here on its way into the player,
-     * so this is where its play session becomes the one the reports name (#728).
-     */
+    private fun engineConfig() = PlayerEngineConfig(mediaHttpClient.client(), subtitleOffsetUs::get,
+        itemDurationUs::get, ::subtitleDelayUsFor, viewModelScope)
+
     private fun PlayerItem.toMediaItem(): MediaItem {
         playbackReporter.onStreamQueued(toReportedStream())
-        val streamUrl = mediaSourceUri
-        Timber.d("Stream url: $streamUrl")
-        val mediaItem =
-            MediaItem.Builder()
-                .setMediaId(itemId.asString())
-                .setUri(streamUrl)
-                .setMediaMetadata(mediaMetadata(artworkUri?.let { resolveArtworkUri(it) }))
-                .setSubtitleConfigurations(
-                    subtitleConfigurations(
-                        this,
-                        deviceSubtitles.of(itemId),
-                        texts.externalSubtitle,
-                    ),
-                )
-                // CE (#1024): for ExoPlayer's frame rate vote when it plays an mkv tunneled.
-                .setTag(videoFrameRate?.let(::ServerFrameRate))
-                .apply {
-                    // A transcode is delivered as an HLS manifest. Tell ExoPlayer
-                    // explicitly so it does not have to infer the type from the URL.
-                    if (isTranscoded) setMimeType(MimeTypes.APPLICATION_M3U8)
-                }
-                .build()
-
-        return mediaItem
+        return buildPlaybackMediaItem(artworkUri?.let { resolveArtworkUri(it) },
+            subtitleConfigurations(this, deviceSubtitles.of(itemId), texts.externalSubtitle))
     }
 
     /** CE (#131): restart at a queued item; the normal transition loads neighbours. */
@@ -938,6 +902,7 @@ constructor(
     }
 
     private fun releasePlayer() {
+        engineChange.close()
         navigation.close()
         stillWatchingPrompt.invalidate()
         endDecisionEpoch++
@@ -946,8 +911,7 @@ constructor(
         endNetworkWait()
         displayRefreshRateManager.reset()
         clearDisplayRateLog()
-        // Take the exact position, then clear the snapshot so a transition fired while releasing
-        // cannot report the same item a second time.
+        // Clear the stop snapshot before release can emit a second transition.
         refreshPlayingSnapshot()
         val stopped = playbackReporter.onPlayerReleased()
 
@@ -1138,6 +1102,7 @@ constructor(
     fun shouldPollSegments(): Boolean = segmentTracker.isActive
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        engineChange.invalidate()
         stillWatchingPrompt.invalidate()
         endDecisionEpoch++
         val segmentEpoch = ++segmentLoadEpoch
@@ -1284,7 +1249,7 @@ constructor(
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         val wasPlayWhenReady = lastPlayWhenReady
         lastPlayWhenReady = playWhenReady
-        if (playWhenReady) stillWatchingPrompt.invalidate()
+        if (playWhenReady) { engineChange.invalidate(); stillWatchingPrompt.invalidate() }
         if (wasPlayWhenReady != playWhenReady) endDecisionEpoch++
         if (isNewEndOfItemReport(wasPlayWhenReady, playWhenReady, reason, player.playbackState)) {
             val epoch = endDecisionEpoch
@@ -1561,6 +1526,7 @@ constructor(
      * button presses, dialog choices.
      */
     fun markUserInteraction() {
+        engineChange.invalidate()
         stillWatchingTracker.onUserInteraction(nowMs = SystemClock.elapsedRealtime())
     }
 
@@ -1571,6 +1537,31 @@ constructor(
      */
     fun setZoomMode(enabled: Boolean): Boolean = enginePlayer.setZoomMode(enabled)
 
+    private fun tryEngineChange(error: PlaybackException): Boolean {
+        if (!device.isDebuggable) return false
+        val item = currentPlayerItem() ?: return false
+        val session = mediaSession ?: return false
+        val original = player
+        val replacement = engines[PlayerEngineId.MPV] ?: return false
+        return engineChange.start(error, engineOwner, item, session, replacement, engineConfig(),
+            subtitleDelayMs, playlistManager, playbackCallbacks, playbackSurface, mediaSessions,
+            stillCurrent = { mediaSession === session && player === original && items.singleOrNull() === item },
+            buildItem = { it.buildPlaybackMediaItem(it.artworkUri?.let(::resolveArtworkUri), emptyList()) },
+            refresh = { next ->
+                streamSwitches.onQueueReplaced(next.streamCap)
+                items = listOf(next); deferredWork = null
+                playbackReporter.onStreamQueued(next.toReportedStream())
+                playbackReporter.onStreamReplaced(next.toReportedStream())
+                clearSubtitleCues(); _tracksVersion.value++
+                _uiState.update { it.copy(currentItem = next, fileLoaded = true) }
+                playWhenReady = false
+                onPlaybackStateChanged(Player.STATE_READY)
+            },
+            closeSession = ::releasePlayer,
+            failed = { eventsChannel.trySend(PlayerEvents.PlayerError.fromPlayer(error, player.currentMediaItem)) },
+        )
+    }
+
     override fun onPlayerError(error: PlaybackException) {
         stillWatchingPrompt.invalidate()
         endDecisionEpoch++
@@ -1578,11 +1569,12 @@ constructor(
         clearDisplayRateLog()
         Timber.e(error, "Player error: ${error.errorCodeName}")
         if (enginePlayer.onPlayerError(error)) {
-            // Keep item, position and play intent; the engine logs the recovery change (#924).
+            // Preserve item, position and play intent (#924).
             Timber.w("The engine can recover from the error, preparing again")
             player.prepare()
             return
         }
+        if (tryEngineChange(error)) return
         // CE (#450): a lost connection waits for the network and loads again by itself.
         val mediaId = player.currentMediaItem?.mediaId
         val canPrepare = player.isCommandAvailable(Player.COMMAND_PREPARE)
@@ -1806,6 +1798,7 @@ constructor(
     private fun PlayerItem.tracked() = TrackedItem(itemId, seriesId, originalAudioLanguage)
 
     override fun onTracksChanged(tracks: Tracks) {
+        engineChange.invalidate()
         handleDisplayRefreshRate(tracks)
         onTextTrackMaybeChanged()
         _tracksVersion.value++
@@ -2009,6 +2002,7 @@ constructor(
      * counts (#721).
      */
     private fun swapInQueue(rebuilt: List<PlayerItem>, subtitlesChanged: Boolean = false) {
+        engineChange.invalidate()
         // Identical streams without subtitle changes need no reload.
         val sameStreams = rebuilt.map { it.mediaSourceUri } == items.map { it.mediaSourceUri }
         items = rebuilt
@@ -2384,6 +2378,7 @@ constructor(
         reason: Int,
     ) {
         endDecisionEpoch++
+        engineChange.invalidate()
         super.onPositionDiscontinuity(oldPosition, newPosition, reason)
         // Player.DISCONTINUITY_REASON_SEEK fires for user-driven seeks (controls + gestures both
         // end up here). It ALSO fires for our own auto-advance: with pauseAtEndOfMediaItems the

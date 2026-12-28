@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.catalog.model.ItemKind
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
+import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
 import dev.jdtech.jellyfin.domain.catalog.model.Playable
 import dev.jdtech.jellyfin.domain.common.model.ItemId
@@ -188,11 +189,13 @@ internal constructor(
         target: PlaybackTarget.LocalPlayer,
         positionMs: Long,
         audioStreamIndex: Int?,
+        requireSilentMain10Sdr: Boolean = false,
     ): PlayerItem? {
         val cap = current.streamCap ?: return null
         if (target.engine != PlayerEngineId.MPV || positionMs < 0L || cap < 0 ||
             current.isTranscoded || current.playSessionId != null ||
             current.externalSubtitles.isNotEmpty() ||
+            (requireSilentMain10Sdr && (!current.silentMain10Sdr || audioStreamIndex != null)) ||
             (audioStreamIndex != null && audioStreamIndex < 0)
         ) return null
         val originalUrl = current.mediaSourceUri.toHttpUrlOrNull() ?: return null
@@ -203,6 +206,7 @@ internal constructor(
         val source = stream.source
         val replacementUrl = stream.url.toHttpUrlOrNull() ?: return null
         if (stream.transcoded || stream.playSessionId != null ||
+            (requireSilentMain10Sdr && !source.isSilentMain10Sdr()) ||
             replacementUrl.scheme != originalUrl.scheme || replacementUrl.host != originalUrl.host ||
             replacementUrl.port != originalUrl.port ||
             replacementUrl.username.isNotEmpty() || replacementUrl.password.isNotEmpty() ||
@@ -224,6 +228,7 @@ internal constructor(
                 ?.frameRate?.takeIf { it.isFinite() && it > 0f },
             audioTracks = emptyList(),
             audioStreamIndex = null,
+            silentMain10Sdr = source.isSilentMain10Sdr(),
         )
     }
 
@@ -375,6 +380,7 @@ internal constructor(
             seriesId = if (this is Episode) seriesId else null,
             seasonId = if (this is Episode) seasonId else null,
             artworkUri = (images.primary ?: images.showPrimary)?.toUri(),
+            silentMain10Sdr = local == null && !stream.transcoded && mediaSource.isSilentMain10Sdr(),
         )
     }
 
@@ -387,4 +393,14 @@ internal constructor(
             )
         }
     }
+}
+
+/** Server metadata nomination, not proof of actual decode, output or track inventory. */
+private fun ItemSource.isSilentMain10Sdr(): Boolean {
+    if (type != ItemSourceType.REMOTE || transcoded || playSessionId != null) return false
+    val video = mediaStreams.singleOrNull() ?: return false
+    return video.type == MediaStreamType.VIDEO && !video.isExternal &&
+        video.codec.equals("hevc", ignoreCase = true) && video.profile.equals("Main 10", ignoreCase = true) &&
+        video.videoRangeType?.name == "SDR" && video.bitDepth == 10 &&
+        video.width == 1920 && video.height == 1080 && video.frameRate == 24f
 }

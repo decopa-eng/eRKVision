@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
 import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
+import dev.jdtech.jellyfin.domain.catalog.model.VideoRangeType
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
@@ -314,6 +315,28 @@ class PlaylistManagerResolvedStreamTest {
         onRequest = null
         assertEquals(360_000, runBlocking { manager.recreatePlayerItem(first, maxBitrate = 360_000) }.streamCap)
         assertEquals(PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, true), requests.last()[0])
+    }
+
+    @Test
+    fun `diagnostic source must remain exact silent main10 sdr across negotiation`() {
+        val video = stream(MediaStreamType.VIDEO, 0).copy(codec = "hevc", profile = "Main 10",
+            videoRangeType = VideoRangeType.SDR, bitDepth = 10, width = 1920, height = 1080, frameRate = 24f)
+        val sources = mutableListOf(remote().copy(mediaStreams = listOf(video)))
+        val manager = playlistManager(sources, FakePlayerSettings())
+        val first = assertNotNull(runBlocking { manager.getInitialItem(episode.id, ItemKind.EPISODE) })
+        assertEquals(true, first.silentMain10Sdr)
+        val target = PlaybackTarget.LocalPlayer(PlayerEngineId.MPV, false)
+        assertNotNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, 0, null, true) })
+        for (streams in listOf(emptyList(), listOf(video.copy(videoRangeType = null)),
+            listOf(video.copy(width = 3840)), listOf(video, stream(MediaStreamType.AUDIO, 1)),
+            listOf(video, stream(MediaStreamType.SUBTITLE, 2)))) {
+            sources[0] = remote().copy(mediaStreams = streams)
+            assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first, target, 0, null, true) })
+        }
+        val count = requests.size
+        assertNull(runBlocking { manager.prepareDirectEngineChangeItem(first.copy(silentMain10Sdr = false),
+            target, 0, null, true) })
+        assertEquals(count, requests.size)
     }
 
     private fun stream(type: MediaStreamType, index: Int) = MediaStream(
