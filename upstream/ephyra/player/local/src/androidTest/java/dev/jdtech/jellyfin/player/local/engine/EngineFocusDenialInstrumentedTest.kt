@@ -243,20 +243,44 @@ class EngineFocusDenialInstrumentedTest {
                 status
             }
             val mpv = active.player as MPVPlayer
-            suspend fun pausedNative(): EngineChangeNativeReadback = withTimeout(5_000) {
-                val pending = CompletableDeferred<EngineChangeNativeReadback?>()
-                withContext(Dispatchers.Main) {
-                    check(mpv.requestEngineChangeReadback(media) { pending.complete(it) })
+            suspend fun pausedNative(): EngineChangeNativeReadback = withTimeout(10_000) {
+                // Display rebinding may still be settling. Do not relax production readback
+                // admission, mistake a refused request for a sample, or permit play/error.
+                var lastState: Int? = null
+                while (true) {
+                    val pending = CompletableDeferred<EngineChangeNativeReadback?>()
+                    val accepted = withContext(Dispatchers.Main) {
+                        check(active.player === mpv && mpv.currentMediaItem == media)
+                        check(mpv.playerError == null && !mpv.playWhenReady && !mpv.isPlaying)
+                        val state = mpv.playbackState
+                        check(state == Player.STATE_READY || state == Player.STATE_BUFFERING) {
+                            "Unexpected paused playback state=$state"
+                        }
+                        if (lastState != state) {
+                            Log.i(TAG, "READBACK_WAIT state=$state position=${mpv.currentPosition}")
+                            lastState = state
+                        }
+                        state == Player.STATE_READY &&
+                            mpv.requestEngineChangeReadback(media) { pending.complete(it) }
+                    }
+                    if (accepted) {
+                        val sample = pending.await()
+                        if (sample != null) {
+                            check(sample.paused && !sample.seeking && !sample.ended &&
+                                sample.positionSeconds.isFinite())
+                            return@withTimeout sample
+                        }
+                    }
+                    delay(100)
                 }
-                requireNotNull(pending.await()).also {
-                    check(it.paused && !it.seeking && !it.ended && it.positionSeconds.isFinite())
-                }
+                error("unreachable")
             }
             val initialMode = mode()
             check(initialMode in setOf("allow", "foreground"))
             check(focusProbe() == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { "Baseline foreground focus not granted" }
             Log.i(TAG, "PASS baseline platform focus granted mode=$initialMode")
             val before = pausedNative()
+            Log.i(TAG, "PASS baseline native paused readback after surface handoff")
             val publishedPlay = AtomicInteger()
             val listener = object : Player.Listener {
                 override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
