@@ -43,6 +43,7 @@ class EngineChangeStagingTest {
     private class Fixture(private val item: MediaItem, off: TrackSelectionParameters) : PlayerEngine {
         override val id = PlayerEngineId.MPV
         var created = 0
+        var deferredFocus: Boolean? = null
         var released = 0
         var requests = 0
         var ready = true
@@ -87,6 +88,7 @@ class EngineChangeStagingTest {
         } as Player
         override fun create(config: PlayerEngineConfig): EnginePlayer {
             created++
+            deferredFocus = config.deferInitialAudioFocus
             return object : EnginePlayer, EngineChangeReadbackProvider {
                 override val player: Player get() = fake
                 override fun setSubtitleDelayMs(delayMs: Int) { delay = delayMs }
@@ -395,6 +397,7 @@ class EngineChangeStagingTest {
         val fixture = Fixture(item, off).apply { allowStagingOutput = false }
         assertNull(stage(this, fixture, admission, attempt))
         assertEquals(1, fixture.stagingOutputCalls)
+        assertEquals(true, fixture.deferredFocus)
         assertEquals(0, fixture.prepareCalls)
         assertEquals(0, fixture.requests)
         assertEquals(1, fixture.released)

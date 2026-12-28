@@ -67,7 +67,7 @@ internal class EngineChangeStaging(
             ) return null
 
             // Allocate outside the timeout result so cancellation cannot lose the resource.
-            val candidate = EngineLifetime.create(engine, config)
+            val candidate = EngineLifetime.create(engine, config.copy(deferInitialAudioFocus = true))
             lifetime = candidate
             val adapter = candidate.enginePlayer
             val player = adapter.player

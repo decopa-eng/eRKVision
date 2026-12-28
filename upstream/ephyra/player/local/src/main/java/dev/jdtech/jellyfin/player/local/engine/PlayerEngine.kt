@@ -37,6 +37,8 @@ data class PlayerEngineConfig(
     val audioProcessing: SessionAudioProcessing = SessionAudioProcessing.PRESERVE_OUTPUT,
     val audioDelayPreview: SessionAudioDelayPreview = SessionAudioDelayPreview.DISABLED,
     val localDocumentOnly: Boolean = false,
+    /** A paused replacement must not acquire system audio focus during construction. */
+    val deferInitialAudioFocus: Boolean = false,
 ) {
     /** The local-only transport guard exists in ExoEngine, not in native MPV.
      * Reject an unsupported backend before creating any player or starting a load. */

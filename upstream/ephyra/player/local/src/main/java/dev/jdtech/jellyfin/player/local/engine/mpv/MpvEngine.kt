@@ -55,6 +55,7 @@ constructor(private val application: Application, private val appPreferences: Ap
         val player =
             MPVPlayer.Builder(application)
                 .setAudioAttributes(audioAttributes, true)
+                .setDeferInitialAudioFocus(config.deferInitialAudioFocus)
                 .setTrackSelectionParameters(trackSelector.parameters)
                 .setSeekBackIncrementMs(appPreferences.getValue(appPreferences.playerSeekBackInc))
                 .setSeekForwardIncrementMs(

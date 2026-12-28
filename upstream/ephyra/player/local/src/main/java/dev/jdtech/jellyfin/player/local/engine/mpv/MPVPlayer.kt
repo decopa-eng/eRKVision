@@ -83,6 +83,7 @@ class MPVPlayer(
     subtitleHttpClient: OkHttpClient? = null,
     enableAudioDelayPreview: Boolean = false,
     private val enableContentAudioDelayPreview: Boolean = false,
+    deferInitialAudioFocus: Boolean = false,
 ) : BasePlayer(), MPVLib.EventObserver, AudioManager.OnAudioFocusChangeListener {
     private val mpvLib: MPVLib
 
@@ -251,6 +252,7 @@ class MPVPlayer(
         subtitleHttpClient = builder.subtitleHttpClient,
         enableAudioDelayPreview = builder.audioDelayPreview != SessionAudioDelayPreview.DISABLED,
         enableContentAudioDelayPreview = builder.audioDelayPreview == SessionAudioDelayPreview.LOCAL_FILE_AND_CONTENT,
+        deferInitialAudioFocus = builder.deferInitialAudioFocus,
     )
 
     class Builder(val context: Context) {
@@ -289,6 +291,13 @@ class MPVPlayer(
 
         var subtitleHttpClient: OkHttpClient? = null
             private set
+
+        internal var deferInitialAudioFocus = false
+            private set
+
+        internal fun setDeferInitialAudioFocus(defer: Boolean) = apply {
+            deferInitialAudioFocus = defer
+        }
 
         internal var audioDelayPreview = SessionAudioDelayPreview.DISABLED
             private set
@@ -474,8 +483,11 @@ class MPVPlayer(
                     .setAudioAttributes(audioAttributes)
                     .setOnAudioFocusChangeListener(this)
                     .build()
-            val res = AudioManagerCompat.requestAudioFocus(audioManager, audioFocusRequest)
-            if (res != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            // A replacement is invisible and paused until explicitly played. It must not
+            // interrupt another app or the currently owned player just by being allocated.
+            if (deferInitialAudioFocus ||
+                AudioManagerCompat.requestAudioFocus(audioManager, audioFocusRequest) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            ) {
                 mpvLib.setPropertyBoolean("pause", true)
             }
         }
