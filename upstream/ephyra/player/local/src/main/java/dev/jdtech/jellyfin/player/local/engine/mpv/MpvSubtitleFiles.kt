@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.player.local.engine.mpv
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import dev.jdtech.jellyfin.domain.playback.rule.normalizeLanguage
 
 /**
  * CE (#711): the subtitle files of the item mpv plays, and which of them mpv has.
@@ -296,14 +297,21 @@ internal class MpvSubtitleFiles {
                 val code: String? = this?.let { Util.normalizeLanguageCode(it) }
                 return code?.takeIf { it.isNotBlank() }
             }
-            val preferred = preferredLanguage.normalized()
-            val audio = audioLanguage.normalized()
-            return preferred?.let {
-                files.indexOfFirst { it.language.normalized() == preferred }.orNull()
+            // Keep a regional/exact code match first, then compare the language itself
+            // using the same ISO 639 identity as saved series preferences (tr-TR, tr, tur).
+            fun matchingFile(language: String?, eligible: (SubtitleFile) -> Boolean): Int? {
+                val base = normalizeLanguage(language) ?: return null
+                val exact = language.normalized()
+                return exact?.let {
+                    files.indexOfFirst { file ->
+                        eligible(file) && file.language.normalized() == exact
+                    }.orNull()
+                } ?: files.indexOfFirst { file ->
+                    eligible(file) && normalizeLanguage(file.language) == base
+                }.orNull()
             }
-                ?: audio?.let {
-                    files.indexOfFirst { it.forced && it.language.normalized() == audio }.orNull()
-                }
+            return matchingFile(preferredLanguage) { true }
+                ?: matchingFile(audioLanguage) { it.forced }
                 ?: files.indexOfFirst { it.default }.orNull()
         }
     }

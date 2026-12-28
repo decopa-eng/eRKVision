@@ -102,6 +102,28 @@ class MpvSubtitleFilesTest {
         assertNull(MpvSubtitleFiles.defaultSubtitleFile(listOf(srt), null), "none")
     }
 
+    @Test
+    fun `regional Turkish preference finds the matching server file before an English default`() {
+        val turkish = srt.copy(language = "tur", url = "$server/turkish.srt")
+        val candidates = listOf(pgs, turkish)
+        for (language in listOf("tr", "tur", "tr-TR", "tr_TR")) {
+            assertEquals(1, MpvSubtitleFiles.defaultSubtitleFile(candidates, language), language)
+            val files = MpvSubtitleFiles().apply { reset(candidates, language) }
+            assertEquals(listOf(turkish.url), files.toFetch(), language)
+            files.select("no")
+            assertEquals(emptyList(), files.toFetch())
+        }
+    }
+
+    @Test
+    fun `forced Turkish matches regional audio but undetermined language does not match`() {
+        val turkish = srt.copy(language = "tur", forced = true)
+        val unknown = srt.copy(language = "und", forced = true, url = "unknown")
+        assertEquals(1, MpvSubtitleFiles.defaultSubtitleFile(listOf(unknown, turkish), null, "tr-TR"))
+        assertNull(MpvSubtitleFiles.defaultSubtitleFile(listOf(unknown), "und", "und"))
+        assertNull(MpvSubtitleFiles.defaultSubtitleFile(listOf(turkish), null, "en-US"))
+    }
+
     // #1134. No parentheses in the name: Robolectric 4.19-beta-1's engine selects a Jupiter test by
     // its unique id, and a method name with "(" fails the discovery of the whole module.
     @Test
