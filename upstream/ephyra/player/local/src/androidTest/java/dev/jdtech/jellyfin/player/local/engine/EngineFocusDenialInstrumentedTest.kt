@@ -218,19 +218,29 @@ class EngineFocusDenialInstrumentedTest {
             suspend fun mode(): String {
                 val output = shell("cmd appops get --user 0 $pkg TAKE_AUDIO_FOCUS")
                 val lines = output.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-                // API 35 prints the operation's effective default after "No operations.".
-                // TAKE_AUDIO_FOCUS defaults to allow, not MODE_DEFAULT. Never overwrite a
-                // separate UID policy or an unrecognized mode on this disposable fixture.
-                if (lines == listOf("No operations.", "Default mode: allow") ||
-                    lines == listOf("No operations.")
-                ) return "allow"
+                // The actual API35 runner reports foreground on this operation.
+                // Preserve the reported baseline mode, not a guessed allow policy.
+                if (lines.size == 2 && lines[0] == "No operations.") {
+                    return Regex("""^Default mode: (allow|foreground)$""")
+                        .matchEntire(lines[1])?.groupValues?.get(1) ?: error("Unexpected default: $output")
+                }
                 check(lines.size == 1) { "Unexpected AppOps scope: $output" }
-                return Regex("""^TAKE_AUDIO_FOCUS: (allow|ignore)(?:;.*)?$""")
+                return Regex("""^TAKE_AUDIO_FOCUS: (allow|foreground|ignore)(?:;.*)?$""")
                     .matchEntire(lines.single())?.groupValues?.get(1) ?: error("Unexpected AppOps mode: $output")
             }
             suspend fun setMode(value: String) {
-                check(value in setOf("allow", "ignore"))
+                check(value in setOf("allow", "foreground", "ignore"))
                 check(shell("cmd appops set --user 0 $pkg TAKE_AUDIO_FOCUS $value").isEmpty())
+            }
+            suspend fun focusProbe(): Int = withContext(Dispatchers.Main) {
+                val manager = requireNotNull(app.getSystemService(AudioManager::class.java))
+                val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+                    .setOnAudioFocusChangeListener { }.build()
+                val status = manager.requestAudioFocus(request)
+                if (status == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) manager.abandonAudioFocusRequest(request)
+                status
             }
             val mpv = active.player as MPVPlayer
             suspend fun pausedNative(): EngineChangeNativeReadback = withTimeout(5_000) {
@@ -243,7 +253,9 @@ class EngineFocusDenialInstrumentedTest {
                 }
             }
             val initialMode = mode()
-            check(initialMode == "allow")
+            check(initialMode in setOf("allow", "foreground"))
+            check(focusProbe() == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { "Baseline foreground focus not granted" }
+            Log.i(TAG, "PASS baseline platform focus granted mode=$initialMode")
             val before = pausedNative()
             val publishedPlay = AtomicInteger()
             val listener = object : Player.Listener {
@@ -258,16 +270,7 @@ class EngineFocusDenialInstrumentedTest {
             try {
                 setMode("ignore")
                 check(mode() == "ignore")
-                val actualDenial = withContext(Dispatchers.Main) {
-                    val manager = requireNotNull(app.getSystemService(AudioManager::class.java))
-                    val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
-                        .setOnAudioFocusChangeListener { }.build()
-                    val status = manager.requestAudioFocus(request)
-                    if (status == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) manager.abandonAudioFocusRequest(request)
-                    status
-                }
+                val actualDenial = focusProbe()
                 check(actualDenial == AudioManager.AUDIOFOCUS_REQUEST_FAILED)
                 Log.i(TAG, "PASS real platform focus probe denied")
                 withContext(Dispatchers.Main) {
@@ -286,7 +289,7 @@ class EngineFocusDenialInstrumentedTest {
                     try {
                         setMode(initialMode)
                         check(mode() == initialMode)
-                        Log.i(TAG, "PASS original focus AppOps mode restored")
+                        Log.i(TAG, "PASS original focus AppOps mode restored mode=$initialMode")
                     } finally {
                         withContext(Dispatchers.Main) { mpv.removeListener(listener) }
                     }
