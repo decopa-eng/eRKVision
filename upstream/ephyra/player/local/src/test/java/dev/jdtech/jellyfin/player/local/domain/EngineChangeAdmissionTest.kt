@@ -1,5 +1,7 @@
 package dev.jdtech.jellyfin.player.local.domain
 
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -8,7 +10,7 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
 class EngineChangeAdmissionTest {
-    private val identity = EngineChangeAdmission.Identity("episode", "version", 1)
+    private val identity = EngineChangeAdmission.Identity("episode".toItemId(), "version".toMediaSourceId(), 1)
     private val eligible = EngineChangeAdmission.Eligibility(
         engine = PlayerEngineId.EXOPLAYER,
         verifiedVideoDecoderFailure = true,
@@ -27,7 +29,7 @@ class EngineChangeAdmissionTest {
         assertNull(gate.reserve(identity, eligible))
         assertTrue(gate.consume(token, identity))
         assertFalse(gate.consume(token, identity))
-        val next = identity.copy(itemId = "next", generation = 2)
+        val next = identity.copy(itemId = "next".toItemId(), generation = 2)
         assertTrue(gate.bind(next))
         assertNull(gate.reserve(next, eligible))
     }
@@ -52,13 +54,13 @@ class EngineChangeAdmissionTest {
     @Test fun staleCallbacksAndForgedTokensCannotConsumeAttempt() {
         val gate = EngineChangeAdmission()
         assertTrue(gate.bind(identity))
-        for (stale in listOf(identity.copy(itemId = "other"), identity.copy(sourceId = "other"),
+        for (stale in listOf(identity.copy(itemId = "other".toItemId()), identity.copy(sourceId = "other".toMediaSourceId()),
             identity.copy(generation = 0), identity.copy(generation = 2))) {
             assertNull(gate.reserve(stale, eligible))
         }
         val token = assertNotNull(gate.reserve(identity, eligible))
         assertFalse(gate.consume(EngineChangeAdmission.Attempt(identity), identity))
-        assertFalse(gate.consume(token, identity.copy(sourceId = "other")))
+        assertFalse(gate.consume(token, identity.copy(sourceId = "other".toMediaSourceId())))
         assertTrue(gate.consume(token, identity))
     }
 
@@ -90,8 +92,8 @@ class EngineChangeAdmissionTest {
     @Test fun invalidBindingsAndUnboundSessionCannotReserve() {
         val gate = EngineChangeAdmission()
         assertNull(gate.reserve(identity, eligible))
-        assertFalse(gate.bind(identity.copy(itemId = "")))
-        assertFalse(gate.bind(identity.copy(sourceId = "")))
+        assertFalse(gate.bind(identity.copy(itemId = "".toItemId())))
+        assertFalse(gate.bind(identity.copy(sourceId = "".toMediaSourceId())))
         assertFalse(gate.bind(identity.copy(generation = -1)))
         assertTrue(gate.bind(identity))
         assertFalse(gate.bind(identity.copy(generation = 0)))

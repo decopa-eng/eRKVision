@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.player.local.presentation
 
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmission
 import dev.jdtech.jellyfin.player.local.engine.EngineChangePlaybackState
 import dev.jdtech.jellyfin.player.local.engine.EngineLifetime
@@ -52,7 +53,7 @@ internal class EngineChangeTransaction(
                 original.currentMediaItem == originalItem &&
                 original.currentPosition == snapshot.positionMs &&
                 original.playbackParameters.speed == snapshot.speed
-        if (!current() || originalItem.mediaId != identity.itemId ||
+        if (!current() || originalItem.mediaId != identity.itemId.asString() ||
             original.playWhenReady != snapshot.playWhenReady ||
             original.mediaItemCount != 1 || original.currentMediaItemIndex != 0
         ) return Outcome.Rejected
@@ -79,7 +80,7 @@ internal class EngineChangeTransaction(
                 ?: return if (pending()) Outcome.Failed else Outcome.Superseded
             currentCoroutineContext().ensureActive()
             if (!pending()) return Outcome.Superseded
-            if (replacement.mediaId != identity.itemId) return Outcome.Failed
+            if (replacement.mediaId != identity.itemId.asString()) return Outcome.Failed
             candidate = prepare(attempt, snapshot, replacement)
                 ?: return if (owns()) Outcome.Failed else Outcome.Superseded
             currentCoroutineContext().ensureActive()

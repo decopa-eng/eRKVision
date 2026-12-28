@@ -4,6 +4,7 @@ import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmission
 import kotlinx.coroutines.CompletableDeferred
@@ -56,7 +57,7 @@ internal class EngineChangeStaging(
             val configuration = expected.localConfiguration ?: return null
             val uri = configuration.uri
             if (!owns() || snapshot.identity != attempt.identity ||
-                expected.mediaId != snapshot.identity.itemId ||
+                expected.mediaId != snapshot.identity.itemId.asString() ||
                 uri.scheme !in setOf("https", "http") || uri.host.isNullOrBlank() ||
                 uri.userInfo != null || configuration.drmConfiguration != null ||
                 configuration.subtitleConfigurations.isNotEmpty() ||

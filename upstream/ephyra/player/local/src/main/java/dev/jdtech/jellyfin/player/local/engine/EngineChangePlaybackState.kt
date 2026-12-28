@@ -8,6 +8,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmission
 import kotlin.math.abs
 
@@ -92,7 +93,7 @@ internal data class EngineChangePlaybackState private constructor(
         val configuration = expectedItem.localConfiguration ?: return false
         val uri = configuration.uri
         if (identity != observed || !inventoryComplete ||
-            expectedItem.mediaId != identity.itemId ||
+            expectedItem.mediaId != identity.itemId.asString() ||
             uri.scheme !in setOf("http", "https") ||
             configuration.drmConfiguration != null || configuration.subtitleConfigurations.isNotEmpty() ||
             player.currentMediaItem != expectedItem || player.mediaItemCount != 1 ||
@@ -147,8 +148,8 @@ internal data class EngineChangePlaybackState private constructor(
             subtitleDelayMs: Int,
             inventoryComplete: Boolean,
         ): EngineChangePlaybackState? {
-            if (!inventoryComplete || identity.itemId.isBlank() || identity.sourceId.isBlank() ||
-                identity.generation < 0 || player.currentMediaItem?.mediaId != identity.itemId
+            if (!inventoryComplete || identity.itemId.asString().isBlank() || identity.sourceId.asString().isBlank() ||
+                identity.generation < 0 || player.currentMediaItem?.mediaId != identity.itemId.asString()
             ) return null
             val position = player.currentPosition
             val playback = player.playbackParameters

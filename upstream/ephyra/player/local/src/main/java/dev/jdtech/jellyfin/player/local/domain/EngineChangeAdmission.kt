@@ -1,5 +1,8 @@
 package dev.jdtech.jellyfin.player.local.domain
 
+import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 
 /**
@@ -8,7 +11,7 @@ import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
  * The caller must attest all policy checks and capture the identity at the callback source.
  */
 internal class EngineChangeAdmission {
-    data class Identity(val itemId: String, val sourceId: String, val generation: Long)
+    data class Identity(val itemId: ItemId, val sourceId: MediaSourceId, val generation: Long)
 
     data class Eligibility(
         val engine: PlayerEngineId,
@@ -32,7 +35,7 @@ internal class EngineChangeAdmission {
 
     /** New load or invalidation boundary. Never reactivate an earlier generation. */
     fun bind(identity: Identity): Boolean {
-        if (closed || identity.itemId.isBlank() || identity.sourceId.isBlank() ||
+        if (closed || identity.itemId.asString().isBlank() || identity.sourceId.asString().isBlank() ||
             identity.generation < 0 || lastGeneration?.let { identity.generation <= it } == true
         ) return false
         lastGeneration = identity.generation

@@ -7,6 +7,8 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmission
 import dev.jdtech.jellyfin.player.local.presentation.EngineChangeTransaction
@@ -34,7 +36,7 @@ import org.robolectric.junit.jupiter.RobolectricExtension
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34])
 class EngineChangeStagingTest {
-    private val identity = EngineChangeAdmission.Identity("item", "source", 1)
+    private val identity = EngineChangeAdmission.Identity("item".toItemId(), "source".toMediaSourceId(), 1)
     private val item = MediaItem.Builder().setMediaId("item").setUri("https://example.test/video").build()
     private val off = TrackSelectionParameters.DEFAULT.buildUpon()
         .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)

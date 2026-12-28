@@ -6,7 +6,6 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaSession
-import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.playback.model.PlaybackTarget
 import dev.jdtech.jellyfin.domain.playback.model.PlayerEngineId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
@@ -96,7 +95,7 @@ internal class EngineChangeLive(
             local.subtitleConfigurations.isNotEmpty() || local.uri.scheme !in setOf("http", "https") ||
             !hasSilentVideoInventory(original, candidate = false)
         ) return false
-        val identity = EngineChangeAdmission.Identity(item.itemId.asString(), item.mediaSourceId.asString(), ++generation)
+        val identity = EngineChangeAdmission.Identity(item.itemId, item.mediaSourceId, ++generation)
         val snapshot = EngineChangePlaybackState.capture(original, identity, subtitleDelayMs, true) ?: return false
         if (!admission.bind(identity)) return false
         attempted = true

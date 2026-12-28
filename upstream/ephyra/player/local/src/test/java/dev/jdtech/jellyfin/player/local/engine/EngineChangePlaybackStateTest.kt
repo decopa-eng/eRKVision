@@ -10,6 +10,8 @@ import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
+import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.player.local.domain.EngineChangeAdmission
 import dev.jdtech.jellyfin.player.local.engine.mpv.MPVPlayer
 import dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleFiles
@@ -27,7 +29,7 @@ import org.robolectric.junit.jupiter.RobolectricExtension
 @ExtendWith(RobolectricExtension::class)
 @Config(sdk = [34])
 class EngineChangePlaybackStateTest {
-    private val identity = EngineChangeAdmission.Identity("item", "version", 7)
+    private val identity = EngineChangeAdmission.Identity("item".toItemId(), "version".toMediaSourceId(), 7)
     private val defaults = TrackSelectionParameters.DEFAULT
     private val audio = Format.Builder().setId("old-a").setSampleMimeType(MimeTypes.AUDIO_AAC)
         .setLabel("Original").setLanguage("eng").setChannelCount(2).setSampleRate(48000).build()
