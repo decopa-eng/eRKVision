@@ -97,7 +97,7 @@ class PlaybackLog(
     }
 
     /**
-     * Keeps a line in the open attempt. [level] is a one-letter level (`D`, `I`, `W`, `E`), [tag]
+     * Keeps one bounded, single-line diagnostic per call in the open attempt. [level] is a one-letter level (`D`, `I`, `W`, `E`), [tag]
      * may be null. With an [error], its class and message and those of its causes follow the line.
      */
     fun record(level: Char, tag: String?, message: String, error: Throwable? = null) {
@@ -105,10 +105,10 @@ class PlaybackLog(
             val attempt = current() ?: return
             val time = TIME.format(Instant.ofEpochMilli(now()).atZone(zone))
             val prefix = if (tag.isNullOrEmpty()) "$time $level " else "$time $level $tag: "
-            val lines = message.lines().filter { it.isNotBlank() }.ifEmpty { listOf("") }
-            // The limit is on the whole line; the prefix holds no secret.
-            add(attempt, clean(prefix + lines.first()))
-            for (line in lines.drop(1)) add(attempt, clean("    $line"))
+            // Treat one logger call as one bounded diagnostic, not independent lines.
+            // Otherwise a folded Authorization value or a quoted multiline secret can
+            // survive on a continuation line after the credential name was masked.
+            add(attempt, clean(prefix + message))
             if (error != null) for (line in causeChain(error)) add(attempt, clean("    $line"))
         }
     }
@@ -174,7 +174,7 @@ class PlaybackLog(
         }
     }
 
-    private fun clean(line: String): String = boundedRedact(line, maxLineLength, singleLine = false)
+    private fun clean(line: String): String = boundedRedact(line, maxLineLength)
 
     companion object {
         private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
@@ -224,14 +224,14 @@ class PlaybackLog(
          * display text as a recovery decision. Masks recognized secrets, not arbitrary payloads.
          */
         fun safeDiagnosticText(message: String): String =
-            boundedRedact(message, 400, singleLine = true)
+            boundedRedact(message, 400)
 
-        private fun boundedRedact(line: String, maxLineLength: Int, singleLine: Boolean): String {
+        private fun boundedRedact(line: String, maxLineLength: Int): String {
             // Bound the regex input under the lock. If cutting inside a URL authority,
             // the missing '@' could otherwise expose the beginning of a long credential.
             val scanLimit = (maxLineLength.toLong() * 4).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             val prefix = line.take(scanLimit)
-            val bounded = if (singleLine) prefix.replace('\r', ' ').replace('\n', ' ') else prefix
+            val bounded = prefix.replace('\r', ' ').replace('\n', ' ')
             val safe = if (bounded.length < line.length) {
                 bounded.replace(INCOMPLETE_AUTHORITY, "$1…")
             } else {
@@ -241,7 +241,6 @@ class PlaybackLog(
             return if (redacted.length <= maxLineLength) redacted
             else redacted.take(maxLineLength - 1) + "…"
         }
-
 
         /** The error and its causes, one line each: class, message and where it was thrown. */
         fun causeChain(error: Throwable): List<String> {

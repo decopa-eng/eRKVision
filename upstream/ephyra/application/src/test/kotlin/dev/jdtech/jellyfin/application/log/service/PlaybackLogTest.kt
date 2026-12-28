@@ -242,6 +242,23 @@ class PlaybackLogTest {
     }
 
     @Test
+    fun `multiline credentials cannot escape through export continuation lines`() {
+        val log = log()
+        log.begin(listOf("Authorization: Bearer\r\n header-secret"))
+        log.startItem(listOf("password=\"item\nsecret\""))
+        log.record('D', "HTTP", "Authorization: Bearer\r\n message-secret")
+        log.record('E', null, "request failed", IOException("Authorization: Bearer\n cause-secret"))
+        log.record('D', null, "first diagnostic\nsecond diagnostic")
+        val text = assertNotNull(log.export(listOf("Authorization:\n export-secret")))
+        for (secret in listOf("header-secret", "item secret", "message-secret", "cause-secret", "export-secret")) {
+            assertFalse(secret in text, text)
+        }
+        assertTrue("Authorization: …" in text, text)
+        assertTrue("password=\"…\"" in text, text)
+        assertTrue("first diagnostic second diagnostic" in text, text)
+    }
+
+    @Test
     fun `tokens and query strings never reach the log`() {
         val cases =
             mapOf(
