@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.player.local.engine.EngineLifetime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 
 /**
@@ -16,7 +17,12 @@ import timber.log.Timber
  * invalidated by every load, seek, selection, stream rebuild or session close. This class
  * does not invent those facts or enable fallback.
  */
-internal class EngineChangeTransaction(private val admission: EngineChangeAdmission) {
+internal class EngineChangeTransaction(
+    private val admission: EngineChangeAdmission,
+    private val resolveTimeoutMs: Long = 10_000L,
+) {
+    init { require(resolveTimeoutMs in 1L..30_000L) }
+
     enum class Outcome { Rejected, Superseded, Failed, Committed, SessionClosed }
 
     /**
@@ -33,7 +39,7 @@ internal class EngineChangeTransaction(private val admission: EngineChangeAdmiss
         observed: () -> EngineChangeAdmission.Identity?,
         policyStillValid: () -> Boolean,
         resolve: suspend () -> MediaItem?,
-        prepare: suspend (EngineChangeAdmission.Attempt, MediaItem) -> EngineLifetime?,
+        prepare: suspend (EngineChangeAdmission.Attempt, EngineChangePlaybackState, MediaItem) -> EngineLifetime?,
         transfer: (EngineLifetime, () -> Boolean) -> PlaybackEngineOwner.Transfer,
         refresh: (MediaItem, Player) -> Boolean,
         canResume: (Player) -> Boolean,
@@ -69,11 +75,12 @@ internal class EngineChangeTransaction(private val admission: EngineChangeAdmiss
             // or superseded old engine automatically; the caller owns normal error handling.
             original.playWhenReady = false
             if (!pending()) return Outcome.Superseded
-            val replacement = resolve() ?: return if (pending()) Outcome.Failed else Outcome.Superseded
+            val replacement = withTimeoutOrNull(resolveTimeoutMs) { resolve() }
+                ?: return if (pending()) Outcome.Failed else Outcome.Superseded
             currentCoroutineContext().ensureActive()
             if (!pending()) return Outcome.Superseded
             if (replacement.mediaId != identity.itemId) return Outcome.Failed
-            candidate = prepare(attempt, replacement)
+            candidate = prepare(attempt, snapshot, replacement)
                 ?: return if (owns()) Outcome.Failed else Outcome.Superseded
             currentCoroutineContext().ensureActive()
             if (!pending()) return Outcome.Superseded
@@ -82,17 +89,17 @@ internal class EngineChangeTransaction(private val admission: EngineChangeAdmiss
             if (player.currentMediaItem != replacement || !admission.consume(attempt, identity)) {
                 return Outcome.Failed
             }
-            // Transfer owns the lifetime as soon as invoked; never release it here after a
-            // partially applied control-plane change. A thrown transfer is treated as fatal.
-            candidate = null
+            // The transfer owns the lifetime on entry. Retain an idempotent cleanup
+            // reference until it returns normally or ordered fatal cleanup is attempted.
             irreversible = true
             when (transfer(ready, ::owns)) {
                 PlaybackEngineOwner.Transfer.Rejected -> {
                     irreversible = false
-                    return Outcome.Failed
+                    candidate = null
+                    return if (owns()) Outcome.Failed else Outcome.Superseded
                 }
                 PlaybackEngineOwner.Transfer.CloseSession -> return close()
-                PlaybackEngineOwner.Transfer.Committed -> Unit
+                PlaybackEngineOwner.Transfer.Committed -> candidate = null
             }
             // No suspension or use of the retired original after the irreversible boundary.
             if (!refresh(replacement, player)) return close()

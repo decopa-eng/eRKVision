@@ -21,6 +21,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
@@ -122,8 +123,9 @@ class EngineChangeStagingTest {
         observed: () -> EngineChangeAdmission.Identity? = { identity },
         complete: Boolean = true,
         expected: MediaItem = item,
+        captured: EngineChangePlaybackState = snapshot(),
     ) = EngineChangeStaging(timeoutMs = 100, pollMs = 10).prepare(
-        admission, attempt, snapshot(), expected, fixture,
+        admission, attempt, captured, expected, fixture,
         PlayerEngineConfig(OkHttpClient(), { 0L }, { 0L }, { 0L }, scope),
         observed, { complete }, 1,
     )
@@ -238,9 +240,9 @@ class EngineChangeStagingTest {
             val result = EngineChangeTransaction(admission).execute(
                 old.fake, state, eligibility(), { identity }, { true },
                 resolve = { steps += "resolve"; assertFalse(old.playIntent); item },
-                prepare = { attempt, expected ->
+                prepare = { attempt, captured, expected ->
                     steps += "prepare"
-                    stage(this, next, admission, attempt, expected = expected)
+                    stage(this, next, admission, attempt, expected = expected, captured = captured)
                 },
                 transfer = { lifetime, valid ->
                     steps += "transfer"
@@ -278,7 +280,7 @@ class EngineChangeStagingTest {
         val result = EngineChangeTransaction(admission).execute(
             old.fake, state, eligibility(), { observed }, { true },
             resolve = { observed = identity.copy(generation = 2); item },
-            prepare = { attempt, expected -> stage(this, next, admission, attempt, expected = expected) },
+            prepare = { attempt, captured, expected -> stage(this, next, admission, attempt, expected = expected, captured = captured) },
             transfer = { _, _ -> error("Unexpected transfer") },
             refresh = { _, _ -> error("Unexpected refresh") },
             canResume = { error("Unexpected resume") },
@@ -300,7 +302,7 @@ class EngineChangeStagingTest {
             val result = EngineChangeTransaction(admission).execute(
                 old.fake, state, eligibility(), { identity }, { true },
                 resolve = { item },
-                prepare = { attempt, expected -> stage(this, next, admission, attempt, expected = expected) },
+                prepare = { attempt, captured, expected -> stage(this, next, admission, attempt, expected = expected, captured = captured) },
                 transfer = { lifetime, _ -> owned = lifetime; PlaybackEngineOwner.Transfer.CloseSession },
                 refresh = { _, _ -> error("Unexpected refresh") },
                 canResume = { error("Unexpected resume") },
@@ -328,7 +330,7 @@ class EngineChangeStagingTest {
             val result = EngineChangeTransaction(admission).execute(
                 old.fake, state, eligibility(), { identity }, { true },
                 resolve = { item },
-                prepare = { attempt, expected -> stage(this, next, admission, attempt, expected = expected) },
+                prepare = { attempt, captured, expected -> stage(this, next, admission, attempt, expected = expected, captured = captured) },
                 transfer = { lifetime, _ -> owned = lifetime; PlaybackEngineOwner.Transfer.Committed },
                 refresh = { _, _ -> true },
                 canResume = { false },
@@ -337,5 +339,46 @@ class EngineChangeStagingTest {
             assertEquals(EngineChangeTransaction.Outcome.Committed, result)
             assertFalse(next.playIntent)
         } finally { owned?.release() }
+    }
+
+    @Test fun sourceResolutionTimeoutDoesNotAllocateAndCannotRetryAttempt() = runTest {
+        val admission = EngineChangeAdmission()
+        assertTrue(admission.bind(identity))
+        val old = Fixture(item, off)
+        val state = assertNotNull(EngineChangePlaybackState.capture(old.fake, identity, -200, true))
+        val result = EngineChangeTransaction(admission, resolveTimeoutMs = 50).execute(
+            old.fake, state, eligibility(), { identity }, { true },
+            resolve = { awaitCancellation() },
+            prepare = { _, _, _ -> error("Unexpected preparation") },
+            transfer = { _, _ -> error("Unexpected transfer") },
+            refresh = { _, _ -> error("Unexpected refresh") },
+            canResume = { error("Unexpected resume") },
+            closeSession = { error("Unexpected close") },
+        )
+        assertEquals(EngineChangeTransaction.Outcome.Failed, result)
+        assertNull(admission.reserve(identity, eligibility()))
+    }
+
+    @Test fun thrownTransferClosesBeforeLastResortCandidateCleanup() = runTest {
+        val admission = EngineChangeAdmission()
+        assertTrue(admission.bind(identity))
+        val old = Fixture(item, off)
+        val next = Fixture(item, off)
+        val state = assertNotNull(EngineChangePlaybackState.capture(old.fake, identity, -200, true))
+        var closes = 0
+        val result = EngineChangeTransaction(admission).execute(
+            old.fake, state, eligibility(), { identity }, { true },
+            resolve = { item },
+            prepare = { attempt, captured, expected ->
+                stage(this, next, admission, attempt, expected = expected, captured = captured)
+            },
+            transfer = { _, _ -> error("Transfer failed before ownership publication") },
+            refresh = { _, _ -> error("Unexpected refresh") },
+            canResume = { error("Unexpected resume") },
+            closeSession = { closes++; assertEquals(0, next.released) },
+        )
+        assertEquals(EngineChangeTransaction.Outcome.SessionClosed, result)
+        assertEquals(1, closes)
+        assertEquals(1, next.released)
     }
 }
