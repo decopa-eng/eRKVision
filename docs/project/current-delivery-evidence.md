@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 635 checkpoint
+# Current delivery evidence register — revision 636 checkpoint
+
+**Revision 636:** [52406719661](https://github.com/decopa-eng/eRKVision/actions/runs/52406719661) production TV compile reached, stale test fixture prevented unit-test compilation; zero cases executed ([receipt](evidence/watch-next-dismissal-fixture-failure-receipt.json)). Test-only correction [c1ce1b96](https://github.com/decopa-eng/eRKVision/commit/c1ce1b96fb7a886bb8615ed866c8301c984ef996) now TESTING eight affected cases, no production change or installed qualification.
 
 **Revision 635 F-085/F-083:** [52404301655](https://github.com/decopa-eng/eRKVision/actions/runs/52404301655) 16/16 exact passing multiline privacy cases ([receipt](evidence/playback-log-multiline-privacy-receipt.json)). [9afe32c8](https://github.com/decopa-eng/eRKVision/commit/9afe32c84b7edeaf3c4aa3c93de82e5bba4fb623) verifies hidden Watch Next provider state and current owner/item mapping before recording dismissal; five affected TV cases TESTING. No permission change, actual launcher runtime or new installed acceptance.
 

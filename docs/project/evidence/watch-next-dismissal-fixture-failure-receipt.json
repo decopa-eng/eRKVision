@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "scope": "Watch Next dismissal admission test compilation failure",
+  "qualification": "NOT_TESTED",
+  "source": "9afe32c84b7edeaf3c4aa3c93de82e5bba4fb623",
+  "tree": "4040956bfb772e4bdd79a50b895510d3c825de96",
+  "workflow_head": "96055dc53384aace8d011944410ce7d23461f4e2",
+  "workflow_blob": "3706e04eadb061669d0def2337b0726183d38391",
+  "run_id": 52406719661,
+  "job_id": 162108416133,
+  "artifact_id": 18095309440,
+  "archive_bytes": 7171,
+  "archive_entries": 6,
+  "archive_crc_valid": true,
+  "archive_sha256": "cbff5ffca3470065e374b55f93f29541a21530b5e944419cca9f6e044e0b44cd",
+  "failed_task": ":app:tv:compileLibreDebugUnitTestKotlin",
+  "cause": "WatchNextPrivacyPolicyTest.kt:53 unresolved reference dismiss",
+  "build": "BUILD FAILED in 5m 4s",
+  "test_execution": false,
+  "production_compile_observed": true,
+  "correction": "c1ce1b96fb7a886bb8615ed866c8301c984ef996"
+}
