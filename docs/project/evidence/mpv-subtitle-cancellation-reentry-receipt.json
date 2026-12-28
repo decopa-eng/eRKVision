@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "scope": "Actual MPV subtitle cancellation reentry, terminal selection publication and manual native recovery",
+  "qualification": "SOFTWARE_QUALIFIED (bounded actual Android player diagnostic)",
+  "source": "9ba12fbe07622008f1f82c32bcc012d9781ac7ad",
+  "tree": "31b402d58d3751cfe2475fe3fb8646188c65b528",
+  "production_parent": "ec9720248071eaeb30a3744367ef6db66178d8d2",
+  "production_tree": "821911ed63a21a71434a84e7b6358d5b05882faf",
+  "production_predecessor": "8d6f34a633b716f22cc323163c4eeb496873e785",
+  "workflow_head": "fdd84e7bc09e034ef0611efbf87c88a79f3f60f5",
+  "run_id": 52357833779,
+  "job_id": 161941796045,
+  "artifact_id": 18077296064,
+  "archive_bytes": 108771,
+  "archive_entries": 16,
+  "archive_crc_valid": true,
+  "archive_sha256": "47baf16252b8291acde20ae407825020c9d8952b8ba91ab2f6e7272f7fdeb4a5",
+  "runtime_sha256": "482ba0259cdacc81ad1fbf2a66050ce258cb1b735958dbe59cc06fcb8c90f77c",
+  "markers_sha256": "5b158c2432cebde449d58e0f81f58804e549b749190b959d59460442eb626a41",
+  "test_apk_sha256": "038316812a8a9db1451b9086e37dc0278279583e1b768afda96f3d3fa9491fba",
+  "paths": [
+    "upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/MpvSubtitleCancellationInstrumentedTest.kt"
+  ],
+  "production_paths": [
+    "upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt"
+  ],
+  "methods": 1,
+  "instrumentation_status_codes": [
+    1,
+    0
+  ],
+  "instrumentation_final_code": -1,
+  "runtime_seconds": 3.045,
+  "markers": [
+    "PASS A B A reentry before canceled callback",
+    "PASS canceled callback re-admitted wanted request exactly once",
+    "PASS terminal denial published unselected external track",
+    "PASS explicit retry loaded and selected native subtitle"
+  ],
+  "pretest_crash_bytes": 0,
+  "posttest_crash_bytes": 0,
+  "build": "BUILD SUCCESSFUL in 3m 59s",
+  "limits": [
+    "Actual native engine with controlled OkHttp interceptor, not real HTTP transport",
+    "No rendered subtitle pixel, installed product UI or physical acceptance",
+    "Diagnostic APK hash retained; APK bytes not retained"
+  ]
+}
