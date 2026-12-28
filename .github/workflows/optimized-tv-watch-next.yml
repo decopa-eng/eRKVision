@@ -59,7 +59,7 @@ jobs:
           test "$(git -C harness hash-object 'ci/prepare-jellyfin-contract-fixture.py')" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
           test "$(git -C harness hash-object 'ci/prepare-tv-emulator.sh')" = 1317e7313f75ebdd482caa155a58216a46f28702
           test "$(git -C harness hash-object 'ci/tv-profile-smoke.py')" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
-          test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-smoke.py')" = 2d8c81018e2c82eeb06a40ed790d6d7ca22100a4
+          test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-smoke.py')" = 07ff29f8a255a353a12bae679c1b403b8f578c5c
           python3 -m py_compile harness/ci/optimized-tv-watch-next-smoke.py
           python3 - <<'PY'
           from pathlib import Path

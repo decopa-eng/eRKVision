@@ -63,13 +63,27 @@ def run():
         assert not active_playback()
         adb("shell", "am", "force-stop", PACKAGE)
         launch(item_id, user, server_id)
+        # On a cold start only a valid account link may bypass HouseholdStartGate.
+        # A rejected link must open the normal household screen, not silently enter Jellyfin.
+        def household():
+            root = tree()
+            return root if h["tv"]["own_household"](root) else None
+        root = until(household, "normal household screen after " + label, seconds=90)
+        (evidence / (label + "-household.xml")).write_bytes(ET.tostring(root, encoding="utf-8"))
+        def no_playback():
+            assert not active_playback(), label
+            dump = adb("shell", "dumpsys", "media_session").stdout
+            assert not h["has_playing_owned_session"](dump), label
+            assert not h["player_view"](), label
+        no_playback()
+        # Enter the already configured server normally. Prove the account is still usable
+        # and the rejected link has not been retained for deferred playback.
+        select(("Jellyfin modunu aç",))
         root = until(lambda: (lambda x: x if h["catalog_drawer_state"](x) else None)(tree()),
-                     "authenticated home after " + label, seconds=90)
+                     "authenticated home after ordinary server selection " + label, seconds=90)
         (evidence / (label + "-home.xml")).write_bytes(ET.tostring(root, encoding="utf-8"))
         for _ in range(5):
-            assert not active_playback(), label
-            assert not h["has_playing_owned_session"](adb("shell", "dumpsys", "media_session").stdout), label
-            assert not h["player_view"](), label
+            no_playback()
             time.sleep(1)
         assert peer.state(raw_item) == (target, False, False)
         print("PASS " + label + " intent rejected", flush=True)
