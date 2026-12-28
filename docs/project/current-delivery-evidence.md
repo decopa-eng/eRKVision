@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 599 checkpoint
+# Current delivery evidence register — revision 600 checkpoint
+
+**Revision 600 staged cache lifecycle correction:** [a30b4dc2](https://github.com/decopa-eng/eRKVision/commit/a30b4dc241127f0202bf1cf105bc295829aebbeb) prevents late callbacks recreating a released MPV subtitle directory, nonblocking retirement and serialized off-main cleanup, two targeted deterministic tests. Predecessor [52360606233](https://github.com/decopa-eng/eRKVision/actions/runs/52360606233) active at review. New gate conditional on exact predecessor SUCCESS, no test replay; no cross-process cleanup, product or field qualification inferred.
 
 **Revision 599 component qualification and reconciliation:** MPV [52358994099](https://github.com/decopa-eng/eRKVision/actions/runs/52358994099) 26/26 and Exo [52359116214](https://github.com/decopa-eng/eRKVision/actions/runs/52359116214) 18/18 SOFTWARE_QUALIFIED on exact individual sources; both raw archives verified ([MPV receipt](evidence/mpv-subtitle-retired-state-receipt.json), [Exo receipt](evidence/exo-subtitle-read-contract-receipt.json)). Two-parent [merge 693d9918](https://github.com/decopa-eng/eRKVision/commit/693d991832ad75d4f947a0d50821777a9389fca3) preserves qualified blobs. New malformed subtitle request guard [826d731c](https://github.com/decopa-eng/eRKVision/commit/826d731c5fda837ce95a09052eab76696ee7936f) on merged source TESTING, two new cases and actual shared compile only. No new product APK, whole feature or physical qualification.
 
