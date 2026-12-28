@@ -1,0 +1,87 @@
+name: Engine publication
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/engine-publication.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact seven-path cumulative candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init project
+          git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git 83cb961d5b2c8a5fa1359f77cc373809ff6e6a36
+          git -C project checkout --detach FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = 83cb961d5b2c8a5fa1359f77cc373809ff6e6a36
+          test "$(git -C project rev-parse HEAD^{tree})" = 7935ccc560d0a145b5deab46d243ea6289aa55cc
+          test "$(git -C project rev-parse HEAD^)" = dfbf174f6b47080ac57cc9135bc375a5bac04857
+          test "$(git -C project rev-parse HEAD~3)" = 9c9bafc2f90afb0f51df1cb51c7b243f56651322
+          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackCallbackOwner.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackEngineOwner.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackEngineOwnerTest.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ui/PlayerScreen.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineLifetime.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackCallbackOwnerTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackCallbackOwner.kt')" = d9364edce2638dc0183ddc1483fb92f6514eaf5f
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = 99b89abbd6fc9413583080d6170f8a5d9ebd54e5
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackEngineOwner.kt')" = 57fb91b42d4802a03e23e694c51d9527af59f8ad
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackEngineOwnerTest.kt')" = 1f35dece2e3a26cc94556aaf2c20286c53b9f97c
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ui/PlayerScreen.kt')" = 5591cadfeb55ac78d0b0e1f2ae80150282082f3b
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineLifetime.kt')" = 21755b3dc806eb783254ce31967e2cd0f50d8293
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackCallbackOwnerTest.kt')" = d466f614b75364814185ae6680bb6f75267de0d9
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~3 > evidence/source.txt
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Test engine ownership, callback fencing and lifetime
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.presentation.PlaybackEngineOwnerTest --tests dev.jdtech.jellyfin.player.local.presentation.PlaybackCallbackOwnerTest --tests dev.jdtech.jellyfin.player.local.engine.EngineLifetimeTest :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 18 distinct passing publication cases and TV compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.player.local.presentation.PlaybackEngineOwnerTest":{"initialPlayerAndPublishedPlayerAgreeAndCloseIsIdempotent","rejectsUnreadyCandidateBeforeChangingAnyControlPlane","alreadyOwnedLifetimeCannotBeReleasedByRejectedTransfer","committedTransferPublishesSamePlayerInAllControlPlanesAndReleasesOld","partialSurfaceFailureRetainsBothLifetimesUntilOrderedSessionCleanup","invalidationAfterControlPlaneMovesPreventsPublication","aliasedCandidateDoesNotReleaseTheOwnedNativePlayer"},"dev.jdtech.jellyfin.player.local.presentation.PlaybackCallbackOwnerTest":{"replacementFencesRetiredCallbacksAndDeliversNewCallbacks","repeatBindIsIdempotentAndClosePermanentlyFencesEvents","failedDetachRetainsInactiveBindingAndPreventsReplacement","partialRegistrationFailureIsFencedAndCanBeCleanedUp","preparedReplacementFencesBothUntilExplicitActivation"},"dev.jdtech.jellyfin.player.local.engine.EngineLifetimeTest":{"closingEngineCancelsItsCollectorsBeforeReleaseAndKeepsSession","replacementLifetimeDoesNotRetainOldEngineJobs","failedCreationCancelsEngineWorkButNotSession","endedSessionCannotAllocateAnotherEngine","parentCancellationClosesCollectorsAndReleaseStillOccursOnce","failedReleaseDoesNotRepeatNativeRelease"}}
+          base=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")
+          for cls,names in expected.items():
+              path=base/("TEST-"+cls+".xml")
+              cases=ET.parse(path).getroot().findall("testcase")
+              assert len(cases)==len(names)
+              assert {c.attrib["name"].removesuffix("()") for c in cases}==names
+              assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+              shutil.copyfile(path,pathlib.Path("evidence")/path.name)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          assert any(line.startswith("> Task :app:tv:compileLibreDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          print("PASS 18 distinct publication cases and local/TV compile")
+          PY
+      - name: Preserve raw XML even after failure
+        if: always()
+        run: |
+          mkdir -p evidence
+          for cls in dev.jdtech.jellyfin.player.local.presentation.PlaybackEngineOwnerTest dev.jdtech.jellyfin.player.local.presentation.PlaybackCallbackOwnerTest dev.jdtech.jellyfin.player.local.engine.EngineLifetimeTest; do
+            report="project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-$cls.xml"
+            if test -f "$report"; then cp "$report" evidence/; fi
+          done
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: engine-publication-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn

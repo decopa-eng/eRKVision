@@ -1,0 +1,25 @@
+{
+  "feature": "F-058",
+  "source": "876314dab6544605f88e7dfdd7b4ad8467b02aad",
+  "tree": "f865c8185fbf2802f739a07a96f224da6c8d11fe",
+  "parent": "037814c72a47d6344939f4eaaa9b13f8fdb8e7a6",
+  "run": 52222780400,
+  "job": 161492369990,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 10,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 18021351913,
+    "bytes": 5034,
+    "runner_reported_sha256": "27f2acd5410bdfc1811d3c603e288c8180d60d541369f1f357996a33b1c730df",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "fixture readback and shared player compile only; no native playback or live handoff"
+  ]
+}

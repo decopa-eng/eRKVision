@@ -1,0 +1,25 @@
+{
+  "feature": "F-058",
+  "source": "9c9bafc2f90afb0f51df1cb51c7b243f56651322",
+  "tree": "12dba72c38dabf31330c40be6eb20ece379dd405",
+  "parent": "398d02b5ca06d21e5a9d9953e840ca076d37ee8f",
+  "run": 52223312504,
+  "job": 161494076234,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 14,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 18021910636,
+    "bytes": 5660,
+    "runner_reported_sha256": "c5dbfe7e1ec8fa4d04c58c18734224d3e6404b00e28f3df8a6fb3a939b0c0140",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "staging and admission fixtures only; no real native MPV"
+  ]
+}
