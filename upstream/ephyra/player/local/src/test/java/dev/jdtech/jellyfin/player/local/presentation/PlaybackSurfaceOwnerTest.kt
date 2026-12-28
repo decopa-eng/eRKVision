@@ -128,4 +128,46 @@ class PlaybackSurfaceOwnerTest {
         owner.close()
         assertEquals(listOf(old, null, null, next, null), events)
     }
+
+    @Test fun closeDuringDetachCannotReattachClosedSession() {
+        val owner = PlaybackSurfaceOwner<Any>()
+        var detached = 0
+        var attachedAfterClose = 0
+        assertTrue(owner.bind(Any(), Any()) {
+            if (it == null && ++detached == 1) owner.close()
+        })
+        assertFalse(owner.bind(Any(), Any()) { if (it != null) attachedAfterClose++ })
+        assertEquals(1, detached)
+        assertEquals(0, attachedAfterClose)
+        assertFalse(owner.rebindPlayer(Any(), Any()))
+    }
+
+    @Test fun closeDuringAttachRevokesInFlightBinding() {
+        val owner = PlaybackSurfaceOwner<Any>()
+        val player = Any()
+        val events = mutableListOf<Any?>()
+        assertFalse(owner.bind(Any(), player) {
+            events += it
+            if (it != null) owner.close()
+        })
+        assertEquals(listOf(player, null), events)
+        owner.close()
+        assertEquals(listOf(player, null), events)
+    }
+
+    @Test fun nestedBindDuringDetachCannotReplaceCleanupOwnership() {
+        val owner = PlaybackSurfaceOwner<Any>()
+        val old = Any()
+        val replacement = Any()
+        val events = mutableListOf<Any?>()
+        assertTrue(owner.bind(Any(), old) {
+            events += it
+            if (it == null) {
+                assertFalse(owner.bind(Any(), Any()) { error("nested attach") })
+            }
+        })
+        assertTrue(owner.bind(Any(), replacement) { events += it })
+        owner.close()
+        assertEquals(listOf(old, null, replacement, null), events)
+    }
 }
