@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 624 checkpoint
+# Current delivery evidence register — revision 625 checkpoint
+
+**Revision 625 installed upgrade harness failure:** [52388692744](https://github.com/decopa-eng/eRKVision/actions/runs/52388692744) both optimized builds passed, actual identical v3 signer reports, certificate format parser failed before emulator setup ([receipt](evidence/credential-phone-upgrade-harness-failure-receipt.json)). New strict reusable parser locally verified against actual reports; no rerun of superseded pair. Session mirror correction [52391072783](https://github.com/decopa-eng/eRKVision/actions/runs/52391072783) TESTING. No installed acceptance change.
 
 **Revision 624 credential persistence correction:** current [installed upgrade](https://github.com/decopa-eng/eRKVision/actions/runs/52388692744) preflight passed, assembly active. Exact source review found plaintext secondary session cache and optional MDBList key. New [f112ec9b](https://github.com/decopa-eng/eRKVision/commit/f112ec9b037d90731203b2d8ceb7971533b23d35) removes secondary session token and restores only from encrypted Room, 35 affected core cases + architecture and both compiles TESTING. Existing 125/287 and actual Android evidence remain scoped to their sources. No new installed acceptance.
 
