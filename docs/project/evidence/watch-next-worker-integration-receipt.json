@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "scope": "Watch Next actual worker entrypoint integration",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "49ecdf74ebf7bc9c64583f7f391d4e3c12081d79",
+  "tree": "26f87fde327fef789b4db98963556c21eb2fb343",
+  "parent": "e68b0eecee9946ddeb773d71ab698d9db59aca1e",
+  "workflow_head": "4e61d40752b5834e1d7ce5c9acce4a6365c70dfd",
+  "run_id": 52288743051,
+  "job_id": 161706724085,
+  "artifact_id": 18047536525,
+  "archive_bytes": 8527,
+  "archive_sha256": "4384de328e480c2696fc778f797279951a80ce2775493bbb3b6fb7fcd6929454",
+  "archive_entries": 9,
+  "crc_valid": true,
+  "xml_sha256": "adae45a3178ac8ed72d39beda018d8133719a0e65526ff4a6dd05578699c69ef",
+  "cases": 2,
+  "case_names": [
+    "actual local worker clears old owner before suspended network worker returns",
+    "actual worker retries unconfirmed publication fails at limit and repairs on next run"
+  ],
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 11s",
+  "paths": [
+    "upstream/ephyra/app/tv/build.gradle.kts",
+    "upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextWorkerRunTest.kt"
+  ],
+  "limits": [
+    "actual worker entrypoints with in-memory Room and controlled Robolectric provider/catalog fixtures",
+    "not actual WorkManager scheduling or physical launcher timing",
+    "test-only source successor; installed optimized TV baseline remains f7ce3c60"
+  ]
+}
