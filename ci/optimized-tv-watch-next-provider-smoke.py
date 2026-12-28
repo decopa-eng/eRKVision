@@ -157,27 +157,8 @@ def run():
 
     subprocess.run(["docker", "start", server_name], check=True, timeout=30)
 
-    def restarted_checkpoint():
-        # A successful TCP connection or a running container is not API readiness.
-        # Retry only transient startup/transport errors; a wrong identity, a changed
-        # checkpoint or an authorization error must fail immediately.
-        try:
-            info = peer.request("GET", "/System/Info/Public")
-            assert info["Id"] == server, "restarted fixture identity changed"
-            if info.get("StartupWizardCompleted") is not True:
-                return None
-            checkpoint = peer.state(raw_item)
-        except urllib.error.HTTPError as error:
-            if error.code in (502, 503, 504):
-                return None
-            raise
-        except (OSError, TimeoutError):
-            return None
-        assert checkpoint == (target, False, False), checkpoint
-        return {"same_server": True, "authenticated_checkpoint_ticks": checkpoint[0],
-                "favorite": checkpoint[1], "played": checkpoint[2]}
-
-    ready = until(restarted_checkpoint, "restarted fixture authenticated API and unchanged checkpoint", seconds=90)
+    wait_for_restart = runpy.run_path(str(Path(__file__).with_name("watch-next-restart-readiness.py")))["wait_for_restart"]
+    ready = wait_for_restart(peer, raw_item, server, (target, False, False))
     record("server-restart-ready", ready)
     h["focus"](label)
     assert owned_action_focused(until(tree, "focused Watch Next setting before re-enable"), label)

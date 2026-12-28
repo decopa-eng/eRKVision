@@ -59,10 +59,11 @@ jobs:
           test "$(git -C harness hash-object 'ci/prepare-jellyfin-contract-fixture.py')" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
           test "$(git -C harness hash-object 'ci/prepare-tv-emulator.sh')" = 1317e7313f75ebdd482caa155a58216a46f28702
           test "$(git -C harness hash-object 'ci/tv-profile-smoke.py')" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
-          test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-provider-smoke.py')" = 481fbfc69cea6ece74869f32ffdbe0f19f876dea
+          test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-provider-smoke.py')" = 82a9d3064961f3cda91be8ab1ab094bf23843a6e
           test "$(git -C harness hash-object 'ci/watch-next-reader/ReadRows.java')" = b02f5b5436bf9d1844f8b5bcd6d18e2f32c05df9
           test "$(git -C harness hash-object 'ci/watch-next-reader/AndroidManifest.xml')" = be66a40d49b463932ba4f4671419219a820827e2
-          python3 -m py_compile harness/ci/optimized-tv-watch-next-provider-smoke.py
+          test "$(git -C harness hash-object 'ci/watch-next-restart-readiness.py')" = dd845382e5f338447f3d133ef1f8caf7a73016d6
+          python3 -m py_compile harness/ci/optimized-tv-watch-next-provider-smoke.py harness/ci/watch-next-restart-readiness.py
           python3 - <<'PY'
           from pathlib import Path
           p=Path("harness/ci/phone-profile-smoke.py")
@@ -128,6 +129,38 @@ jobs:
           grep -F 'android.media.tv' evidence/reader-manifest.txt
           "$bt/zipalign" -f 4 "$work/reader-unsigned.apk" "$work/reader-aligned.apk"
           "$bt/zipalign" -c 4 "$work/reader-aligned.apk"
+      - name: Prepare and start isolated synthetic Jellyfin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a project/upstream/ephyra/tools/test-server fixture
+          python3 harness/ci/prepare-jellyfin-contract-fixture.py fixture
+          bash -n fixture/setup.sh
+          python3 -m py_compile fixture/configure.py
+          docker pull "$EPHYRA_TEST_SERVER_IMAGE"
+          digest="$(docker image inspect "$EPHYRA_TEST_SERVER_IMAGE" --format '{{index .RepoDigests 0}}')"
+          [[ "$digest" =~ ^jellyfin/jellyfin@sha256:[0-9a-f]{64}$ ]]
+          export EPHYRA_TEST_SERVER_IMAGE="$digest"
+          echo "Resolved server image: $digest" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$digest" > evidence/server-image.txt
+          bash fixture/setup.sh up
+          test "$(docker inspect -f '{{range (index .HostConfig.PortBindings "8096/tcp")}}{{.HostIp}}:{{.HostPort}}{{end}}' "$EPHYRA_TEST_SERVER_NAME")" = '127.0.0.1:8096'
+          python3 fixture/user.py add contract --no-password
+          python3 - <<'PY'
+          import json, os, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=10) as response:
+              info = json.load(response)
+          assert info["StartupWizardCompleted"] is True
+          assert info["ProductName"] == "Jellyfin Server"
+          version = info["Version"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Jellyfin version: {version}\n")
+          PY
+      - name: Verify authenticated fixture restart before TV assembly
+        run: |
+          set -euo pipefail
+          timeout 150 python3 harness/ci/watch-next-restart-readiness.py
+          jq -e '.same_server and .authenticated_checkpoint_ticks==0 and (.favorite==false) and (.played==false)' evidence/restart-preflight.json
       - name: Build once and sign only the x86_64 fixture with a disposable key
         working-directory: project/upstream/ephyra
         run: |
@@ -162,33 +195,6 @@ jobs:
           "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/reader.apk" "$reader_build/reader-aligned.apk"
           "$bt/apksigner" verify "$work/reader.apk"
           sha256sum "$work/reader.apk" > ../../../evidence/reader-apk.sha256
-      - name: Prepare and start isolated synthetic Jellyfin
-        shell: bash
-        run: |
-          set -euo pipefail
-          cp -a project/upstream/ephyra/tools/test-server fixture
-          python3 harness/ci/prepare-jellyfin-contract-fixture.py fixture
-          bash -n fixture/setup.sh
-          python3 -m py_compile fixture/configure.py
-          docker pull "$EPHYRA_TEST_SERVER_IMAGE"
-          digest="$(docker image inspect "$EPHYRA_TEST_SERVER_IMAGE" --format '{{index .RepoDigests 0}}')"
-          [[ "$digest" =~ ^jellyfin/jellyfin@sha256:[0-9a-f]{64}$ ]]
-          export EPHYRA_TEST_SERVER_IMAGE="$digest"
-          echo "Resolved server image: $digest" >> "$GITHUB_STEP_SUMMARY"
-          printf '%s\n' "$digest" > evidence/server-image.txt
-          bash fixture/setup.sh up
-          test "$(docker inspect -f '{{range (index .HostConfig.PortBindings "8096/tcp")}}{{.HostIp}}:{{.HostPort}}{{end}}' "$EPHYRA_TEST_SERVER_NAME")" = '127.0.0.1:8096'
-          python3 fixture/user.py add contract --no-password
-          python3 - <<'PY'
-          import json, os, urllib.request
-          with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=10) as response:
-              info = json.load(response)
-          assert info["StartupWizardCompleted"] is True
-          assert info["ProductName"] == "Jellyfin Server"
-          version = info["Version"]
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              summary.write(f"Jellyfin version: {version}\n")
-          PY
       - name: Boot compatible fresh TV and verify installed signed APK
         run: |
           set -euo pipefail
