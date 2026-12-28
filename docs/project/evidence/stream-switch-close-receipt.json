@@ -1,0 +1,36 @@
+{
+  "source": "985f4e5e2258a962e7dfadc1c2608d30aa840d2b",
+  "tree": "827c630a86ef48da3805f2bd7f29eb94d378686b",
+  "parent": "aeb6d9364796da2c55924a4b56eac0c9072a6895",
+  "run": 52232813218,
+  "job": 161524281027,
+  "ci_conclusion": "failure",
+  "failed_step": "Require 29 distinct passing stream switch cases",
+  "diagnostic": "SyntaxError: unmatched '}' in generated Python evidence validator; Gradle step success",
+  "component_conclusion": "success independently verified from original raw artifact",
+  "tests": {
+    "distinct": 29,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": [
+    ":application:compileKotlin",
+    ":player:local:compileDebugKotlin"
+  ],
+  "artifact": {
+    "id": 18024347971,
+    "bytes": 5099,
+    "sha256": "bfbcc8078f48b357b5610a13b386ccfbf57f64e4f083de5ed70be51bbeed2261",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "xml_sha256": "287dfb77b97267b451c0a54cee8085753c18ee2bc309d02554aad35e561e5e69",
+    "regression_sha256": "a539a90f48d628fbe13c7ab2aea67d1aadf27d7ae221cd7f7bfb676fe7b125b1"
+  },
+  "independent_checks": [
+    "exact source/tree/parent",
+    "all 29 expected case identities with no failures/errors/skips",
+    "both actual compile tasks and BUILD SUCCESSFUL"
+  ],
+  "rerun": false
+}

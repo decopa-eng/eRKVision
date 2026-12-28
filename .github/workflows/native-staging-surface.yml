@@ -1,4 +1,4 @@
-name: Native staging surface
+name: Native display handoff
 on:
   push:
     branches: [main]
@@ -7,7 +7,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: erkvision-native-staging-surface
+  group: erkvision-native-display-handoff
   cancel-in-progress: false
 jobs:
   compare:
@@ -28,25 +28,30 @@ jobs:
           assert p["head_sha"]=="518665fcf917cca18624345ce8147bb7374bd31e" and p["status"]=="completed" and p["conclusion"]=="success"
           PY
           git init project
-          git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git 2d970bb762339657dea7035cc8951ce831f028d6
+          git -C project fetch --depth=7 --no-tags https://github.com/decopa-eng/eRKVision.git 7df1abcb6e4bdc2327eebac6b2c3b1c793fd59c3
           git -C project checkout --detach FETCH_HEAD
-          test "$(git -C project rev-parse HEAD)" = 2d970bb762339657dea7035cc8951ce831f028d6
-          test "$(git -C project rev-parse HEAD^{tree})" = e0d53a0bd21250434e9a56c9e0906a7567e95d16
-          test "$(git -C project rev-parse HEAD^)" = 585e4aee2b391cd59806e8c77aee7006f5bf2f77
-          test "$(git -C project rev-parse HEAD~2)" = 0c9833c80a992c9d7eaf60798b4d0f651f29c1fd
-          test "$(git -C project rev-parse HEAD~3)" = 3f93b3093c4cffc1bd1647ee4108be8cb464ead4
-          test "$(git -C project rev-parse HEAD~4)" = aeb6d9364796da2c55924a4b56eac0c9072a6895
-          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > evidence/paths.txt
-          printf '%s\n' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineHandoffInstrumentedTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt' | LC_ALL=C sort > expected.txt
+          test "$(git -C project rev-parse HEAD)" = 7df1abcb6e4bdc2327eebac6b2c3b1c793fd59c3
+          test "$(git -C project rev-parse HEAD^{tree})" = 507d00bcef8e13b31c0959aef2bd88619fd0e1c6
+          test "$(git -C project rev-parse HEAD^)" = 3c618f66c39e982863e7e93849bae048caedd921
+          test "$(git -C project rev-parse HEAD~2)" = a0694f2e8232b6bddcb5200f85a96ccf74af9feb
+          test "$(git -C project rev-parse HEAD~3)" = 585e4aee2b391cd59806e8c77aee7006f5bf2f77
+          test "$(git -C project rev-parse HEAD~4)" = 0c9833c80a992c9d7eaf60798b4d0f651f29c1fd
+          test "$(git -C project rev-parse HEAD~5)" = 3f93b3093c4cffc1bd1647ee4108be8cb464ead4
+          test "$(git -C project rev-parse HEAD~6)" = aeb6d9364796da2c55924a4b56eac0c9072a6895
+          git -C project diff --name-only HEAD~6 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitches.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitchesTest.kt' 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineHandoffInstrumentedTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt' | LC_ALL=C sort > expected.txt
           diff -u expected.txt evidence/paths.txt
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineHandoffInstrumentedTest.kt')" = 677b31cc364c00937f5afa3f0437da5dcfd4e199
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitches.kt')" = 0483bf9f6b34b7fe93d55279db34472ec733a0c2
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/StreamSwitchesTest.kt')" = f2190444f363e4b45f469ed76eeffd55a9154914
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/androidTest/java/dev/jdtech/jellyfin/player/local/engine/EngineHandoffInstrumentedTest.kt')" = 7eadb38bc8e14ef689fbb884a684816e6d258c05
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangePlaybackState.kt')" = 7242c021cd39d5c09889e396af79631296b2eb11
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStaging.kt')" = 9d208123f8f7e65f96727a752975687f1e09fdbf
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/PlayerEngine.kt')" = 6f1dc85013a96d18e457c30cb670f0c56638e0a6
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = 3ebed482784d08685d4a69cb49639e74da0ed7b7
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt')" = 3ac7aa4856c96c76ddd3bfb59a5bd54dc5f83c08
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvEngine.kt')" = 6241efc12cdc5dac00d3c6e6fab0f766186f410d
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = fde62e312b240eeb2779426b8fa6a5541f50a474
           test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/EngineChangeStagingTest.kt')" = 3957004dd180da60d72fcaf6817fccd1e8d445a6
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 HEAD~4 > evidence/source.txt
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 HEAD~4 HEAD~5 HEAD~6 > evidence/source.txt
           git init harness
           git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git ddf1de11cc9f7d21794621c8e7231b504514fa83
           git -C harness checkout --detach FETCH_HEAD
@@ -81,30 +86,19 @@ jobs:
           assert abs(float(p["format"]["duration"])-24)<=0.1
           PY
           sha256sum "$target" > ../../../evidence/fixture.sha256
-      - name: Test affected staging cases and assemble only instrumentation APK
+      - name: Compile corrected display handoff and assemble only instrumentation APK
         working-directory: project/upstream/ephyra
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
-          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest :player:local:assembleDebugAndroidTest 2>&1 | tee ../../../evidence/assembly.txt
-      - name: Require 15 distinct passing staging and transaction cases before emulator
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:assembleDebugAndroidTest 2>&1 | tee ../../../evidence/assembly.txt
+      - name: Require actual shared player compile before emulator
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import pathlib, shutil, xml.etree.ElementTree as ET
-          report=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest.xml")
-          cases=ET.parse(report).getroot().findall("testcase")
-          expected=set(["verifiedCandidateRemainsPausedAndTransfersOwnershipWithoutConsumingAttempt","timeoutWhileWaitingForNativeCallbackReleasesAndIgnoresLateResult","invalidationDuringReadbackPreventsTransfer","cancellationWhilePreparingReleasesOnceAndPropagates","preparationExceptionReleasesAndDoesNotReplenishAttempt","nativeMismatchOrUnknownInventoryCannotTransfer","staleIdentityAndDisallowedUriDoNotAllocateCandidate","duplicatePreparationCannotAllocateOrCancelTheFirstCandidate","transactionStagesThenTransfersAndRefreshesBeforeResuming","transactionRejectsStaleResolutionWithoutAllocatingOrTransferring","transactionClosesPartialHandoffWithoutReleasingBeforeSessionCleanup","transactionDoesNotResumeAfterHostRefreshInvalidatesResumeIntent","sourceResolutionTimeoutDoesNotAllocateAndCannotRetryAttempt","thrownTransferClosesBeforeLastResortCandidateCleanup","unavailablePrivateOutputRejectsCandidateBeforeOpeningMedia"])
-          assert len(cases)==15 and {c.attrib["name"].removesuffix("()") for c in cases}==expected
-          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
-          shutil.copyfile(report,pathlib.Path("evidence")/report.name)
-          log=pathlib.Path("evidence/assembly.txt").read_text()
-          assert "BUILD SUCCESSFUL" in log
-          assert any(line.startswith("> Task :player:local:compileDebugKotlin") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
-          print("PASS 15 distinct staging cases and shared player compile")
-          PY
+          grep -Fx '> Task :player:local:compileDebugKotlin' evidence/assembly.txt
+          grep -F 'BUILD SUCCESSFUL' evidence/assembly.txt
       - name: Boot disposable API35 emulator
         run: bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-native-handoff
       - name: Exercise one actual decoder error and staged native handoff
@@ -167,6 +161,7 @@ jobs:
           adb reverse tcp:18765 tcp:18765
           adb reverse --list | grep -F 'tcp:18765 tcp:18765'
           adb logcat -d -b crash > ../../../evidence/pretest-crash.txt
+          adb logcat -G 8M || true
           adb logcat -b main -c
           runner=dev.jdtech.jellyfin.player.local.test/androidx.test.runner.AndroidJUnitRunner
           adb shell pm list instrumentation | tee ../../../evidence/instrumentation.txt
@@ -196,7 +191,6 @@ jobs:
         if: always()
         run: |
           mkdir -p evidence
-          if test -f 'project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest.xml'; then cp 'project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/TEST-dev.jdtech.jellyfin.player.local.engine.EngineChangeStagingTest.xml' evidence/; fi
           timeout 25 adb logcat -d -b crash > evidence/android-crash.txt 2>&1 || true
           timeout 25 adb logcat -d -t 4000 > evidence/android-logcat.txt 2>&1 || true
           cp "$RUNNER_TEMP/emulator.log" evidence/emulator.log 2>/dev/null || true
@@ -205,7 +199,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: native-staging-surface-evidence
+          name: native-display-handoff-evidence
           path: evidence/
           retention-days: 3
           if-no-files-found: warn

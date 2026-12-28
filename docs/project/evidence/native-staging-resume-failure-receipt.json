@@ -1,0 +1,40 @@
+{
+  "feature": "F-058",
+  "source": "2d970bb762339657dea7035cc8951ce831f028d6",
+  "tree": "e0d53a0bd21250434e9a56c9e0906a7567e95d16",
+  "parent": "585e4aee2b391cd59806e8c77aee7006f5bf2f77",
+  "run": 52232228562,
+  "job": 161522438863,
+  "conclusion": "failure",
+  "unit_tests": {
+    "distinct": 15,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "native": {
+    "executed": 1,
+    "failed": 1,
+    "primary_error": 4003,
+    "primary_inventory": "pass",
+    "paused_staging_and_readback": "pass",
+    "same_session_token_and_paused_publication": "pass",
+    "explicit_resume": "timeout waiting for 20000ms on isPlaying and position >=6000ms",
+    "colored_frame": "not reached"
+  },
+  "artifact": {
+    "id": 18025575844,
+    "bytes": 113040,
+    "sha256": "b9bcfde5de8a4caded840717e00b2217b3b1356d2f36afde195e2f4e771653f4",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "xml_sha256": "c1647ba294318eded2fb2c165498998c6cff774c6322e4a207be58f409cef561"
+  },
+  "limits": [
+    "tail logcat starts after failure point; root cause of lack of progress not proven",
+    "no full ViewModel/Jellyfin, native rendered or production fallback acceptance"
+  ],
+  "corrected_source": "3c618f66c39e982863e7e93849bae048caedd921",
+  "corrected_overlay": "7df1abcb6e4bdc2327eebac6b2c3b1c793fd59c3"
+}
