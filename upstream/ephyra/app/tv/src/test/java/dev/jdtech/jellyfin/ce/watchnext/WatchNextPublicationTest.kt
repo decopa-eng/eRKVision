@@ -86,9 +86,16 @@ class WatchNextPublicationTest {
         val added = entry("added")
         val plan = WatchNextPlan(listOf(added), listOf(13L to changed), listOf(12L), emptyMap())
         provider.acceptWithoutWriting = true
-        val failed = publisher.apply(plan, publisher.readPublished()!!, account)
-        assertFalse(failed.complete)
-        assertEquals(mapOf("removed" to 12L, "retained" to 13L), failed.programs)
+        // Each operation must independently fail its own readback check.
+        for (partial in listOf(
+            plan.copy(inserts = emptyList(), updates = emptyList()),
+            plan.copy(inserts = emptyList(), deletes = emptyList()),
+            plan.copy(updates = emptyList(), deletes = emptyList()),
+        )) {
+            val failed = publisher.apply(partial, publisher.readPublished()!!, account)
+            assertFalse(failed.complete)
+            assertEquals(mapOf("removed" to 12L, "retained" to 13L), failed.programs)
+        }
         provider.acceptWithoutWriting = false
         val repaired = publisher.apply(plan, publisher.readPublished()!!, account)
         assertTrue(repaired.complete)
