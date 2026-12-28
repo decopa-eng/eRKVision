@@ -164,7 +164,7 @@ class MPVPlayer(
     }
 
     private val audioManager: AudioManager by lazy { context.getSystemService()!! }
-    private var audioFocusCallback: () -> Unit = {}
+    private val audioFocusInterruption = MpvAudioFocusInterruption()
     private lateinit var audioFocusRequest: AudioFocusRequestCompat
     private val handler: Handler = Handler(context.mainLooper)
     private val appContext: Context = context.applicationContext
@@ -1509,13 +1509,11 @@ class MPVPlayer(
      *   [AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK].
      */
     override fun onAudioFocusChange(focusChange: Int) {
-        if (released) return
+        if (released || !handleAudioFocus) return
         when (focusChange) {
-            // As ExoPlayer: a permanent loss pauses for good, a transient one keeps playWhenReady
-            // and suppresses playback until the focus comes back. Gain used to unpause mpv while
-            // playWhenReady stayed false, so the player said paused while audio played (#305).
             AudioManager.AUDIOFOCUS_LOSS -> {
                 mpv.setPropertyBoolean("pause", true)
+                clearAudioFocusInterruption()
                 setPlayerStateAndNotifyIfChanged(
                     playWhenReady = false,
                     playWhenReadyChangeReason = PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS,
@@ -1523,28 +1521,36 @@ class MPVPlayer(
                 )
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                val oldAudioFocusCallback = audioFocusCallback
-                mpv.setPropertyBoolean("pause", true)
-                setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS)
-                audioFocusCallback = {
-                    oldAudioFocusCallback()
-                    setPlaybackSuppressionReason(PLAYBACK_SUPPRESSION_REASON_NONE)
-                    if (playWhenReady && isPlayerReady && playerError == null) {
-                        mpv.setPropertyBoolean("pause", false)
-                    }
+                if (audioFocusInterruption.suspendPlayback()) {
+                    mpv.setPropertyBoolean("pause", true)
+                    setPlayerStateAndNotifyIfChanged(
+                        suppression = PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS,
+                    )
                 }
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                mpv.command(arrayOf("multiply", "volume", "$AUDIO_FOCUS_DUCKING"))
-                audioFocusCallback = {
-                    mpv.command(arrayOf("multiply", "volume", "${1f / AUDIO_FOCUS_DUCKING}"))
+                if (audioFocusInterruption.duck()) {
+                    mpv.command(arrayOf("multiply", "volume", "$AUDIO_FOCUS_DUCKING"))
                 }
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
-                audioFocusCallback()
-                audioFocusCallback = {}
+                val interrupted = clearAudioFocusInterruption()
+                if (interrupted && playWhenReady && isPlayerReady && playerError == null) {
+                    mpv.setPropertyBoolean("pause", false)
+                }
+                // Queue the native action before notifying reentrant listeners; an explicit
+                // Pause issued by a listener must win over this gain.
+                setPlayerStateAndNotifyIfChanged(suppression = PLAYBACK_SUPPRESSION_REASON_NONE)
             }
         }
+    }
+
+    private fun clearAudioFocusInterruption(): Boolean {
+        val previous = audioFocusInterruption.clear()
+        if (previous.ducked) {
+            mpv.command(arrayOf("multiply", "volume", "${1f / AUDIO_FOCUS_DUCKING}"))
+        }
+        return previous.suspended
     }
 
     // Player implementation.
@@ -1907,20 +1913,6 @@ class MPVPlayer(
         return suppressionReason
     }
 
-    private fun setPlaybackSuppressionReason(@Player.PlaybackSuppressionReason reason: Int) {
-        if (reason == suppressionReason) return
-        val wasPlaying = isPlaying
-        suppressionReason = reason
-        listeners.queueEvent(EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED) { listener ->
-            listener.onPlaybackSuppressionReasonChanged(reason)
-        }
-        if (wasPlaying != isPlaying) {
-            listeners.queueEvent(EVENT_IS_PLAYING_CHANGED) { listener ->
-                listener.onIsPlayingChanged(isPlaying)
-            }
-        }
-        listeners.flushEvents()
-    }
 
     /**
      * Returns the error that caused playback to fail. This is the same error that will have been
@@ -1955,7 +1947,9 @@ class MPVPlayer(
                 if (!handleAudioFocus) true else {
                     val result = AudioManagerCompat.requestAudioFocus(audioManager, audioFocusRequest)
                     if (stagingSurface != null) Timber.tag("EngineStage").d("Explicit play audio focus result=%d", result)
-                    result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                    val granted = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                    if (granted) clearAudioFocusInterruption()
+                    granted
                 }
             },
             setPaused = { mpv.setPropertyBoolean("pause", it) },
