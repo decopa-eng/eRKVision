@@ -428,16 +428,11 @@ class MPVPlayer(
         mpvLib.setOptionString("sub-use-margins", "no")
         subtitleOptions.forEach { (name, value) -> mpvLib.setOptionString(name, value) }
 
-        // Language
-        // Split on "-" and use last part because media3 does some weird mapping
-        // See
-        // https://github.com/androidx/media/blob/1.4.0/libraries/common/src/main/java/androidx/media3/common/util/Util.java#L3742
-        trackSelectionParameters.preferredAudioLanguages.firstOrNull()?.let {
-            mpvLib.setOptionString("alang", it.split("-").last())
-        }
-        trackSelectionParameters.preferredTextLanguages.firstOrNull()?.let {
-            mpvLib.setOptionString("slang", it.split("-").last())
-        }
+        // Use the language identity, not the region suffix of a Media3 language tag.
+        mpvLanguageOptions(
+            trackSelectionParameters.preferredAudioLanguages,
+            trackSelectionParameters.preferredTextLanguages,
+        ).forEach { (name, value) -> mpvLib.setOptionString(name, value) }
 
         // Other options
         mpvLib.setOptionString("force-window", "no")
@@ -2203,10 +2198,7 @@ class MPVPlayer(
                 // with "Original language", which is no alang.
                 audioLanguage =
                     mediaItem.startAudioLanguage()
-                        ?: trackSelectionParameters.preferredAudioLanguages
-                            .firstOrNull()
-                            ?.split("-")
-                            ?.last(),
+                        ?: trackSelectionParameters.preferredAudioLanguages.firstOrNull(),
             )
             dropOtherSubtitleFiles()
             fetchSubtitleFiles()
