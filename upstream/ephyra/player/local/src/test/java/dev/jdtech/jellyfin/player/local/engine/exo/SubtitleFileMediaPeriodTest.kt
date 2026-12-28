@@ -380,7 +380,7 @@ class SubtitleFileMediaPeriodTest {
                 try {
                     val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
                     while (!canceled() && System.nanoTime() < until) {
-                        Thread.yield()
+                        java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L)
                     }
                     if (canceled()) observed.countDown()
                     cues
@@ -393,18 +393,19 @@ class SubtitleFileMediaPeriodTest {
         try {
             period.select()
             assertTrue(started.await(5, TimeUnit.SECONDS))
-            period.release()
-            assertTrue(ended.await(5, TimeUnit.SECONDS))
-            assertTrue(observed.await(0, TimeUnit.SECONDS), "parse received actual loader cancellation")
         } finally {
             period.release()
         }
+        assertTrue(ended.await(5, TimeUnit.SECONDS))
+        assertTrue(observed.await(0, TimeUnit.SECONDS), "parse received actual loader cancellation")
     }
 
     @Test
     fun `actual cue parsing checks cancellation and does not return partial samples`() {
         val srt = (1..8).joinToString("\n\n") {
-            "$it\n00:00:01,000 --> 00:00:04,000\nLine $it"
+            val start = it.toString().padStart(2, '0')
+            val end = (it + 1).toString().padStart(2, '0')
+            "$it\n00:00:$start,000 --> 00:00:$end,000\nLine $it"
         }.toByteArray()
         val parser = DefaultSubtitleParserFactory()
             .create(Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_SUBRIP).build())
