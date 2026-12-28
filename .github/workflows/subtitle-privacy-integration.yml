@@ -1,0 +1,147 @@
+name: Subtitle and privacy cumulative integration
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/subtitle-privacy-integration.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-subtitle-privacy-integration
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Verify both qualified parents and exact installed-to-candidate scope
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52368848931 | jq -e '.id==52368848931 and .head_sha=="af843e8d0ee4ea4e9c3d6c350ec0f1b787c0f01e" and .path==".github/workflows/exo-subtitle-gate-recovery.yml" and .status=="completed" and .conclusion=="success"' > evidence/player-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/exo-subtitle-gate-recovery.yml?ref=af843e8d0ee4ea4e9c3d6c350ec0f1b787c0f01e' | jq -e '.sha=="80b26086178ef396cb600a14855c273561227ea3"' > evidence/player-workflow.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52368070868 | jq -e '.id==52368070868 and .head_sha=="3672f9a5799a40cef52b2ae26faaa7581d560589" and .path==".github/workflows/playback-log-truncated-authority.yml" and .status=="completed" and .conclusion=="success"' > evidence/log-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/playback-log-truncated-authority.yml?ref=3672f9a5799a40cef52b2ae26faaa7581d560589' | jq -e '.sha=="a3ef79dcfc76ed8de3f5df85942c5b636528580f"' > evidence/log-workflow.json
+          git init project
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-privacy-integration
+          test "$(git -C project rev-parse FETCH_HEAD)" = cfd486f59eb651c87762074b5980d73e11713764
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git f5b326a3a694eac3c9d6d44241bdfd893de03aad
+          test "$(git -C project rev-parse FETCH_HEAD)" = f5b326a3a694eac3c9d6d44241bdfd893de03aad
+          timeout 90 git -C project checkout --detach cfd486f59eb651c87762074b5980d73e11713764
+          test "$(git -C project rev-parse HEAD^{tree})" = 81a99c72959ede109e1bad451b52647a591ed66e
+          test "$(git -C project rev-parse HEAD^1)" = 12ce2be2ba73ea2090476ddc2beead131400912f
+          test "$(git -C project rev-parse HEAD^2)" = c398e6686d02744480fa341e8d0efbec4649a6ef
+          test "$(git -C project rev-parse f5b326a3a694eac3c9d6d44241bdfd893de03aad^{tree})" = e732b1c61bbdda051caccf3e26169e40473364ac
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^1 HEAD^2 f5b326a3a694eac3c9d6d44241bdfd893de03aad > evidence/source.txt
+          git -C project diff --name-only f5b326a3a694eac3c9d6d44241bdfd893de03aad HEAD | LC_ALL=C sort > evidence/paths.txt
+          cat > expected.txt <<'PATHS'
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialog.kt
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogFragment.kt
+          upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/player/TrackSelectionDialogFragment.kt
+          upstream/ephyra/app/phone/src/test/java/dev/jdtech/jellyfin/presentation/player/SubtitleSyncDialogTest.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitleDialog.kt
+          upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt
+          upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt
+          upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvTrackDialogSnapshotTest.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImpl.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLog.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/port/SeriesTrackPreferences.kt
+          upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferences.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImplTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLogTest.kt
+          upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferencesTest.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/DeviceSubtitleFiles.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCache.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFiles.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaSource.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MPVPlayer.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvLanguageOptions.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleCache.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFiles.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/mapping/TrackDialogSnapshot.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/mapping/TrackPicks.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracks.kt
+          upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt
+          upstream/ephyra/player/local/src/main/res/values-tr/strings_ce.xml
+          upstream/ephyra/player/local/src/main/res/values/strings.xml
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitleSessionCacheTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFilesTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaPeriodTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvLanguageOptionsTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleCacheTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFilesTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleRequestTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/DeviceSubtitleTracksTest.kt
+          upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerTextTracksTest.kt
+          PATHS
+          diff -u expected.txt evidence/paths.txt
+          git -C project diff --name-only HEAD^1 HEAD | LC_ALL=C sort > evidence/merge-log-paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLog.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/log/service/PlaybackLogTest.kt' | LC_ALL=C sort > expected-log.txt
+          diff -u expected-log.txt evidence/merge-log-paths.txt
+          git -C project diff --name-only HEAD^2 HEAD | LC_ALL=C sort > evidence/merge-player-paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFiles.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaSource.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFilesTest.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaPeriodTest.kt' | LC_ALL=C sort > expected-player.txt
+          diff -u expected-player.txt evidence/merge-player-paths.txt
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile both apps and execute changed-class and architecture regressions once
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:phone:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.presentation.player.SubtitleSyncDialogTest :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.presentation.player.TvSubtitlePickerAdmissionTest --tests dev.jdtech.jellyfin.ce.presentation.player.TvTrackDialogSnapshotTest :application:test --tests dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImplTest --tests dev.jdtech.jellyfin.application.log.service.PlaybackLogTest --tests dev.jdtech.jellyfin.application.playback.service.TrackPreferencesTest :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleSessionCacheTest --tests dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest --tests dev.jdtech.jellyfin.player.local.engine.exo.ImageSubtitleFilesTest --tests dev.jdtech.jellyfin.player.local.engine.exo.SubtitleFileMediaPeriodTest --tests dev.jdtech.jellyfin.player.local.engine.mpv.MpvLanguageOptionsTest --tests dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleCacheTest --tests dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleFilesTest --tests dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleRequestTest --tests dev.jdtech.jellyfin.player.local.presentation.DeviceSubtitleTracksTest --tests dev.jdtech.jellyfin.player.local.presentation.PlayerTextTracksTest :architecture:test :app:phone:compileLibreDebugKotlin :app:tv:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+      - name: Validate exact changed classes, both compiles and architecture
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import collections,json,pathlib,xml.etree.ElementTree as ET
+          def read(folder):
+              return [c for p in pathlib.Path(folder).glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          def require(cases):
+              assert len(cases)==len({(c.attrib["classname"],c.attrib["name"]) for c in cases})
+              assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          records={}
+          for folder,expected in [["app/phone/build/test-results/testLibreDebugUnitTest",{"dev.jdtech.jellyfin.presentation.player.SubtitleSyncDialogTest":6}],["app/tv/build/test-results/testLibreDebugUnitTest",{"dev.jdtech.jellyfin.ce.presentation.player.TvSubtitlePickerAdmissionTest":5,"dev.jdtech.jellyfin.ce.presentation.player.TvTrackDialogSnapshotTest":3}],["application/build/test-results/test",{"dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImplTest":34,"dev.jdtech.jellyfin.application.log.service.PlaybackLogTest":13,"dev.jdtech.jellyfin.application.playback.service.TrackPreferencesTest":42}],["player/local/build/test-results/testDebugUnitTest",{"dev.jdtech.jellyfin.player.local.domain.DeviceSubtitleSessionCacheTest":3,"dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest":27,"dev.jdtech.jellyfin.player.local.engine.exo.ImageSubtitleFilesTest":6,"dev.jdtech.jellyfin.player.local.engine.exo.SubtitleFileMediaPeriodTest":20,"dev.jdtech.jellyfin.player.local.engine.mpv.MpvLanguageOptionsTest":3,"dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleCacheTest":2,"dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleFilesTest":26,"dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleRequestTest":2,"dev.jdtech.jellyfin.player.local.presentation.DeviceSubtitleTracksTest":16,"dev.jdtech.jellyfin.player.local.presentation.PlayerTextTracksTest":4}]]:
+              cases=read(folder)
+              require(cases)
+              actual=dict(collections.Counter(c.attrib["classname"] for c in cases))
+              assert actual==expected,(folder,actual,expected)
+              records[folder]=len(cases)
+          assert sum(records.values())==212
+          arch=read("architecture/build/test-results/test")
+          require(arch)
+          assert len(arch)>=75
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in [":app:phone:testLibreDebugUnitTest",":app:tv:testLibreDebugUnitTest",":application:test",":player:local:testDebugUnitTest",":architecture:test",":app:phone:compileLibreDebugKotlin",":app:tv:compileLibreDebugKotlin"]:
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"cfd486f59eb651c87762074b5980d73e11713764","changed_classes":16,"changed_cases":212,"architecture_cases":len(arch),"module_cases":records,"failures":0,"errors":0,"skips":0,"phone_compile":True,"tv_compile":True},indent=2)+"\n")
+          PY
+      - name: Preserve raw integration evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: subtitle-privacy-integration-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/app/phone/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/application/build/test-results/test/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/architecture/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
