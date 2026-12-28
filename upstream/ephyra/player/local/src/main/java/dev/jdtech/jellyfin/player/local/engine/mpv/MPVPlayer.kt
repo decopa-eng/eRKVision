@@ -1949,6 +1949,7 @@ class MPVPlayer(
                 // Request audio focus when starting playback
                 if (handleAudioFocus && playWhenReady) {
                     val res = AudioManagerCompat.requestAudioFocus(audioManager, audioFocusRequest)
+                    if (stagingSurface != null) Timber.tag("EngineStage").d("Explicit play audio focus result=%d", res)
                     if (res != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                         mpv.setPropertyBoolean("pause", true)
                     } else {
@@ -2324,7 +2325,7 @@ class MPVPlayer(
         }
     }
 
-    private fun detachVideoSurface() {
+    private fun detachVideoSurface(): Boolean {
         // #460: deselect video first. With vo=null and video still selected, mpv re-creates the
         // hardware decoder in copy mode for a picture nobody sees; on the emulator's decoder that
         // new codec never answered, and every later libmpv call on the main thread waited on it.
@@ -2336,9 +2337,9 @@ class MPVPlayer(
         // The surface goes away when the caller returns, so wait for mpv to let go of it, but not
         // into an ANR when mpv's core is stuck. If it is, mpv detaches when it gets to it; until
         // then it renders into a surface that is gone, which fails without harm.
-        if (!calls.runBounded(SURFACE_DETACH_TIMEOUT_MS) {}) {
-            Timber.w("mpv did not detach the surface within $SURFACE_DETACH_TIMEOUT_MS ms")
-        }
+        val detached = calls.runBounded(SURFACE_DETACH_TIMEOUT_MS) {}
+        if (!detached) Timber.w("mpv did not detach the surface within $SURFACE_DETACH_TIMEOUT_MS ms")
+        return detached
     }
 
     override fun getCurrentTracks(): Tracks {
@@ -2965,7 +2966,12 @@ class MPVPlayer(
                 if (released || boundSurfaceHolder !== holder || !holder.surface.isValid ||
                     currentSurface === holder.surface
                 ) return
-                if (currentSurface === stagingSurface && stagingSurface != null) mpv.detachSurface()
+                if (currentSurface === stagingSurface && stagingSurface != null) {
+                    // Never move the native window while video output still owns the private
+                    // decoder. Use the same bounded, video-disabled teardown as ordinary detach.
+                    check(detachVideoSurface()) { "Private MPV output did not detach" }
+                    Timber.tag("EngineStage").d("Private output detached before display binding")
+                }
                 currentSurface = holder.surface
                 if (currentFrameRate > 0f) {
                     applyFrameRateToSurface(holder.surface, currentFrameRate)
