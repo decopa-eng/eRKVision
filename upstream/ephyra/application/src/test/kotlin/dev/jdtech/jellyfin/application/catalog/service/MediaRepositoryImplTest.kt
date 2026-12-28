@@ -36,6 +36,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -553,18 +555,43 @@ class MediaRepositoryImplTest {
     }
 
     @Test
-    fun `a track choice is saved for the current user whatever the preference says`() = runOnIo {
+    fun `a track choice is saved only for the matching authenticated owner`() = runOnIo {
         val other = "00000000-0000-0000-0000-000000000002".toUserId()
-        val audio =
-            SeriesTrackPreference(other, ContractLibrary.series.id, 1, false, "jpn", "Japanese", 0)
-
+        val audio = SeriesTrackPreference(userId, ContractLibrary.series.id, 1, false, "jpn", "Japanese", 0)
         repository.saveSeriesTrackPreference(audio)
-
-        assertEquals(
-            listOf(audio.copy(userId = userId)),
-            repository.getSeriesTrackPreferences(ContractLibrary.series.id),
-        )
+        assertFailsWith<IllegalStateException> {
+            repository.saveSeriesTrackPreference(audio.copy(userId = other, language = "eng"))
+        }
+        assertEquals(listOf(audio), repository.getSeriesTrackPreferences(audio.seriesId))
         assertTrue(stores.trackPreferences.trackPreferences(other, audio.seriesId).isEmpty())
+    }
+
+    @Test
+    fun `a track choice queued before IO cannot be saved into a different account`() = runOnIo {
+        val other = "00000000-0000-0000-0000-000000000002".toUserId()
+        val audio = SeriesTrackPreference(userId, ContractLibrary.series.id, 1, false, "jpn", "Japanese", 0)
+        val result = async(StandardTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
+            runCatching { repository.saveSeriesTrackPreference(audio) }
+        }
+        assertFalse(result.isCompleted)
+        server.session.userId = other
+        assertTrue(result.await().exceptionOrNull() is IllegalStateException)
+        assertTrue(stores.trackPreferences.trackPreferences(userId, audio.seriesId).isEmpty())
+        assertTrue(stores.trackPreferences.trackPreferences(other, audio.seriesId).isEmpty())
+    }
+
+    @Test
+    fun `a track choice read queued before IO cannot return a different account's rows`() = runOnIo {
+        val other = "00000000-0000-0000-0000-000000000002".toUserId()
+        val row = SeriesTrackPreference(other, ContractLibrary.series.id, 3, false, "tur", null, 0)
+        stores.trackPreferences.saveTrackPreference(row)
+        val result = async(StandardTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
+            repository.getSeriesTrackPreferences(row.seriesId)
+        }
+        assertFalse(result.isCompleted)
+        server.session.userId = other
+        assertTrue(result.await().isEmpty())
+        assertEquals(listOf(row), repository.getSeriesTrackPreferences(row.seriesId))
     }
 
     @Test

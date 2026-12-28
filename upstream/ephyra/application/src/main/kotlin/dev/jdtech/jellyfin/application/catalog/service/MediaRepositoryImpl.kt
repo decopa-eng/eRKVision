@@ -694,13 +694,23 @@ class MediaRepositoryImpl(
             sources
         }
 
-    override suspend fun getSeriesTrackPreferences(seriesId: ItemId): List<SeriesTrackPreference> =
-        withContext(io) { trackPreferences.trackPreferences(currentUserId, seriesId) }
-
-    override suspend fun saveSeriesTrackPreference(preference: SeriesTrackPreference) =
-        withContext(io) {
-            trackPreferences.saveTrackPreference(preference.copy(userId = currentUserId))
+    override suspend fun getSeriesTrackPreferences(seriesId: ItemId): List<SeriesTrackPreference> {
+        val owner = currentUserId
+        return withContext(io) {
+            if (server.session.userId != owner) return@withContext emptyList()
+            val rows = trackPreferences.trackPreferences(owner, seriesId)
+            if (server.session.userId != owner) emptyList() else rows
         }
+    }
+
+    override suspend fun saveSeriesTrackPreference(preference: SeriesTrackPreference) {
+        check(preference.userId == currentUserId) { "Track preference account changed" }
+        withContext(io) {
+            check(preference.userId == currentUserId) { "Track preference account changed" }
+            // The explicit owner remains unchanged across the DAO suspension.
+            trackPreferences.saveTrackPreference(preference)
+        }
+    }
 
     override suspend fun getSegments(itemId: ItemId): List<Segment> =
         withContext(io) {

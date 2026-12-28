@@ -8,12 +8,15 @@ import dev.jdtech.jellyfin.domain.playback.model.SeriesTrackPreference
  * roles the repository was split into; kept in Room, per user.
  */
 interface SeriesTrackPreferences {
-    /** CE (#580): the tracks the user last picked by hand in [seriesId], one per track type. */
+    /** CE (#580): the calling user's picks in [seriesId], one per track type.
+     * If the account changes during the read, no new account's rows are returned.
+     */
     suspend fun getSeriesTrackPreferences(seriesId: ItemId): List<SeriesTrackPreference>
 
     /**
-     * Remembers [preference] as the current user's choice for its series and track type, replacing
-     * the one before. The current user is written whatever [preference] says (#750).
+     * Remembers [preference] for its user, series and track type, replacing the one before.
+     * The preference owner must match the current authenticated user; a stale or mismatched
+     * owner is rejected rather than silently rewritten to another user's ID.
      */
     suspend fun saveSeriesTrackPreference(preference: SeriesTrackPreference)
 }
