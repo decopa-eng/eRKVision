@@ -21,16 +21,30 @@
       "native paused staging and readback",
       "same session token and paused publication",
       "explicit play advances and renders replacement"
-    ]
+    ],
+    "primary_error": 4003,
+    "explicit_focus_result": 1,
+    "resume_observed_position_ms": [
+      4000,
+      5916
+    ],
+    "final_render_marker_verified": true,
+    "instrumentation_status_codes": [
+      1,
+      0
+    ],
+    "crash_buffer_bytes": 0,
+    "handoff_log_sha256": "1c1012163a36348f0b2495914834df0b418a04b6c7cc4269dd5d9fb9262cdaed"
   },
   "artifact": {
     "id": 18024359077,
     "bytes": 39576,
     "sha256": "872ebecd7d837182a78b223d37608c8838bb17e8bb5b9791134aa92756e1510d",
-    "independently_downloaded": false
+    "independently_downloaded": true,
+    "sha256_verified": true
   },
   "limits": [
-    "Job logs, step conclusions and artifact API inspected; raw ZIP not independently downloaded",
+    "Original ZIP independently downloaded and SHA256 verified in revision 502; source, instrumentation codes, ordered markers and empty crash buffer reviewed.",
     "No real device, audio/AVR/HDR, full ViewModel/Jellyfin, production automatic switching or new focus-candidate acceptance"
   ]
 }

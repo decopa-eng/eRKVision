@@ -1,0 +1,41 @@
+{
+  "feature": "F-058",
+  "revision": 502,
+  "source": "482f0608480cb1c248f1bf4ae68d67e8b2854058",
+  "tree": "e4b268e048c1c5d7a9991bc86bda13f24d8b71c9",
+  "parent": "3c618f66c39e982863e7e93849bae048caedd921",
+  "workflow_head": "69080716e6d401ff2645105d7370aef502307655",
+  "run": 52242678873,
+  "job": 161555548505,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 5,
+    "passed": 5,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "names": [
+      "deniedFocusRemainsPausedAndCanRetry",
+      "duplicateAndRetiredRequestsDoNothing",
+      "pauseDoesNotRequestFocusAndQueuesBeforePublication",
+      "deniedBeforePreparationNeverPublishesPlayIntent",
+      "grantedBeforePreparationPublishesIntentWithoutPrematureUnpause"
+    ]
+  },
+  "compile": {
+    "task": ":player:local:compileDebugKotlin",
+    "result": "BUILD SUCCESSFUL in 4m 34s"
+  },
+  "artifact": {
+    "id": 18027419602,
+    "bytes": 6447,
+    "sha256": "9af3e4309fb60ce676c1b932f3e4ee16872d686a8aa570bb4a98174041a1e9a7",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "xml_sha256": "1cba174d46346b4b1eb5850ad214115a24d776c04f1916bea6632feb035e954b"
+  },
+  "limits": [
+    "Actual production caller compile and focused policy/orchestration tests, not actual OS-denied audio focus or native runtime on this exact source",
+    "Descendant df0e6c07/5738fbfe runtime still active; no production automatic switching or integrated release qualification"
+  ]
+}
