@@ -15,8 +15,10 @@ import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Test
 
 /**
@@ -75,6 +77,7 @@ class StreamSwitchesTest {
     )
 
     private val requests = mutableListOf<Request>()
+    private var nonCooperativeRequests = false
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
@@ -108,7 +111,9 @@ class StreamSwitchesTest {
                 ): Stream {
                     val request = Request(item, bitrate, playingAudio, pickedAudio)
                     requests += request
-                    return request.response.await()
+                    return if (nonCooperativeRequests) {
+                        withContext(NonCancellable) { request.response.await() }
+                    } else request.response.await()
                 }
 
                 override fun showBitrate(bitrate: Int) {
@@ -430,5 +435,49 @@ class StreamSwitchesTest {
         switches.itemPlays(e1, streamCap = null)
 
         assertEquals(720, switches.itemPlays(e2, streamCap = 0), "the queue asked for again")
+    }
+
+    @Test fun replacementCancelsOldAudioAndPreservesExplicitQualityPreference() {
+        switches.selectAudio(e2, streamIndex = 7, playingIndex = null)
+        switches.selectBitrate(360)
+        queue = listOf(item(e2, bitrate = 360, audio = null))
+        switches.onQueueReplaced(360)
+        answerAll(0)
+        answerAll(360)
+
+        assertEquals(emptyList(), swaps)
+        assertEquals(emptyList(), errors)
+        assertEquals(360, setting)
+        assertEquals(360, shown)
+        switches.selectBitrate(720)
+        answerAll(720)
+        assertEquals(listOf("bitrate=720&audio=null"), lastSwap())
+        assertEquals(null, requests.last().pickedAudio)
+    }
+
+    @Test fun retiredNonCooperativeRequestCannotForgetReplacementReservationsOrPublish() {
+        nonCooperativeRequests = true
+        switches.selectBitrate(360)
+        answer(360)
+        switches.onQueueReplaced(0)
+        queue = listOf(item(e3, bitrate = 0, audio = null))
+        nonCooperativeRequests = false
+        answerAll(360)
+
+        assertEquals(emptyList(), forgotten)
+        assertEquals(emptyList(), swaps)
+        assertEquals(emptyList(), errors)
+        assertEquals(360, setting)
+        assertEquals(0, shown)
+    }
+
+    @Test fun replacementOfSameItemReevaluatesNetworkCap() {
+        switches.itemPlays(e2, streamCap = 0)
+        setting = 720
+        switches.onQueueReplaced(0)
+        assertEquals(720, switches.itemPlays(e2, streamCap = 0))
+        answerAll(720)
+        assertEquals(720, shown)
+        assertEquals(1, swaps.size)
     }
 }

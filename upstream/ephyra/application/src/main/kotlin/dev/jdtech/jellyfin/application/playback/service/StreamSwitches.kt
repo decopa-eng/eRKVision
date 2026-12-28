@@ -96,6 +96,7 @@ class StreamSwitches<T>(
     private val undoStores = mutableListOf<() -> Unit>()
     private var pendingAudio: AudioPick? = null
     private var job: Job? = null
+    private var queueGeneration = 0L
     /** CE (#837): the item [itemPlays] looked at last. */
     private var itemLookedAt: ItemId? = null
 
@@ -196,16 +197,40 @@ class StreamSwitches<T>(
         restart()
     }
 
+    /**
+     * An admitted initial load or explicit queue jump replaces navigation ownership.
+     * Retire the previous stream requests and their item-specific audio picks. Explicit
+     * quality preferences already stored by the user remain stored for the new queue.
+     * Call on the application thread before publishing the replacement playlist.
+     */
+    fun onQueueReplaced(streamCap: Int?) {
+        queueGeneration++
+        val old = job
+        job = null
+        pendingAudio = null
+        undoStores.clear()
+        itemLookedAt = null
+        playingBitrate = streamCap ?: resolvePlayback.maxBitrateSetting()
+        wantedBitrate = playingBitrate
+        old?.cancel()
+        host.showBitrate(playingBitrate)
+    }
+
     private fun restart() {
         job?.cancel()
         val bitrate = wantedBitrate
         val audio = pendingAudio
         val playing = host.playing()
+        val generation = queueGeneration
         job = scope.launch {
             val rebuilt =
                 try {
                     audio?.before?.invoke()
-                    rebuildQueue(host::queue, host::idOf, host::forget) { item ->
+                    ensureActive()
+                    rebuildQueue(host::queue, host::idOf, { id ->
+                        // A retired rebuild must not remove reservations from a new queue.
+                        if (generation == queueGeneration) host.forget(id)
+                    }) { item ->
                         val itemId = host.idOf(item)
                         host.recreate(
                             item,
@@ -220,6 +245,7 @@ class StreamSwitches<T>(
                 } catch (e: Exception) {
                     // A request that failed after the cancel is the cancelled switch's too.
                     ensureActive()
+                    if (generation != queueGeneration) return@launch
                     pendingAudio = null
                     if (wantedBitrate != playingBitrate) {
                         wantedBitrate = playingBitrate
@@ -232,7 +258,9 @@ class StreamSwitches<T>(
                 }
             // The last stream may come in after the cancel.
             ensureActive()
+            if (generation != queueGeneration) return@launch
             host.swapIn(rebuilt)
+            if (generation != queueGeneration) return@launch
             playingBitrate = bitrate
             pendingAudio = null
             undoStores.clear()

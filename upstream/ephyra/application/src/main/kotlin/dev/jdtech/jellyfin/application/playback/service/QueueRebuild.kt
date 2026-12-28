@@ -1,10 +1,13 @@
 package dev.jdtech.jellyfin.application.playback.service
 
 import dev.jdtech.jellyfin.domain.common.model.ItemId
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * The items of [queue] with new streams, as [recreate] makes them, for a quality or audio switch.
- * [idOf] tells the items apart.
+ * [idOf] tells the items apart. Queue entries must be immutable value snapshots: an
+ * equal ID with different source/version/metadata is not the same rebuild input.
  *
  * CE (#721): the streams wait on the server, and meanwhile the neighbour lookup (the local player's
  * `NeighbourLoader`) can add items to the queue, or a jump in the queue replace it. So the queue is
@@ -17,8 +20,9 @@ import dev.jdtech.jellyfin.domain.common.model.ItemId
  * jump replaced it) is handed to [forget] at the end, also when the rebuild fails or is cancelled,
  * or the neighbour lookup would take it as queued and never put it back.
  *
- * Each pass recreates at least one item it has not seen, and the queue only grows by the neighbour
- * lookup (two items per item change), so this ends once the user stops changing items.
+ * Each pass recreates at least one missing or changed input. The result is published only
+ * after the current snapshots all match their rebuild inputs, so a changed source with the
+ * same ID cannot inherit a stale stream.
  *
  * Main thread only, like the player.
  */
@@ -28,14 +32,25 @@ suspend fun <T> rebuildQueue(
     forget: (ItemId) -> Unit,
     recreate: suspend (T) -> T,
 ): List<T> {
-    val rebuilt = mutableMapOf<ItemId, T>()
+    val rebuilt = mutableMapOf<ItemId, Pair<T, T>>()
     try {
         while (true) {
+            currentCoroutineContext().ensureActive()
             // A copy: the queue can change while a stream is fetched.
             val items = queue().toList()
-            val missing = items.filter { idOf(it) !in rebuilt }
-            if (missing.isEmpty()) return items.map { rebuilt.getValue(idOf(it)) }
-            for (item in missing) rebuilt[idOf(item)] = recreate(item)
+            check(items.map(idOf).toSet().size == items.size) { "Duplicate queue item ID" }
+            val missing = items.filter { item ->
+                val entry = rebuilt[idOf(item)]
+                entry == null || entry.first != item
+            }
+            if (missing.isEmpty()) return items.map { rebuilt.getValue(idOf(it)).second }
+            for (item in missing) {
+                currentCoroutineContext().ensureActive()
+                val result = recreate(item)
+                rebuilt[idOf(item)] = item to result
+                currentCoroutineContext().ensureActive()
+                check(idOf(result) == idOf(item)) { "Rebuilt stream changed item ID" }
+            }
         }
     } finally {
         val queued = queue().map(idOf).toSet()

@@ -800,6 +800,7 @@ constructor(
                 return@launch
             }
 
+            streamSwitches.onQueueReplaced(startItem.streamCap)
             items = listOfNotNull(startItem).toMutableList()
             currentMediaItemIndex = items.indexOf(startItem)
 
@@ -903,6 +904,7 @@ constructor(
         ensureActive()
         if (playerItem == null) return false
         refreshPlayingSnapshot()
+        streamSwitches.onQueueReplaced(playerItem.streamCap)
         items = mutableListOf(playerItem)
         player.setMediaItems(listOf(playerItem.toMediaItem()), 0, 0L)
         player.prepare()

@@ -17,7 +17,7 @@ class RebuildQueueTest {
     private val e3 = "e3".toItemId()
     private val e4 = "e4".toItemId()
 
-    private data class Stream(val itemId: ItemId, val rebuilt: Boolean = false)
+    private data class Stream(val itemId: ItemId, val rebuilt: Boolean = false, val version: String = "original")
 
     private var queue = listOf(Stream(e2), Stream(e3))
     private val requests = mutableListOf<ItemId>()
@@ -73,5 +73,31 @@ class RebuildQueueTest {
         }
 
         assertEquals(listOf(e2, e3), forgotten, "items forgotten")
+    }
+
+    @Test fun changedSourceWithSameIdGetsFreshStream() = runTest {
+        val seen = mutableListOf<Stream>()
+        val result = rebuildQueue({ queue }, { it.itemId }, { forgotten += it }) { input ->
+            seen += input
+            if (input.itemId == e2 && input.version == "original") {
+                queue = listOf(Stream(e2, version = "alternate"), Stream(e3))
+            }
+            input.copy(rebuilt = true)
+        }
+        assertEquals(listOf(Stream(e2, true, "alternate"), Stream(e3, true)), result)
+        assertEquals(listOf(Stream(e2), Stream(e3), Stream(e2, version = "alternate")), seen)
+        assertEquals(emptyList(), forgotten)
+    }
+
+    @Test fun duplicateIdsAreRejectedBeforeRecreatingAnything() = runTest {
+        queue = listOf(Stream(e2), Stream(e2, version = "alternate"))
+        assertFailsWith<IllegalStateException> { rebuild() }
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test fun wrongResultIdentityCannotBePublished() = runTest {
+        assertFailsWith<IllegalStateException> {
+            rebuildQueue({ queue }, { it.itemId }, { forgotten += it }) { Stream(e4, true) }
+        }
     }
 }
