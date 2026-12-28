@@ -1,0 +1,81 @@
+name: MPV subtitle retired state
+on:
+  workflow_run:
+    workflows: ['MPV subtitle cancellation reentry']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-mpv-subtitle-retired-state
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.id == 52357833779 && github.event.workflow_run.head_sha == 'fdd84e7bc09e034ef0611efbf87c88a79f3f60f5' && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify qualified cancellation predecessor and exact retired-state successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52357833779 | jq -e '.id==52357833779 and .head_sha=="fdd84e7bc09e034ef0611efbf87c88a79f3f60f5" and .path==".github/workflows/mpv-subtitle-cancellation-reentry.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/mpv-subtitle-cancellation-reentry.yml?ref=fdd84e7bc09e034ef0611efbf87c88a79f3f60f5' | jq -e '.sha=="b91337241fd0c78272854990c3f4a0a799d4e855"' > evidence/predecessor-workflow.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/mpv-subtitle-retired-state
+          test "$(git -C project rev-parse FETCH_HEAD)" = 7b628542a1e7134613e15f70a41a280cf6dcd534
+          git -C project checkout --detach 7b628542a1e7134613e15f70a41a280cf6dcd534
+          test "$(git -C project rev-parse HEAD^{tree})" = 9ebff33f6ee3db28af0468158fb94b37e108f58b
+          test "$(git -C project rev-parse HEAD^)" = ec9720248071eaeb30a3744367ef6db66178d8d2
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFiles.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFilesTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFiles.kt')" = 7340d229b14bc632f32dcb3bbd95d4d4fbf9171f
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleFilesTest.kt')" = 0cfacbb582e46a1e38ddc1f37b4718f26b75919e
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Verify affected MPV subtitle state lifecycle
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleFilesTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require 26 exact subtitle file cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleFilesTest"
+          expected=set(["only the file mpv would pick by default is fetched at the start","nothing is fetched at the start when no file would be picked","the default file follows mpv's rules as far as the files go","regional Turkish preference finds the matching server file before an English default","forced Turkish matches regional audio but undetermined language does not match","a forced file in another language than the audio is not picked","the dialog lists every file while mpv has none of them","a file keeps its name and id once mpv has it","the default file shows when mpv has it, while it is listed as coming","the default file does not replace a track mpv shows","a picked file is fetched, listed as picked, and shown once mpv has it","None during the wait keeps the file from showing when it comes","a file mpv has is selected by its mpv id","a failed download is tried again while it is wanted, then waits for a new pick","a file that is no longer wanted is not tried again","a file goes to mpv once, after it is there","the local files of a downloaded item go to mpv as they are","a file from the device is added to the item that plays, after its files, once","the state keeps a URL's download across a reset to an item that has the same URL","the next item drops the downloads of the one before","retry budget survives same URL reload but is retired when the item leaves","late failure from departed item cannot poison its next visit","with subtitles off nothing is fetched or shown until a file is picked","a file the server turns down is not tried again by itself","a failed manual pick stops waiting until an explicit retry","a canceled download is fetched again when wanted, and does not count as a failure"])
+          folder=pathlib.Path("player/local/build/test-results/testDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==26
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for n in expected}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:testDebugUnitTest") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"7b628542a1e7134613e15f70a41a280cf6dcd534","cases":26,"failures":0,"errors":0,"skips":0},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mpv-subtitle-retired-state-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
