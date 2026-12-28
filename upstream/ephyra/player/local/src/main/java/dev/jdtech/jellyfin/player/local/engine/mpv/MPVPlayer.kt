@@ -73,7 +73,7 @@ class MPVPlayer(
     private val seekBackIncrement: Long = C.DEFAULT_SEEK_BACK_INCREMENT_MS,
     private val seekForwardIncrement: Long = C.DEFAULT_SEEK_FORWARD_INCREMENT_MS,
     private val pauseAtEndOfMediaItems: Boolean = false,
-    videoOutput: String = "gpu-next",
+    private val videoOutput: String = "gpu-next",
     // Mirrors AppPreferences.playerMpvAo — see the CE divergence note there (issue #52).
     // Never observed in practice: PlayerViewModel always passes the stored preference.
     audioOutput: String = Constants.MpvAudioOutput.AUDIOTRACK,
