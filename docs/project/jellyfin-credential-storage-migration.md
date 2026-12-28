@@ -36,3 +36,6 @@ Exact source review found legacy plaintext pref_session_access_token in SharedPr
 
 ## Revision 625 upgrade gate disposition
 Both previous exact phone builds succeeded but installed scenario never started because certificate report format changed. Raw reports match; reusable parser verified on actual reports. Use in next gate only after session mirror correction qualifies, without rebuilding superseded source solely for a failed harness. Prior APK bytes and temporary key are not retained.
+
+## Revision 626 — session qualification and optional ratings credential
+Single-source session f112ec9b037d90731203b2d8ceb7971533b23d35 qualified (110/110 and both app compiles). Ratings candidate a5cf19fb2ed326b5052552222b16d2eb7d5ff204 separate AES-GCM key/atomic preference migration, explicit clear recovery, failure refusal, cached admitted value, off-switch startup migration on IO. Seven unit cases, architecture, both compiles, one actual Android synthetic diagnostic pending. No installed upgrade yet, no actual owner key or external service request. Initial/per-edit I/O and startup cost not measured, historical filesystem remnants remain outside logical storage protection.
