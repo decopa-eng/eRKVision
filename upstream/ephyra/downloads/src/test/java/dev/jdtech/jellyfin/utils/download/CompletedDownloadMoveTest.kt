@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.utils.download
 
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,6 +10,24 @@ import org.junit.jupiter.api.io.TempDir
 
 class CompletedDownloadMoveTest {
     @TempDir lateinit var directory: Path
+
+    @Test fun recoveredRenameRejectsLinksAndRequiresAnAbsentPartial() {
+        val partial = directory.resolve("film.mkv.download")
+        val final = directory.resolve("film.mkv")
+        val media = directory.resolve("other.mkv")
+        Files.writeString(media, "unrelated media")
+        Files.createSymbolicLink(final, media)
+        assertFalse(recoveredCompletedDownload(partial.toFile(), final.toFile()))
+        Files.delete(final)
+        Files.writeString(final, "complete media")
+        assertTrue(recoveredCompletedDownload(partial.toFile(), final.toFile()))
+        Files.createSymbolicLink(partial, directory.resolve("missing"))
+        assertFalse(recoveredCompletedDownload(partial.toFile(), final.toFile()))
+        Files.delete(partial)
+        Files.writeString(final, "")
+        assertFalse(recoveredCompletedDownload(partial.toFile(), final.toFile()))
+        assertEquals("unrelated media", Files.readString(media))
+    }
 
     @Test fun finalizesAndRollsBackWithoutChangingBytes() {
         val partial = directory.resolve("film.mkv.download").toFile()

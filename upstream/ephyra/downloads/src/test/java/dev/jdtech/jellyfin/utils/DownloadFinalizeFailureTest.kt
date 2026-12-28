@@ -32,6 +32,7 @@ import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
+import java.nio.file.Files
 import java.lang.reflect.InvocationTargetException
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -189,6 +190,21 @@ class DownloadFinalizeFailureTest {
         assertTrue(runBlocking { downloader().finalizeDownload(VIDEO_ID) })
 
         assertFinalized(source)
+    }
+
+    @Test
+    fun `recovery does not promote a linked final file to completed video`() {
+        val source = downloadingSource()
+        val other = File(root, "unrelated.mkv").apply { writeBytes(VIDEO) }
+        val linked = File(final(source))
+        Files.createSymbolicLink(linked.toPath(), other.toPath())
+        assertFalse(runBlocking { downloader().finalizeDownload(VIDEO_ID) })
+        val active = runBlocking { downloader().getActiveDownloads() }
+        assertEquals(listOf(itemId), active.map { it.item.id })
+        assertEquals(source.path, sourceRow().path)
+        assertTrue(Files.isSymbolicLink(linked.toPath()))
+        assertTrue(other.readBytes().contentEquals(VIDEO))
+        assertEquals(emptyList(), requests)
     }
 
     @Test

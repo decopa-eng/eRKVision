@@ -27,6 +27,7 @@ import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
+import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
@@ -200,6 +201,21 @@ class SubtitleFinalizeTest {
         runBlocking { downloader.finalizeFinishedMediaStreams() }
         assertEquals(1, pathUpdates.get())
         assertFinalized(subtitle)
+    }
+
+    @Test
+    fun `the repair does not promote a linked final subtitle`() {
+        val source = finishedSource()
+        val subtitle = subtitleRow(source, downloadId = SUBTITLE_ID)
+        val other = File(root, "unrelated.srt")
+        writeSubtitle(other.path)
+        val linked = File(subtitle.path.removeSuffix(".download"))
+        Files.createSymbolicLink(linked.toPath(), other.toPath())
+        runBlocking { downloader().finalizeFinishedMediaStreams() }
+        assertEquals(subtitle.path, streams.getValue(subtitle.id).path)
+        assertEquals(0, pathUpdates.get())
+        assertTrue(Files.isSymbolicLink(linked.toPath()))
+        assertTrue(other.readText().contains("Hallo"))
     }
 
     @Test

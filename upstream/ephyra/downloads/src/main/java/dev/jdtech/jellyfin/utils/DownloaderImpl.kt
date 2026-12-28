@@ -72,6 +72,7 @@ import dev.jdtech.jellyfin.domain.downloads.rule.trickplaySheetCount
 import dev.jdtech.jellyfin.domain.downloads.rule.versionLike
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import dev.jdtech.jellyfin.utils.download.moveCompletedDownload
+import dev.jdtech.jellyfin.utils.download.recoveredCompletedDownload
 import dev.jdtech.jellyfin.work.ImagesDownloaderWorker
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -975,7 +976,7 @@ class DownloaderImpl(
     private fun renamedBeforeStop(source: StoredSource, downloadId: Long): Boolean {
         if (engine.snapshot(downloadId) != null) return false
         val finalFile = File(DownloadFiles.finalPath(source.path))
-        return !File(source.path).exists() && finalFile.isFile && finalFile.length() > 0
+        return recoveredCompletedDownload(File(source.path), finalFile)
     }
 
     /**
@@ -1227,7 +1228,7 @@ class DownloaderImpl(
         val finalFile = File(DownloadFiles.finalPath(path))
         return FinalizeFacts(
             partial = DownloadFiles.isPartial(path),
-            renamedAlready = finalFile.isFile && finalFile.canRead() && finalFile.length() > 0 && !downloadFile.exists(),
+            renamedAlready = recoveredCompletedDownload(downloadFile, finalFile),
             transferSucceeded = isDownloadSuccessful(downloadId),
         )
     }
