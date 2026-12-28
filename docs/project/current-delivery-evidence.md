@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 628 checkpoint
+# Current delivery evidence register — revision 629 checkpoint
+
+**Revision 629:** cumulative [phone upgrade](https://github.com/decopa-eng/eRKVision/actions/runs/52395632925) optimized builds, signer and emulator setup passed; runtime active at review. TV account-retention and startup helper staged, with explicit incomplete timing disposition separate from functional acceptance. No TV build started or new runtime acceptance inferred.
 
 **Revision 628 WP-03:** cumulative [phone upgrade](https://github.com/decopa-eng/eRKVision/actions/runs/52395632925) active at review; ratings raw archive independently rechecked. Optimized cold-process launch/PSS helper added and three local parser tests passed; not an actual startup measurement. Use in the next necessary installed TV comparison without additional package build. No production or installed acceptance change.
 
