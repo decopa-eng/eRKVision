@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 605 checkpoint
+# Current delivery evidence register — revision 606 checkpoint
+
+**Revision 606 independent privacy correction:** [287313b8](https://github.com/decopa-eng/eRKVision/commit/287313b8f052577eba820c97cfbcd4f24962c1ad) masks URL user-info and fragment-only credentials in exported playback diagnostics; one new case and affected 12-case pure JVM suite. Bitmap [52363076543](https://github.com/decopa-eng/eRKVision/actions/runs/52363076543) still at identity gate, direct source identity matches, no replay; MPV PGS [52365077271](https://github.com/decopa-eng/eRKVision/actions/runs/52365077271) diagnostic assembly active. New privacy gate TESTING, no full log privacy or installed acceptance inferred.
 
 **Revision 605 MPV PGS diagnostic:** [8825b958](https://github.com/decopa-eng/eRKVision/commit/8825b958df0a3c3694bdac4dfdc11e923ac7f62c) adds one actual-engine test on qualified cache source [a30b4dc2](https://github.com/decopa-eng/eRKVision/commit/a30b4dc241127f0202bf1cf105bc295829aebbeb), native codec selection, advancing playback, manual off and cached reselection; controlled interceptor, not actual bitmap rendering. Bitmap [52363076543](https://github.com/decopa-eng/eRKVision/actions/runs/52363076543) still at identity gate, no replay. Pending results, no new installed or whole-feature qualification.
 
