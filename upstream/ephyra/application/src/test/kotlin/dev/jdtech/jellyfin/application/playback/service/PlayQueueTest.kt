@@ -29,8 +29,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.yield
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Test
 
 /**
@@ -465,6 +465,26 @@ class PlayQueueTest {
         assertNull(again.await())
         assertEquals(listOf(second.id, third.id), queue.upcomingItems().map { it.id })
         assertEquals(second.id, queue.nextItem()?.id)
+    }
+
+    @Test fun jumpRecalculatesIndexWhenDeferredSeasonListArrives() = runBlocking {
+        val queue = queue()
+        queue.startWith(third.id, ItemKind.EPISODE)
+        val entered = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val jump = async {
+            queue.jumpTo(third.id) {
+                entered.complete(Unit)
+                resume.await()
+                it
+            }
+        }
+        entered.await()
+        queue.loadQueue()
+        resume.complete(Unit)
+        assertEquals(third.id, jump.await()?.id)
+        assertEquals(emptyList(), queue.upcomingItems())
+        assertEquals(second.id, queue.previousItem()?.id)
     }
 
     private suspend fun awaitHeld() {

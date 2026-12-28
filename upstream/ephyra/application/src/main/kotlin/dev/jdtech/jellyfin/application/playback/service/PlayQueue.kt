@@ -305,6 +305,7 @@ class PlayQueue(
             val loader = queueLoader ?: return
             try {
                 val episodes = loader()
+                currentCoroutineContext().ensureActive()
                 if (expected != generation) return
                 items = episodes
                 currentItemIndex = items.indexOfFirst { it.id == currentItemId }
@@ -398,6 +399,7 @@ class PlayQueue(
                 log.error(e, "Failed to retrieve $which player item")
                 null
             }
+        currentCoroutineContext().ensureActive()
         if (expected != generation) return null
         if (converted != null) handedOut.add(item.id)
         return converted
@@ -438,6 +440,7 @@ class PlayQueue(
                             .ifEmpty { null }
                     } ?: return
 
+            currentCoroutineContext().ensureActive()
             if (expected == generation) items = items + nextEpisodes
         } catch (e: CancellationException) {
             throw e
@@ -480,11 +483,15 @@ class PlayQueue(
         val full = queued(items[index])
         if (expected != generation) return null
         val converted = convert(full)
+        currentCoroutineContext().ensureActive()
         if (expected != generation) return null
+        // The deferred season list may have expanded while conversion was suspended.
+        val currentIndex = items.indexOfFirst { it.id == itemId }
+        if (currentIndex < 0) return null
         handedOut.clear()
         handedOut.add(itemId)
         currentItemId = itemId
-        currentItemIndex = index
+        currentItemIndex = currentIndex
         return converted
     }
 
@@ -499,6 +506,7 @@ class PlayQueue(
         val full = queued(item)
         if (expected != generation) return null
         val converted = convert(full)
+        currentCoroutineContext().ensureActive()
         if (expected != generation) return null
         handedOut.removeAll { it == itemId }
         handedOut.add(itemId)
@@ -514,6 +522,7 @@ class PlayQueue(
         if (!lightQueue || item !is Episode || item.id in fetchedInFull) return item
         val expected = generation
         val full = fullEpisode(item)
+        currentCoroutineContext().ensureActive()
         if (expected == generation) {
             fetchedInFull += full.id
             items = items.map { if (it.id == full.id) full else it }
