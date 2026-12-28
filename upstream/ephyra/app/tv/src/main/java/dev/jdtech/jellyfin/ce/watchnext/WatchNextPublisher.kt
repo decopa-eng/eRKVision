@@ -56,26 +56,49 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
         }
     }
 
-    /** Carries out [plan], and returns the program id per item after it. */
-    fun apply(
+    /** Reconcile from observed rows, never from an unconfirmed provider write. */
+    internal fun apply(
         plan: WatchNextPlan,
         published: List<PublishedProgram>,
         account: AccountKey,
-    ): Map<String, Long> {
-        val programs =
-            published
-                .filter { it.programId !in plan.deletes && it.itemId != null }
-                .associate { it.itemId!! to it.programId }
-                .toMutableMap()
-        for (programId in plan.deletes) deleteProgram(programId)
-        for ((programId, entry) in plan.updates) {
-            helper.updateWatchNextProgram(entry.toProgram(account), programId)
+    ): WatchNextPublication {
+        if (plan.deletes.isEmpty() && plan.updates.isEmpty() && plan.inserts.isEmpty()) {
+            return WatchNextPublication(published, complete = true)
         }
-        for (entry in plan.inserts) {
-            val programId = helper.publishWatchNextProgram(entry.toProgram(account))
-            if (programId > 0) programs[entry.itemId] = programId
+        var accepted = true
+        try {
+            for (programId in plan.deletes) {
+                if (deleteProgram(programId) < 0) accepted = false
+            }
+            for ((programId, entry) in plan.updates) {
+                helper.updateWatchNextProgram(entry.toProgram(account), programId)
+            }
+            for (entry in plan.inserts) {
+                if (helper.publishWatchNextProgram(entry.toProgram(account)) <= 0) accepted = false
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Watch Next: provider mutation failed")
+            accepted = false
         }
-        return programs
+        val observed = try {
+            readPublished()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Watch Next: publication readback failed")
+            null
+        }
+        val complete = accepted && observed != null &&
+            plan.deletes.none { id -> observed.any { it.programId == id } } &&
+            plan.updates.all { (id, entry) ->
+                observed.any { it.programId == id && it.itemId == entry.itemId && it.entry == entry }
+            } &&
+            plan.inserts.all { entry ->
+                observed.filter { it.itemId == entry.itemId }.singleOrNull()?.entry == entry
+            }
+        return WatchNextPublication(observed, complete)
     }
 
     /** Removes visible programs and verifies that none remain; preserves hidden dismissal rows. */
@@ -193,4 +216,16 @@ class WatchNextPublisher @Inject constructor(@ApplicationContext private val con
     }
 
     private fun Long.toIntMillis(): Int = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+}
+
+/** A partial or unreadable provider mutation must not be reported as a successful sync. */
+internal data class WatchNextPublication(
+    val observed: List<PublishedProgram>?,
+    val complete: Boolean,
+) {
+    // Prefer the visible row when a failed partial mutation leaves duplicate item IDs.
+    val programs: Map<String, Long>?
+        get() = observed?.sortedBy { it.browsable }
+            ?.mapNotNull { row -> row.itemId?.let { it to row.programId } }
+            ?.toMap()
 }

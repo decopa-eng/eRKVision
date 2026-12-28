@@ -245,6 +245,7 @@ constructor(
         Timber.d(
             "Watch Next: ${plan.inserts.size} new, ${plan.updates.size} updated, ${plan.deletes.size} removed",
         )
+        var complete = false
         val publishedCurrent =
             try {
                 publishCurrentWatchNext(isCurrent) {
@@ -252,8 +253,13 @@ constructor(
                     // If it fails partway, stricter privacy still requires verified cleanup.
                     if (!hideSpoilers && (plan.inserts.isNotEmpty() || plan.updates.isNotEmpty()) &&
                         !store.markSpoilerUnsafe()) return cleanupFailure()
-                    store.programs = publisher.apply(plan, published, account)
+                    val publication = publisher.apply(plan, published, account)
+                    publication.programs?.let { store.programs = it }
+                    // A dismissal observed before a partial mutation must survive its retry,
+                    // including when the provider removed the hidden row before another write failed.
                     store.updateDismissed(before = dismissedBefore, after = plan.dismissed)
+                    publication.observed?.let(store::rememberHiddenPrograms)
+                    complete = publication.complete
                 }
             } catch (e: CancellationException) {
                 if (!isCurrent()) clearStalePublication()
@@ -263,7 +269,7 @@ constructor(
                 throw e
             }
         if (!publishedCurrent) return discardStaleSession()
-        return Result.success()
+        return if (complete) Result.success() else cleanupFailure()
     }
 
     private fun discardStaleSession(): Result {
