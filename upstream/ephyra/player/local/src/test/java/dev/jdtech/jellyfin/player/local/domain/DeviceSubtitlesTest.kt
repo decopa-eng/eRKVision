@@ -267,6 +267,8 @@ class DeviceSubtitlesTest {
             import.import("old.srt", preferTurkishLegacy = true) { ByteArrayInputStream(bytes) },
         ).subtitle
         assertEquals(text, File(turkish.path).readText(Charsets.UTF_8))
+        assertEquals("old.srt", normal.name)
+        assertEquals("old.srt [Windows-1254]", turkish.name)
         assertTrue(normal.hash != turkish.hash)
         assertTrue(normal.path != turkish.path)
         assertTrue(File(normal.path).readText(Charsets.UTF_8) != text)
@@ -281,6 +283,47 @@ class DeviceSubtitlesTest {
         assertEquals(text, decodeSubtitleText(text.toByteArray(Charsets.UTF_8), true))
         val marked = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)
         assertEquals(text, decodeSubtitleText(marked, true))
+    }
+
+    @Test
+    fun `Unicode and equivalent legacy fallback reuse the same device track identity`() {
+        val unicode = "1\n00:00:01,000 --> 00:00:03,000\nİstanbul ışık ŞĞÜÖÇ\n"
+        val equivalent = "1\n00:00:01,000 --> 00:00:03,000\nCafé crème\n"
+        val utf16 = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + unicode.toByteArray(Charsets.UTF_16LE)
+        val inputs = listOf(unicode.toByteArray(), utf16, equivalent.toByteArray(charset("windows-1252")))
+        val list = DeviceSubtitleList()
+        for ((index, bytes) in inputs.withIndex()) {
+            val name = "same-$index.srt"
+            val original = assertIs<DeviceSubtitleCopy.Copied>(
+                import.import(name) { ByteArrayInputStream(bytes) },
+            ).subtitle
+            val explicit = assertIs<DeviceSubtitleCopy.Copied>(
+                import.import(name, true) { ByteArrayInputStream(bytes) },
+            ).subtitle
+            assertEquals(original, explicit)
+            assertEquals(name, explicit.name)
+            assertEquals(DeviceSubtitleList.Added.New, list.add(MOVIE, original))
+            assertEquals(DeviceSubtitleList.Added.Duplicate(original), list.add(MOVIE, explicit))
+        }
+        assertEquals(3, list.of(MOVIE).size)
+        assertEquals(3, root.listFiles()!!.size)
+    }
+
+    @Test
+    fun `corrected and original legacy tracks remain distinguishable when one is not listed`() {
+        val text = "1\n00:00:01,000 --> 00:00:03,000\nİstanbul ışık ŞĞ\n"
+        val bytes = text.toByteArray(charset("windows-1254"))
+        val normal = assertIs<DeviceSubtitleCopy.Copied>(
+            import.import("old.srt") { ByteArrayInputStream(bytes) },
+        ).subtitle
+        val corrected = assertIs<DeviceSubtitleCopy.Copied>(
+            import.import("old.srt", true) { ByteArrayInputStream(bytes) },
+        ).subtitle
+        val names = listOf(normal.name, corrected.name)
+        assertNull(deviceSubtitleTrack(listOf(normal.name), names, 1))
+        assertEquals(0, deviceSubtitleTrack(listOf(corrected.name), names, 1))
+        assertNull(deviceSubtitleTrack(listOf(corrected.name), names, 0))
+        assertEquals(2, deviceSubtitleTrack(listOf("English", normal.name, corrected.name), names, 1))
     }
 
     @Test

@@ -105,7 +105,8 @@ class DeviceSubtitleImport(
                 // No access (SecurityException), or a URI the provider does not take.
                 null
             } ?: return DeviceSubtitleCopy.Failed(DeviceSubtitleFailure.UNREADABLE)
-        val text = decodeSubtitleText(bytes, preferTurkishLegacy)
+        val decoded = decodeSubtitle(bytes, preferTurkishLegacy)
+        val text = decoded.text
         val format =
             DeviceSubtitleFormat.detect(displayName, text)
                 ?: return DeviceSubtitleCopy.Failed(DeviceSubtitleFailure.NOT_SUBTITLE)
@@ -115,9 +116,9 @@ class DeviceSubtitleImport(
         if (AutoSyncSubtitleCueParser.parse(text, "subtitle.${format.extension}").isEmpty()) {
             return DeviceSubtitleCopy.Failed(DeviceSubtitleFailure.NOT_SUBTITLE)
         }
-        // Distinguish explicit alternate decoding from the original raw-byte cache identity.
-        // The normal upstream import keeps its existing identity and filename convention.
-        val hash = if (preferTurkishLegacy) {
+        // A distinct identity is needed only when the alternate decoding changes the text.
+        // Unicode and equivalent legacy decodings reuse the ordinary cache and track.
+        val hash = if (decoded.alternate) {
             val digest = MessageDigest.getInstance("SHA-256")
             digest.update("erkvision-windows-1254\u0000".toByteArray(Charsets.UTF_8))
             digest.digest(bytes).take(8).joinToString("") { "%02x".format(it) }
@@ -145,7 +146,10 @@ class DeviceSubtitleImport(
             }
         }
         return DeviceSubtitleCopy.Copied(
-            DeviceSubtitle(displayName, file.absolutePath, hash, format),
+            DeviceSubtitle(
+                if (decoded.alternate) "$displayName [Windows-1254]" else displayName,
+                file.absolutePath, hash, format,
+            ),
         )
     }
 
@@ -239,22 +243,34 @@ class DeviceSubtitleList {
  */
 fun decodeSubtitleText(bytes: ByteArray): String = decodeSubtitleText(bytes, preferTurkishLegacy = false)
 
-fun decodeSubtitleText(bytes: ByteArray, preferTurkishLegacy: Boolean): String {
+fun decodeSubtitleText(bytes: ByteArray, preferTurkishLegacy: Boolean): String =
+    decodeSubtitle(bytes, preferTurkishLegacy).text
+
+private data class DecodedSubtitle(val text: String, val alternate: Boolean = false)
+
+private fun decodeSubtitle(bytes: ByteArray, preferTurkishLegacy: Boolean): DecodedSubtitle {
     fun startsWith(vararg mark: Int) =
         bytes.size >= mark.size && mark.indices.all { bytes[it] == mark[it].toByte() }
     return when {
-        startsWith(0xEF, 0xBB, 0xBF) -> String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
-        startsWith(0xFF, 0xFE) -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
-        startsWith(0xFE, 0xFF) -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+        startsWith(0xEF, 0xBB, 0xBF) -> DecodedSubtitle(String(bytes, 3, bytes.size - 3, Charsets.UTF_8))
+        startsWith(0xFF, 0xFE) -> DecodedSubtitle(String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE))
+        startsWith(0xFE, 0xFF) -> DecodedSubtitle(String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE))
         else ->
             try {
-                Charsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(bytes))
-                    .toString()
+                DecodedSubtitle(
+                    Charsets.UTF_8.newDecoder()
+                        .onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        .decode(ByteBuffer.wrap(bytes))
+                        .toString(),
+                )
             } catch (_: CharacterCodingException) {
-                String(bytes, Charset.forName(if (preferTurkishLegacy) "windows-1254" else "windows-1252"))
+                val normal = String(bytes, Charset.forName("windows-1252"))
+                if (!preferTurkishLegacy) DecodedSubtitle(normal)
+                else {
+                    val turkish = String(bytes, Charset.forName("windows-1254"))
+                    DecodedSubtitle(turkish, alternate = turkish != normal)
+                }
             }
     }
 }
