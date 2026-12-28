@@ -159,6 +159,9 @@ internal fun readSubtitleFile(
             if (canceled()) throw InterruptedIOException("Subtitle file load canceled")
             val read = stats.read(buffer, 0, buffer.size)
             if (read == C.RESULT_END_OF_INPUT) break
+            // A nonempty read must make progress. A broken source must not spin forever
+            // or hand an invalid count to the output buffer.
+            if (read !in 1..buffer.size) throw SubtitleReadContractException()
             out.write(buffer, 0, read)
         }
         return out.toByteArray()
@@ -168,6 +171,8 @@ internal fun readSubtitleFile(
 }
 
 private const val READ_BUFFER_BYTES = 16 * 1024
+
+private class SubtitleReadContractException : IOException("Invalid subtitle source read count")
 
 /**
  * Parses [data] into samples of encoded cues, as media3's SubtitleExtractor does, in time order.
@@ -477,6 +482,7 @@ class SubtitleFileMediaPeriod(
             when (error) {
                 is ParserException,
                 is FileNotFoundException,
+                is SubtitleReadContractException,
                 // A bug in the load or the parser, which a retry repeats.
                 is Loader.UnexpectedLoaderException -> false
                 is HttpDataSource.InvalidResponseCodeException -> error.responseCode !in 400..499

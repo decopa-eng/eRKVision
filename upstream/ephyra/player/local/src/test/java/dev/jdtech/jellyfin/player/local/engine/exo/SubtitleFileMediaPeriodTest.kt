@@ -9,6 +9,7 @@ import androidx.media3.common.ParserException
 import androidx.media3.common.text.Cue
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.FormatHolder
@@ -380,6 +381,32 @@ class SubtitleFileMediaPeriodTest {
 
         assertTrue(read.contentEquals(file), "the whole file")
         assertTrue(error is InterruptedIOException, "canceled, not read to the end")
+    }
+
+    @Test
+    fun `invalid source read counts close the source and do not retry`() {
+        val uri = Uri.parse("http://server/Stream.srt")
+        for (invalid in listOf(0, -2, Int.MAX_VALUE)) {
+            var reads = 0
+            var closed = false
+            val backing = ByteArrayDataSource(byteArrayOf(1))
+            val source = object : DataSource by backing {
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    check(++reads == 1) { "An invalid read must fail immediately" }
+                    return invalid
+                }
+
+                override fun close() {
+                    closed = true
+                    backing.close()
+                }
+            }
+            val error = runCatching { readSubtitleFile(source, uri) }.exceptionOrNull()
+            assertTrue(error is IOException, "invalid count $invalid")
+            assertFalse(SubtitleFileMediaPeriod.isRetriable(error), "contract failure is terminal")
+            assertEquals(1, reads)
+            assertTrue(closed, "source closes on failure")
+        }
     }
 
     @Test
