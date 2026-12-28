@@ -1,0 +1,92 @@
+name: Exo subtitle preflight recovery
+on:
+  workflow_run:
+    workflows: ['Exo bitmap sample read contract']
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-exo-bitmap-sample-read-contract
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.event.workflow_run.id == 52363076543 && github.event.workflow_run.head_sha == '9eb5be0068ff0a78b1e288aaf3ceb8d8e2be771b' && github.event.workflow_run.run_attempt == 1 && (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Confirm original preflight failed before any regression and pin both candidates
+        timeout-minutes: 6
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52363076543 | jq -e '.id==52363076543 and .head_sha=="9eb5be0068ff0a78b1e288aaf3ceb8d8e2be771b" and .path==".github/workflows/exo-bitmap-sample-read-contract.yml" and .run_attempt==1 and .status=="completed" and (.conclusion=="failure" or .conclusion=="timed_out")' > evidence/original-run.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52363076543/jobs | jq -e '[.jobs[] | select(.id==161959743361)] | length==1 and (.[0] | .status=="completed" and ([.steps[] | select(.number==2 and .name=="Verify qualified cache predecessor and exact bitmap read successor" and (.conclusion=="failure" or .conclusion=="timed_out" or .conclusion=="cancelled"))] | length==1) and ([.steps[] | select(.number==4 and .name=="Verify affected bitmap subtitle parser and sample read contract" and (.conclusion=="skipped" or (.started_at==null and (.status=="pending" or .conclusion==null or .conclusion=="cancelled"))))] | length==1))' > evidence/no-original-test.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/exo-bitmap-sample-read-contract.yml?ref=9eb5be0068ff0a78b1e288aaf3ceb8d8e2be771b' | jq -e '.sha=="35952ab9c3d5885cff4b524cd5c9d5f2e940a253"' > evidence/original-workflow.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52361563576 | jq -e '.id==52361563576 and .head_sha=="85f4741496054873bc83c55a03ad62ba8abe0244" and .path==".github/workflows/mpv-subtitle-cache-retirement.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/mpv-subtitle-cache-retirement.yml?ref=85f4741496054873bc83c55a03ad62ba8abe0244' | jq -e '.sha=="8a05742428567102d76194a9be3025cf49186ef8"' > evidence/predecessor-workflow.json
+          git init project
+          timeout 180 git -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/exo-subtitle-parse-cancellation
+          test "$(git -C project rev-parse FETCH_HEAD)" = 12ce2be2ba73ea2090476ddc2beead131400912f
+          git -C project checkout --detach 12ce2be2ba73ea2090476ddc2beead131400912f
+          test "$(git -C project rev-parse HEAD^{tree})" = 10a7bc45107bd38541fc4bf28cc1674d7ad7ebc8
+          test "$(git -C project rev-parse HEAD^)" = 400b37cd754ef29df039247ef466c8529988e1d4
+          test "$(git -C project rev-parse HEAD~2)" = df6e72b8dc76dd368bdb0ff87aed28fe7b421efd
+          test "$(git -C project rev-parse HEAD~2^{tree})" = c9beb46ba970021d99ca1f062d7df602e7573f97
+          test "$(git -C project rev-parse HEAD~3)" = a30b4dc241127f0202bf1cf105bc295829aebbeb
+          test "$(git -C project rev-parse HEAD~3^{tree})" = 5edf4e11e18b3dc780c635f7c4d55d99ca58b41b
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 > evidence/source.txt
+          git -C project diff --name-only HEAD~3 HEAD~2 | LC_ALL=C sort > evidence/bitmap-paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFiles.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFilesTest.kt' | LC_ALL=C sort > expected-bitmap.txt
+          diff -u expected-bitmap.txt evidence/bitmap-paths.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/parse-paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaSource.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaPeriodTest.kt' | LC_ALL=C sort > expected-parse.txt
+          diff -u expected-parse.txt evidence/parse-paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFiles.kt')" = 0edc85a59920bf4c2818588959622dbb7b3b66c7
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/ImageSubtitleFilesTest.kt')" = 3d68e9d53121ed83a7e43722b7121cde99917899
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaSource.kt')" = 829657ac7f8779074a80a0872018a35461fceb86
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/exo/SubtitleFileMediaPeriodTest.kt')" = 2e83f2059d6d6b35b499f9f147e825c7c9c95831
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Run both previously unexecuted affected classes in one shared compile
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.exo.ImageSubtitleFilesTest --tests dev.jdtech.jellyfin.player.local.engine.exo.SubtitleFileMediaPeriodTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require exact 6 bitmap and 20 lifecycle cases and zero nonpass
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          expected={(cls,n) for cls,names in [["dev.jdtech.jellyfin.player.local.engine.exo.ImageSubtitleFilesTest",["a sup file gives every picture at its own time, each cleared by the next","a matroska file with a vobsub track gives its pictures with their times","a last picture that nothing clears still shows","a picture still showing at the start time comes first, the earlier ones last","huge declared sample length reads bounded chunks and preserves actual bytes","invalid sample reads and metadata fail before buffer mutation"]],["dev.jdtech.jellyfin.player.local.engine.exo.SubtitleFileMediaPeriodTest",["nothing is loaded before the track is selected","a file that is still loading holds nothing up","the video goes on loading while the file loads","a child that waits where playback started holds the video back","the cue that is due shows once the file is there, without selecting it again","a seek before the file is there starts at the cue for the new position","a seek after the file is there goes back to the cue for that position","the stream ends after the last cue","a read that times out is tried again, up to the limit, then the track has no cues","a file that is not there leaves the track without cues, and picking it again retries","only errors that can pass are tried again","the real loader starts a new load after a timeout and delivers the cues","the real loader gives up after the limit, and the track ends without cues","releasing the period ends a load that waits for the server","releasing the period propagates cancellation to an active parse","actual cue parsing checks cancellation and does not return partial samples","a read gets the whole file, and stops when the load is canceled","invalid source read counts close the source and do not retry","the first cue for a position includes a long one that still shows","a file is parsed into its cues in time order, with their text"]]] for n in names}
+          folder=pathlib.Path("player/local/build/test-results/testDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==len(expected)==26
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}==expected
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("../../../evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          assert any(line.startswith("> Task :player:local:testDebugUnitTest") and "SKIPPED" not in line and "NO-SOURCE" not in line for line in log.splitlines())
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps({"source":"12ce2be2ba73ea2090476ddc2beead131400912f","bitmap_ancestor":"df6e72b8dc76dd368bdb0ff87aed28fe7b421efd","bitmap_cases":6,"lifecycle_cases":20,"cases":26,"failures":0,"errors":0,"skips":0},indent=2)+"\n")
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: exo-subtitle-gate-recovery-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn

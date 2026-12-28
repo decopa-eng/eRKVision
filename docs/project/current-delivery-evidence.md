@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 608 checkpoint
+# Current delivery evidence register — revision 609 checkpoint
+
+**Revision 609 preflight recovery:** original bitmap [52363076543](https://github.com/decopa-eng/eRKVision/actions/runs/52363076543) remains active before compilation. Added a fail-closed completion-trigger recovery path only if exact original preflight failed before any test; combined 6+20 cases on pinned cumulative source in one compile, no manual replay. Original SUCCESS still triggers normal parse gate; no new result claimed. Scope 52366772226 successful, no production or installed change.
 
 **Revision 608 scoped log privacy qualification:** [52366031045](https://github.com/decopa-eng/eRKVision/actions/runs/52366031045) 12/12 exact raw JVM cases and actual application compile, verified archive ([receipt](evidence/playback-log-url-privacy-receipt.json)). F-085 evidence updated without changing class. Independent source 287313b8 remains separate from pending Exo changes. Bitmap [52363076543](https://github.com/decopa-eng/eRKVision/actions/runs/52363076543) still in progress at identity step, no duplicate build; parse cancellation conditional. No new product or field qualification.
 
