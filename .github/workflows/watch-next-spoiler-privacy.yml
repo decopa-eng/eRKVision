@@ -1,0 +1,81 @@
+name: Watch Next spoiler privacy
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/watch-next-spoiler-privacy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-watch-next-spoiler-privacy
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify exact successful offline base and three-file spoiler correction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52266726585 | jq -e '.head_sha=="083818f84fc15700ee936a0b40607cac495397b9" and .path==".github/workflows/watch-next-offline-cleanup.yml" and .status=="completed" and .conclusion=="success"' > evidence/parent-run.json
+          git init project
+          git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/watch-next-spoiler-privacy
+          test "$(git -C project rev-parse FETCH_HEAD)" = c61165486fccdcd587db973a819c2f5741db94f0
+          git -C project checkout --detach c61165486fccdcd587db973a819c2f5741db94f0
+          test "$(git -C project rev-parse HEAD^{tree})" = 913d0c4557fde310edd86638e26bbefdbe75d491
+          test "$(git -C project rev-parse HEAD^)" = 1f486afd7917f172320c3a9e6b56797bba05ac61
+          test "$(git -C project rev-parse HEAD^^)" = ee47a76d4535a40593472659a6c207e4bb4b980f
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD^^ > evidence/source.txt
+          git -C project diff --name-only HEAD^^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStore.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPrivacyPolicyTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt')" = f1d67c9e20d9822ac733b180da37ec67496c23aa
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextStore.kt')" = db7e6fbd9ba3ac69cd57e11e80d3d18ad920b1ec
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextPrivacyPolicyTest.kt')" = e66e068b35f6e433bb0acc7c1d1e7685833bcd51
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile actual TV app and run only spoiler privacy and dismissal cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.watchnext.WatchNextPrivacyPolicyTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require three distinct spoiler privacy cases and zero nonpass
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.ce.watchnext.WatchNextPrivacyPolicyTest"
+          names=set(["unknown policy stays unsafe until verified clear","hidden rows and concurrent dismissals survive verified cleanup","unreadable provider cannot claim safe cleanup"])
+          folder=pathlib.Path("app/tv/build/test-results/testLibreDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==len(names)==3
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==names
+          assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
+          result={"source":"c61165486fccdcd587db973a819c2f5741db94f0","cases":3,"failures":0,"errors":0,"skips":0}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS exact Watch Next spoiler privacy",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: watch-next-spoiler-privacy-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn

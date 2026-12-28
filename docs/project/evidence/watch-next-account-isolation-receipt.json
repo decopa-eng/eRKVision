@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "scope": "Watch Next server account isolation component",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "96dbaffa23531739470e714c4a062700ce5cde04",
+  "tree": "4ac6aae3f92531ff013e021d45dac2a93843444c",
+  "parent": "771699e4098a2e2a7ce730ef252170cf01878e03",
+  "run_id": 52265662121,
+  "job_id": 161629945472,
+  "artifact_id": 18039095612,
+  "archive_bytes": 12896,
+  "archive_sha256": "b9f99519784bc1d88ebe2bc9d3bee0ef390a91ace3260116746cbef93b88435c",
+  "archive_entries": 9,
+  "crc_valid": true,
+  "xml_sha256": {
+    "WatchNextAccountTest": "c590fc08f9db4cec26d57c7440228f885a075a22feb703814066eeb8584a64d8",
+    "WatchNextPublisherTest": "e183c91a3a8b8d80c75fb1971c142e0e99645607a7a8f54af25752180b86e819"
+  },
+  "cases": [
+    "legacy owner is unknown until both identities are stored",
+    "intent round trip rejects same user on another server",
+    "legacy and blank server intents cannot authorize playback",
+    "owner transition preserves old reconciliation state until provider is empty"
+  ],
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 6m",
+  "limits": [
+    "component and Robolectric only",
+    "no physical or optimized TV runtime"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "scope": "Watch Next offline cleanup scheduling and policy component",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "ee47a76d4535a40593472659a6c207e4bb4b980f",
+  "tree": "2b4e6722408489ad10caf74771cfbd9f55590e0e",
+  "parent": "96dbaffa23531739470e714c4a062700ce5cde04",
+  "run_id": 52266726585,
+  "job_id": 161633443653,
+  "artifact_id": 18039480075,
+  "archive_bytes": 8403,
+  "archive_sha256": "32ec3048578b7c5d32adaed508e536408b64f6d1432672407c931cf05338c9d6",
+  "archive_entries": 8,
+  "crc_valid": true,
+  "xml_sha256": {
+    "WatchNextOfflineCleanupTest": "23fdfe02451b55f0d05eff174fd77fd539a71a4c7f6ee15136a0aa6d10d25b4b"
+  },
+  "cases": [
+    "switch clears foreign rows while current owner is unchanged",
+    "logout disable and unknown legacy owner demand cleanup",
+    "privacy request has no network constraint"
+  ],
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 4m 40s",
+  "limits": [
+    "component and WorkRequest constraint only",
+    "not actual offline installed runtime",
+    "not immediate WorkManager execution"
+  ]
+}
