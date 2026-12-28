@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "scope": "Series track preference write ordering",
+  "qualification": "SOFTWARE_QUALIFIED (bounded application service)",
+  "source": "caede02ae2ef50324ad973b1b3294bbea66c865d",
+  "tree": "3b21ceb634f432c5aed8db8bec3cc63dfbf6fe55",
+  "parent": "365aed3bacd3c706de0e49ba9896155994d28030",
+  "qualified_base": "ec2628bf83c4ab14d63f1070bb1be231e603ade6",
+  "workflow_head": "5da6e2d22c04ce6cf48fb781953ccf7f39a26e7f",
+  "run_id": 52337979967,
+  "job_id": 161873645924,
+  "artifact_id": 18069000636,
+  "archive_bytes": 6739,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "97bede77c734eb9d67e8fb2fa22229a1ab87526306cabfa3a197c24db8374b24",
+  "xml_sha256": "583fe86dffda9a4562d4bf4a8d90d5f4d7667d877a0e95c563e86e76b7bd4979",
+  "paths": [
+    "upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferences.kt",
+    "upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferencesTest.kt"
+  ],
+  "cases": 40,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 2m 34s",
+  "limits": [
+    "Application service tests only, not installed or physical playback acceptance",
+    "No guarantee for an already-running current-account repository write",
+    "Existing compiler and Gradle future deprecation warnings retained"
+  ]
+}
