@@ -1,0 +1,38 @@
+{
+  "revision": 515,
+  "scope": "portable backup JSON ambiguity and pre-store rejection software qualification",
+  "source": "0413c1be3b9c993e4ecc81ad65668ddee04b1e58",
+  "tree": "07e50df2a57ce64c2eb33e535a9a50d8cb0718db",
+  "parent": "6f15689cc3898ef89fdd17f054b3cb62a2273d07",
+  "workflow_head": "c4883a58ba1e007a765bfcdfbd4c580b2b9aff45",
+  "run": 52252653338,
+  "job": 161587318605,
+  "conclusion": "success",
+  "counts": {
+    "domain": 12,
+    "application": 18,
+    "total": 30,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "new_cases": 5,
+  "build": "BUILD SUCCESSFUL in 2m 50s",
+  "artifact": {
+    "id": 18033625052,
+    "bytes": 7906,
+    "sha256": "52935edfe4e3c87ce16ab7f699bd14018491fbe0347cce7ec9194ebae53369e2",
+    "independently_downloaded": true,
+    "sha256_verified": true,
+    "zip_integrity_verified": true,
+    "entries": 11,
+    "raw_xml_verified": true,
+    "domain_xml_sha256": "bcb1a6fd78b8aaf8b665692d719e33193307ed00b97cecbf7947b6b291f6720b",
+    "application_xml_sha256": "66814767da86e21c3feae69bde8002745e6b766c3020471be520264642d0560d"
+  },
+  "limits": [
+    "Targeted software qualification, not full integration or installed app runtime on this descendant",
+    "25 existing cases overlap previous suites; no additive whole-product count",
+    "No actual user data or field backup/restore"
+  ]
+}
