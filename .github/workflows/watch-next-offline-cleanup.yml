@@ -1,0 +1,81 @@
+name: Watch Next offline privacy cleanup
+on:
+  workflow_run:
+    workflows: ["Watch Next server account isolation"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-watch-next-offline-cleanup
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.id == 52265662121 && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Verify exact successful account parent and three-file offline correction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api repos/decopa-eng/eRKVision/actions/runs/52265662121 | jq -e '.head_sha=="106bccd22e172d4a5e4c24fad2bb6494ff3f014d" and .path==".github/workflows/watch-next-account-isolation.yml" and .status=="completed" and .conclusion=="success"' > evidence/parent-run.json
+          git init project
+          git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/watch-next-offline-cleanup
+          test "$(git -C project rev-parse FETCH_HEAD)" = ee47a76d4535a40593472659a6c207e4bb4b980f
+          git -C project checkout --detach ee47a76d4535a40593472659a6c207e4bb4b980f
+          test "$(git -C project rev-parse HEAD^{tree})" = 2b4e6722408489ad10caf74771cfbd9f55590e0e
+          test "$(git -C project rev-parse HEAD^)" = 96dbaffa23531739470e714c4a062700ce5cde04
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/MainActivity.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextOfflineCleanupTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextSync.kt')" = a774b79aaa0ce1b4ca61a04edd4e7d63188a574a
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/MainActivity.kt')" = f8ce9c9355d2740c59cc4c65f86c27652d4bab5a
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/watchnext/WatchNextOfflineCleanupTest.kt')" = 6fdb3ea9e5b1299953b6651f92a97418a53e73dd
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-gradle-modules-v1-Linux-X64-${{ hashFiles('project/upstream/ephyra/**/*.gradle.kts','project/upstream/ephyra/gradle/libs.versions.toml','project/upstream/ephyra/gradle/wrapper/gradle-wrapper.properties','project/upstream/ephyra/gradle.properties','project/upstream/ephyra/buildSrc/src/**/*.kt') }}
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Compile actual TV app and run only offline privacy cleanup cases
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.watchnext.WatchNextOfflineCleanupTest 2>&1 | tee ../../../evidence/regression.txt
+      - name: Require three distinct offline privacy cases and zero nonpass
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          cls="dev.jdtech.jellyfin.ce.watchnext.WatchNextOfflineCleanupTest"
+          names=set(["privacy request has no network constraint","logout disable and unknown legacy owner demand cleanup","switch clears foreign rows while current owner is unchanged"])
+          folder=pathlib.Path("app/tv/build/test-results/testLibreDebugUnitTest")
+          cases=[c for p in folder.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
+          assert len(cases)==len(names)==3
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==names
+          assert all(c.attrib["classname"]==cls and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          assert "BUILD SUCCESSFUL" in pathlib.Path("../../../evidence/regression.txt").read_text()
+          result={"source":"ee47a76d4535a40593472659a6c207e4bb4b980f","cases":3,"failures":0,"errors":0,"skips":0}
+          pathlib.Path("../../../evidence/regression.json").write_text(json.dumps(result,indent=2)+"\n")
+          print("PASS exact Watch Next offline cleanup",result)
+          PY
+      - name: Preserve raw regression evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: watch-next-offline-cleanup-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn

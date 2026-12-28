@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "scope": "Watch Next in-flight session and privacy guard component only",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "771699e4098a2e2a7ce730ef252170cf01878e03",
+  "tree": "b92a29abec36de8867d1cc38915a97fede74f598",
+  "parent": "c9f7f0e3a7f8ee7b299991aaa9614c5ec63366f1",
+  "workflow_head": "077a26dc3683711c635b08abf04d296be433c954",
+  "run_id": 52264678805,
+  "job_id": 161626717688,
+  "artifact_id": 18038645278,
+  "archive_bytes": 8429,
+  "archive_sha256": "6b4fb5de545b34278dd0fd11ea6adf987c9892bce6974c2b3d299a211d65e378",
+  "archive_entries": 8,
+  "crc_valid": true,
+  "raw_xml_sha256": "a58030094b51ed921df71d3a086d490926d13f89750e3d5dc0b0ac5851455440",
+  "cases": [
+    "switch during publication is reported for cleanup",
+    "invalidated privacy gate skips requests and publication",
+    "switch during resume skips next request",
+    "unchanged session loads and publishes normally",
+    "switch during next request discards both results"
+  ],
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 5m 28s",
+  "limits": [
+    "observed snapshot changes only",
+    "no atomic provider/session transaction",
+    "no physical or optimized TV acceptance",
+    "does not prove complete account isolation or offline cleanup"
+  ]
+}
