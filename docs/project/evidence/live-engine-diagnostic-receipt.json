@@ -1,0 +1,29 @@
+{
+  "feature": "F-058",
+  "source": "01970a390a57aabdc323619f13b73bd6a4eb7fbe",
+  "tree": "0a62736791138fcb7a1897efb83af3af3c20615a",
+  "parent": "c05254217ad548e60b25e85ccc320eb37d888794",
+  "run": 52228811845,
+  "job": 161511627262,
+  "conclusion": "success",
+  "tests": {
+    "distinct": 28,
+    "playlist": 19,
+    "live": 3,
+    "navigation": 3,
+    "architecture": 3,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "compile": ":player:local:compileDebugKotlin",
+  "artifact": {
+    "id": 18022383868,
+    "bytes": 7952,
+    "runner_reported_sha256": "b4f137bca0a1de4c680ac4fbcfc982c2a36b887e0df589977926894b6dd301cb",
+    "independently_downloaded": false
+  },
+  "limits": [
+    "fixture tests and debug source compile, not native playback or full ViewModel/Jellyfin acceptance"
+  ]
+}
