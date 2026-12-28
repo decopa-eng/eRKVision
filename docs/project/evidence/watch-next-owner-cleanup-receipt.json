@@ -1,0 +1,37 @@
+{
+  "revision": 525,
+  "scope": "TV Watch Next verified owner cleanup and existing recovery clearing",
+  "source": "c9f7f0e3a7f8ee7b299991aaa9614c5ec63366f1",
+  "tree": "563953ba3ff0994a36915c5e89f039788da28d82",
+  "parent": "982e4b0a388f43605d219c8186f4d084e22d13b8",
+  "workflow_head": "4ad5b23e026e720594e742c4e4835f64dc01b97b",
+  "run": 52262637311,
+  "job": 161620018656,
+  "conclusion": "success",
+  "build": "BUILD SUCCESSFUL in 5m 37s",
+  "actual_tv_compile": true,
+  "tests": {
+    "cases": 2,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "names": [
+      "owner transition preserves old reconciliation state until provider is empty",
+      "clearing during database recovery keeps hidden dismissal rows"
+    ]
+  },
+  "artifact": {
+    "id": 18036227327,
+    "bytes": 8329,
+    "sha256": "fa55ffca0d6985ab0e1651e5e76418cc0d899d8b8d39e4c82d2b0b3499d4e870",
+    "entries": 8,
+    "independently_downloaded": true,
+    "crc_verified": true,
+    "xml_sha256": "ba43fb89fc7360f6a0addaebfdfa566598270985f2afeaa78dc348425c78b135"
+  },
+  "limits": [
+    "Robolectric provider/store verification, not physical launcher or offline cleanup",
+    "Does not prove account changes during in-flight network requests are rejected",
+    "No installed or optimized package acceptance on this descendant"
+  ]
+}
