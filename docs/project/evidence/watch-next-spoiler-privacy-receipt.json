@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "scope": "Watch Next spoiler privacy and same-account dismissal preservation component",
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "c61165486fccdcd587db973a819c2f5741db94f0",
+  "tree": "913d0c4557fde310edd86638e26bbefdbe75d491",
+  "parent": "1f486afd7917f172320c3a9e6b56797bba05ac61",
+  "qualified_base": "ee47a76d4535a40593472659a6c207e4bb4b980f",
+  "workflow_head": "814c5a184d379391c1d30362a9f8b9d6e050b4d5",
+  "run_id": 52270814575,
+  "job_id": 161647088250,
+  "artifact_id": 18039753371,
+  "archive_bytes": 8410,
+  "archive_sha256": "0dc36c26dee83cc46e25596b5c71ed3da802eb1bb198bdb8af75327ab2581699",
+  "archive_entries": 8,
+  "crc_valid": true,
+  "xml_sha256": "ac57b0e6910fc0efb422e4e8f36f31abebf34bca9e1d5c69110dc834aadade1d",
+  "cases": [
+    "hidden rows and concurrent dismissals survive verified cleanup",
+    "unknown policy stays unsafe until verified clear",
+    "unreadable provider cannot claim safe cleanup"
+  ],
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 5m 51s",
+  "limits": [
+    "component tests only",
+    "not actual offline runtime",
+    "no immediate cleanup guarantee",
+    "no full physical or optimized TV acceptance"
+  ]
+}
