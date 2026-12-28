@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 622 checkpoint
+# Current delivery evidence register — revision 623 checkpoint
+
+**Revision 623 upgrade harness correction:** prior workflow used a stale harness commit assertion; exact new helper and commit now pinned, retry requires completed preflight failure and skipped assembly in [52388492385](https://github.com/decopa-eng/eRKVision/actions/runs/52388492385). No duplicate build or product code change; installed upgrade remains TESTING.
 
 **Revision 622 F-084 actual Android migration:** [52383450309](https://github.com/decopa-eng/eRKVision/actions/runs/52383450309) actual API35 Room/Keystore method, three ordered markers, zero crashes, verified raw archive ([receipt](evidence/credential-android-migration-receipt.json)). One optimized phone same-signer upgrade with retained synthetic Jellyfin account now TESTING; no production version/signing change or owner data access.
 
