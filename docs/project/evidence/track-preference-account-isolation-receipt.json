@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "scope": "Account-isolated series and session track preferences",
+  "qualification": "SOFTWARE_QUALIFIED (bounded application service)",
+  "source": "2753c35fd99912b9a4a9c438e64618d6ca46ac1b",
+  "tree": "1541d60240fe7d0a77be9e71e5412e93a6b88f88",
+  "parent": "caede02ae2ef50324ad973b1b3294bbea66c865d",
+  "workflow_head": "2ad02a27fae2ac2735f5d8a697acfdaba11a4075",
+  "run_id": 52339341413,
+  "job_id": 161878325683,
+  "artifact_id": 18068656834,
+  "archive_bytes": 6860,
+  "archive_entries": 9,
+  "archive_crc_valid": true,
+  "archive_sha256": "b5c7dd165111ff80c61115d5dbb15479d256e4490e3f87f246897374e67aa72d",
+  "xml_sha256": "8656f85cd703b3ecce7bc9b8d43e313b9f959f85c043bbb6324a62341b624fdb",
+  "paths": [
+    "upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferences.kt",
+    "upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/TrackPreferencesTest.kt"
+  ],
+  "cases": 42,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "build": "BUILD SUCCESSFUL in 2m 15s",
+  "limits": [
+    "Bounded application service; not already-running repository writes or full account lifecycle",
+    "Existing Gradle and compiler warnings retained"
+  ]
+}
