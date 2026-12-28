@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "scope": "Jellyfin account-bound crypto primitive and tracked production credential reference inventory",
+  "qualification": "SOFTWARE_QUALIFIED (bounded JVM software-key envelope)",
+  "source": "52ef7700c45921ddac1cb50de69e5ff88aff69c2",
+  "tree": "9fbba7ba78e1bb81cdf5810091591f2f27a06f48",
+  "parent": "cfd486f59eb651c87762074b5980d73e11713764",
+  "workflow_head": "23c59123d5eb0a8f20f885decbd50cf27dd281cc",
+  "run_id": 52377387909,
+  "job_id": 162008806594,
+  "artifact_id": 18084531576,
+  "archive_bytes": 8196,
+  "archive_entries": 11,
+  "archive_crc_valid": true,
+  "archive_sha256": "bcb288bb17a87f9b8d81c9dfb518a04b95473f63d66260627c0d73b537a499e5",
+  "xml_sha256": "840f247c153919907ecc57b81ec150ea383c53c22fcdb3947b05dd66bb8b81bd",
+  "inventory_sha256": "ca5a01175d318ad5640b2323859e381c8b48e86cc2b4d87a4394a2ecf8af79f2",
+  "files_scanned": 1954,
+  "reference_counts": {
+    "token_reference": 129,
+    "user_row_and_mapper": 23,
+    "server_relation": 17,
+    "dao_user_access": 25,
+    "database_wiring": 55,
+    "credential_storage": 31,
+    "sql_users": 10
+  },
+  "cases": 6,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "test_seconds": 0.09,
+  "prerequisite_booleans": 3,
+  "build": "BUILD SUCCESSFUL in 3m 5s",
+  "limits": [
+    "Actual JVM software key only; AndroidKeyStore implementation compiled but not exercised",
+    "Lexical reference inventory is not exhaustive semantic call graph",
+    "No migration, database wiring or existing user credential encryption on this primitive candidate"
+  ]
+}
