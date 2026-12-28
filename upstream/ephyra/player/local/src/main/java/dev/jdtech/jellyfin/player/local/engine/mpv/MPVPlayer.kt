@@ -40,6 +40,7 @@ import androidx.media3.common.util.Clock
 import androidx.media3.common.util.ListenerSet
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.Util
+import dev.jdtech.jellyfin.application.log.service.PlaybackLog
 import dev.jdtech.jellyfin.player.local.mapping.startAudioLanguage
 import dev.jdtech.jellyfin.settings.domain.Constants
 import dev.jdtech.jellyfin.player.local.engine.SessionAudioDelayPreview
@@ -204,7 +205,7 @@ class MPVPlayer(
         object : MPVLib.LogObserver {
             override fun logMessage(prefix: String, level: Int, text: String) {
                 // CE (#961): mpv's and FFmpeg's warnings and errors, for the playback log in About.
-                Timber.tag("mpv").d("${mpvLevelName(level)} $prefix: ${text.trim()}")
+                Timber.tag("mpv").d(PlaybackLog.safeDiagnosticText("${mpvLevelName(level)} $prefix: ${text.trim()}"))
                 if (MpvErrorRecovery.shouldCollectFailureLog(prefix, level, text)) {
                     post {
                         val message = "$prefix: ${text.trim()}"
@@ -216,7 +217,7 @@ class MPVPlayer(
                                 onLoadError(loadState.failure)
                             }
                             MpvLoadState.Logged.AFTER_FAILURE ->
-                                Timber.w("mpv, after the failed load: $message")
+                                Timber.w("mpv, after the failed load: ${PlaybackLog.safeDiagnosticText(message)}")
                         }
                         streamBreak.onErrorLog(prefix, text, SystemClock.elapsedRealtime())
                     }
@@ -784,7 +785,7 @@ class MPVPlayer(
         // #445: a lost connection reaches the end of the file too. It must not end the item,
         // report it finished or advance to the next one.
         val outcome = streamBreak.atEndOfFile(currentDurationMs)
-        Timber.d("mpv end of file, $streamBreak, duration $currentDurationMs: $outcome")
+        Timber.d("mpv end of file, $streamBreak, duration $currentDurationMs, broken=${outcome is MpvStreamBreak.Outcome.Broken}")
         if (outcome is MpvStreamBreak.Outcome.Broken) {
             onStreamBroken(outcome)
             return
@@ -1092,16 +1093,17 @@ class MPVPlayer(
      */
     private fun onLoadError(failure: MpvLoadState.Failure) {
         val message = failure.message
+        val diagnostic = message?.let { PlaybackLog.safeDiagnosticText(it) }
         // #446: without an error line the message stays null, so the UI shows its own
         // (localized) text instead of an English sentence from here.
         Timber.e(
-            "mpv could not open the file: ${message ?: "no error logged before END_FILE"}" +
+            "mpv could not open the file: ${diagnostic ?: "no error logged before END_FILE"}" +
                 " (mpv error ${failure.mpvError})",
         )
         // #474: a reload after a network error that fails is a network error again.
         // #576: so is a first load that could not connect.
         val errorCode = errorRecovery.loadErrorCode(message, failure.errors, failure.mpvError)
-        failPlayback(PlaybackException(message, null, errorCode))
+        failPlayback(PlaybackException(diagnostic, null, errorCode))
     }
 
     /**
@@ -1113,13 +1115,14 @@ class MPVPlayer(
      * keep-open holds it at the end of the file; prepare() loads it again.
      */
     private fun onStreamBroken(broken: MpvStreamBreak.Outcome.Broken) {
+        val diagnostic = PlaybackLog.safeDiagnosticText(broken.message)
         Timber.e(
-            "mpv lost the stream at ${broken.positionMs} / $currentDurationMs ms: ${broken.message}",
+            "mpv lost the stream at ${broken.positionMs} / $currentDurationMs ms: $diagnostic",
         )
         currentPositionMs = broken.positionMs
         failPlayback(
             PlaybackException(
-                broken.message,
+                diagnostic,
                 null,
                 broken.errorCode,
             ),
@@ -1323,7 +1326,7 @@ class MPVPlayer(
             fetchSubtitleFiles()
             return
         }
-        Timber.w("Subtitle file download failed: $name: ${error.message}")
+        Timber.w("Subtitle file download failed: $name: ${error.javaClass.simpleName}")
         if (subtitles.downloadFailed(url, retriable)) {
             handler.postDelayed({ if (!released) fetchSubtitleFiles() }, SUBTITLE_RETRY_DELAY_MS)
         }

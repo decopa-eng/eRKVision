@@ -174,20 +174,7 @@ class PlaybackLog(
         }
     }
 
-    private fun clean(line: String): String {
-        // Bound the regex input under the lock. If cutting inside a URL authority,
-        // the missing '@' could otherwise expose the beginning of a long credential.
-        val scanLimit = (maxLineLength.toLong() * 4).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val bounded = line.take(scanLimit)
-        val safe = if (bounded.length < line.length) {
-            bounded.replace(INCOMPLETE_AUTHORITY, "$1…")
-        } else {
-            bounded
-        }
-        val redacted = redact(safe)
-        return if (redacted.length <= maxLineLength) redacted
-        else redacted.take(maxLineLength - 1) + "…"
-    }
+    private fun clean(line: String): String = boundedRedact(line, maxLineLength, singleLine = false)
 
     companion object {
         private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
@@ -230,6 +217,31 @@ class PlaybackLog(
                 .replace(URL_SUFFIX, "$1$2…")
                 .replace(AUTHORIZATION, "$1…")
                 .replace(SECRET, ::hideValue)
+
+        /**
+         * Bounded, single-line diagnostic for untrusted native error messages passed to UI or
+         * platform loggers. Classify the original error separately; never use the sanitized
+         * display text as a recovery decision. Masks recognized secrets, not arbitrary payloads.
+         */
+        fun safeDiagnosticText(message: String): String =
+            boundedRedact(message, 400, singleLine = true)
+
+        private fun boundedRedact(line: String, maxLineLength: Int, singleLine: Boolean): String {
+            // Bound the regex input under the lock. If cutting inside a URL authority,
+            // the missing '@' could otherwise expose the beginning of a long credential.
+            val scanLimit = (maxLineLength.toLong() * 4).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            val prefix = line.take(scanLimit)
+            val bounded = if (singleLine) prefix.replace('\r', ' ').replace('\n', ' ') else prefix
+            val safe = if (bounded.length < line.length) {
+                bounded.replace(INCOMPLETE_AUTHORITY, "$1…")
+            } else {
+                bounded
+            }
+            val redacted = redact(safe)
+            return if (redacted.length <= maxLineLength) redacted
+            else redacted.take(maxLineLength - 1) + "…"
+        }
+
 
         /** The error and its causes, one line each: class, message and where it was thrown. */
         fun causeChain(error: Throwable): List<String> {

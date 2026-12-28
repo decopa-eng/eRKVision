@@ -223,6 +223,25 @@ class PlaybackLogTest {
     }
 
     @Test
+    fun `native diagnostic masks recognized credentials before publication`() {
+        val raw = "stream: Failed to open https://alice:secret@host.example/video?api_key=synthetic-token"
+        assertEquals("stream: Failed to open https://…@host.example/video?…", PlaybackLog.safeDiagnosticText(raw))
+        assertEquals("ffmpeg: http: HTTP error 403 Forbidden", PlaybackLog.safeDiagnosticText("ffmpeg: http: HTTP error 403 Forbidden"))
+        val folded = PlaybackLog.safeDiagnosticText("Authorization: Bearer\r\n synthetic-secret")
+        assertEquals("Authorization: …", folded)
+        assertFalse("synthetic-secret" in folded)
+    }
+
+    @Test
+    fun `native diagnostic bounds input before truncation without leaking partial authority`() {
+        val huge = "stream: https://alice:synthetic-prefix-" + "x".repeat(5000) + "@host.example/video"
+        val safe = PlaybackLog.safeDiagnosticText(huge)
+        assertEquals("stream: https://…", safe)
+        assertEquals(400, PlaybackLog.safeDiagnosticText("x".repeat(600)).length)
+        assertEquals("", PlaybackLog.safeDiagnosticText(""))
+    }
+
+    @Test
     fun `tokens and query strings never reach the log`() {
         val cases =
             mapOf(
