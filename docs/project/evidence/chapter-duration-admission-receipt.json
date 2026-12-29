@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-29",
+  "feature": "F-068",
+  "classification": "SOFTWARE_QUALIFIED",
+  "source": "6230b2f6acd83d45a5b3f2cf9675064c8b66e210",
+  "tree": "7f6056508cadc9a337765c2a5bde489afe6ada62",
+  "parent": "ddd808e1f7c316248f95fdae20f6b1dab343d705",
+  "base": "4e9d9994b28e8bc172f61d5b42ac01f0ad798fbe",
+  "workflow": "3a15896f8af5c640d9d0b6e83a93be7b94ad055d",
+  "run": 52524507946,
+  "job": 162502045748,
+  "artifact": {
+    "id": 18145362900,
+    "bytes": 6717,
+    "entries": 10,
+    "crcValid": true,
+    "sha256": "c98bc6cedfaaef34e9a32bf9227b6df767235b6f2fb5e6fb3f02309d277f6f0d"
+  },
+  "rawXml": {
+    "cases": 12,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "actualTasks": [
+    ":domain:compileKotlin",
+    ":domain:test",
+    ":player:local:compileDebugKotlin"
+  ],
+  "build": "BUILD SUCCESSFUL in 3m 52s",
+  "playerLines": 2422,
+  "lineLimit": 2424,
+  "limits": [
+    "Installed chapter dialog and seek behavior remain open.",
+    "Invalid displayed marker rows not hidden; original server indices retained.",
+    "No physical or final feature acceptance."
+  ]
+}
