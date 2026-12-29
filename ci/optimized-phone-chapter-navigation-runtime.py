@@ -14,7 +14,7 @@ adb, tree, until = (profile[k] for k in ("adb", "tree", "until"))
 tap_any, edit, hide_ime = (phone[k] for k in ("tap_any", "edit", "hide_ime_if_visible"))
 E = Path("evidence")
 PACKAGE = "com.decopa.erkvision"
-SERIES = "Chapters Show (2025)"
+SERIES = ("Chapters Show", "Chapters Show (2025)")
 NAMES = ("Opening", "Part One", "Part Two", "Credits")
 TICKS = (0, 600_000_000, 1_800_000_000, 3_000_000_000)
 TARGET = 1_800_000_000
@@ -30,7 +30,7 @@ def snapshot(name, root):
 
 def catalog(observer):
     rows = observer("/Items?recursive=true&includeItemTypes=Episode&fields=Chapters")["Items"]
-    rows = [row for row in rows if row.get("SeriesName") == SERIES]
+    rows = [row for row in rows if row.get("SeriesName") in SERIES]
     if len(rows) != 2 or {row.get("IndexNumber") for row in rows} != {1, 2}:
         return None
     for row in rows:
