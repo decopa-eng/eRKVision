@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
-      SOURCE_SHA: ca8cb8a69b75f76d12be9b70d0d468830ff08ba1
+      SOURCE_SHA: 4e9d9994b28e8bc172f61d5b42ac01f0ad798fbe
       ANDROID_SERIAL: emulator-5554
       EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
       EPHYRA_TEST_SERVER_PORT: '8096'
@@ -25,23 +25,23 @@ jobs:
         run: |
           set -euo pipefail
           mkdir evidence
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52512524794 | jq -e '.id==52512524794 and .head_sha=="2bd6128e6a2274b05cfd7049f8b7985ae6a23e09" and .path==".github/workflows/tv-subtitle-picker-handler-routing.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52512524794/artifacts | jq -e 'any(.artifacts[]; .id==18140842339 and .size_in_bytes==9474 and .digest=="sha256:3a8afb812cc06c169265b934a76b1e4fcf5c4d9bb21c304a04db87a3f305141f")' > evidence/predecessor-artifact.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52510686851 | jq -e '.id==52510686851 and .head_sha=="e049ce822144289f011c76a5fa1a2f260b2f2bff" and .path==".github/workflows/optimized-tv-subtitle-content-fallback.yml" and .status=="completed" and .conclusion=="failure"' > evidence/prior-preflight-gate.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52510686851/artifacts | jq -e 'any(.artifacts[]; .id==18140851720 and .size_in_bytes==5632 and .digest=="sha256:a734920e94150e86679e6c62058f80ab57239fe2c84fe45e4726333e88d8b74b")' > evidence/prior-preflight-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52514561074 | jq -e '.id==52514561074 and .head_sha=="fab54a1d95895eb1702ae291de57c143220c83ef" and .path==".github/workflows/tv-subtitle-picker-handler-routing.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52514561074/artifacts | jq -e 'any(.artifacts[]; .id==18142062998 and .size_in_bytes==9534 and .digest=="sha256:1bbe858c7ea3891959858e89ab2526604d56f2024221d07a65f136521e07c9d8")' > evidence/predecessor-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52513534988 | jq -e '.id==52513534988 and .head_sha=="2ec9ecd1b351e888165709e60489d0ecc9276292" and .path==".github/workflows/optimized-tv-subtitle-content-fallback.yml" and .status=="completed" and .conclusion=="failure"' > evidence/prior-preflight-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52513534988/artifacts | jq -e 'any(.artifacts[]; .id==18142495337 and .size_in_bytes==6717 and .digest=="sha256:533e2d48e72a3e8ca46fa2a9722a552ca3dc8c54337ab447cd41e56a0cb58be3")' > evidence/prior-preflight-artifact.json
           git init project
-          timeout 240 git -C project fetch --depth=6 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/tv-subtitle-picker-handler-routing
+          timeout 240 git -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/tv-subtitle-stub-admission
           test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
           git -C project checkout --detach "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = 0bde7180a4c1f9c252a62a2a59a069fd11d07219
-          test "$(git -C project rev-parse HEAD~5)" = 120aaec22b7aef7699ab1e1f1c6ce2182be8f13d
-          git -C project rev-parse HEAD HEAD^{tree} HEAD~5 > evidence/source.txt
+          test "$(git -C project rev-parse HEAD^{tree})" = d6206ce99a177aa9ecfdcee668c6e6c226374ded
+          test "$(git -C project rev-parse HEAD~2)" = ca8cb8a69b75f76d12be9b70d0d468830ff08ba1
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~2 > evidence/source.txt
           grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/tv/build.gradle.kts
           grep -F 'isShrinkResources = true' project/upstream/ephyra/app/tv/build.gradle.kts
           git init harness
-          timeout 180 git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 55e15325c1c444d46c6e0a43f506205b7b070dfe
+          timeout 180 git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 2a3c8cdd819bedf39514a351b3d38871bd37ad76
           git -C harness checkout --detach FETCH_HEAD
-          test "$(git -C harness rev-parse HEAD)" = 55e15325c1c444d46c6e0a43f506205b7b070dfe
+          test "$(git -C harness rev-parse HEAD)" = 2a3c8cdd819bedf39514a351b3d38871bd37ad76
           test "$(git -C harness hash-object 'ci/boot-android-emulator.sh')" = 152568247066b1c4b5499edfa36c4f566d891ea4
           test "$(git -C harness hash-object 'ci/jellyfin-cross-device-smoke.py')" = 9399c207d729d4327977e86cf2e0086a5fb06777
           test "$(git -C harness hash-object 'ci/jellyfin-phone-smoke.py')" = 0254a452a41fbd49e038554a332b3eabdc09c56e
@@ -51,11 +51,11 @@ jobs:
           test "$(git -C harness hash-object 'ci/prepare-tv-emulator.sh')" = 1317e7313f75ebdd482caa155a58216a46f28702
           test "$(git -C harness hash-object 'ci/tv-profile-smoke.py')" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
           test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-provider-smoke.py')" = 82a9d3064961f3cda91be8ab1ab094bf23843a6e
-          test "$(git -C harness hash-object 'ci/tv-subtitle-content-fallback-runtime.py')" = 7caaffe234d7c15ddcb6bea1b409adafe226c4f8
+          test "$(git -C harness hash-object 'ci/tv-subtitle-content-fallback-runtime.py')" = 2b99931bc59d96314a826ed1ed8f7d5e1359db46
           test "$(git -C harness hash-object 'ci/tv-subtitle-fixture/AndroidManifest.xml')" = ca1cfa290733349d0918585af29af67a826183ac
           test "$(git -C harness hash-object 'ci/tv-subtitle-fixture/PickSubtitle.java')" = a348146b2e44412c0bcc255733ee3fc6519d4183
           test "$(git -C harness hash-object 'ci/tv-subtitle-fixture/SubtitleProvider.java')" = e2d6fae3965dec77ebfada77b9f449ba981009ed
-          printf '%s\n' 55e15325c1c444d46c6e0a43f506205b7b070dfe 152568247066b1c4b5499edfa36c4f566d891ea4 9399c207d729d4327977e86cf2e0086a5fb06777 0254a452a41fbd49e038554a332b3eabdc09c56e d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10 04b3bb9c39fb8243eac0592758d9a5de22f827cf f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f 1317e7313f75ebdd482caa155a58216a46f28702 15de8aa72407efc001b7a006c6dda2e5ccba6639 82a9d3064961f3cda91be8ab1ab094bf23843a6e 7caaffe234d7c15ddcb6bea1b409adafe226c4f8 ca1cfa290733349d0918585af29af67a826183ac a348146b2e44412c0bcc255733ee3fc6519d4183 e2d6fae3965dec77ebfada77b9f449ba981009ed > evidence/harness.txt
+          printf '%s\n' 2a3c8cdd819bedf39514a351b3d38871bd37ad76 152568247066b1c4b5499edfa36c4f566d891ea4 9399c207d729d4327977e86cf2e0086a5fb06777 0254a452a41fbd49e038554a332b3eabdc09c56e d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10 04b3bb9c39fb8243eac0592758d9a5de22f827cf f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f 1317e7313f75ebdd482caa155a58216a46f28702 15de8aa72407efc001b7a006c6dda2e5ccba6639 82a9d3064961f3cda91be8ab1ab094bf23843a6e 2b99931bc59d96314a826ed1ed8f7d5e1359db46 ca1cfa290733349d0918585af29af67a826183ac a348146b2e44412c0bcc255733ee3fc6519d4183 e2d6fae3965dec77ebfada77b9f449ba981009ed > evidence/harness.txt
           python3 -m py_compile harness/ci/tv-subtitle-content-fallback-runtime.py
           python3 - <<'PY'
           from pathlib import Path
