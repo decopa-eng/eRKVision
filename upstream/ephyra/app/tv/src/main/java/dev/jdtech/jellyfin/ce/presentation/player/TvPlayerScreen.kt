@@ -948,15 +948,20 @@ fun TvPlayerScreen(
                             try {
                                 val document = ActivityResultContracts.OpenDocument().createIntent(context, arrayOf("*/*"))
                                 val content = ActivityResultContracts.GetContent().createIntent(context, "*/*")
-                                fun available(intent: android.content.Intent): Boolean {
-                                    val handler = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
-                                    return documentPickerHandlerAvailable(handler?.packageName, handler?.name)
+                                fun route(intent: android.content.Intent): android.content.Intent? {
+                                    val pm = context.packageManager
+                                    fun candidate(info: android.content.pm.ActivityInfo?): TvSubtitleHandler? {
+                                        if (info == null || !info.exported || !info.enabled ||
+                                            !documentPickerHandlerAvailable(info.packageName, info.name)) return null
+                                        return TvSubtitleHandler(info.packageName, info.name)
+                                    }
+                                    val preferred = candidate(pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo)
+                                    val candidates = pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                                        .mapNotNull { candidate(it.activityInfo) }
+                                    val handler = chooseTvSubtitleHandler(preferred, candidates) ?: return null
+                                    return intent.setClassName(handler.packageName, handler.className)
                                 }
-                                val intent = when (chooseTvSubtitlePicker(available(document)) { available(content) }) {
-                                    TvSubtitlePickerRoute.OPEN_DOCUMENT -> document
-                                    TvSubtitlePickerRoute.GET_CONTENT -> content
-                                    null -> null
-                                }
+                                val intent = route(document) ?: route(content)
                                 if (intent == null) {
                                     subtitlePicker.finish(null, null)
                                     showSubtitleFailure(DeviceSubtitleFailure.UNREADABLE)
