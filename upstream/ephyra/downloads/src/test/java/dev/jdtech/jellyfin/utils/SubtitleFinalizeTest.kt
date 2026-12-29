@@ -290,6 +290,37 @@ class SubtitleFinalizeTest {
         assertTrue(File(subtitle.path).exists())
     }
 
+    @Test
+    fun `repair does not rename subtitles outside owned storage or through a linked parent`() {
+        val source = finishedSource()
+        val original = subtitleRow(source, downloadId = SUBTITLE_ID)
+        val outside = File(context.cacheDir, "outside-finalize-subtitle").apply { mkdirs() }
+        val target = File(outside, "foreign.srt.download")
+        writeSubtitle(target.path)
+        val originalBytes = target.readBytes()
+        val link = File(root, "linked-finalize-subtitle")
+        Files.createSymbolicLink(link.toPath(), outside.toPath())
+        try {
+            for (parent in listOf(outside, link)) {
+                val row = original.copy(path = File(parent, target.name).absolutePath)
+                streams[original.id] = row
+                runBlocking { downloader().finalizeFinishedMediaStreams() }
+                assertEquals(row.path, streams.getValue(original.id).path)
+                assertEquals(0, pathUpdates.get())
+                assertTrue(target.readBytes().contentEquals(originalBytes))
+                assertFalse(File(outside, "foreign.srt").exists())
+            }
+        } finally {
+            Files.deleteIfExists(link.toPath())
+            outside.deleteRecursively()
+        }
+        streams[original.id] = original
+        writeSubtitle(original.path)
+        runBlocking { downloader().finalizeFinishedMediaStreams() }
+        assertFinalized(original)
+        assertEquals(1, pathUpdates.get())
+    }
+
     private fun assertFinalized(row: MediaStreamEntity) {
         val finalPath = row.path.removeSuffix(".download")
         assertEquals(finalPath, streams.getValue(row.id).path)
