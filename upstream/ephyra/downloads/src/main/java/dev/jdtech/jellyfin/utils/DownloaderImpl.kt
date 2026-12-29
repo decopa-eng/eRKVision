@@ -420,18 +420,23 @@ class DownloaderImpl(
     }
 
     override suspend fun cancelDownload(item: Item, downloadId: Long) {
-        // First, and even when the row is already gone: a resume started while the queue entry
-        // was being removed (#426) must not keep writing.
-        engine.cancel(downloadId)
-        val source = downloadSources.sourceByDownloadId(downloadId) ?: return
+        val source = downloadSources.sourceByDownloadId(downloadId)
+        if (source == null) {
+            // A resume started while the queue entry was being removed (#426)
+            // must not keep writing, even when its row is already gone.
+            engine.cancel(downloadId)
+            return
+        }
+        // A stale or mismatched caller must not interrupt another item's transfer.
         if (source.itemId != item.id) return
         val current = downloadSources.sources(item.id)
-        val target = current.singleOrNull { it.id == source.id } ?: return
-        if (target.path != source.path || target.downloadId != downloadId) return
+        val target = current.singleOrNull { it.downloadId == downloadId } ?: return
+        if (target.id != source.id || target.path != source.path) return
         val siblings = current.filter { it.id != target.id }
         if (siblings.isNotEmpty()) {
             removeSourcePreservingSiblings(target, siblings, deleteFiles = true)
         } else {
+            engine.cancel(downloadId)
             deleteItem(item, downloadSources.itemSource(target))
         }
     }
