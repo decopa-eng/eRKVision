@@ -788,18 +788,18 @@ constructor(
                 return@launch
             }
 
-            streamSwitches.onQueueReplaced(startItem.streamCap)
-            items = listOfNotNull(startItem).toMutableList()
-            currentMediaItemIndex = items.indexOf(startItem)
+            val mediaItem = stageInitialMediaItem(
+                build = { startItem.buildMediaItemWithoutReport() },
+                onFailure = { error ->
+                    Timber.e(error, "Failed to prepare the initial media item")
+                    eventsChannel.trySend(PlayerEvents.PlayerError.startFailed(error))
+                },
+            ) ?: return@launch
+            ensureActive()
 
-            val mediaItems = mutableListOf<MediaItem>()
-            try {
-                for (item in items) {
-                    mediaItems.add(item.toMediaItem())
-                }
-            } catch (e: Exception) {
-                Timber.e(e)
-            }
+            streamSwitches.onQueueReplaced(startItem.streamCap)
+            items = mutableListOf(startItem)
+            currentMediaItemIndex = 0
 
             val startPosition =
                 PlayQueue.startPositionMs(
@@ -809,7 +809,8 @@ constructor(
 
             // Read the series track choice alongside buffering.
             startItem.seriesId?.let { trackPreferences.readAhead(it) }
-            player.setMediaItems(mediaItems, 0, startPosition)
+            playbackReporter.onStreamQueued(startItem.toReportedStream())
+            player.setMediaItems(listOf(mediaItem), 0, startPosition)
             player.prepare()
             player.play()
 
@@ -821,10 +822,13 @@ constructor(
     private fun engineConfig() = PlayerEngineConfig(mediaHttpClient.client(), subtitleOffsetUs::get,
         itemDurationUs::get, ::subtitleDelayUsFor, viewModelScope)
 
+    private fun PlayerItem.buildMediaItemWithoutReport(): MediaItem =
+        buildPlaybackMediaItem(artworkUri?.let { resolveArtworkUri(it) },
+            subtitleConfigurations(this, deviceSubtitles.of(itemId), texts.externalSubtitle))
+
     private fun PlayerItem.toMediaItem(): MediaItem {
         playbackReporter.onStreamQueued(toReportedStream())
-        return buildPlaybackMediaItem(artworkUri?.let { resolveArtworkUri(it) },
-            subtitleConfigurations(this, deviceSubtitles.of(itemId), texts.externalSubtitle))
+        return buildMediaItemWithoutReport()
     }
 
     /** CE (#131): restart at a queued item; the normal transition loads neighbours. */
