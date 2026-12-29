@@ -1,0 +1,81 @@
+name: Player initial media admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/player-start-media-admission.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Pin qualified cumulative base and exact startup candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52473213877 | jq -e '.id==52473213877 and .head_sha=="c27a9652b422eeed713952c30c27cd056dbe2b37" and .path==".github/workflows/download-cancel-version-preservation.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52473213877/artifacts | jq -e 'any(.artifacts[]; .id==18123364179 and .size_in_bytes==7643 and .digest=="sha256:9b71a84df0b6bd463b7de97234320a8425e566b9548f194b9f20a7c0f4c949e0")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/player-start-media-admission
+          test "$(git -C project rev-parse FETCH_HEAD)" = e131b021c38d0715c4aa73ecccff3eebcc4104a2
+          git -C project checkout --detach e131b021c38d0715c4aa73ecccff3eebcc4104a2
+          test "$(git -C project rev-parse HEAD^)" = a541ef0bbe948f99356f454c6461568ced0be047
+          test "$(git -C project rev-parse HEAD~2)" = 38f99c150888a7d529bac9525e5cd57b93076633
+          test "$(git -C project rev-parse HEAD~3)" = 31a1bd95fd7fe3fe657d3d8f52de3450fcfd1476
+          test "$(git -C project rev-parse HEAD~3^{tree})" = f7243dd8f57d08b1a6bb6febf727f1187c1fb2f3
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 > evidence/source.txt
+          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackMediaItems.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerErrorTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackMediaItems.kt')" = 0d7882331dc733854c3869535d57020c6a9cc506
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = a1b58f7eaba1141f16271e7dbdcddc59d7500339
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/presentation/PlayerErrorTest.kt')" = eb6f80b53922fbfb34626889ba0314656e886d07
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise media startup admission and existing error contract
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.presentation.PlayerErrorTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require eight exact passing cases and actual player compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["a failed start has nothing loaded and keeps the failure's message","a failed start without a message still has nothing loaded","a start that returned no item has nothing loaded","a playback error on a loaded item keeps the player","a playback error without an item has nothing loaded","initial media construction failure reports once without admitting an empty item","successful initial construction returns the exact prepared item without an error","cancelled initial construction propagates without publishing a startup error"])
+          root=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==8
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.player.local.presentation.PlayerErrorTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":player:local:compileDebugKotlin",":player:local:testDebugUnitTest"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"e131b021c38d0715c4aa73ecccff3eebcc4104a2","cases":8,"failures":0,"errors":0,"skips":0,"limits":"Initial media construction helper and existing error mapping, not installed startup or offline playback diagnosis."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: player-start-media-admission-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
