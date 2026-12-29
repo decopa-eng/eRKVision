@@ -1,0 +1,79 @@
+name: TMDB artwork key allocation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tmdb-artwork-key-allocation.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Pin measured base and exact artwork key candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52495963534 | jq -e '.id==52495963534 and .head_sha=="438245ffb45af5bf3ded8b87a26a0cca576ef43d" and .path==".github/workflows/tmdb-artwork-allocation-measurement.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52495963534/artifacts | jq -e 'any(.artifacts[]; .id==18132929020 and .size_in_bytes==7345 and .digest=="sha256:9e73756eae9ca964d44147aa9b7aeeede8dec0269d891583e66c5bcb3383a9f6")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/tmdb-artwork-key-allocation
+          test "$(git -C project rev-parse FETCH_HEAD)" = c50ff907e1ac19b3c820e9ade57ade91e06bd66a
+          git -C project checkout --detach c50ff907e1ac19b3c820e9ade57ade91e06bd66a
+          test "$(git -C project rev-parse HEAD^{tree})" = 3c65feb5115c29317923a62ca7686992eae30a42
+          test "$(git -C project rev-parse HEAD^)" = fe09165071070ff3964adf1728d2c77592e0a85c
+          test "$(git -C project rev-parse HEAD~2)" = f7b42473b59078e1a493b763fa86d44d7fe62f02
+          test "$(git -C project rev-parse HEAD~2^{tree})" = dcc457335576a53e9b64ebc9d71d1ad07401ead8
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCache.kt' 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCacheTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCache.kt')" = 9f5babbf317587493ffd126ee2d5d3f3facff278
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCacheTest.kt')" = 4b298d44d9ec8659c7cd4cb5a6e62cf05ab4fede
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise historical filename compatibility and affected cache operations
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :metadata:tmdb:test --tests "dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkCacheTest.existingSha256FileNamesRemainReadableAndWritable" --tests "dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkCacheTest.artworkReopensWithoutNetworkAndExpires" --tests "dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkCacheTest.countAndByteQuotaEvictOldestOnly" --tests "dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkCacheTest.rejectUnsafeUrlAndInvalidBytesWithoutMutation" --tests "dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkCacheTest.replacementAndClearAreScoped" --tests "dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkCacheTest.abandonedAtomicWriteIsRecoveredButForeignFileIsNotRemoved" --tests "dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkCacheTest.unexpectedFileOrSymlinkFailsClosed" 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact seven passing cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["existingSha256FileNamesRemainReadableAndWritable","artworkReopensWithoutNetworkAndExpires","countAndByteQuotaEvictOldestOnly","rejectUnsafeUrlAndInvalidBytesWithoutMutation","replacementAndClearAreScoped","abandonedAtomicWriteIsRecoveredButForeignFileIsNotRemoved","unexpectedFileOrSymlinkFailsClosed"])
+          root=pathlib.Path("project/upstream/ephyra/metadata/tmdb/build/test-results/test")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==7
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkCacheTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":metadata:tmdb:compileKotlin",":metadata:tmdb:test"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"c50ff907e1ac19b3c820e9ade57ade91e06bd66a","cases":7,"failures":0,"errors":0,"skips":0,"limits":"Historical SHA256 filename compatibility and affected JVM cache contract; incremental CPU/allocation improvement not yet measured."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tmdb-artwork-key-allocation-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/metadata/tmdb/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
