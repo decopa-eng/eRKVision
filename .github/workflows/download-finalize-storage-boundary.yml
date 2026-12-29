@@ -1,0 +1,80 @@
+name: Download finalization storage boundary
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/download-finalize-storage-boundary.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Pin exact cumulative source and prior resume qualification
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52459107869 | jq -e '.id==52459107869 and .head_sha=="2ee0574f3666540c9661fe4f0851d04e080fc5a9" and .path==".github/workflows/download-resume-storage-boundary.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52459107869/artifacts | jq -e 'any(.artifacts[]; .id==18117154808 and .size_in_bytes==6194 and .digest=="sha256:e04eaf83feaedb8403ed5da884c72aaadcd3d8e0973ad234315c70a588742f7d")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=7 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/download-finalize-storage-boundary
+          test "$(git -C project rev-parse FETCH_HEAD)" = 59571feacf2304a22ee8b6a7d777da24040abf3e
+          git -C project checkout --detach 59571feacf2304a22ee8b6a7d777da24040abf3e
+          test "$(git -C project rev-parse HEAD^)" = 6f4395c6c85dd24e62d9c54d4002b4bae0f6cdcd
+          test "$(git -C project rev-parse HEAD~2)" = 2dbd803bfd45ba8ce2082039084cf8ad356bc02c
+          test "$(git -C project rev-parse HEAD~3)" = de7c5df92003bef0e1e672b1f841271e59e02e58
+          test "$(git -C project rev-parse HEAD~6)" = e010601c5770a07e5a1ae67f8142cb89df2b9611
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 HEAD~6 > evidence/source.txt
+          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt' 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/DownloadFinalizeFailureTest.kt' 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/SubtitleFinalizeTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt')" = 9b56f1fb59b5fb093b51df5245eeee207ef9cd02
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/DownloadFinalizeFailureTest.kt')" = 5ef9e58cd3d9dce4f3fc31fd14346a7ce5d27bbd
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/SubtitleFinalizeTest.kt')" = 6a81df61e18e3c089cfbdba80cc06cb47b19046b
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise video finalization and subtitle repair admission
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :downloads:testDebugUnitTest --tests dev.jdtech.jellyfin.utils.DownloadFinalizeFailureTest --tests dev.jdtech.jellyfin.utils.SubtitleFinalizeTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact 26 passing finalization cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.utils.DownloadFinalizeFailureTest":["a finished download finalizes as before","a failed rename keeps the finished file and its row, and retry finalizes it","existing final file is preserved and the completed partial remains for retry","a failed Room write puts the file back under its download name","a failed subtitle write does not fail a finalized video","recovery does not promote a linked final file to completed video","a download renamed when the app stopped is finalized at the next start, not resumed","a download renamed when the app stopped is not resumed while its Room write fails","the orphan sweep finalizes a download renamed when the app stopped, if it runs first","a download stopped during its transfer is still resumed at the next start","a download the engine has not finished is not finalized","a row that has its final name already is finalized without touching the disk","a finished subtitle whose rename fails loses its row, and the video is finalized","recovery does not promote files outside owned storage or through a linked parent"],"dev.jdtech.jellyfin.utils.SubtitleFinalizeTest":["finishing the video finalizes its finished subtitle","a subtitle still downloading when the video finishes is finalized when it finishes","a job that gives up leaves the subtitle for the start-up repair","the job stops when the download is deleted","the repair renames a subtitle an older build left, and a second run changes nothing","the repair does not promote a linked final subtitle","the repair only updates the row when the file was already renamed","the repair leaves a subtitle whose transfer failed","the repair leaves a download in progress and a subtitle with no file","the orphan sweep finalizes an old leftover subtitle and keeps it","the orphan sweep keeps an old subtitle it may not rename","repair does not rename subtitles outside owned storage or through a linked parent"]}
+          root=pathlib.Path("project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==26
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for cls,names in expected.items() for n in names}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":downloads:compileDebugKotlin",":downloads:testDebugUnitTest"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"59571feacf2304a22ee8b6a7d777da24040abf3e","cases":26,"failures":0,"errors":0,"skips":0,"limits":"Static owned path finalization and recovery, not hostile concurrent replacement or installed media playback."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: download-finalize-storage-boundary-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
