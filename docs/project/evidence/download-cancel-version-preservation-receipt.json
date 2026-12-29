@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "31a1bd95fd7fe3fe657d3d8f52de3450fcfd1476",
+  "tree": "f7243dd8f57d08b1a6bb6febf727f1187c1fb2f3",
+  "parents": [
+    "49fcacde87b22d7088d4f3feae96fc11a1dde558",
+    "c8a17ae91f4189055648bf6ac27c9b00a8bd53bb"
+  ],
+  "workflow": "c27a9652b422eeed713952c30c27cd056dbe2b37",
+  "run": 52473213877,
+  "job": 162329645492,
+  "artifact": {
+    "id": 18123364179,
+    "bytes": 7643,
+    "sha256": "9b71a84df0b6bd463b7de97234320a8425e566b9548f194b9f20a7c0f4c949e0",
+    "unique_entries": 10,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 25,
+    "resume_and_cancel": 15,
+    "orphan_sweep": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 3.582
+  },
+  "actual_tasks": [
+    ":downloads:compileDebugKotlin",
+    ":downloads:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 3m 17s",
+  "scope": "Static version cancellation and shared orphan cleanup, not atomic queue mutation or arbitrary cross-item aliases."
+}
