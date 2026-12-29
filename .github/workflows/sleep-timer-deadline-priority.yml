@@ -1,0 +1,82 @@
+name: Sleep timer deadline priority
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sleep-timer-deadline-priority.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Pin qualified countdown base and exact sleep timer candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52500488522 | jq -e '.id==52500488522 and .head_sha=="564fc37bb1035f2d3e388e53d3b50f8201582641" and .path==".github/workflows/up-next-autoplay-rearm.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52500488522/artifacts | jq -e 'any(.artifacts[]; .id==18135592481 and .size_in_bytes==4710 and .digest=="sha256:3bf057f2dfb16cdec02c1249ec7e4d9ae2b0dfd2a81736f0f7fe9a2227a60818")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/sleep-timer-deadline-priority
+          test "$(git -C project rev-parse FETCH_HEAD)" = 607f977b15e9da58cdee6bbe4830bc2c8948d614
+          git -C project checkout --detach 607f977b15e9da58cdee6bbe4830bc2c8948d614
+          test "$(git -C project rev-parse HEAD^{tree})" = d7588e07a5752d23c0e1d5b7311793db09c6ee69
+          test "$(git -C project rev-parse HEAD^)" = 9b39d8fc2ba966d6c1195624e4fd6c77e4b66383
+          test "$(git -C project rev-parse HEAD~2)" = d5324efc3dffcfb036fc8b7ada47dabd0f5352dc
+          test "$(git -C project rev-parse HEAD~3)" = c730514360e04329b4b9454bba7276e89c8b2692
+          test "$(git -C project rev-parse HEAD~4)" = 28553812be160d9e46e6c510a28fd2a4c32e8390
+          test "$(git -C project rev-parse HEAD~4^{tree})" = 389f496085b47101be2e697639641654e9500916
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 HEAD~4 > evidence/source.txt
+          git -C project diff --name-only HEAD~4 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemSteps.kt' 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemStepsTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemSteps.kt')" = 553ec1db7e66e2e41bebb3d4d86905f594a134dc
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/EndOfItemStepsTest.kt')" = 0dbdb681f0b14f32cf4cbf9e371a7684d5c5e436
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = af5703f58db8b24c067e2573349dd584c5fed530
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise end decisions and compile actual local player
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :domain:test --tests dev.jdtech.jellyfin.domain.playback.rule.EndOfItemStepsTest :player:local:compileDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact sixty-two passing decisions and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["paused up next does not consume the automatic advance","E1 the sleep timer at the end of the item takes the end, without the autoplay wait","E2 a sleep timer that fired earlier takes the end, on the last item too","E3 the sleep timer comes before a cancelled card","E4 a cancelled card ends the item without the autoplay wait","E5 a card cancelled for another item does not count","E6 a cancelled card on the last item takes the normal path","E7 the last item takes the normal path and counts no advance","E8 with a next item the autoplay setting is awaited for the ended item","E9 autoplay off ends the item without advancing","E10 autoplay on goes on to the advance","E11 a slow answer after the user moved on leaves nothing to do","E12 a sleep timer set during a slow answer takes priority","a timer fired during the autoplay wait keeps the item paused","cancelling up next during the autoplay wait stops advancement","invalidated same-item end never advances or closes after a late answer","invalidated end cannot fire a new timer or honor cancellation","a late answer cannot stop a different item even with new local controls","E13 below both thresholds the advance goes on and is counted","E14 the count threshold asks, with the deadline on the monotonic clock","E15 inactivity and the prompt deadline share a monotonic clock","E16 without a next item the advance is not counted","elapsed threshold card and confirmation agree on the same timeline","due duration takes natural end before the periodic tick including last item","duration due during autoplay wait wins but stale context still loses","due duration hides countdown and refuses advance before counting or prompting","duration due at outro admission or after wait stops automatic next item","C1 a confirmed prompt starts the tracker again at elapsed time and goes on","C2 a confirmed prompt without a next item does not go on","a duration timer due at confirmation takes precedence at the exact boundary","end of item and fired sleep timer holds take precedence at confirmation","a not yet due duration timer does not block timely confirmation","U1 an episode with a next item counts down in the window with autoplay","U2 without autoplay the card shows without a countdown","U3 not an episode, no card","U4 no next item in the queue or in the player, no card","U5 an idle or ended player, no card","U6 the sleep timer at the end of the item, no card","U7 the still-watching prompt on screen, no card","U8 with autoplay, a prompt due at the next advance hides the card, on the elapsed clock","U9 without autoplay, a prompt due at the next advance does not hide the card","U10 an unknown duration, no card","U11 a countdown that runs out in an outro advances once, through the prompt","U12 with the card turned off, no card and no countdown, with or without autoplay","O8 with the card turned off, an outro skip to the next item follows autoplay","O1 a skip to a position is done at once, whatever the sleep timer","O2 the sleep timer takes an outro skip to the next item","O3 an outro skip to the next item updates the card first","O4 a card that counts down takes the outro over","O5 a card without a countdown leaves the skip to autoplay, which is off","O6 a cancelled card ends the item","O7 automatic outro routes through the still watching policy","O8 a countdown advance must not be handled twice","O9 the outro decision respects the resolved autoplay preference","late outro wait rejects stale context even with sleep timer","late outro wait gives timer precedence over paused intent","late outro wait only updates card with current playing intent","S1 play at the end of the same item goes on to the next one, autoplay unread","S2 play after a seek back of more than two seconds plays on","S3 play on another item plays on","S4 play at the end of the last item plays on","S5 play with an unknown duration plays on"])
+          root=pathlib.Path("project/upstream/ephyra/domain/build/test-results/test")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==62
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.domain.playback.rule.EndOfItemStepsTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":domain:compileKotlin",":domain:test",":player:local:compileDebugKotlin"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"607f977b15e9da58cdee6bbe4830bc2c8948d614","cases":62,"failures":0,"errors":0,"skips":0,"limits":"Exact elapsed deadline priority at automatic end decisions plus actual player compilation; not installed timer or scheduling acceptance."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sleep-timer-deadline-priority-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/domain/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
