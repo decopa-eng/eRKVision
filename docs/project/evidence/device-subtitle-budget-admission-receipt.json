@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-059"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "dd30095cf011706e97286b3b5ff4f20a425dc8ab",
+  "tree": "93e623809831f5200f4186d1bb3121a3662ff6fa",
+  "parents": [
+    "8d925152d5425263bd015475f2f019cca7445500",
+    "d219dd6bb8cb36692e50da35154d4e0b60bb467d"
+  ],
+  "workflow": "33c6deb8d905aed348e5fde4e474be388e8c630c",
+  "run": 52490624547,
+  "job": 162387578593,
+  "artifact": {
+    "id": 18132700661,
+    "bytes": 7124,
+    "sha256": "b16e9663cd32aebfd3b3c6b94cbdc06aa719aac90662ddf03acfb05f0e7f67fa",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 0.127
+  },
+  "actual_tasks": [
+    ":player:local:compileDebugKotlin",
+    ":player:local:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 3m32s",
+  "scope": "Existing 5 MiB device text subtitle read budget; no oversized append, at most one probe byte, nonprogress and invalid counts refused, retained UTF-8/UTF-16 behavior. Not measured PSS, full parser heap bound or remote bitmap subtitle limit."
+}
