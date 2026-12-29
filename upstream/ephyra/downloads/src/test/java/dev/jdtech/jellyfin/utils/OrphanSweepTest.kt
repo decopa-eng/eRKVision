@@ -345,6 +345,44 @@ class OrphanSweepTest {
         assertTrue(deleted.isEmpty())
     }
 
+    @Test
+    fun `inventory read failure leaves earlier missing source rows and files untouched`() {
+        val missing = source(File(root, "missing.mkv"))
+        val orphan = file("ordinary/orphan.mkv")
+        val cover = artwork(orphanId)
+        val active = source(file("active.mkv.download")).copy(
+            id = "active".toMediaSourceId(), downloadId = 8L,
+        )
+        for (failedQuery in listOf("getActiveDownloadSources", "getMediaStreamsBySourceId", "getAllItemIds")) {
+            val deleted = mutableListOf<String>()
+            val dao = fakeProxy(
+                ServerDatabaseDao::class.java.classLoader,
+                arrayOf(ServerDatabaseDao::class.java),
+            ) { _, method, args ->
+                if (method.kotlinName == failedQuery &&
+                    (failedQuery != "getMediaStreamsBySourceId" || args!![0].toString() == "active"))
+                    throw IllegalStateException("inventory read failed")
+                when (method.kotlinName) {
+                    "getCompletedDownloadSources" -> listOf(missing)
+                    "getActiveDownloadSources" -> listOf(active)
+                    "getMediaStreamsBySourceId" -> emptyList<Any>()
+                    "getAllItemIds" -> listOf(trackedId)
+                    "getSources" -> listOf(missing, active)
+                    "getMovieOrNull", "getEpisodeOrNull" -> null
+                    "deleteMediaStreamsBySourceId" -> Unit
+                    "deleteSource" -> deleted.add(args!![0].toString()).let {}
+                    else -> throw NotImplementedError(method.kotlinName)
+                }
+            } as ServerDatabaseDao
+            val failure = runCatching { runBlocking { downloader(dao).sweepOrphans() } }
+            assertTrue(failure.isFailure, failedQuery)
+            assertTrue(deleted.isEmpty(), failedQuery)
+            assertTrue(orphan.exists(), failedQuery)
+            assertTrue(cover.exists(), failedQuery)
+            assertTrue(File(active.path).exists(), failedQuery)
+        }
+    }
+
     private fun database(sources: List<ItemSourceEntity> = emptyList(), failOn: String? = null) =
         fakeProxy(
             ServerDatabaseDao::class.java.classLoader,
