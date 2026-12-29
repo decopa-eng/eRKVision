@@ -38,6 +38,23 @@ def snapshot(name, root):
     (E / (name + ".xml")).write_bytes(ET.tostring(root, encoding="utf-8"))
 
 
+def notification_deny_position(root):
+    # API35 Google permission controller uses U+2019 in its English label.
+    # Never dismiss a different permission or tap a foreign/ambiguous button.
+    if root is None:
+        return None
+    controller = "com.google.android.permissioncontroller"
+    nodes = [n for n in root.iter("node") if n.get("package") == controller]
+    titles = [n for n in nodes if n.get("text") == "Allow eRKVISION to send you notifications?"]
+    buttons = [n for n in nodes
+               if n.get("resource-id", "") == controller + ":id/permission_deny_button"
+               and n.get("text", "").replace("\u2019", "'") == "Don't allow"
+               and n.get("enabled") == "true" and n.get("clickable") == "true"]
+    if len(titles) == 1 and len(buttons) == 1:
+        return legacy["center"](buttons[0].get("bounds", ""))
+    return None
+
+
 def media_state(raw):
     # Only use the tested package's unique active media-session block. Do not
     # mistake a different package's playing state for actual local playback.
@@ -109,13 +126,11 @@ def run():
             return None
         # Permission prompt is optional; decline notification delivery only,
         # never a data or storage permission. Download does not depend on it.
-        buttons = [n for n in root.iter("node")
-                   if n.get("package") == "com.google.android.permissioncontroller"
-                   and n.get("resource-id", "").endswith(":id/permission_deny_button")
-                   and n.get("text") in ("Don't allow", "İzin verme")
-                   and n.get("enabled") == "true" and n.get("clickable") == "true"]
-        if len(buttons) == 1 and legacy["center"](buttons[0].get("bounds", "")):
-            press(legacy["center"](buttons[0].get("bounds", "")))
+        position = notification_deny_position(root)
+        if position is not None:
+            snapshot("notification-permission-prompt", root)
+            press(position)
+            print("Observed and declined synthetic app notification permission", flush=True)
             return None
         return root if labels(root, (TITLE,)) and action(root, ("Delete download", "İndirileni sil")) else None
 
