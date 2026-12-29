@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-059",
+    "F-061"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "c50ff907e1ac19b3c820e9ade57ade91e06bd66a",
+  "tree": "3c65feb5115c29317923a62ca7686992eae30a42",
+  "parents": [
+    "fe09165071070ff3964adf1728d2c77592e0a85c",
+    "f7b42473b59078e1a493b763fa86d44d7fe62f02"
+  ],
+  "workflow": "210688b0a623e9d718d49c80ff7b9fc0d71ee4a1",
+  "run": 52497544225,
+  "job": 162410865861,
+  "artifact": {
+    "id": 18135810189,
+    "bytes": 4738,
+    "sha256": "c9984f15b27dca908735b0c69271db3f974a6f334c0d108d2e8e2f6e44dd3229",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 0.166
+  },
+  "actual_tasks": [
+    ":metadata:tmdb:compileKotlin",
+    ":metadata:tmdb:test"
+  ],
+  "build": "SUCCESSFUL in 2m 28s",
+  "scope": "Historical SHA256 filename compatibility and affected JVM cache contract; incremental CPU/allocation improvement not yet measured."
+}
