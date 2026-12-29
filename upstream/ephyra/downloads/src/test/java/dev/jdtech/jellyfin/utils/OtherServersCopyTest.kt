@@ -22,6 +22,10 @@ import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadFailure
+import dev.jdtech.jellyfin.domain.downloads.model.DownloadFiles
+import dev.jdtech.jellyfin.domain.downloads.rule.buildDownloadPath
+import dev.jdtech.jellyfin.domain.downloads.rule.guessExtension
 import dev.jdtech.jellyfin.models.EpisodeEntity
 import dev.jdtech.jellyfin.models.ItemSourceEntity
 import dev.jdtech.jellyfin.models.MovieEntity
@@ -396,6 +400,72 @@ class OtherServersCopyTest {
 
         assertIs<DownloadStart.Failed>(start)
         assertMovieKept(file)
+    }
+
+    @Test
+    fun `fresh download refuses linked leaves before replacing the other server copy`(): Unit = runBlocking {
+        val file = storeMovie(SERVER_A)
+        val movie = database.getMovie(movieId).toMovie(database, userB)
+        val source = serverSource(1L)
+        server = { name ->
+            when (name) {
+                "PlaybackMedia.getMediaSources" -> listOf(source)
+                "PlaybackMedia.getServerSegments" -> emptyList<Any>()
+                else -> throw IllegalStateException(name)
+            }
+        }
+        current(SERVER_B)
+        val root = dir.parentFile!!
+        val destination = File(root, DownloadFiles.partialPath(buildDownloadPath(movie, source.id, guessExtension(source.path))))
+        destination.parentFile!!.mkdirs()
+        val outside = File(context.cacheDir, "fresh-outside-video").apply { writeText("keep") }
+        val missing = File(context.cacheDir, "fresh-missing-video")
+        assertFalse(missing.exists())
+        try {
+            for (target in listOf(outside, missing)) {
+                Files.createSymbolicLink(destination.toPath(), target.toPath())
+                try {
+                    val start = downloader.downloadItem(movie, sourceId = source.id)
+                    assertEquals(DownloadFailure.StorageUnavailable, assertIs<DownloadStart.Failed>(start).reason)
+                    assertMovieKept(file)
+                    assertTrue(Files.isSymbolicLink(destination.toPath()))
+                    assertEquals("keep", outside.readText())
+                    assertFalse(missing.exists())
+                } finally {
+                    Files.deleteIfExists(destination.toPath())
+                }
+            }
+        } finally {
+            outside.delete()
+        }
+    }
+
+    @Test
+    fun `fresh download refuses a linked root and preserves the existing copy`(): Unit = runBlocking {
+        val file = storeMovie(SERVER_A)
+        val movie = database.getMovie(movieId).toMovie(database, userB)
+        val source = serverSource(1L)
+        server = { name ->
+            when (name) {
+                "PlaybackMedia.getMediaSources" -> listOf(source)
+                "PlaybackMedia.getServerSegments" -> emptyList<Any>()
+                else -> throw IllegalStateException(name)
+            }
+        }
+        current(SERVER_B)
+        val root = dir.parentFile!!
+        val moved = File(root.parentFile, "moved-download-root")
+        assertTrue(root.renameTo(moved))
+        try {
+            Files.createSymbolicLink(root.toPath(), moved.toPath())
+            val start = downloader.downloadItem(movie, sourceId = source.id)
+            assertEquals(DownloadFailure.StorageUnavailable, assertIs<DownloadStart.Failed>(start).reason)
+            assertMovieKept(file)
+            assertEquals("video", File(moved, file.relativeTo(root).path).readText())
+        } finally {
+            Files.deleteIfExists(root.toPath())
+            assertTrue(moved.renameTo(root))
+        }
     }
 
     private object Online : NetworkConnectivity {
