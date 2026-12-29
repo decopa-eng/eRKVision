@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "59571feacf2304a22ee8b6a7d777da24040abf3e",
+  "tree": "28f8a503a3794999aee8de5d60a2d8bb0f49ac36",
+  "parents": [
+    "6f4395c6c85dd24e62d9c54d4002b4bae0f6cdcd",
+    "2dbd803bfd45ba8ce2082039084cf8ad356bc02c",
+    "de7c5df92003bef0e1e672b1f841271e59e02e58"
+  ],
+  "workflow": "ba5dfbff908ee1468ddbea49069363e2031f8d0c",
+  "run": 52460476020,
+  "job": 162287897272,
+  "artifact": {
+    "id": 18118923836,
+    "bytes": 7642,
+    "sha256": "9d7b2d11da371b29d176f1629b2777cc4fdcc133d0688b30a218b5a6142879fb",
+    "unique_entries": 10,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 26,
+    "video": 14,
+    "subtitle": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 5.457
+  },
+  "actual_tasks": [
+    ":downloads:compileDebugKotlin",
+    ":downloads:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 3m 51s",
+  "scope": "Mounted static finalization and recovery path admission; not hostile concurrent replacement or installed media playback."
+}
