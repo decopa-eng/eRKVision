@@ -70,6 +70,7 @@ import dev.jdtech.jellyfin.databinding.ActivityPlayerBinding
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
+import dev.jdtech.jellyfin.domain.playback.rule.pipDisplayAspect
 import dev.jdtech.jellyfin.film.presentation.season.SeasonState
 import dev.jdtech.jellyfin.film.presentation.season.SeasonViewModel
 import dev.jdtech.jellyfin.player.local.PlaybackSessionStore
@@ -1699,22 +1700,14 @@ class PlayerActivity : BasePlayerActivity() {
     }
 
     private fun pipParams(enableAutoEnter: Boolean): PictureInPictureParams {
-        val displayAspectRatio = Rational(binding.playerView.width, binding.playerView.height)
-
-        // videoSize is VideoSize.UNKNOWN (0x0) until the file is loaded, which would yield a NaN
-        // Rational and crash setAspectRatio. Bail with IAE so the existing call-site catches
-        // (setPictureInPictureParams / enterPictureInPictureMode both wrap in try { } catch (_:
-        // IAE)).
+        // Use display geometry (including non-square pixels), not encoded dimensions.
+        // Invalid or unknown sizes must not reach Android's PiP aspect validator.
         val videoSize = binding.playerView.player?.videoSize
-        val aspectRatio =
-            if (videoSize != null && videoSize.width > 0 && videoSize.height > 0) {
-                Rational(
-                    videoSize.width.coerceAtMost((videoSize.height * 2.39f).toInt()),
-                    videoSize.height.coerceAtMost((videoSize.width * 2.39f).toInt()),
-                )
-            } else {
-                throw IllegalArgumentException("Video size unknown, cannot build PiP params")
-            }
+        val ratio = videoSize?.let {
+            pipDisplayAspect(it.width, it.height, it.pixelWidthHeightRatio)
+        } ?: throw IllegalArgumentException("Video display size unknown, cannot build PiP params")
+        val aspectRatio = Rational(ratio.first, ratio.second)
+        val displayAspectRatio = Rational(binding.playerView.width, binding.playerView.height)
 
         val sourceRectHint =
             if (displayAspectRatio < aspectRatio) {
