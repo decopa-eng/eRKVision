@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "1f0ee3b512b482a0d8c958381607169d67ffa615",
+  "tree": "42142aa00a25dac5a447043dd9e60d55fa7b57ea",
+  "parents": [
+    "7b50dccd1d059ae20ad26403e47299081feee735",
+    "2a9a3c3f38250407093154b290f46b1e5c880ab8"
+  ],
+  "workflow": "1483208a9c34d4bb7b8883d12b3efde87c5da500",
+  "run": 52485920362,
+  "job": 162371756234,
+  "artifact": {
+    "id": 18128449144,
+    "bytes": 5155,
+    "sha256": "83b85a643a090a5b33fe499b7003a447f3f435dd1bf3f55106e5f54528cdc5d5",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 0.24
+  },
+  "actual_tasks": [
+    ":application:compileKotlin",
+    ":application:test"
+  ],
+  "build": "SUCCESSFUL in 2m24s",
+  "scope": "Distinct bulk queue input identity, order and pending-write/claim behavior using fake ports; not installed transfer or restored storage atomicity."
+}
