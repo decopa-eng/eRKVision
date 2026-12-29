@@ -127,6 +127,37 @@ class DownloadQueueCharacterisationTest {
             )
         }
 
+    @Test
+    fun `bulk duplicate item ids create one ordered entry and one persisted row each`() = runTest {
+        connectivity.online = false
+        val queue = queue()
+        queue.enqueueAll(listOf(second, first, second, first), maxBitrate = 1_000_000)
+
+        val entries = queue.entries.value
+        assertEquals(listOf(second.id, first.id), entries.map { it.id })
+        assertTrue(entries[0].addedAt < entries[1].addedAt)
+        assertEquals(listOf(second.id, first.id), downloader.savedPending.map { it.itemId })
+        assertTrue(entries.all { it.maxBitrate == 1_000_000 })
+    }
+
+    @Test
+    fun `bulk repeated smart item is claimed once while new items stay unique`() = runTest {
+        connectivity.online = false
+        val queue = queue()
+        queue.enqueue(first, maxBitrate = 2_000_000, smartQueued = true)
+        awaitEntry(queue, first) { it.waitingForNetwork }
+
+        queue.enqueueAll(listOf(first, second, first, second), maxBitrate = 1_000_000)
+
+        val entries = queue.entries.value
+        assertEquals(setOf(first.id, second.id), entries.map { it.id }.toSet())
+        assertEquals(2, entries.size)
+        assertFalse(entries.single { it.id == first.id }.smartQueued)
+        assertEquals(2_000_000, entries.single { it.id == first.id }.maxBitrate)
+        assertEquals(listOf("clearSmartQueued"), database.cleared(first.id))
+        assertEquals(listOf(first.id, second.id), downloader.savedPending.map { it.itemId })
+    }
+
     // Row 2: an enqueue of a failed or finished download starts it afresh.
 
     @Test
