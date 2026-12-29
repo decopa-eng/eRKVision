@@ -1,0 +1,68 @@
+{
+  "date": "2026-12-29",
+  "classification": "SOFTWARE_QUALIFIED",
+  "features": [
+    "F-025",
+    "F-071",
+    "F-076"
+  ],
+  "source": "4e9d9994b28e8bc172f61d5b42ac01f0ad798fbe",
+  "tree": "d6206ce99a177aa9ecfdcee668c6e6c226374ded",
+  "predecessor": "ca8cb8a69b75f76d12be9b70d0d468830ff08ba1",
+  "workflow": "fab54a1d95895eb1702ae291de57c143220c83ef",
+  "run": 52514561074,
+  "job": 162468387431,
+  "artifact": {
+    "id": 18142062998,
+    "bytes": 9534,
+    "entries": 11,
+    "crc": "valid",
+    "sha256": "1bbe858c7ea3891959858e89ab2526604d56f2024221d07a65f136521e07c9d8",
+    "verification": "Independently opened actual ZIP, raw XML, exact two paths and source/tree/parent, and actual Gradle task lines verified."
+  },
+  "tests": {
+    "cases": 10,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "actualTasks": [
+      ":app:tv:compileLibreDebugKotlin",
+      ":app:tv:testLibreDebugUnitTest"
+    ],
+    "build": "BUILD SUCCESSFUL in 5m 25s"
+  },
+  "preflightReplay": {
+    "sourceArtifact": 18142495337,
+    "method": "Local Python reproduction of matching harness resolver logic on archived raw text, not execution of product or original installed harness.",
+    "positive": 1,
+    "negative": 3,
+    "actualEligible": [
+      "dev.erkvision.ci.subtitlefixture/dev.erkvision.ci.subtitlefixture.PickSubtitle"
+    ],
+    "negativeCases": [
+      "empty inventory",
+      "missing fixture",
+      "unexpected eligible competing handler"
+    ],
+    "result": "PASS"
+  },
+  "limits": [
+    "No installed provider, real cue pixels, vendor or physical acceptance.",
+    "Only observed exact photo and stub components excluded; no universal picker guarantee."
+  ],
+  "next": {
+    "harness": "2a3c8cdd819bedf39514a351b3d38871bd37ad76",
+    "workflow": "19b3acb2d07e1b387e573888598f6524e53b33a9",
+    "run": 52515675006,
+    "status": [
+      {
+        "id": 162472169774,
+        "status": "in_progress",
+        "conclusion": null,
+        "active": [
+          "Boot fresh TV and install separate synthetic picker before product assembly"
+        ]
+      }
+    ]
+  }
+}
