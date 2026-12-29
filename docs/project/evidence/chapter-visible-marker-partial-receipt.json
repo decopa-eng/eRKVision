@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-29",
+  "classification": "DOMAIN_PASS_APP_COMPILE_FAILED",
+  "feature": "F-068",
+  "source": "8bc6755a9576d8b6754dca9c4555f1d10ae24143",
+  "tree": "c7b73bbe92a88ed2db8e1be0414ced1468090545",
+  "parent": "c9c3b321f53b934d4735ba4c45e96747e2945afd",
+  "base": "6230b2f6acd83d45a5b3f2cf9675064c8b66e210",
+  "workflow": "04a68822942fd594aa7864fc9e9ba973f961a640",
+  "run": 52526891718,
+  "job": 162510121439,
+  "artifact": {
+    "id": 18147047158,
+    "bytes": 8674,
+    "entries": 9,
+    "crcValid": true,
+    "sha256": "daf477dc661978f30094e2c9ef3b8b5415014c73c54033f4cff87d72d52ba5c5",
+    "verification": "Actual local ZIP opened, CRC and SHA256 independently checked, raw XML and source.txt read."
+  },
+  "rawXml": {
+    "cases": 14,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "timeSeconds": 0.283
+  },
+  "appCompile": {
+    "phone": "FAILED: missing ItemId asString extension imports in PlayerActivity.kt and ChapterListDialogFragment.kt",
+    "tv": "task observed; no combined success claimed",
+    "overall": "BUILD FAILED in 5m 3s"
+  },
+  "successor": {
+    "source": "c15f01be10f5e27de4cf5e27d0e43c13de8be83a",
+    "parent": "7537494ae3dba6b277d158a98a457a8f9ec145df",
+    "delta": "Two files, one import added in each; GitHub compare ahead 2, behind 0, no deletions. Domain and TV code unchanged.",
+    "workflow": "38abd4313a682cc845ffc80b06c470c5262d9762",
+    "run": 52528149743,
+    "status": "TESTING",
+    "newDomainTestsScheduled": 0
+  },
+  "limits": [
+    "No complete app compile or installed chapter acceptance yet.",
+    "Late duration changes remain a UI refresh gap, final seek checks current duration."
+  ]
+}
