@@ -1,0 +1,80 @@
+name: MPV subtitle color admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mpv-subtitle-color-admission.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Pin qualified source and exact MPV subtitle color delta
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52537766345 | jq -e '.id==52537766345 and .head_sha=="105a9fd5aaeee8257299e050d8b69e60b8c6cf0a" and .path==".github/workflows/subtitle-color-admission.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52537766345/artifacts | jq -e 'any(.artifacts[]; .id==18152006231 and .size_in_bytes==6423 and .digest=="sha256:be7ed280cfaac83f3ea6401e735bf220524c72eb1c5b676079d682e02f8cb408")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/mpv-subtitle-color-admission
+          test "$(git -C project rev-parse FETCH_HEAD)" = 1bd7f3064010a313f94d15fa9ea3e235676720b2
+          git -C project checkout --detach 1bd7f3064010a313f94d15fa9ea3e235676720b2
+          test "$(git -C project rev-parse HEAD^)" = cf858250e46829c2a183a655b6ba88712531143a
+          test "$(git -C project rev-parse HEAD^{tree})" = e7efd66e1f10fa44b14473269bab4f41717a2b61
+          test "$(git -C project rev-parse HEAD^^{tree})" = db1cd9c282a5efdb196e16448954934d8f2d9a46
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleOptions.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleOptionsTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleOptions.kt')" = 93ba07adf8a75664ba1203cb57e738163d17b699
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleOptionsTest.kt')" = cd37cd1d0d512a2473d135117f1198adc3036c6a
+          wc -l < project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt > evidence/player-lines.txt
+          test "$(cat evidence/player-lines.txt)" -le 2424
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise actual MPV subtitle option tests
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleOptionsTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact thirteen MPV subtitle option cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["override off leaves ASS styles to the track","override on forces the app style onto ASS tracks","the default style is white text with a black outline in a translucent box","font scale scales the font size and is clamped","a transparent background draws no box","a drop shadow without a box is drawn in the edge colour","a drop shadow gives way to the background box","no edge draws neither outline nor shadow","fonts map onto the fontconfig families","colours are normalised and bad ones fall back","colour grammar matches the shared caption parser","switching the override during playback selects the subtitle track again","a style change that keeps the override leaves the track alone"])
+          root=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==13
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleOptionsTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":player:local:compileDebugKotlin",":player:local:testDebugUnitTest"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"1bd7f3064010a313f94d15fa9ea3e235676720b2","cases":13,"failures":0,"errors":0,"skips":0,"limits":"MPV subtitle options and strict ASCII color grammar; no native or installed rendered style/position acceptance."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mpv-subtitle-color-admission-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
