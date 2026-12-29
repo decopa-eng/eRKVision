@@ -69,9 +69,11 @@ def offline_downloads_route(root):
     # explicitly implemented to dismiss the card without changing navigation.
     # Require the observed offline card, exact retry and download labels, and
     # no foreign dialog before using the unique owned close action.
-    if (len(labels(root, ("Downloads",))) >= 2 and labels(root, ("Retry",)) and
-        all(n.get("package") in (P, "android", "com.android.systemui")
-            for n in root.iter("node"))):
+    if (len(warning) == 1 and len(explanation) == 1 and
+        len(labels(root, ("Downloads",))) >= 2 and len(labels(root, ("Retry",))) == 1 and
+        not any("permissioncontroller" in (n.get("package") or "").lower()
+                or "documentsui" in (n.get("package") or "").lower()
+                for n in root.iter("node"))):
         position = action(root, ("Close",))
         if position is not None:
             return ("dismiss", position)
