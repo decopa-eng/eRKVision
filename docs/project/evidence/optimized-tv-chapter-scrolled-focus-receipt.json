@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-29",
+  "feature": "F-068",
+  "classification": "INSTALLED_PLAYBACK_AND_DIALOG_PARTIAL_FOCUS_VALIDATOR_FAILED",
+  "source": "c472e3116cbe033be6fce8ca5f53a029494a8fc6",
+  "tree": "7da6b71d1224723b0c9aabd2023164ab41c31030",
+  "workflow": "e2f69669d90ba932f94e8166d0062a265d328eb8",
+  "run": 52535458280,
+  "job": 162539473565,
+  "artifact": {
+    "id": 18151706861,
+    "bytes": 27361,
+    "entries": 26,
+    "crcValid": true,
+    "sha256": "0402dfe655b6d6ae38f881f1fb9b52e20d3ced57eb2fbc6b160e8bb8306155eb"
+  },
+  "build": "BUILD SUCCESSFUL in 6m 55s",
+  "unsignedSha256": "fd78fc60798c17eb7da7bbe82bd536a44843b0dd0e2704060445780c0d2fc213",
+  "signedInstalledSha256": "e82a85eb4b465316ebcdf0578860ae7f6dca3607ad99ee140015fb086d500be5",
+  "paused": {
+    "session": "2b00fe598a0bfc7f720f567e7ca6b174",
+    "item": "a972537fb8f4156e545bb40646c7352b",
+    "ticks": 7020000
+  },
+  "evidence": "Raw chapter-dialog-open XML has first row focused; actual timeout diagnostic shows focused Part Two 3:00 row and Part One/Credits, Opening scrolled out. Old validator required Opening visible even after scroll, falsely rejects. No OK or seek reached.",
+  "crash": {
+    "finalBytes": 20616,
+    "preproductBytes": 41202,
+    "observedFinalFatalProcess": "com.android.systemui",
+    "timestamp": "2026-12-29 13:58:12 device log",
+    "runtimeStarted": "2026-12-29 14:06",
+    "note": "SystemUI fatal before installation, not a product crash; previous logcat clear lacked explicit crash buffer selection."
+  },
+  "successor": {
+    "harness": "aab5476a7bacc63aff32ea51f65a3966708b26cb",
+    "blob": "9bc6a14dc3521ddb9f887bbd0b9669d199d57a49",
+    "workflow": "b7b2e928ed5767f05edfa9ebc3e0d5bfac6ff9a8",
+    "run": 52538948789,
+    "scope": "Unique focused enabled clickable owned row with target and timestamp; initial dialog checks retained; eight guard assertions, explicit preinstall crash archive/clear while package absent; no postinstall relaxation.",
+    "status": "TESTING"
+  },
+  "limits": "No actual chapter seek/resume or dynamic/phone/physical qualification."
+}
