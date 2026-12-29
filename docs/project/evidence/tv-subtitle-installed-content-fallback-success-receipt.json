@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-29",
+  "classification": "INSTALLED_SYNTHETIC_SCENARIO_QUALIFIED",
+  "features": [
+    "F-025",
+    "F-071",
+    "F-076"
+  ],
+  "source": "4e9d9994b28e8bc172f61d5b42ac01f0ad798fbe",
+  "tree": "d6206ce99a177aa9ecfdcee668c6e6c226374ded",
+  "parent": "ca8cb8a69b75f76d12be9b70d0d468830ff08ba1",
+  "harness": "bdd0ce93f1cede55752e9a6d718ab276638603d7",
+  "workflow": "9a86eef24e4454ba37825c03325a3424d171fd51",
+  "run": 52520092980,
+  "job": 162487054826,
+  "artifact": {
+    "id": 18145730694,
+    "bytes": 23520,
+    "entries": 40,
+    "uniqueEntries": 40,
+    "crc": "valid",
+    "sha256": "ae824f6eb2547577b8e3c879c62cedad1ea1248ae8c324f4b23caf35c813d796",
+    "verification": "Actual downloaded archive independently opened and checked; source, evidence, UI nodes, provider log, resolver snapshots, APK hash records and crash records inspected."
+  },
+  "build": {
+    "image": "system-images;android-36;google-tv;x86_64",
+    "result": "BUILD SUCCESSFUL in 6m 59s",
+    "unsignedApkSha256": "012182cc0dd292c16789390b223950d43c7f0fe5f4cde5d74f11786b3a5ef1c2",
+    "signedAndInstalledSha256": "97b660b473077e0f9c45bccaf08743e112d0c50884aa2c5b8a605804807cfca7",
+    "signatureScheme": "v3",
+    "disposableSignerSha256": "65c952191542d3cf389f4dea89ebab21f8947bb6c7c2e4a66adcdff908f3614b",
+    "note": "APK binaries were not retained; equality of CI hash records verified, not independent rehash of binaries."
+  },
+  "runtime": {
+    "documentHandler": "known_stub",
+    "defaultContentHandler": "com.google.android.photopicker/com.android.photopicker.PhotopickerGetContentActivity",
+    "actualFixture": "dev.erkvision.ci.subtitlefixture/dev.erkvision.ci.subtitlefixture.PickSubtitle",
+    "resolverSnapshotsEqual": true,
+    "disabledPhotoPackages": false,
+    "authenticatedCatalog": true,
+    "externalPickerDpad": true,
+    "focusedButton": {
+      "text": "SELECT SYNTHETIC SUBTITLE",
+      "class": "android.widget.Button",
+      "focused": true,
+      "clickable": true,
+      "enabled": true
+    },
+    "providerRead": "READ_OPEN_OK",
+    "track": "erkvision-tv-fixture.srt",
+    "trackAbsentBefore": true,
+    "trackPresentAfter": true,
+    "samePausedSession": true,
+    "advanceTicks": 38200000,
+    "advanceMs": 3820,
+    "posttestCrashBytes": 0,
+    "cleanupCrashBytes": 0,
+    "preproductCrash": "Two com.android.systemui fatal entries before product installation; recorded separately."
+  },
+  "uiSha256": {
+    "subtitle-before.xml": "3940de38fe423a2662254c9e4825febc602a82ff157c2f3e82b4520fa975c561",
+    "picker-focused.xml": "2494b4e67727a42d86ebfc177ab08168edf694827ee6cdfa37bc2c682efb455f",
+    "subtitle-import.xml": "dabe2c6b578df627991825340be98adb413ab261acc27fceeb144b6a2a164c5b"
+  },
+  "limits": [
+    "Controlled synthetic UTF-8 SRT provider; not stock vendor picker availability, cue pixels or Turkish legacy import on TV.",
+    "Same session progression based on successful exact runner assertion and archived result; no independent physical device execution.",
+    "No ZIP picker, full format matrix, physical AVR/display, owner signing or release acceptance. No full feature class promotion."
+  ]
+}
