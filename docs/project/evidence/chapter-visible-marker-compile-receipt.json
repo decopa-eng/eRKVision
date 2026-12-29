@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-29",
+  "classification": "SOFTWARE_QUALIFIED",
+  "feature": "F-068",
+  "source": "c15f01be10f5e27de4cf5e27d0e43c13de8be83a",
+  "tree": "ab08539d121558a7402a2bc7efddb76a27877759",
+  "parent": "7537494ae3dba6b277d158a98a457a8f9ec145df",
+  "base": "8bc6755a9576d8b6754dca9c4555f1d10ae24143",
+  "workflow": "38abd4313a682cc845ffc80b06c470c5262d9762",
+  "run": 52528149743,
+  "job": 162514398226,
+  "artifact": {
+    "id": 18146768210,
+    "bytes": 7255,
+    "entries": 7,
+    "crcValid": true,
+    "sha256": "0a56f9ba1df02194285c242498a35a860264d9851f0ebe557a333dcf9c85b508"
+  },
+  "actualTasks": [
+    ":app:phone:compileLibreDebugKotlin",
+    ":app:tv:compileLibreDebugKotlin"
+  ],
+  "build": "BUILD SUCCESSFUL in 4m 12s",
+  "priorDomain": {
+    "artifact": 18147047158,
+    "run": 52526891718,
+    "sha256": "daf477dc661978f30094e2c9ef3b8b5415014c73c54033f4cff87d72d52ba5c5",
+    "cases": 14,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "reused": true,
+    "newTestsRun": 0,
+    "verified": "Both local ZIP archives checked for exact digest and CRC, raw prior XML and current build task lines independently inspected."
+  },
+  "playerLines": 2422,
+  "limits": [
+    "No installed chapter UI acceptance.",
+    "Prior snapshot-only chapter row admission; late duration refresh separately under development."
+  ]
+}
