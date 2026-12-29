@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-025",
+    "F-071",
+    "F-076"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "120aaec22b7aef7699ab1e1f1c6ce2182be8f13d",
+  "tree": "75c9f93f6d53bfca4a835ace2f3aef5c7d9e40b7",
+  "parents": [
+    "3c7a212e727297a475b238819b11830138bf0155",
+    "f669ff40ebcef59e7711e5b0778f54f2d4ecd285",
+    "11ad6d1575107b8ea40b667b8421a5e8672e3167",
+    "c6fae733360762c78e5d4725e4b1e47f6ff73743"
+  ],
+  "workflow": "ed0b9a3ad5afef463f3744040c22725b150a7d34",
+  "run": 52507545461,
+  "job": 162444770877,
+  "artifact": {
+    "id": 18139113093,
+    "bytes": 13639,
+    "sha256": "84e9f03e86d0519ea650ed877d873508772cc9654fc640cbd249d515e3c5ba3c",
+    "unique_entries": 10,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "actual_tasks": [
+    ":app:tv:compileLibreDebugKotlin",
+    ":app:tv:testLibreDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 5m 49s",
+  "scope": "Picker route and ownership decisions, content URI admission and merged permission inventory; no installed provider, D-pad picker or actual cue rendering acceptance."
+}
