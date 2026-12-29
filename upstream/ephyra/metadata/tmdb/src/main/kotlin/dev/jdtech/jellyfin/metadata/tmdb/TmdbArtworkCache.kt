@@ -1,6 +1,6 @@
 package dev.jdtech.jellyfin.metadata.tmdb
 
-import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -95,21 +95,17 @@ class TmdbArtworkCache(
         val target = file(url)
         val files = inventory()
         if (target !in files) return@synchronized null
-        if (expired(target, nowMillis()) || target.length() !in 1L..maxImageBytes.toLong()) {
+        val length = target.length()
+        if (expired(target, nowMillis()) || length !in 1L..maxImageBytes.toLong()) {
             Files.delete(target.toPath())
             return@synchronized null
         }
-        val bytes = target.inputStream().use { input ->
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(8192)
-            while (true) {
-                val read = input.read(buffer)
-                if (read == -1) break
-                check(read > 0 && read <= maxImageBytes - out.size())
-                out.write(buffer, 0, read)
-            }
-            out.toByteArray()
-        }
+        // Allocate only the validated result size, not an expanding buffer and
+        // its final copy. Refuse a short or growing file rather than publishing
+        // bytes from a length that changed during the read.
+        val bytes = Files.newInputStream(target.toPath(), NOFOLLOW_LINKS).use { input ->
+            readExactArtwork(input, length.toInt(), maxImageBytes)
+        } ?: return@synchronized null
         if (!imageSignature(url, bytes)) {
             Files.delete(target.toPath())
             return@synchronized null
@@ -146,4 +142,17 @@ class TmdbArtworkCache(
     fun clear(): Unit = synchronized(lock) {
         inventory().forEach { Files.delete(it.toPath()) }
     }
+}
+
+/** One bounded allocation; neither a growing file nor a short read is a cache hit. */
+internal fun readExactArtwork(input: InputStream, length: Int, limit: Int): ByteArray? {
+    if (length !in 1..limit) return null
+    val bytes = ByteArray(length)
+    var offset = 0
+    while (offset < length) {
+        val count = input.read(bytes, offset, length - offset)
+        if (count <= 0 || count > length - offset) return null
+        offset += count
+    }
+    return if (input.read() == -1) bytes else null
 }
