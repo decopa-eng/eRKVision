@@ -11,6 +11,22 @@ class TvSubtitlePickerAdmissionTest {
     private val mediaPhoto = TvSubtitleHandler("com.google.android.providers.media.module", "com.android.providers.media.photopicker.PhotoPickerGetContentActivity")
     private val files = TvSubtitleHandler("example.files", "example.files.Picker")
     private val other = TvSubtitleHandler("example.other", "example.other.Picker")
+    private val documentsStub = TvSubtitleHandler("com.android.tv.frameworkpackagestubs", "com.android.tv.frameworkpackagestubs.Stubs\$DocumentsStub")
+    private val mediaStub = TvSubtitleHandler("com.android.tv.frameworkpackagestubs", ".Stubs\$MediaStub")
+
+    @Test
+    fun `observed five TV candidates admit only the real document handler`() {
+        val candidates = listOf(googlePhoto, mediaPhoto, documentsStub, files, mediaStub)
+        assertEquals(files, chooseTvSubtitleHandler(googlePhoto, candidates))
+        assertEquals(files, chooseTvSubtitleHandler(documentsStub, candidates))
+        assertEquals(files, chooseTvSubtitleHandler(mediaStub, candidates))
+        assertNull(chooseTvSubtitleHandler(mediaStub, candidates.filterNot { it == files }))
+        assertNull(chooseTvSubtitleHandler(documentsStub, listOf(documentsStub)))
+        assertNull(chooseTvSubtitleHandler(mediaStub, listOf(mediaStub)))
+        // Match exact component identity, not an arbitrary class-name suffix.
+        val real = TvSubtitleHandler("example.files", "example.files.Stubs\$MediaStub")
+        assertEquals(real, chooseTvSubtitleHandler(real, listOf(mediaStub, real)))
+    }
 
     @Test
     fun `both observed photo handlers are excluded in favor of a queried file handler`() {
