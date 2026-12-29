@@ -1,0 +1,78 @@
+name: Offline artwork HTTP integrity
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/offline-artwork-http-integrity.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Pin cumulative qualified source and exact artwork candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52469312044 | jq -e '.id==52469312044 and .head_sha=="142bc554afbd5c169dde95af58ad5b62ff9ec471" and .path==".github/workflows/offline-artwork-storage.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52469312044/artifacts | jq -e 'any(.artifacts[]; .id==18123296228 and .size_in_bytes==5670 and .digest=="sha256:c020e6fb8ccf73f3be300489a1905ff5b281632f4759ca83652633e569352b9d")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/offline-artwork-http-integrity
+          test "$(git -C project rev-parse FETCH_HEAD)" = 53e8b842ca46384faf28382ae5918d4df60027ee
+          git -C project checkout --detach 53e8b842ca46384faf28382ae5918d4df60027ee
+          test "$(git -C project rev-parse HEAD^)" = 82a93560b36dfbbea1140c864ebfabb5609fbadb
+          test "$(git -C project rev-parse HEAD~2)" = 92905691f4a9e4897c09199626dcca1071729323
+          test "$(git -C project rev-parse HEAD~2^{tree})" = a34a9c39f212f3c9bbca6638e2a24cd38b08f686
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/work/ImagesDownloaderWorker.kt' 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/OfflineArtworkStorageTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/work/ImagesDownloaderWorker.kt')" = c1bd991689c11532662214b0a4025c4cf1ca1bef
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/OfflineArtworkStorageTest.kt')" = 1b2318ce9b741ee2e5cc0a65d5f28a32ed0da572
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise real artwork file publication and offline availability
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :downloads:testDebugUnitTest --tests dev.jdtech.jellyfin.utils.OfflineArtworkStorageTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact seven passing cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["complete artwork is published once and visible to offline readers","empty and mismatched length bodies never appear as cached artwork","interrupted writes leave no visible file and can be retried","linked artwork leaf and directories cannot masquerade as valid cache files","opaque item and image names cannot escape the artwork directory","HTTP artwork fetch rejects partial responses and keeps the retry policy","declared length overrun stops consuming the body and removes staging file"])
+          root=pathlib.Path("project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==7
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.utils.OfflineArtworkStorageTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":downloads:compileDebugKotlin",":downloads:testDebugUnitTest"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"53e8b842ca46384faf28382ae5918d4df60027ee","cases":7,"failures":0,"errors":0,"skips":0,"limits":"Synthetic OkHttp interceptor HTTP admission and static file integrity; not live HTTP transport, image decoding, measured RAM or installed UI."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: offline-artwork-http-integrity-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
