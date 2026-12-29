@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "scope": "Automatic orphan sweep does not traverse static symbolic links",
+  "qualification": "SOFTWARE_QUALIFIED (JVM/Robolectric filesystem and cleanup)",
+  "source": "7333a0fac12b118f191c2ae70c504dd94e58c62c",
+  "tree": "1dd6339ee2594676def36da39bda535b3e95548c",
+  "parent": "108c9925b8da293dd234a1e5f1649e4c2764dc39",
+  "workflow_head": "a38d33f52f83a0954fd367e95229c51fb3e82444",
+  "workflow_blob": "39c0cc52312123ef5b9b59f2a63583b1a1654aa7",
+  "run_id": 52413061261,
+  "job_id": 162129648099,
+  "artifact_id": 18100145467,
+  "archive_bytes": 5793,
+  "archive_entries": 10,
+  "archive_crc_valid": true,
+  "archive_sha256": "eac403864baffb0192c599a3912ea27491c19f323ab5dfe904e2da17159bdc23",
+  "xml_sha256": "7660c49e605b10ae16b22dea08095c789fa424c3a102735c6e27e173da4c5204",
+  "prerequisite_booleans": 3,
+  "cases": 7,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "test_seconds": 1.805,
+  "build": "BUILD SUCCESSFUL in 3m 16s",
+  "downloads_compile": true,
+  "limits": [
+    "Static symbolic links in actual host filesystem; not concurrent path replacement or database-directed deletion",
+    "No installed storage acceptance"
+  ]
+}

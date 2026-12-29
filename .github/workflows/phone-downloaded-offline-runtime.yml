@@ -1,0 +1,206 @@
+name: Installed downloaded offline phone runtime
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/phone-downloaded-offline-runtime.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: erkvision-phone-downloaded-offline
+  cancel-in-progress: false
+jobs:
+  phone:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      SOURCE_SHA: 7333a0fac12b118f191c2ae70c504dd94e58c62c
+      ANDROID_SERIAL: emulator-5554
+      EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
+      EPHYRA_TEST_SERVER_PORT: '8096'
+      EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+    steps:
+      - name: Pin qualified cleanup source and exact synthetic runtime harness
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52413061261 | jq -e '.id==52413061261 and .head_sha=="a38d33f52f83a0954fd367e95229c51fb3e82444" and .path==".github/workflows/orphan-sweep-no-follow.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/orphan-sweep-no-follow.yml?ref=a38d33f52f83a0954fd367e95229c51fb3e82444' | jq -e '.sha=="39c0cc52312123ef5b9b59f2a63583b1a1654aa7"' > evidence/predecessor-workflow.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52413061261/artifacts | jq -e 'any(.artifacts[]; .id==18100145467 and .size_in_bytes==5793 and .digest=="sha256:eac403864baffb0192c599a3912ea27491c19f323ab5dfe904e2da17159bdc23")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/orphan-sweep-no-follow
+          test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
+          timeout 90 git -C project checkout --detach "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 1dd6339ee2594676def36da39bda535b3e95548c
+          test "$(git -C project rev-parse HEAD^)" = 108c9925b8da293dd234a1e5f1649e4c2764dc39
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          test "$(git -C project hash-object upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt)" = 8c9205dca4f06a3d4b597eec14abe6f80069a4f2
+          grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/phone/build.gradle.kts
+          grep -F 'isShrinkResources = true' project/upstream/ephyra/app/phone/build.gradle.kts
+          git init harness
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 01eaf11230ed1650e430c2ff922abff6fc9e59de
+          timeout 90 git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = 01eaf11230ed1650e430c2ff922abff6fc9e59de
+          test "$(git -C harness hash-object 'ci/phone-downloaded-offline-smoke.py')" = 8ff1076aa7c5f11be3619af861a65dd6f687c962
+          test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object ci/jellyfin-phone-smoke.py)" = 0254a452a41fbd49e038554a332b3eabdc09c56e
+          test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object ci/prepare-jellyfin-contract-fixture.py)" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
+          test "$(git -C harness hash-object ci/optimized-phone-subtitle-session-smoke.py)" = 5e13d96bebbc4d41e49723e2900ff732eae4aedf
+          python3 -m py_compile harness/ci/phone-downloaded-offline-smoke.py
+          python3 - <<'PY'
+          import ast,re
+          from pathlib import Path
+          path=Path("harness/ci/phone-downloaded-offline-smoke.py")
+          fn=next(n for n in ast.parse(path.read_text()).body if isinstance(n,ast.FunctionDef) and n.name=="media_state")
+          scope={"re":re,"P":"com.decopa.erkvision"}
+          exec(compile(ast.Module(body=[fn],type_ignores=[]),str(path),"exec"),scope)
+          parse=scope["media_state"]
+          row="  package=com.decopa.erkvision\n  active=true\n  state=PlaybackState {state=2, position=4321, buffered position=6000}\n"
+          assert parse(row)==(2,4321)
+          assert parse(row.replace("com.decopa.erkvision","foreign")) is None
+          assert parse(row+row) is None
+          assert parse(row.replace("active=true","active=false")) is None
+          assert parse(row.replace("position=4321","position=-1")) is None
+          Path("evidence/media-parser-preflight.txt").write_text("PASS owned unique active state; foreign, ambiguous, inactive and invalid positions rejected\n")
+          p=Path("harness/ci/phone-profile-smoke.py")
+          s=p.read_text()
+          old='PACKAGE = "com.decopa.erkvision.debug"'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'PACKAGE = "com.decopa.erkvision"'))
+          PY
+          echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-live-jellyfin" >> "$GITHUB_ENV"
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Assemble and sign one exact optimized phone package
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD BETA_BUILD
+          test ! -e keystore.properties
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          work="$RUNNER_TEMP/downloaded-offline"
+          mkdir -m 700 "$work"
+          trap 'rm -f "$work/fixture.p12"' EXIT
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias fixture -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable Offline Playback CI" >/dev/null 2>&1
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:phone:assembleLibreRelease 2>&1 | tee ../../../evidence/build.txt
+          grep -F 'BUILD SUCCESSFUL' ../../../evidence/build.txt
+          test -s app/phone/build/outputs/mapping/libreRelease/mapping.txt
+          sha256sum app/phone/build/outputs/mapping/libreRelease/mapping.txt > ../../../evidence/mapping.sha256
+          mapfile -t apks < <(find app/phone/build/outputs/apk/libre/release -name '*x86_64*.apk')
+          test "${#apks[@]}" -eq 1
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          "$bt/zipalign" -c -P 16 4 "${apks[0]}"
+          "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/phone.apk" "${apks[0]}"
+          "$bt/apksigner" verify --verbose --print-certs "$work/phone.apk" > ../../../evidence/signature.txt
+          grep -Fx Verifies ../../../evidence/signature.txt
+          grep -Fx 'Number of signers: 1' ../../../evidence/signature.txt
+          "$aapt" dump badging "$work/phone.apk" > ../../../evidence/badging.txt
+          grep -F "package: name='com.decopa.erkvision'" ../../../evidence/badging.txt
+          grep -Fx "native-code: 'x86_64'" ../../../evidence/badging.txt
+          sha256sum "$work/phone.apk" > ../../../evidence/apk.sha256
+          git diff --exit-code
+      - name: Prepare and start isolated synthetic Jellyfin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a project/upstream/ephyra/tools/test-server fixture
+          python3 harness/ci/prepare-jellyfin-contract-fixture.py fixture
+          bash -n fixture/setup.sh
+          python3 -m py_compile fixture/configure.py
+          docker pull "$EPHYRA_TEST_SERVER_IMAGE"
+          digest="$(docker image inspect "$EPHYRA_TEST_SERVER_IMAGE" --format '{{index .RepoDigests 0}}')"
+          [[ "$digest" =~ ^jellyfin/jellyfin@sha256:[0-9a-f]{64}$ ]]
+          export EPHYRA_TEST_SERVER_IMAGE="$digest"
+          echo "Resolved server image: $digest" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$digest" > evidence/server-image.txt
+          bash fixture/setup.sh up
+          test "$(docker inspect -f '{{range (index .HostConfig.PortBindings "8096/tcp")}}{{.HostIp}}:{{.HostPort}}{{end}}' "$EPHYRA_TEST_SERVER_NAME")" = '127.0.0.1:8096'
+          python3 fixture/user.py add contract --no-password
+          python3 - <<'PY'
+          import json, os, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=10) as response:
+              info = json.load(response)
+          assert info["StartupWizardCompleted"] is True
+          assert info["ProductName"] == "Jellyfin Server"
+          version = info["Version"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Jellyfin version: {version}\n")
+          PY
+      - name: Boot fresh API35 phone and verify installed APK
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          bash harness/ci/boot-android-emulator.sh "system-images;android-35;google_apis;x86_64" erkvision-optimized-subtitle
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test -z "$(adb shell pm path com.decopa.erkvision | tr -d '\r')"
+          adb shell input keyevent 82
+          adb shell wm size 1080x1920
+          adb shell wm density 240
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+      - name: Download real synthetic media and require offline local playback
+        timeout-minutes: 22
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/downloaded-offline"
+          adb logcat -b crash -d > evidence/preinstall-crash.txt
+          test ! -s evidence/preinstall-crash.txt
+          adb install "$work/phone.apk"
+          remote="$(adb shell pm path com.decopa.erkvision | tr -d '\r' | sed -n 's/^package://p')"
+          test -n "$remote"
+          test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+          adb pull "$remote" "$work/installed.apk"
+          test "$(sha256sum "$work/installed.apk" | cut -d ' ' -f1)" = "$(sha256sum "$work/phone.apk" | cut -d ' ' -f1)"
+          sha256sum "$work/installed.apk" > evidence/installed.sha256
+          timeout 1200 python3 harness/ci/phone-downloaded-offline-smoke.py | tee evidence/runtime.txt
+          grep -Fx 'PASS synthetic original download completed through UI' evidence/runtime.txt
+          grep -Fx 'PASS downloaded playback progresses after process restart with Android network isolated and Jellyfin stopped' evidence/runtime.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("evidence/offline-playback.json").read_text())
+          for k in ("download_completed_ui","cold_process_relaunch","server_stopped","airplane_mode","wifi_disabled","no_default_network","downloaded_title_observed","same_process"):
+              assert report[k] is True,k
+          assert report["paused_position_after_ms"]-report["paused_position_before_ms"]==report["advance_ms"]>=2000
+          PY
+          timeout 20 adb logcat -b crash -d > evidence/runtime-crash.txt
+          test ! -s evidence/runtime-crash.txt
+      - name: Clean disposable emulator and isolated fixture
+        if: always()
+        run: |
+          mkdir -p evidence
+          if command -v adb >/dev/null 2>&1 && adb get-state >/dev/null 2>&1; then
+            timeout 20 adb logcat -b crash -d > evidence/final-crash.txt 2>&1 || true
+            adb emu kill || true
+          else
+            echo "No reachable emulator; no final crash observation." > evidence/emulator-not-observed.txt
+          fi
+          if docker container inspect "$EPHYRA_TEST_SERVER_NAME" >/dev/null 2>&1; then docker rm -f "$EPHYRA_TEST_SERVER_NAME"; fi
+          rm -rf "$RUNNER_TEMP/downloaded-offline"
+      - name: Preserve synthetic acceptance evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: phone-downloaded-offline-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
