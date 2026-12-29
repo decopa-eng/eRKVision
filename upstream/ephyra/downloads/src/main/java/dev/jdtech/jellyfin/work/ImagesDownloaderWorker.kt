@@ -13,6 +13,9 @@ import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -37,9 +40,6 @@ constructor(
         withContext(Dispatchers.IO) {
             val item = catalog.getItem(itemId) ?: return@withContext Result.success()
 
-            val basePath = "images/${item.id.asString()}"
-            val baseDir = File(appContext.filesDir, basePath)
-
             val uris =
                 listOfNotNull(
                     item.images.primary?.let { "primary" to it },
@@ -47,53 +47,37 @@ constructor(
                 )
             if (uris.isEmpty()) return@withContext Result.success()
 
-            // Skip only if every expected file already exists and is non-empty.
-            // A bare directory from a previous failed run would otherwise mask
-            // the missing images forever.
-            val allPresent = uris.all { (name, _) ->
-                val file = File(baseDir, name)
-                file.exists() && file.length() > 0
-            }
-            if (allPresent) return@withContext Result.success()
-
-            try {
-                baseDir.mkdirs()
+            val baseDir = try {
+                artworkDirectory(appContext.filesDir, item.id.asString())
             } catch (e: IOException) {
-                Timber.e(e, "Failed to create image dir $basePath")
+                Timber.w(e, "Could not prepare downloaded artwork directory")
                 return@withContext Result.retry()
-            }
+            } ?: return@withContext Result.failure()
 
             var transientFailure = false
             for ((name, uri) in uris) {
                 val file = File(baseDir, name)
-                if (file.exists() && file.length() > 0) continue
+                if (cachedArtwork(file)) continue
+                // An occupied special or linked leaf is not a cache miss to overwrite.
+                if (!Files.notExists(file.toPath(), NOFOLLOW_LINKS) &&
+                    !Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) continue
 
-                val request = Request.Builder().url(uri.toString()).build()
-                val imageBytes =
-                    try {
-                        client.newCall(request).execute().use { response ->
-                            if (!response.isSuccessful) {
-                                Timber.e("Failed to download image $uri: ${response.code}")
-                                // 5xx / 408 are transient; 4xx are not.
-                                if (response.code >= 500 || response.code == 408) {
-                                    transientFailure = true
-                                }
-                                return@use null
-                            }
-                            response.body.bytes()
-                        }
-                    } catch (e: IOException) {
-                        Timber.e(e, "IO error downloading $uri")
-                        transientFailure = true
-                        null
-                    }
-
-                if (imageBytes == null || imageBytes.isEmpty()) continue
                 try {
-                    file.writeBytes(imageBytes)
+                    val request = Request.Builder().url(uri.toString()).build()
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            // Avoid logging a signed media URL or token.
+                            Timber.w("Artwork request failed: HTTP %d", response.code)
+                            if (response.code >= 500 || response.code == 408) transientFailure = true
+                        } else if (!publishArtwork(file, response.body.byteStream(), response.body.contentLength())) {
+                            transientFailure = true
+                        }
+                    }
                 } catch (e: IOException) {
-                    Timber.e(e, "Failed to write image $file")
+                    Timber.w(e, "Artwork transfer failed")
                     transientFailure = true
+                } catch (_: IllegalArgumentException) {
+                    Timber.w("Invalid artwork request")
                 }
             }
 
@@ -102,5 +86,44 @@ constructor(
 
     companion object {
         const val KEY_ITEM_ID = "KEY_ITEM_ID"
+    }
+}
+
+/** Only a single opaque item segment beneath the app-private image root is accepted. */
+internal fun artworkDirectory(filesDir: File, item: String): File? {
+    if (item.isEmpty() || item == "." || item == ".." || '/' in item || '\\' in item || '\u0000' in item) return null
+    val base = File(filesDir, "images")
+    val dir = File(base, item)
+    for (component in listOf(base, dir)) {
+        if (Files.notExists(component.toPath(), NOFOLLOW_LINKS) && !component.mkdir()) {
+            if (Files.notExists(component.toPath(), NOFOLLOW_LINKS)) throw IOException("Artwork directory unavailable")
+        }
+        if (!Files.isDirectory(component.toPath(), NOFOLLOW_LINKS)) return null
+    }
+    return dir
+}
+
+internal fun cachedArtwork(file: File): Boolean =
+    Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS) && file.length() > 0L
+
+/** Stream into a sibling staging file; only a complete nonempty body is published.
+ * Static path validation, not a race-proof guarantee against concurrent directory replacement.
+ */
+internal fun publishArtwork(file: File, input: InputStream, expectedBytes: Long): Boolean {
+    val parent = file.parentFile ?: return false
+    if (!Files.isDirectory(parent.toPath(), NOFOLLOW_LINKS)) return false
+    if (cachedArtwork(file)) return true
+    if (!Files.notExists(file.toPath(), NOFOLLOW_LINKS) &&
+        !Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) return false
+    val temp = File.createTempFile(".artwork-", ".tmp", parent)
+    try {
+        val count = temp.outputStream().use { output -> input.copyTo(output) }
+        if (count <= 0L || (expectedBytes >= 0L && count != expectedBytes)) return false
+        if (cachedArtwork(file)) return true
+        if (!Files.notExists(file.toPath(), NOFOLLOW_LINKS) &&
+            !Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) return false
+        return temp.renameTo(file)
+    } finally {
+        temp.delete()
     }
 }
