@@ -356,7 +356,10 @@ fun TvPlayerScreen(
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
-    val subtitleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val subtitleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data?.takeIf {
+            result.resultCode == Activity.RESULT_OK && it.scheme == "content" && !it.authority.isNullOrBlank()
+        }
         val current = viewModel.player.currentMediaItem?.mediaId
         subtitlePicker.finish(current, uri?.toString())?.let { viewModel.loadDeviceSubtitle(it.uri, it.preferTurkishLegacy) }
     }
@@ -943,15 +946,24 @@ fun TvPlayerScreen(
                     onLoadFromDevice = { legacy ->
                         if (subtitlePicker.begin(viewModel.player.currentMediaItem?.mediaId, legacy)) {
                             try {
-                                val types = arrayOf("*/*")
-                                val intent = ActivityResultContracts.OpenDocument().createIntent(context, types)
-                                val handler = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
-                                if (!documentPickerHandlerAvailable(handler?.packageName, handler?.name)) {
+                                val document = ActivityResultContracts.OpenDocument().createIntent(context, arrayOf("*/*"))
+                                val content = ActivityResultContracts.GetContent().createIntent(context, "*/*")
+                                fun available(intent: android.content.Intent): Boolean {
+                                    val handler = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+                                    return documentPickerHandlerAvailable(handler?.packageName, handler?.name)
+                                }
+                                val intent = when (chooseTvSubtitlePicker(available(document)) { available(content) }) {
+                                    TvSubtitlePickerRoute.OPEN_DOCUMENT -> document
+                                    TvSubtitlePickerRoute.GET_CONTENT -> content
+                                    null -> null
+                                }
+                                if (intent == null) {
                                     subtitlePicker.finish(null, null)
                                     showSubtitleFailure(DeviceSubtitleFailure.UNREADABLE)
                                 } else {
+                                    // Keep the dialog if launch itself fails.
+                                    subtitleLauncher.launch(intent)
                                     close()
-                                    subtitleLauncher.launch(types)
                                 }
                             } catch (_: ActivityNotFoundException) {
                                 subtitlePicker.finish(null, null)
