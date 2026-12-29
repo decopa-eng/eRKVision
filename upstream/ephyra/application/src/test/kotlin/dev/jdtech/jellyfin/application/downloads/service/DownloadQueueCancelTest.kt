@@ -44,6 +44,7 @@ class DownloadQueueCancelTest {
         )
 
     private var storedSources = listOf(partialRow)
+    private var failSourceRead = false
     private var online = true
     private val downloader = FakeDownloader()
 
@@ -253,6 +254,55 @@ class DownloadQueueCancelTest {
             assertFalse(downloader.persistedPending.containsKey(item.id))
         }
 
+    @Test
+    fun `removing restored queued versions cancels every known id even when source rows cannot be read`() = runTest {
+        downloader.active = listOf(
+            Downloader.ActiveDownload(item, ROW_DOWNLOAD_ID, null, false),
+            Downloader.ActiveDownload(item, OLD_START_DOWNLOAD_ID, null, false),
+        )
+        val queue = queue(maxConcurrent = 0)
+        queue.restoreAll()
+        assertEquals(2, queue.entries.value.size)
+        assertEquals(setOf(ROW_DOWNLOAD_ID, OLD_START_DOWNLOAD_ID),
+            queue.entries.value.mapNotNull { it.resumeDownloadId }.toSet())
+        failSourceRead = true
+
+        queue.remove(item.id)
+
+        runQueueUntil({ "Known restored IDs were not cancelled" }, TIMEOUT_MS) {
+            downloader.cancelled.size >= 2
+        }
+        awaitPumpIdle(queue)
+        assertEquals(emptyList(), queue.entries.value)
+        assertEquals(listOf(item.id to ROW_DOWNLOAD_ID, item.id to OLD_START_DOWNLOAD_ID),
+            downloader.cancelled.toList())
+    }
+
+    @Test
+    fun `removing restored versions deduplicates known and stored partial transfer ids`() = runTest {
+        storedSources = listOf(partialRow,
+            partialRow.copy(id = "second".toMediaSourceId(), downloadId = OLD_START_DOWNLOAD_ID),
+            partialRow.copy(id = "extra".toMediaSourceId(), downloadId = NEW_START_DOWNLOAD_ID),
+        )
+        downloader.active = listOf(
+            Downloader.ActiveDownload(item, ROW_DOWNLOAD_ID, null, false),
+            Downloader.ActiveDownload(item, OLD_START_DOWNLOAD_ID, null, false),
+        )
+        val queue = queue(maxConcurrent = 0)
+        queue.restoreAll()
+        assertEquals(2, queue.entries.value.size)
+
+        queue.remove(item.id)
+
+        runQueueUntil({ "All unfinished versions were not cancelled" }, TIMEOUT_MS) {
+            downloader.cancelled.size >= 3
+        }
+        awaitPumpIdle(queue)
+        assertEquals(emptyList(), queue.entries.value)
+        assertEquals(listOf(ROW_DOWNLOAD_ID, OLD_START_DOWNLOAD_ID, NEW_START_DOWNLOAD_ID),
+            downloader.cancelled.map { it.second })
+    }
+
     private fun retried(queue: DownloadQueue) =
         queue.entries.value.firstOrNull { it.id == item.id }?.retryCount == 1
 
@@ -284,7 +334,10 @@ class DownloadQueueCancelTest {
             downloader = downloader,
             settings = TestDownloadSettings(maxConcurrentDownloads = maxConcurrent),
             downloadSources =
-                queueSources(sources = { id -> storedSources.filter { it.itemId == id } }),
+                queueSources(sources = { id ->
+                    if (failSourceRead) throw IllegalStateException("synthetic source read failure")
+                    storedSources.filter { it.itemId == id }
+                }),
             connectivity =
                 object : NetworkConnectivity {
                     override fun isOnline() = online
