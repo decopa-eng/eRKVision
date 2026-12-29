@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-29",
+  "feature": "F-068",
+  "classification": "INSTALLED_BUILD_PASS_RUNTIME_SELECTOR_FAILED",
+  "source": "c472e3116cbe033be6fce8ca5f53a029494a8fc6",
+  "tree": "7da6b71d1224723b0c9aabd2023164ab41c31030",
+  "parent": "c15f01be10f5e27de4cf5e27d0e43c13de8be83a",
+  "workflow": "62f64717eb2cd4df14e75773331973142f6b8910",
+  "run": 52531894099,
+  "job": 162527210132,
+  "artifact": {
+    "id": 18150371646,
+    "bytes": 17805,
+    "entries": 18,
+    "crcValid": true,
+    "sha256": "0f471b43142c57246dcc8e18d0446db88f71efe834ecf29159e7afc5789ed12c"
+  },
+  "runtime": {
+    "image": "system-images;android-36;google-tv;x86_64",
+    "assembly": "BUILD SUCCESSFUL in 8m 51s",
+    "unsignedApkSha256": "fd78fc60798c17eb7da7bbe82bd536a44843b0dd0e2704060445780c0d2fc213",
+    "signedInstalledHash": "d6bb3f5a9bb8c0f2948d5315bb5bf90eacfc37795f8a3555a231a560d8c11dce",
+    "apkBinariesRetained": false,
+    "actualCatalogEpisodes": 2,
+    "chapterTicks": [
+      0,
+      600000000,
+      1800000000,
+      3000000000
+    ],
+    "runtimeTicks": 3600230000,
+    "finalCrashBytes": 0,
+    "reason": "Timed out on Play after generic series selection. Actual runtime diagnostic shows focused android.widget.EditText with text Chapters Show and passive duplicate title rows; generic label matcher admitted query editor. No actual chapter selection/seek reached."
+  },
+  "correction": {
+    "commit": "665974b74395d63d458aaa684e697886f509c496",
+    "blob": "18aca37e04d12299864c13319e4d15aa011c60a8",
+    "workflow": "e2f69669d90ba932f94e8166d0062a265d328eb8",
+    "run": 52535458280,
+    "status": "TESTING",
+    "scope": "Require unique app-owned enabled clickable focused non-editor series result with exact title in own semantics. Bounded observed D-pad graph; two positive and seven negative synthetic guards scheduled in preflight; raw before/selected focus hierarchies retained. Product unchanged."
+  },
+  "limits": [
+    "Build and installation evidence only; actual chapter dialog/seek/resume not reached.",
+    "No phone, dynamic-duration or physical acceptance."
+  ]
+}
