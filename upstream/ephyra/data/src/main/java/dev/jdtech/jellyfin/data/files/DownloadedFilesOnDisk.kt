@@ -17,8 +17,20 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
  * looked up on each read, as the repository did.
  */
 class DownloadedFilesOnDisk(private val context: Context) : DownloadedFiles {
-    override fun hasImage(itemId: ItemId, image: String): Boolean =
-        File(context.filesDir, "images/${itemId.asString()}/$image").length() > 0
+    override fun hasImage(itemId: ItemId, image: String): Boolean {
+        val item = itemId.asString()
+        if (!safeSegment(item) || !safeSegment(image)) return false
+        return try {
+            val base = File(context.filesDir, "images")
+            val dir = File(base, item)
+            val file = File(dir, image)
+            Files.isDirectory(base.toPath(), NOFOLLOW_LINKS) &&
+                Files.isDirectory(dir.toPath(), NOFOLLOW_LINKS) &&
+                Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS) && file.length() > 0L
+        } catch (_: SecurityException) {
+            false
+        }
+    }
 
     override fun trickplaySheet(
         itemId: ItemId,
