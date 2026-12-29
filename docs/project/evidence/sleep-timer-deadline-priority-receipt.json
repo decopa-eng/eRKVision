@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-065",
+    "F-066",
+    "F-067"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "607f977b15e9da58cdee6bbe4830bc2c8948d614",
+  "tree": "d7588e07a5752d23c0e1d5b7311793db09c6ee69",
+  "parents": [
+    "9b39d8fc2ba966d6c1195624e4fd6c77e4b66383",
+    "d5324efc3dffcfb036fc8b7ada47dabd0f5352dc",
+    "c730514360e04329b4b9454bba7276e89c8b2692",
+    "28553812be160d9e46e6c510a28fd2a4c32e8390"
+  ],
+  "workflow": "914dcf3526fee3fdb4940a027b99a4719c2e81a8",
+  "run": 52502226291,
+  "job": 162426776388,
+  "artifact": {
+    "id": 18136182856,
+    "bytes": 9350,
+    "sha256": "f4cd3d771cb3871745d41c9e8d173b2ff00bd5ba75c5f1602613f26f4f5afb04",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 62,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 0.296
+  },
+  "actual_tasks": [
+    ":domain:compileKotlin",
+    ":domain:test",
+    ":player:local:compileDebugKotlin"
+  ],
+  "build": "SUCCESSFUL in 3m24s",
+  "scope": "Exact elapsed deadline priority at tested automatic end decisions plus actual player compilation; not installed timer, all interleavings or scheduling acceptance."
+}
