@@ -168,16 +168,19 @@ class DeviceSubtitleImport(
 
     /** The whole stream, or null when it is longer than [maxBytes]. */
     private fun readAtMost(input: InputStream): ByteArray? {
+        if (maxBytes < 0) return null
         val out = ByteArrayOutputStream()
-        val buffer = ByteArray(READ_BUFFER_BYTES)
+        val buffer = ByteArray(minOf(READ_BUFFER_BYTES.toLong(), maxBytes.coerceAtLeast(1)).toInt())
         while (true) {
-            val read = input.read(buffer)
-            if (read < 0) break
-            // InputStream promises progress for a non-empty buffer. A broken document
-            // provider must fail rather than spin indefinitely without consuming the budget.
-            if (read == 0) return null
+            val allowed = minOf(buffer.size.toLong(), maxBytes - out.size()).toInt()
+            // At the limit request only one probe byte. Never append bytes beyond
+            // the budget, which could otherwise grow the backing array before rejection.
+            val requested = allowed.coerceAtLeast(1)
+            val read = input.read(buffer, 0, requested)
+            if (read == -1) break
+            // Reject nonprogress, invalid counts and the extra probe byte.
+            if (read !in 1..allowed) return null
             out.write(buffer, 0, read)
-            if (out.size() > maxBytes) return null
         }
         return out.toByteArray()
     }
