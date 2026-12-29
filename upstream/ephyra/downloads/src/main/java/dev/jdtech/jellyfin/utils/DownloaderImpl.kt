@@ -1160,7 +1160,7 @@ class DownloaderImpl(
                     continue
                 }
                 Timber.i("Sweeping completed source with missing file: ${source.path}")
-                cleanupOrphanSource(source.itemId, userId)
+                cleanupOrphanSource(source, userId)
             }
 
             for (source in downloadSources.activeDownloadSources()) {
@@ -1183,7 +1183,7 @@ class DownloaderImpl(
                         }
                     ActiveSourceSweep.REMOVE -> {
                         Timber.i("Sweeping dead active source: ${source.path}")
-                        cleanupOrphanSource(source.itemId, userId)
+                        cleanupOrphanSource(source, userId)
                     }
                     ActiveSourceSweep.SKIP,
                     ActiveSourceSweep.KEEP -> Unit
@@ -1586,32 +1586,45 @@ class DownloaderImpl(
             moveCompletedDownload(from, to)
     }
 
-    private suspend fun cleanupOrphanSource(itemId: ItemId, userId: UserId) {
-        val item: Item? =
-            try {
-                downloadList.movieOrNull(itemId, userId)
-            } catch (_: Exception) {
-                null
+    private suspend fun cleanupOrphanSource(source: StoredSource, userId: UserId) {
+        // A restored item can have multiple version rows. Missing one version must
+        // not delete another version's media, artwork, or item-wide metadata.
+        val current = downloadSources.sources(source.itemId)
+        val target = current.singleOrNull { it.id == source.id } ?: return
+        if (target.path != source.path || target.downloadId != source.downloadId) return
+        val siblings = current.filter { it.id != target.id }
+        if (siblings.isNotEmpty()) {
+            val siblingTransferIds = siblings.flatMap { sibling ->
+                listOfNotNull(sibling.downloadId) +
+                    downloadStreams.mediaStreamsOfSource(sibling.id).mapNotNull { it.downloadId }
+            }.toSet()
+            val targetTransferIds = listOfNotNull(target.downloadId) +
+                downloadStreams.mediaStreamsOfSource(target.id).mapNotNull { it.downloadId }
+            for (id in targetTransferIds.distinct()) {
+                if (id !in siblingTransferIds) engine.cancel(id)
             }
-                ?: try {
-                    downloadList.episodeOrNull(itemId, userId)
-                } catch (_: Exception) {
-                    null
-                }
-        if (item == null) {
-            // Item record is already gone — drop lingering source rows directly.
-            for (source in downloadSources.sources(itemId)) {
-                downloadStreams.deleteMediaStreamsOfSource(source.id)
-                downloadSources.deleteSource(source.id)
-            }
+            // Leave disk cleanup to the age-gated sweep; paths may be shared by
+            // restored rows. Do not remove item-wide artwork or user progress.
+            downloadStreams.deleteMediaStreamsOfSource(target.id)
+            downloadSources.deleteSource(target.id)
+            dataChanges.onChanged()
             return
         }
-        for (source in downloadSources.sources(itemId).map { downloadSources.itemSource(it) }) {
-            try {
-                deleteItem(item, source)
-            } catch (e: Exception) {
-                Timber.w(e, "Failed to delete orphan item ${item.name}")
-            }
+
+        // A failed database read is not evidence that the item is missing.
+        val item = downloadList.movieOrNull(target.itemId, userId)
+            ?: downloadList.episodeOrNull(target.itemId, userId)
+        if (item == null) {
+            downloadStreams.deleteMediaStreamsOfSource(target.id)
+            downloadSources.deleteSource(target.id)
+            return
+        }
+        try {
+            deleteItem(item, downloadSources.itemSource(target))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to delete orphan item ${item.name}")
         }
     }
 
