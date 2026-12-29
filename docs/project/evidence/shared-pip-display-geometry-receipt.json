@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-091"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "f7b42473b59078e1a493b763fa86d44d7fe62f02",
+  "tree": "dcc457335576a53e9b64ebc9d71d1ad07401ead8",
+  "parents": [
+    "d38e060d5101a5f3b73118d4603549d0c03e8db0",
+    "f5a6c2f73d9eff2ff6a151f01482654c398848a9",
+    "dd30095cf011706e97286b3b5ff4f20a425dc8ab"
+  ],
+  "workflow": "f65d21d70aab916e4b707772f2348c177fec8611",
+  "run": 52493075790,
+  "job": 162395855318,
+  "artifact": {
+    "id": 18133735575,
+    "bytes": 9565,
+    "sha256": "bf2d934c6c65bf1432cb92eb89280375548b93e46ec1843b75a132d6041c6eea",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 0.053
+  },
+  "actual_tasks": [
+    ":domain:compileKotlin",
+    ":core:compileLibreDebugKotlin",
+    ":core:testLibreDebugUnitTest",
+    ":app:phone:compileLibreDebugKotlin"
+  ],
+  "build": "SUCCESSFUL in 5m 3s",
+  "scope": "Shared pixel-aspect-aware PiP geometry and actual compilation of local and phone call sites; no installed PiP animation, audio focus or physical device qualification."
+}
