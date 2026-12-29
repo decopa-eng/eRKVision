@@ -3,19 +3,27 @@ package dev.jdtech.jellyfin.utils
 import android.app.Application
 import android.content.Context
 import android.os.Environment
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
 import dev.jdtech.jellyfin.application.device.port.NetworkConnectivity
 import dev.jdtech.jellyfin.application.playback.port.PlaybackMedia
 import dev.jdtech.jellyfin.application.server.port.CurrentAccount
 import dev.jdtech.jellyfin.database.RoomDownloadStore
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
+import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
+import dev.jdtech.jellyfin.domain.common.model.MediaStreamId
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.downloads.rule.ORPHAN_MIN_AGE_MS
 import dev.jdtech.jellyfin.models.ItemSourceEntity
+import dev.jdtech.jellyfin.models.MediaStreamEntity
+import dev.jdtech.jellyfin.models.MovieEntity
 import dev.jdtech.jellyfin.testing.FakeRoles
 import dev.jdtech.jellyfin.testing.TestCurrentServerId
 import dev.jdtech.jellyfin.testing.TestDownloadSettings
@@ -28,6 +36,7 @@ import java.util.UUID
 import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -233,6 +242,107 @@ class OrphanSweepTest {
 
         assertEquals(listOf("gone", "dead"), deleted)
         assertTrue(File(livePartial.path).exists())
+    }
+
+    @Test
+    fun `missing versions never delete a playable sibling or its shared artwork and subtitles`() = runBlocking {
+        val room = Room.inMemoryDatabaseBuilder(context, ServerDatabase::class.java)
+            .setDriver(AndroidSQLiteDriver()).build()
+        try {
+            val dao = room.getServerDatabaseDao()
+            dao.insertMovie(
+                MovieEntity(
+                    id = trackedId,
+                    serverId = "server".toServerId(),
+                    name = "Movie",
+                    originalTitle = null,
+                    overview = "",
+                    runtimeTicks = 0L,
+                    premiereDate = null,
+                    communityRating = null,
+                    officialRating = null,
+                    status = "",
+                    productionYear = null,
+                    endDate = null,
+                    chapters = null,
+                ),
+            )
+            val playable = file("movie/720p.mkv")
+            val shared = file("movie/shared.srt")
+            val oldSidecar = file("movie/dead-only.srt")
+            val cover = artwork(trackedId)
+            val good = source(playable).copy(id = "good".toMediaSourceId())
+            val gone = source(File(root, "movie/1080p.mkv")).copy(id = "gone".toMediaSourceId())
+            val dead = source(File(root, "movie/2160p.mkv.download")).copy(id = "dead".toMediaSourceId(), downloadId = 7L)
+            val ejected = source(File("/mnt/ejected/downloads/other.mkv")).copy(id = "ejected".toMediaSourceId())
+            for (row in listOf(good, gone, dead, ejected)) dao.insertSource(row)
+            fun subtitle(row: ItemSourceEntity, target: File) = MediaStreamEntity(
+                id = MediaStreamId.random(),
+                sourceId = row.id,
+                title = "English",
+                displayTitle = null,
+                language = "eng",
+                type = MediaStreamType.SUBTITLE,
+                codec = "subrip",
+                isExternal = true,
+                path = target.absolutePath,
+                channelLayout = null,
+                videoRangeType = null,
+                height = null,
+                width = null,
+                videoDoViTitle = null,
+                downloadId = null,
+            )
+            val goodSubtitle = subtitle(good, shared)
+            dao.insertMediaStream(goodSubtitle)
+            dao.insertMediaStream(subtitle(gone, shared))
+            dao.insertMediaStream(subtitle(dead, oldSidecar))
+
+            val downloader = downloader(dao)
+            downloader.sweepOrphans()
+            assertNotNull(dao.getMovieOrNull(trackedId))
+            assertEquals(setOf(good.id, ejected.id), dao.getSources(trackedId).map { it.id }.toSet())
+            assertEquals(listOf(goodSubtitle.id), dao.getMediaStreamsBySourceId(good.id).map { it.id })
+            assertTrue(dao.getMediaStreamsBySourceId(gone.id).isEmpty())
+            assertTrue(dao.getMediaStreamsBySourceId(dead.id).isEmpty())
+            assertTrue(playable.exists())
+            assertTrue(shared.exists())
+            assertTrue(cover.exists())
+            assertTrue(oldSidecar.exists(), "defer untracked files to a subsequent sweep")
+            downloader.sweepOrphans()
+            assertFalse(oldSidecar.exists())
+            assertTrue(playable.exists())
+            assertTrue(shared.exists())
+            assertTrue(cover.exists())
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
+    fun `failed item read is not treated as an absent item during cleanup`() {
+        val missing = source(File(root, "missing.mkv"))
+        val deleted = mutableListOf<String>()
+        val database = fakeProxy(
+            ServerDatabaseDao::class.java.classLoader,
+            arrayOf(ServerDatabaseDao::class.java),
+        ) { _, method, args ->
+            when (method.kotlinName) {
+                "getCompletedDownloadSources" -> listOf(missing)
+                "getActiveDownloadSources" -> emptyList<ItemSourceEntity>()
+                "getSources" -> listOf(missing)
+                "getMediaStreamsBySourceId" -> emptyList<Any>()
+                "getMovieOrNull" -> throw IllegalStateException("database read failed")
+                "getEpisodeOrNull" -> null
+                "deleteMediaStreamsBySourceId" -> Unit
+                "deleteSource" -> deleted.add(args!![0].toString()).let {}
+                "getAllItemIds" -> listOf(trackedId)
+                else -> throw NotImplementedError(method.kotlinName)
+            }
+        } as ServerDatabaseDao
+        val failure = runCatching { runBlocking { downloader(database).sweepOrphans() } }
+        assertTrue(failure.isFailure)
+        assertTrue(deleted.isEmpty())
     }
 
     private fun database(sources: List<ItemSourceEntity> = emptyList(), failOn: String? = null) =
