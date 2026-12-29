@@ -1,0 +1,78 @@
+name: Orphan sweep inventory read barrier
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/orphan-sweep-read-barrier.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Pin qualified version preservation and exact inventory barrier candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52471530035 | jq -e '.id==52471530035 and .head_sha=="e88c2237d67017a4b1458a639c532e5c720045bd" and .path==".github/workflows/orphan-version-preservation.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52471530035/artifacts | jq -e 'any(.artifacts[]; .id==18124356018 and .size_in_bytes==5774 and .digest=="sha256:9b64943a23ea4678516563a445707bfd00d02e8eb041a940aa4e45e9764785df")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/orphan-sweep-read-barrier
+          test "$(git -C project rev-parse FETCH_HEAD)" = c8a17ae91f4189055648bf6ac27c9b00a8bd53bb
+          git -C project checkout --detach c8a17ae91f4189055648bf6ac27c9b00a8bd53bb
+          test "$(git -C project rev-parse HEAD^)" = 1efde0aa6840b31e278cf6f7f8c0eaa085e3eeb9
+          test "$(git -C project rev-parse HEAD~2)" = 73efd2717e3b999af4295b0a75dfe45a4d387e51
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 4eda96df78832651c4539947df8fdf88f746a3d0
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt' 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/OrphanSweepTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt')" = 61470c4902cb4ae3d1a053218c7749752895d582
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/OrphanSweepTest.kt')" = 9a845ad8c97978a0a21049a218b0f8a3a6739d08
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise inventory read barrier and affected orphan cleanup
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :downloads:testDebugUnitTest --tests dev.jdtech.jellyfin.utils.OrphanSweepTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact ten passing sweep cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["untracked finished files and artwork go, tracked and fresh ones stay","orphan sweep leaves linked download trees and their targets untouched","orphan artwork containing a linked directory is left alone","nothing is deleted when the sources cannot be read","nothing is deleted when the item ids cannot be read","a source whose file is gone is removed, unless the sweep cannot see its volume","missing versions never delete a playable sibling or its shared artwork and subtitles","failed item read is not treated as an absent item during cleanup","inventory read failure leaves earlier missing source rows and files untouched","the minimum age is a day"])
+          root=pathlib.Path("project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==10
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.utils.OrphanSweepTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":downloads:compileDebugKotlin",":downloads:testDebugUnitTest"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"c8a17ae91f4189055648bf6ac27c9b00a8bd53bb","cases":10,"failures":0,"errors":0,"skips":0,"limits":"Initial inventory failure barrier and sibling preservation, not atomic database snapshot or all subsequent failures."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: orphan-sweep-read-barrier-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
