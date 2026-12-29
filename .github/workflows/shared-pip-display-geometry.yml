@@ -1,0 +1,83 @@
+name: Shared PiP display geometry
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/shared-pip-display-geometry.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Pin qualified subtitle base and exact shared geometry change
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52490624547 | jq -e '.id==52490624547 and .head_sha=="33c6deb8d905aed348e5fde4e474be388e8c630c" and .path==".github/workflows/device-subtitle-budget-admission.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52490624547/artifacts | jq -e 'any(.artifacts[]; .id==18132700661 and .size_in_bytes==7124 and .digest=="sha256:b16e9663cd32aebfd3b3c6b94cbdc06aa719aac90662ddf03acfb05f0e7f67fa")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/shared-pip-display-geometry
+          test "$(git -C project rev-parse FETCH_HEAD)" = f7b42473b59078e1a493b763fa86d44d7fe62f02
+          git -C project checkout --detach f7b42473b59078e1a493b763fa86d44d7fe62f02
+          test "$(git -C project rev-parse HEAD^{tree})" = dcc457335576a53e9b64ebc9d71d1ad07401ead8
+          test "$(git -C project rev-parse HEAD^)" = d38e060d5101a5f3b73118d4603549d0c03e8db0
+          test "$(git -C project rev-parse HEAD~2)" = f5a6c2f73d9eff2ff6a151f01482654c398848a9
+          test "$(git -C project rev-parse HEAD~3)" = dd30095cf011706e97286b3b5ff4f20a425dc8ab
+          test "$(git -C project rev-parse HEAD~3^{tree})" = 93e623809831f5200f4186d1bb3121a3662ff6fa
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 > evidence/source.txt
+          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt' 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalPictureInPicture.kt' 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PipDisplayAspect.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/PlayerActivity.kt')" = aae9fb19a0fd90fb3e1f0be86260a4aabe57f663
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/core/presentation/household/LocalPictureInPicture.kt')" = 0ae2942f09db2ec662aa55a13a488faf69e2e197
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/PipDisplayAspect.kt')" = 7e483c89dfdac6c90eee45453a6707536736c932
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/core/presentation/household/LocalPictureInPictureTest.kt')" = bfcad11fd6d4e9455b3fa1f5cb1e38179d6994bc
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise shared geometry and compile both phone call sites
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :core:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.core.presentation.household.LocalPictureInPictureTest :app:phone:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require six exact shared geometry cases and actual call-site compilation
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["normalLandscapeAndPortraitRatiosArePreserved","extremeRatiosAreBoundedAndUnknownSizeRejected","anamorphicPixelRatioDeterminesDisplayGeometry","malformedPixelRatioDoesNotGuessSquarePixels","extremeAnamorphicGeometryClampsWithoutOverflow","roundingDoesNotEscapeAndroidAspectRange"])
+          root=pathlib.Path("project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==6
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.core.presentation.household.LocalPictureInPictureTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":domain:compileKotlin",":core:compileLibreDebugKotlin",":core:testLibreDebugUnitTest",":app:phone:compileLibreDebugKotlin"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"f7b42473b59078e1a493b763fa86d44d7fe62f02","cases":6,"failures":0,"errors":0,"skips":0,"limits":"Shared pure pixel aspect geometry and actual compilation of both call sites; no installed PiP animation or physical device acceptance."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shared-pip-display-geometry-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
