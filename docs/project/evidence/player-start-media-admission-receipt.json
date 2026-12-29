@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-056",
+    "F-077"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "e131b021c38d0715c4aa73ecccff3eebcc4104a2",
+  "tree": "444d7a94a5d87026ed02c034d6206011523db5be",
+  "parents": [
+    "a541ef0bbe948f99356f454c6461568ced0be047",
+    "38f99c150888a7d529bac9525e5cd57b93076633",
+    "31a1bd95fd7fe3fe657d3d8f52de3450fcfd1476"
+  ],
+  "workflow": "6ad9eccfe3eee6a15c2a9655d5d2bb9a354763fa",
+  "run": 52474571120,
+  "job": 162334074448,
+  "artifact": {
+    "id": 18124153931,
+    "bytes": 6905,
+    "sha256": "26dfcfecce495cf5589fbc93d6a433b8405af958abcbcf1eb5de6df6522603ee",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 1.745
+  },
+  "actual_tasks": [
+    ":player:local:compileDebugKotlin",
+    ":player:local:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 4m 37s",
+  "scope": "Initial media construction helper and existing error mapping, not installed startup or offline playback diagnosis."
+}
