@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 640 checkpoint
+# Current delivery evidence register — revision 641 checkpoint
+
+**Revision 641 F-078:** [offline runtime](https://github.com/decopa-eng/eRKVision/actions/runs/52414918621) optimized phone build/sign completed; in_progress at review. New [384aee24](https://github.com/decopa-eng/eRKVision/commit/384aee247f967ab20d6de5e1f7706de13945464a) confines persisted-path deletion and artwork cleanup to owned storage; 25 directly affected cases TESTING. No installed acceptance transferred.
 
 **Revision 640 F-077/F-078:** [52413061261](https://github.com/decopa-eng/eRKVision/actions/runs/52413061261) 7/7 cleanup cases and actual module compile qualified ([receipt](evidence/orphan-sweep-no-follow-receipt.json)). New installed offline gate on 7333a0fa requires actual original download, process restart, OS network isolated/server stopped and media-session position advancement. One optimized phone build TESTING; no installed result inferred.
 

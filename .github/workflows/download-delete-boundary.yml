@@ -1,0 +1,81 @@
+name: Download deletion storage boundary
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/download-delete-boundary.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Pin qualified cleanup predecessor and exact deletion candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52413061261 | jq -e '.id==52413061261 and .head_sha=="a38d33f52f83a0954fd367e95229c51fb3e82444" and .path==".github/workflows/orphan-sweep-no-follow.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/orphan-sweep-no-follow.yml?ref=a38d33f52f83a0954fd367e95229c51fb3e82444' | jq -e '.sha=="39c0cc52312123ef5b9b59f2a63583b1a1654aa7"' > evidence/predecessor-workflow.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52413061261/artifacts | jq -e 'any(.artifacts[]; .id==18100145467 and .size_in_bytes==5793 and .digest=="sha256:eac403864baffb0192c599a3912ea27491c19f323ab5dfe904e2da17159bdc23")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/download-delete-boundary
+          test "$(git -C project rev-parse FETCH_HEAD)" = 384aee247f967ab20d6de5e1f7706de13945464a
+          git -C project checkout --detach 384aee247f967ab20d6de5e1f7706de13945464a
+          test "$(git -C project rev-parse HEAD^{tree})" = d8f20d2428c201943cffd52a462f111072076335
+          test "$(git -C project rev-parse HEAD^)" = 758fa0591bf525f29d5d47463a4c7885258ac29b
+          test "$(git -C project rev-parse HEAD~2)" = 7333a0fac12b118f191c2ae70c504dd94e58c62c
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 1dd6339ee2594676def36da39bda535b3e95548c
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt' 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/OtherServersCopyTest.kt' 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/ResumeOwnPartialTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt')" = 715739e665d14ab39f7414dd6cdb445b20ff8919
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/OtherServersCopyTest.kt')" = 7f80bb7ae6b2e4a1e96cfe911b1988ab15aca596
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/ResumeOwnPartialTest.kt')" = a8fe8f510c0202fcf464d266782323bdcca4fd94
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise affected deletion replacement cancellation and pruning
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :downloads:testDebugUnitTest --tests dev.jdtech.jellyfin.utils.OtherServersCopyTest --tests dev.jdtech.jellyfin.utils.ResumeOwnPartialTest --tests dev.jdtech.jellyfin.utils.OrphanSweepTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact 25 passing cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected={"dev.jdtech.jellyfin.utils.OtherServersCopyTest":["a download of a movie another server stored replaces that server's copy","replacement never deletes an outside file or traverses a linked directory","replacement removes ordinary artwork but leaves linked artwork trees untouched","the current server's own copy is left alone","an episode another server stored gives way, its other episodes stay","a download refused for want of space leaves the other server's copy","a download that fails at the server leaves the other server's copy"],"dev.jdtech.jellyfin.utils.ResumeOwnPartialTest":["two restored partials of one item each resume their own download","a start that names no partial, or one that is gone, resumes the item's first","a request for the partial's own version and cap resumes it","a request for another version, or another cap, does not go on with the partial","a start that names the partial's own download resumes it, whatever cap it carries","a resume whose version the server no longer has fails as gone, and the partial goes","a resume of an item the server has no version of keeps the partial","two partial rows that share one file both resume the first","the subtitle retry of an entry restarts its own partial's failed subtitle","stale named subtitle retry cannot fall back to another partial","cancelled subtitle source resolution propagates and does not restart the transfer"],"dev.jdtech.jellyfin.utils.OrphanSweepTest":["untracked finished files and artwork go, tracked and fresh ones stay","orphan sweep leaves linked download trees and their targets untouched","orphan artwork containing a linked directory is left alone","nothing is deleted when the sources cannot be read","nothing is deleted when the item ids cannot be read","a source whose file is gone is removed, unless the sweep cannot see its volume","the minimum age is a day"]}
+          root=pathlib.Path("project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==25
+          assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}=={(cls,n) for cls,names in expected.items() for n in names}
+          assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":downloads:compileDebugKotlin",":downloads:testDebugUnitTest"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"384aee247f967ab20d6de5e1f7706de13945464a","cases":25,"failures":0,"errors":0,"skips":0,"limits":"JVM/Robolectric mounted storage and static path checks; not concurrent hostile replacement or all download write/cancel engine paths"},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: download-delete-boundary-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
