@@ -193,6 +193,12 @@ class DownloaderImpl(
 
         val existingDownloadId = existingSource?.downloadId
         if (existingSource != null && existingDownloadId != null) {
+            val destination = File(existingSource.path)
+            if (!isSafeResumeDestination(destination)) {
+                // An unavailable volume or an inadmissible restored path must not start a
+                // transfer. Keep the row/partial for recovery when storage is available.
+                return@coroutineScope DownloadStart.Failed(DownloadFailure.StorageUnavailable)
+            }
             return@coroutineScope try {
                 // Re-resolve the URL from the server (not persisted). Prefer the existing
                 // row's own source id so we resume the same source that was started. #1304:
@@ -219,7 +225,7 @@ class DownloaderImpl(
                     MediaDownloadEngine.Request(
                         id = existingDownloadId,
                         url = source.path,
-                        destFile = File(existingSource.path),
+                        destFile = destination,
                         allowMetered = allowMetered,
                         allowRoaming = allowRoaming,
                         resumable = !source.transcoded,
@@ -543,6 +549,21 @@ class DownloaderImpl(
         return null
     }
 
+    /** Admit only a missing or regular leaf below the mounted download root.
+     * The parents must already exist; the engine does not create them on resume.
+     * An unreadable/unknown leaf, link (including dangling links) or special file is refused.
+     * This is a static path check, not an atomic open against concurrent replacement.
+     */
+    private fun isSafeResumeDestination(file: File): Boolean = try {
+        ownedDownloadRoot(file) != null &&
+            (Files.notExists(file.toPath(), NOFOLLOW_LINKS) ||
+                Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS))
+    } catch (_: IllegalArgumentException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+
     private fun deleteOwnedDownload(file: File, prune: Boolean = false) {
         try {
             val root = ownedDownloadRoot(file) ?: return
@@ -766,6 +787,10 @@ class DownloaderImpl(
         val serverExternal = serverSource.sidecarStreams()
         for (row in rows) {
             val downloadId = row.downloadId ?: continue
+            val destination = File(row.path)
+            // Leave an inadmissible restored subtitle row alone, without network writes
+            // or destructive cleanup; other valid sidecars can still resume.
+            if (!isSafeResumeDestination(destination)) continue
             val url = serverExternal.sidecarFor(row.type, row.language, row.codec, row.title)?.path
             if (url == null) {
                 Timber.w(
@@ -782,7 +807,7 @@ class DownloaderImpl(
                 MediaDownloadEngine.Request(
                     id = downloadId,
                     url = url,
-                    destFile = File(row.path),
+                    destFile = destination,
                     allowMetered = allowMetered,
                     allowRoaming = allowRoaming,
                 ),
