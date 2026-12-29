@@ -826,16 +826,27 @@ class DownloaderImpl(
         sourceId: MediaSourceId,
         trickplayInfo: ItemTrickplayInfo,
     ): Boolean {
-        val baseDir = trickplayDir(itemId, sourceId)
+        val baseDir = trickplayDir(itemId, sourceId) ?: return false
         for (index in 0 until trickplaySheetCount(trickplayInfo)) {
             val sheetFile = File(baseDir, "$index")
-            if (!sheetFile.isFile || sheetFile.length() <= 0L) return false
+            if (!Files.isRegularFile(sheetFile.toPath(), NOFOLLOW_LINKS) || sheetFile.length() <= 0L) return false
         }
         return true
     }
 
-    private fun trickplayDir(itemId: ItemId, sourceId: MediaSourceId): File =
-        File(context.filesDir, "trickplay/${itemId.asString()}/${sourceId.asString()}")
+    /** The IDs are opaque path segments, not paths. Check each directory before descending. */
+    private fun trickplayDir(itemId: ItemId, sourceId: MediaSourceId, create: Boolean = false): File? {
+        val segments = listOf("trickplay", itemId.asString(), sourceId.asString())
+        if (segments.any { it.isEmpty() || it == "." || it == ".." || '/' in it || '\\' in it || '\u0000' in it }) return null
+        var dir = context.filesDir
+        for (segment in segments) {
+            dir = File(dir, segment)
+            val path = dir.toPath()
+            if (create && !Files.exists(path, NOFOLLOW_LINKS)) dir.mkdir()
+            if (!Files.isDirectory(path, NOFOLLOW_LINKS)) return null
+        }
+        return dir
+    }
 
     private suspend fun resolveTrickplayInfo(
         itemId: ItemId,
@@ -873,11 +884,14 @@ class DownloaderImpl(
         trickplayInfo: ItemTrickplayInfo,
     ) {
         val sheetCount = trickplaySheetCount(trickplayInfo).takeIf { it > 0 } ?: return
-        val baseDir = trickplayDir(itemId, sourceId)
-        baseDir.mkdirs()
+        val baseDir = trickplayDir(itemId, sourceId, create = true) ?: return
         for (index in 0 until sheetCount) {
             val sheetFile = File(baseDir, "$index")
-            if (sheetFile.isFile && sheetFile.length() > 0) continue
+            val path = sheetFile.toPath()
+            // A link, directory or other special file is not a cached sheet or a write target.
+            if (Files.exists(path, NOFOLLOW_LINKS)) {
+                if (!Files.isRegularFile(path, NOFOLLOW_LINKS) || sheetFile.length() > 0) continue
+            }
             val bytes =
                 media.getTrickplayData(itemId, trickplayInfo.width, index, sourceId) ?: continue
             writeTrickplaySheet(baseDir, sheetFile, bytes)
@@ -889,9 +903,11 @@ class DownloaderImpl(
         val tempFile = File.createTempFile("sheet-${sheetFile.name}.", ".tmp", baseDir)
         try {
             tempFile.writeBytes(bytes)
-            if (!tempFile.renameTo(sheetFile)) {
-                sheetFile.writeBytes(bytes)
-            }
+            // Never fall back to opening a destination that could be a link.
+            // Keep the previous file intact if a same-directory replacement fails.
+            if (Files.exists(sheetFile.toPath(), NOFOLLOW_LINKS) &&
+                !Files.isRegularFile(sheetFile.toPath(), NOFOLLOW_LINKS)) return
+            if (!tempFile.renameTo(sheetFile)) throw IOException("Failed to replace trickplay sheet")
         } finally {
             tempFile.delete()
         }
