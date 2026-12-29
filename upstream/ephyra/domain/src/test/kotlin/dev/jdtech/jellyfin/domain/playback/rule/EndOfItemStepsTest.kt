@@ -80,7 +80,7 @@ class EndOfItemStepsTest {
         val (steps, _) = steps()
         sleepTimer.set(SleepTimerOption.EndOfItem, nowMs = 0L, itemId = "a")
 
-        assertEquals(AtEnd.SleepTimerStops(endedItemId = "a"), steps.atEnd("a", hasNextItem = true))
+        assertEquals(AtEnd.SleepTimerStops(endedItemId = "a"), steps.atEnd("a", hasNextItem = true, nowMs = elapsedStart))
     }
 
     @Test
@@ -91,7 +91,7 @@ class EndOfItemStepsTest {
 
         assertEquals(
             AtEnd.SleepTimerStops(endedItemId = "a"),
-            steps.atEnd("a", hasNextItem = false),
+            steps.atEnd("a", hasNextItem = false, nowMs = elapsedStart),
         )
     }
 
@@ -101,7 +101,7 @@ class EndOfItemStepsTest {
         sleepTimer.set(SleepTimerOption.EndOfItem, nowMs = 0L, itemId = "a")
         upNext.cancel("a")
 
-        assertEquals(AtEnd.SleepTimerStops(endedItemId = "a"), steps.atEnd("a", hasNextItem = true))
+        assertEquals(AtEnd.SleepTimerStops(endedItemId = "a"), steps.atEnd("a", hasNextItem = true, nowMs = elapsedStart))
     }
 
     @Test
@@ -109,7 +109,7 @@ class EndOfItemStepsTest {
         val (steps, _) = steps()
         upNext.cancel("a")
 
-        assertEquals(AtEnd.EndWithoutAdvancing, steps.atEnd("a", hasNextItem = true))
+        assertEquals(AtEnd.EndWithoutAdvancing, steps.atEnd("a", hasNextItem = true, nowMs = elapsedStart))
     }
 
     @Test
@@ -117,7 +117,7 @@ class EndOfItemStepsTest {
         val (steps, _) = steps()
         upNext.cancel("b")
 
-        assertEquals(AtEnd.NeedsAutoPlay(endedItemId = "a"), steps.atEnd("a", hasNextItem = true))
+        assertEquals(AtEnd.NeedsAutoPlay(endedItemId = "a"), steps.atEnd("a", hasNextItem = true, nowMs = elapsedStart))
     }
 
     @Test
@@ -125,14 +125,14 @@ class EndOfItemStepsTest {
         val (steps, _) = steps()
         upNext.cancel("a")
 
-        assertEquals(AtEnd.LastItem, steps.atEnd("a", hasNextItem = false))
+        assertEquals(AtEnd.LastItem, steps.atEnd("a", hasNextItem = false, nowMs = elapsedStart))
     }
 
     @Test
     fun `E7 the last item takes the normal path and counts no advance`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1)
 
-        assertEquals(AtEnd.LastItem, steps.atEnd("a", hasNextItem = false))
+        assertEquals(AtEnd.LastItem, steps.atEnd("a", hasNextItem = false, nowMs = elapsedStart))
         assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
@@ -140,7 +140,7 @@ class EndOfItemStepsTest {
     fun `E8 with a next item the autoplay setting is awaited for the ended item`() {
         val (steps, tracker) = steps()
 
-        assertEquals(AtEnd.NeedsAutoPlay(endedItemId = "a"), steps.atEnd("a", hasNextItem = true))
+        assertEquals(AtEnd.NeedsAutoPlay(endedItemId = "a"), steps.atEnd("a", hasNextItem = true, nowMs = elapsedStart))
         assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
@@ -150,7 +150,7 @@ class EndOfItemStepsTest {
 
         assertEquals(
             AfterAutoPlay.EndWithoutAdvancing,
-            steps.afterAutoPlay(endedItemId = "a", itemId = "a", autoPlay = false, contextStillValid = true),
+            steps.afterAutoPlay(endedItemId = "a", itemId = "a", autoPlay = false, contextStillValid = true, nowMs = elapsedStart),
         )
     }
 
@@ -160,20 +160,20 @@ class EndOfItemStepsTest {
 
         assertEquals(
             AfterAutoPlay.GoOn,
-            steps.afterAutoPlay(endedItemId = "a", itemId = "a", autoPlay = true, contextStillValid = true),
+            steps.afterAutoPlay(endedItemId = "a", itemId = "a", autoPlay = true, contextStillValid = true, nowMs = elapsedStart),
         )
     }
 
     @Test
     fun `E11 a slow answer after the user moved on leaves nothing to do`() {
         val (steps, _) = steps()
-        val ended = steps.atEnd("a", hasNextItem = true) as AtEnd.NeedsAutoPlay
+        val ended = steps.atEnd("a", hasNextItem = true, nowMs = elapsedStart) as AtEnd.NeedsAutoPlay
         // The user pressed next while the server was slow to answer.
 
         for (autoPlay in listOf(true, false)) {
             assertEquals(
                 AfterAutoPlay.ItemLeft,
-                steps.afterAutoPlay(ended.endedItemId, itemId = "b", autoPlay = autoPlay, contextStillValid = true),
+                steps.afterAutoPlay(ended.endedItemId, itemId = "b", autoPlay = autoPlay, contextStillValid = true, nowMs = elapsedStart),
             )
         }
     }
@@ -181,14 +181,14 @@ class EndOfItemStepsTest {
     @Test
     fun `E12 a sleep timer set during a slow answer takes priority`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1)
-        val ended = steps.atEnd("a", hasNextItem = true) as AtEnd.NeedsAutoPlay
+        val ended = steps.atEnd("a", hasNextItem = true, nowMs = elapsedStart) as AtEnd.NeedsAutoPlay
         sleepTimer.set(SleepTimerOption.EndOfItem, nowMs = 0L, itemId = "a")
         upNext.cancel("a")
 
         for (autoPlay in listOf(true, false)) {
             assertEquals(
                 AfterAutoPlay.SleepTimerStops,
-                steps.afterAutoPlay(ended.endedItemId, itemId = "a", autoPlay = autoPlay, contextStillValid = true),
+                steps.afterAutoPlay(ended.endedItemId, itemId = "a", autoPlay = autoPlay, contextStillValid = true, nowMs = elapsedStart),
             )
         }
         assertEquals(0, tracker.currentAutoAdvanceCount)
@@ -197,29 +197,29 @@ class EndOfItemStepsTest {
     @Test
     fun `a timer fired during the autoplay wait keeps the item paused`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1)
-        val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
+        val ended = steps.atEnd("a", true, nowMs = elapsedStart) as AtEnd.NeedsAutoPlay
         sleepTimer.set(SleepTimerOption.Duration(15), nowMs = 0L, itemId = "a")
         sleepTimer.fire()
-        assertEquals(AfterAutoPlay.SleepTimerStops, steps.afterAutoPlay(ended.endedItemId, "a", true, contextStillValid = true))
+        assertEquals(AfterAutoPlay.SleepTimerStops, steps.afterAutoPlay(ended.endedItemId, "a", true, contextStillValid = true, nowMs = elapsedStart))
         assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
     @Test
     fun `cancelling up next during the autoplay wait stops advancement`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1)
-        val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
+        val ended = steps.atEnd("a", true, nowMs = elapsedStart) as AtEnd.NeedsAutoPlay
         upNext.cancel("a")
-        assertEquals(AfterAutoPlay.EndWithoutAdvancing, steps.afterAutoPlay(ended.endedItemId, "a", true, contextStillValid = true))
+        assertEquals(AfterAutoPlay.EndWithoutAdvancing, steps.afterAutoPlay(ended.endedItemId, "a", true, contextStillValid = true, nowMs = elapsedStart))
         assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
     @Test
     fun `invalidated same-item end never advances or closes after a late answer`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1)
-        val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
+        val ended = steps.atEnd("a", true, nowMs = elapsedStart) as AtEnd.NeedsAutoPlay
         for (autoPlay in listOf(true, false)) {
             assertEquals(AfterAutoPlay.ItemLeft,
-                steps.afterAutoPlay(ended.endedItemId, "a", autoPlay, contextStillValid = false))
+                steps.afterAutoPlay(ended.endedItemId, "a", autoPlay, contextStillValid = false, nowMs = elapsedStart))
         }
         assertEquals(0, tracker.currentAutoAdvanceCount)
     }
@@ -227,21 +227,21 @@ class EndOfItemStepsTest {
     @Test
     fun `invalidated end cannot fire a new timer or honor cancellation`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1)
-        val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
+        val ended = steps.atEnd("a", true, nowMs = elapsedStart) as AtEnd.NeedsAutoPlay
         sleepTimer.set(SleepTimerOption.EndOfItem, 0L, "a")
         upNext.cancel("a")
         assertEquals(AfterAutoPlay.ItemLeft,
-            steps.afterAutoPlay(ended.endedItemId, "a", true, contextStillValid = false))
+            steps.afterAutoPlay(ended.endedItemId, "a", true, contextStillValid = false, nowMs = elapsedStart))
         assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
     @Test
     fun `a late answer cannot stop a different item even with new local controls`() {
         val (steps, tracker) = steps(autoAdvanceThreshold = 1)
-        val ended = steps.atEnd("a", true) as AtEnd.NeedsAutoPlay
+        val ended = steps.atEnd("a", true, nowMs = elapsedStart) as AtEnd.NeedsAutoPlay
         sleepTimer.set(SleepTimerOption.EndOfItem, nowMs = 0L, itemId = "b")
         upNext.cancel("b")
-        assertEquals(AfterAutoPlay.ItemLeft, steps.afterAutoPlay(ended.endedItemId, "b", true, contextStillValid = true))
+        assertEquals(AfterAutoPlay.ItemLeft, steps.afterAutoPlay(ended.endedItemId, "b", true, contextStillValid = true, nowMs = elapsedStart))
         assertEquals(0, tracker.currentAutoAdvanceCount)
     }
 
@@ -300,6 +300,56 @@ class EndOfItemStepsTest {
         assertEquals(0, tracker.currentAutoAdvanceCount)
         assertFalse(tracker.shouldPrompt(confirmedAt + HOUR_MS - 1))
         assertTrue(tracker.shouldPrompt(confirmedAt + HOUR_MS))
+    }
+
+    @Test
+    fun `due duration takes natural end before the periodic tick including last item`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        sleepTimer.set(SleepTimerOption.Duration(1), elapsedStart, "a")
+        val due = elapsedStart + 60_000L
+        assertEquals(AtEnd.NeedsAutoPlay("a"), steps.atEnd("a", true, due - 1))
+        assertEquals(AtEnd.SleepTimerStops("a"), steps.atEnd("a", true, due))
+        assertEquals(AtEnd.SleepTimerStops("a"), steps.atEnd("a", false, due))
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+        assertEquals(SleepTimerOption.Duration(1), sleepTimer.option)
+    }
+
+    @Test
+    fun `duration due during autoplay wait wins but stale context still loses`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        sleepTimer.set(SleepTimerOption.Duration(1), elapsedStart, "a")
+        val due = elapsedStart + 60_000L
+        assertEquals(AfterAutoPlay.GoOn, steps.afterAutoPlay("a", "a", true, true, due - 1))
+        for (autoplay in listOf(true, false)) {
+            assertEquals(AfterAutoPlay.SleepTimerStops, steps.afterAutoPlay("a", "a", autoplay, true, due))
+            assertEquals(AfterAutoPlay.ItemLeft, steps.afterAutoPlay("a", "a", autoplay, false, due))
+            assertEquals(AfterAutoPlay.ItemLeft, steps.afterAutoPlay("a", "b", autoplay, true, due))
+        }
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+    }
+
+    @Test
+    fun `due duration hides countdown and refuses advance before counting or prompting`() {
+        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        val due = elapsedStart + 60_000L
+        sleepTimer.set(SleepTimerOption.Duration(1), elapsedStart, "a")
+        assertEquals(UpNextDecision.Hidden, steps.upNext(facts(), true, due))
+        assertEquals(Advance.SleepTimerStops, steps.advance(true, due))
+        assertEquals(0, tracker.currentAutoAdvanceCount)
+        assertEquals(Advance.AskStillWatching(due - 1 + PROMPT_SECONDS * 1000L), steps.advance(true, due - 1))
+        assertEquals(1, tracker.currentAutoAdvanceCount)
+    }
+
+    @Test
+    fun `duration due at outro admission or after wait stops automatic next item`() {
+        val (steps, _) = steps()
+        sleepTimer.set(SleepTimerOption.Duration(1), elapsedStart, "a")
+        val due = elapsedStart + 60_000L
+        assertEquals(OutroSkip.UpdateUpNextFirst, steps.atOutroSkip(SkipTarget.NextItem, due - 1))
+        assertEquals(OutroSkip.SleepTimerStops, steps.atOutroSkip(SkipTarget.NextItem, due))
+        assertEquals(EndOfItemSteps.OutroWait.UpdateCard, steps.afterOutroWait(true, true, due - 1))
+        assertEquals(EndOfItemSteps.OutroWait.SleepTimerStops, steps.afterOutroWait(true, true, due))
+        assertEquals(EndOfItemSteps.OutroWait.Ignore, steps.afterOutroWait(false, true, due))
     }
 
     // The prompt confirmed: acknowledgeStillWatching.
@@ -491,7 +541,7 @@ class EndOfItemStepsTest {
             steps.upNext(outro.copy(positionMs = 75_000L, cardTurnedOn = false), true, elapsedStart),
         )
         // The end of the item goes on as autoplay says.
-        assertEquals(AtEnd.NeedsAutoPlay(endedItemId = "a"), steps.atEnd("a", hasNextItem = true))
+        assertEquals(AtEnd.NeedsAutoPlay(endedItemId = "a"), steps.atEnd("a", hasNextItem = true, nowMs = elapsedStart))
     }
 
     @Test
@@ -516,7 +566,7 @@ class EndOfItemStepsTest {
 
         assertEquals(
             OutroSkip.Skip(SkipTarget.SeekTo(30_000L)),
-            steps.atOutroSkip(SkipTarget.SeekTo(30_000L)),
+            steps.atOutroSkip(SkipTarget.SeekTo(30_000L), nowMs = elapsedStart),
         )
     }
 
@@ -525,14 +575,14 @@ class EndOfItemStepsTest {
         val (steps, _) = steps()
         sleepTimer.set(SleepTimerOption.EndOfItem, nowMs = 0L, itemId = "a")
 
-        assertEquals(OutroSkip.SleepTimerStops, steps.atOutroSkip(SkipTarget.NextItem))
+        assertEquals(OutroSkip.SleepTimerStops, steps.atOutroSkip(SkipTarget.NextItem, nowMs = elapsedStart))
     }
 
     @Test
     fun `O3 an outro skip to the next item updates the card first`() {
         val (steps, _) = steps()
 
-        assertEquals(OutroSkip.UpdateUpNextFirst, steps.atOutroSkip(SkipTarget.NextItem))
+        assertEquals(OutroSkip.UpdateUpNextFirst, steps.atOutroSkip(SkipTarget.NextItem, nowMs = elapsedStart))
     }
 
     @Test
@@ -603,24 +653,24 @@ class EndOfItemStepsTest {
     fun `late outro wait rejects stale context even with sleep timer`() {
         val (steps, _) = steps()
         sleepTimer.set(SleepTimerOption.EndOfItem, 0L, "b")
-        assertEquals(EndOfItemSteps.OutroWait.Ignore, steps.afterOutroWait(false, true))
+        assertEquals(EndOfItemSteps.OutroWait.Ignore, steps.afterOutroWait(false, true, nowMs = elapsedStart))
     }
 
     @Test
     fun `late outro wait gives timer precedence over paused intent`() {
         val (steps, _) = steps()
-        assertEquals(OutroSkip.UpdateUpNextFirst, steps.atOutroSkip(SkipTarget.NextItem))
+        assertEquals(OutroSkip.UpdateUpNextFirst, steps.atOutroSkip(SkipTarget.NextItem, nowMs = elapsedStart))
         sleepTimer.set(SleepTimerOption.EndOfItem, 0L, "a")
-        assertEquals(EndOfItemSteps.OutroWait.SleepTimerStops, steps.afterOutroWait(true, false))
+        assertEquals(EndOfItemSteps.OutroWait.SleepTimerStops, steps.afterOutroWait(true, false, nowMs = elapsedStart))
         sleepTimer.fire()
-        assertEquals(EndOfItemSteps.OutroWait.SleepTimerStops, steps.afterOutroWait(true, true))
+        assertEquals(EndOfItemSteps.OutroWait.SleepTimerStops, steps.afterOutroWait(true, true, nowMs = elapsedStart))
     }
 
     @Test
     fun `late outro wait only updates card with current playing intent`() {
         val (steps, _) = steps()
-        assertEquals(EndOfItemSteps.OutroWait.Ignore, steps.afterOutroWait(true, false))
-        assertEquals(EndOfItemSteps.OutroWait.UpdateCard, steps.afterOutroWait(true, true))
+        assertEquals(EndOfItemSteps.OutroWait.Ignore, steps.afterOutroWait(true, false, nowMs = elapsedStart))
+        assertEquals(EndOfItemSteps.OutroWait.UpdateCard, steps.afterOutroWait(true, true, nowMs = elapsedStart))
     }
 
     // Play after the sleep timer stopped at the end: continueAfterSleepTimerEnd.
