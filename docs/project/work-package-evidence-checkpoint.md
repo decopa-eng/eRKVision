@@ -1,6 +1,6 @@
-# Work-package evidence checkpoint — revision 659
+# Work-package evidence checkpoint — revision 660
 
-Date: 2026-12-29. Canonical execution plan and feature scope remain controlling. This is a current traceability index, not a new acceptance database. Base main at review ff8359cf307dd31300f772df71d28deaa81ccd65; latest component-qualified cumulative candidate ed4baa682e90c2e93de143ee5fa9d1480c0795a6. No transfer of older installed acceptance to that candidate.
+Date: 2026-12-29. Canonical execution plan and feature scope remain controlling. This is a current traceability index, not a new acceptance database. Base main at review 2df0698388cc11b89dff35985200fa1b42046497; latest component-qualified cumulative candidate ed4baa682e90c2e93de143ee5fa9d1480c0795a6. No transfer of older installed acceptance to that candidate.
 
 ## Verified scope accounting
 
@@ -10,7 +10,7 @@ Compared the 91 distinct feature rows in [current delivery evidence](current-del
 |---|---|---|---|---|---|
 | WP-01 | Video and playback engine | 17 | 2/8/0/7/0/0 | PARTIAL_SOFTWARE | [Initial media admission](evidence/player-start-media-admission-receipt.json); earlier engine, cadence and recovery evidence retained. Installed startup on latest cumulative source, remaining codec/representation and actual output matrix. |
 | WP-02 | Audio and AVR | 13 | 0/3/5/5/0/0 | PARTIAL_SOFTWARE | Audio policy, track, delay and native engine regression evidence in the canonical register. Remaining actual codec/route/AVR output acceptance; physical evidence last. |
-| WP-03 | Resource performance | 4 | 1/0/1/2/0/0 | ACTIVE_SOFTWARE | [Version cancellation](evidence/download-cancel-version-preservation-receipt.json), [inventory barrier](evidence/orphan-sweep-read-barrier-receipt.json), [artwork HTTP](evidence/offline-artwork-http-integrity-receipt.json). Installed transfer/cleanup acceptance, measured resource targets and concurrent storage/queue limits; physical storage and thermal measurements last. |
+| WP-03 | Resource performance | 4 | 1/0/1/2/0/0 | ACTIVE_SOFTWARE | [Version cancellation](evidence/download-cancel-version-preservation-receipt.json), [inventory barrier](evidence/orphan-sweep-read-barrier-receipt.json), [artwork HTTP](evidence/offline-artwork-http-integrity-receipt.json). [Cancellation owner admission 52483068570](https://github.com/decopa-eng/eRKVision/actions/runs/52483068570) TESTING. Installed transfer/cleanup acceptance, measured resource targets and concurrent storage/queue limits; physical storage and thermal measurements last. |
 | WP-04 | Playback UX | 7 | 1/2/0/4/0/0 | ACTIVE_SOFTWARE | [Known-unreachable metadata](evidence/offline-item-known-unreachable-receipt.json); [partial player-open evidence](evidence/phone-downloaded-offline-player-open-receipt.json). [Offline run 52482382153](https://github.com/decopa-eng/eRKVision/actions/runs/52482382153) TESTING; real playback progress after restart/isolation still open. |
 | WP-05 | Premium UI | 5 | 4/1/0/0/0/0 | PARTIAL_SOFTWARE | Historical branded UI runtime, Turkish resource and accessibility evidence in register. Remaining exact-source phone/TV UX and final owner visual acceptance. |
 | WP-06 | Authorized catalog and source handling | 17 | 2/4/5/5/1/0 | PARTIAL_SOFTWARE | Authorized local/Jellyfin and synthetic TMDB evidence; current-server metadata shortcut. Remaining authorized catalogue/metadata/runtime cases and live credentials/speech; A02 independent providers deferred. |
@@ -24,7 +24,7 @@ Historical totals: R=16, H=30, C=16, O=25, OPT=3, DEF=1. No whole-package softwa
 
 ## Owner-facing 39-group tracking
 
-The existing aggregate is 19 software groups, 15 field/service groups and 5 final delivery groups, from the earlier owner-facing list. Only group 01 has an explicit software closure in the plan (revision 360 onward, [MPV delayed-end receipt](evidence/delayed-end-mpv-complete-receipt.json)); 38 groups remain without a recorded closure, not 38 bugs. The original full numbered list was not recoverable in the current review; do not invent names or promote groups from isolated passing cases. The primary WP/91-ID mapping above is exact and provides the auditable index for further reconciliation. Prioritize current group 07 download/storage and group 08 playback UX (as recoverable from earlier list), not new group closure. Do not use 1/39 as a development percentage. Field and owner gates stay separate and last; no paid work.
+The existing aggregate is 19 software groups, 15 field/service groups and 5 final delivery groups, from the earlier owner-facing list. Only group 01 has an explicit software closure in the plan (revision 360 onward, [MPV delayed-end receipt](evidence/delayed-end-mpv-complete-receipt.json)); 38 groups remain without a recorded closure, not 38 bugs. The original full numbered list was not recoverable in the current review; do not invent names or promote groups from isolated passing cases. The primary WP/91-ID mapping above is exact and provides the auditable index for further reconciliation. Prioritize the verified canonical WP-03 download/storage and WP-04 playback UX assignments; no unsupported numerical mapping to the unrecovered 39-group list or new group closure. Do not use 1/39 as a development percentage. Field and owner gates stay separate and last; no paid work.
 
 ## Next action
 
