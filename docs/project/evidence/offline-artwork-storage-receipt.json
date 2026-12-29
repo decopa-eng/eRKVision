@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-077",
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "92905691f4a9e4897c09199626dcca1071729323",
+  "tree": "a34a9c39f212f3c9bbca6638e2a24cd38b08f686",
+  "parents": [
+    "dd1ec48ced4827b1db93d2057329ae7066abc461",
+    "faf56194e1010546b2ef21e30cab62d54c055b78",
+    "59571feacf2304a22ee8b6a7d777da24040abf3e"
+  ],
+  "workflow": "142bc554afbd5c169dde95af58ad5b62ff9ec471",
+  "run": 52469312044,
+  "job": 162316860350,
+  "artifact": {
+    "id": 18123296228,
+    "bytes": 5670,
+    "sha256": "c020e6fb8ccf73f3be300489a1905ff5b281632f4759ca83652633e569352b9d",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 1.172
+  },
+  "actual_tasks": [
+    ":data:compileDebugKotlin",
+    ":downloads:compileDebugKotlin",
+    ":downloads:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 2m 51s",
+  "scope": "Static artwork file publication and availability; no image decoding, actual HTTP or measured RAM, concurrent hostile replacement or installed UI."
+}
