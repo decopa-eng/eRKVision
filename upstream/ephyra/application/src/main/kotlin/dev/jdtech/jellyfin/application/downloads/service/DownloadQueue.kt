@@ -384,23 +384,28 @@ class DownloadQueue(
      */
     override fun remove(id: ItemId) {
         scope.launch(io) {
-            var target: Entry? = null
-            var effects = emptyList<DownloadEffect>()
-            mutex.withLock {
-                target = _entries.value.firstOrNull { it.id == id }
-                // Rows 26 to 28: the pending row goes in any case.
-                effects = decide(id, target?.stage, DownloadEvent.Remove, wallClock()).effects
-                if (target != null) setEntries(_entries.value.filter { it.id != id })
+            val removed = mutex.withLock {
+                val matching = _entries.value.filter { it.id == id }
+                if (matching.isNotEmpty()) setEntries(_entries.value.filter { it.id != id })
+                matching
             }
-            if (DownloadEffect.DeletePendingRow in effects) syncPendingRow(id)
-            val removed = target
-            val cancel = effects.filterIsInstance<DownloadEffect.CancelUnfinished>().firstOrNull()
-            if (removed != null && cancel != null) {
-                for (dlId in unfinishedDownloadIds(removed, cancel.downloadId)) {
+            // Rows 26 to 28: the pending row goes in every case, including no entry.
+            syncPendingRow(id)
+            val unfinished = removed.mapNotNull { entry ->
+                decide(id, entry.stage, DownloadEvent.Remove, wallClock()).effects
+                    .filterIsInstance<DownloadEffect.CancelUnfinished>().firstOrNull()
+                    ?.let { entry to (it.downloadId ?: entry.resumeDownloadId) }
+            }
+            if (unfinished.isNotEmpty()) {
+                val item = unfinished.first().first.item
+                val knownIds = unfinished.mapNotNull { it.second }
+                for (dlId in unfinishedDownloadIds(unfinished.first().first, knownIds)) {
                     try {
-                        downloader.cancelDownload(removed.item, dlId)
+                        downloader.cancelDownload(item, dlId)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
-                        log.error(e, "Failed to cancel download for ${removed.item.name}")
+                        log.error(e, "Failed to cancel download for ${item.name}")
                     }
                 }
             }
@@ -409,23 +414,25 @@ class DownloadQueue(
     }
 
     /**
-     * The downloads to cancel for [entry]: [downloadId], and the others it left. Not only a running
-     * or paused one: a download waiting for its auto-retry, a failed one and one restored at start
-     * have no download id of their own but keep their source row and partial file, which would
-     * bring them back at the next start (#426). Their ids are on the source rows.
+     * Include all removed unfinished versions' known transfer IDs even if the
+     * source query fails. Additional partial rows must also be cancelled so
+     * that they cannot restore a removed queue entry on the next start (#426).
+     * Finished queue entries are not cancellation targets.
      */
-    private suspend fun unfinishedDownloadIds(entry: Entry, downloadId: Long?): List<Long> {
+    private suspend fun unfinishedDownloadIds(entry: Entry, knownIds: List<Long>): List<Long> {
         val fromRows =
             try {
                 downloadSources
                     .sources(entry.id)
                     .filter { DownloadFiles.isPartial(it.path) }
                     .mapNotNull { it.downloadId }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 log.error(e, "Failed to read the source rows of ${entry.item.name}")
                 emptyList()
             }
-        return (listOfNotNull(downloadId) + fromRows).distinct()
+        return (knownIds + fromRows).distinct()
     }
 
     /** Re-queues a failed entry. */
