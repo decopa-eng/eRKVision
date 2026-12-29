@@ -7,17 +7,29 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
 class TvSubtitlePickerAdmissionTest {
+    private val googlePhoto = TvSubtitleHandler("com.google.android.photopicker", "com.android.photopicker.PhotopickerGetContentActivity")
+    private val mediaPhoto = TvSubtitleHandler("com.google.android.providers.media.module", "com.android.providers.media.photopicker.PhotoPickerGetContentActivity")
+    private val files = TvSubtitleHandler("example.files", "example.files.Picker")
+    private val other = TvSubtitleHandler("example.other", "example.other.Picker")
+
     @Test
-    fun `working document picker takes precedence without probing alternative`() {
-        assertEquals(TvSubtitlePickerRoute.OPEN_DOCUMENT, chooseTvSubtitlePicker(true) {
-            error("Unnecessary alternative picker query")
-        })
+    fun `both observed photo handlers are excluded in favor of a queried file handler`() {
+        val candidates = listOf(googlePhoto, mediaPhoto, files)
+        assertEquals(files, chooseTvSubtitleHandler(googlePhoto, candidates))
+        assertEquals(files, chooseTvSubtitleHandler(mediaPhoto, candidates))
     }
 
     @Test
-    fun `temporary content picker is used only when available and document picker is not`() {
-        assertEquals(TvSubtitlePickerRoute.GET_CONTENT, chooseTvSubtitlePicker(false) { true })
-        assertNull(chooseTvSubtitlePicker(false) { false })
+    fun `eligible preferred component wins but unqueried preference is never launched`() {
+        assertEquals(other, chooseTvSubtitleHandler(other, listOf(files, other)))
+        assertEquals(files, chooseTvSubtitleHandler(other, listOf(googlePhoto, files)))
+        assertEquals(files, chooseTvSubtitleHandler(null, listOf(files, other)))
+    }
+
+    @Test
+    fun `photo only or empty candidate lists do not launch a picker`() {
+        assertNull(chooseTvSubtitleHandler(googlePhoto, listOf(googlePhoto, mediaPhoto)))
+        assertNull(chooseTvSubtitleHandler(files, emptyList()))
     }
 
     @Test
