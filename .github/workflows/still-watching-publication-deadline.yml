@@ -1,0 +1,79 @@
+name: Still-watching publication deadline
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/still-watching-publication-deadline.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Pin qualified cache base and exact prompt candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52497544225 | jq -e '.id==52497544225 and .head_sha=="210688b0a623e9d718d49c80ff7b9fc0d71ee4a1" and .path==".github/workflows/tmdb-artwork-key-allocation.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52497544225/artifacts | jq -e 'any(.artifacts[]; .id==18135810189 and .size_in_bytes==4738 and .digest=="sha256:c9984f15b27dca908735b0c69271db3f974a6f334c0d108d2e8e2f6e44dd3229")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/still-watching-publication-deadline
+          test "$(git -C project rev-parse FETCH_HEAD)" = 655a25666547bc95b36f5a23b5553e9ed916f771
+          git -C project checkout --detach 655a25666547bc95b36f5a23b5553e9ed916f771
+          test "$(git -C project rev-parse HEAD^{tree})" = 807b7188050bbf2a4a75e17c11f00160c90871cf
+          test "$(git -C project rev-parse HEAD^)" = 9395a4159dbcf6adc42024390111fea38cd01d36
+          test "$(git -C project rev-parse HEAD~2)" = c50ff907e1ac19b3c820e9ade57ade91e06bd66a
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 3c65feb5115c29317923a62ca7686992eae30a42
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/StillWatchingPromptController.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/StillWatchingPromptControllerTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/playback/service/StillWatchingPromptController.kt')" = d570e244903ac5770ae35dd5fe3350c0ef9e7a5f
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/playback/service/StillWatchingPromptControllerTest.kt')" = 6347409ead2eadeb09cb897c89d33f6ffb3fe3c0
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise decision deadline and existing prompt lifetime
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests dev.jdtech.jellyfin.application.playback.service.StillWatchingPromptControllerTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact six passing cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["confirmsExactDecisionOnceAndCancelsTimer","confirmationAtDeadlineExpiresEvenBeforeTimerRuns","scheduledTimeoutRechecksElapsedClockAndExpires","deadlineDuringPauseNeverPublishesExpiredDecision","invalidationDuringPauseNeverPublishesRevokedDecision","oldCallbacksAndCancelledTimerCannotConsumeReplacement"])
+          root=pathlib.Path("project/upstream/ephyra/application/build/test-results/test")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==6
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.application.playback.service.StillWatchingPromptControllerTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":application:compileKotlin",":application:test"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"655a25666547bc95b36f5a23b5553e9ed916f771","cases":6,"failures":0,"errors":0,"skips":0,"limits":"Prompt deadline admission after synchronous pause callback and existing decision lifetime; not installed playback UI acceptance."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: still-watching-publication-deadline-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/application/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
