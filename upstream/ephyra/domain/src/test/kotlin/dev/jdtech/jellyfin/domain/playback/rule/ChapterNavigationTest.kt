@@ -51,6 +51,40 @@ class ChapterNavigationTest {
     }
 
     @Test
+    fun `out of order chapter timestamps retain original server indices`() {
+        val markers = listOf(20_000L, 0L, 10_000L)
+        assertEquals(2, ChapterNavigation.currentIndex(markers, 12_000L) { it })
+        assertEquals(0, ChapterNavigation.nextIndex(markers, 12_000L) { it })
+        assertEquals(1, ChapterNavigation.previousIndex(markers, 12_000L) { it })
+        assertEquals(2, ChapterNavigation.previousIndex(markers, 16_000L) { it })
+        assertFalse(ChapterNavigation.isLast(markers, 12_000L) { it })
+        assertTrue(ChapterNavigation.isLast(markers, 20_000L) { it })
+        assertEquals(0, ChapterNavigation.nextIndex(markers, 21_000L) { it })
+    }
+
+    @Test
+    fun `negative markers never become navigation targets`() {
+        val markers = listOf(-1000L, 10_000L, -1L, 20_000L)
+        assertNull(ChapterNavigation.currentIndex(markers, 0L) { it })
+        assertEquals(1, ChapterNavigation.nextIndex(markers, 0L) { it })
+        assertEquals(1, ChapterNavigation.previousIndex(markers, 10_000L) { it })
+        assertEquals(3, ChapterNavigation.nextIndex(markers, 10_000L) { it })
+        assertNull(ChapterNavigation.nextIndex(listOf(-1L), 0L) { it })
+        assertFalse(ChapterNavigation.isLast(listOf(-1L), 0L) { it })
+    }
+
+    @Test
+    fun `duplicate timestamps do not trap navigation at the same chapter time`() {
+        val markers = listOf(10_000L, 0L, 10_000L, 20_000L, 20_000L)
+        assertEquals(2, ChapterNavigation.currentIndex(markers, 10_000L) { it })
+        assertEquals(3, ChapterNavigation.nextIndex(markers, 10_000L) { it })
+        assertEquals(1, ChapterNavigation.previousIndex(markers, 10_000L) { it })
+        assertEquals(4, ChapterNavigation.nextIndex(markers, 20_000L) { it })
+        assertTrue(ChapterNavigation.isLast(markers, 20_000L) { it })
+        assertEquals(0, ChapterNavigation.nextIndex(listOf(Long.MAX_VALUE), 0L) { it })
+    }
+
+    @Test
     fun `previous threshold does not overflow at large chapter starts`() {
         assertEquals(0, ChapterNavigation.previousIndex(listOf(0L, Long.MAX_VALUE - 2), Long.MAX_VALUE) { it })
     }
