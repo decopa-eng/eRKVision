@@ -330,13 +330,14 @@ class EndOfItemStepsTest {
 
     @Test
     fun `due duration hides countdown and refuses advance before counting or prompting`() {
-        val (steps, tracker) = steps(autoAdvanceThreshold = 1)
+        val (steps, tracker) = steps(autoAdvanceThreshold = 2)
         val due = elapsedStart + 60_000L
         sleepTimer.set(SleepTimerOption.Duration(1), elapsedStart, "a")
+        assertTrue(steps.upNext(facts(), true, due - 1) is UpNextDecision.Show)
+        assertEquals(Advance.Next, steps.advance(true, due - 1))
+        assertEquals(1, tracker.currentAutoAdvanceCount)
         assertEquals(UpNextDecision.Hidden, steps.upNext(facts(), true, due))
         assertEquals(Advance.SleepTimerStops, steps.advance(true, due))
-        assertEquals(0, tracker.currentAutoAdvanceCount)
-        assertEquals(Advance.AskStillWatching(due - 1 + PROMPT_SECONDS * 1000L), steps.advance(true, due - 1))
         assertEquals(1, tracker.currentAutoAdvanceCount)
     }
 
