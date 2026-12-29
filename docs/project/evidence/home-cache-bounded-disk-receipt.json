@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-059",
+    "F-061"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "b2134c5e14e7278d3abea0c1ca46e6d2881fb275",
+  "tree": "50031359af58aab97b3a98c8f14982b744ca5a22",
+  "parents": [
+    "0daf6106e0b79659b96ac3e0aaf514a42cc7886e",
+    "b9fb07132a9444f5417d0142e8d5e6a0954a2afc"
+  ],
+  "workflow": "dcc2ade78c2a4160262e560921b2d82db86363a6",
+  "run": 52488994900,
+  "job": 162382087063,
+  "artifact": {
+    "id": 18130623058,
+    "bytes": 5988,
+    "sha256": "40bfb62234ddc95a63c9bc7762293aadc4fec6c5b4a882577c22058a40dbc7ee",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 1.386
+  },
+  "actual_tasks": [
+    ":modes:film:compileDebugKotlin",
+    ":modes:film:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 3m24s",
+  "scope": "Bounded disposable Home snapshot size, UTF-8 and static leaf admission, preservation of prior snapshot, concurrent same-instance writes; not measured startup PSS or full JSON object memory bound."
+}
