@@ -8,6 +8,31 @@ import org.junit.jupiter.api.Test
 
 class TvSubtitlePickerAdmissionTest {
     @Test
+    fun `working document picker takes precedence without probing alternative`() {
+        assertEquals(TvSubtitlePickerRoute.OPEN_DOCUMENT, chooseTvSubtitlePicker(true) {
+            error("Unnecessary alternative picker query")
+        })
+    }
+
+    @Test
+    fun `temporary content picker is used only when available and document picker is not`() {
+        assertEquals(TvSubtitlePickerRoute.GET_CONTENT, chooseTvSubtitlePicker(false) { true })
+        assertNull(chooseTvSubtitlePicker(false) { false })
+    }
+
+    @Test
+    fun `non content or missing authority result is rejected and reservation released`() {
+        val picker = TvSubtitlePickerAdmission()
+        for (invalid in listOf("file:///sdcard/a.srt", "https://example.org/a.srt", "content:///a.srt", "content://", "content://?x=1")) {
+            assertTrue(picker.begin("first", true))
+            assertNull(picker.finish("first", invalid))
+        }
+        assertTrue(picker.begin("first", true))
+        assertEquals(TvSubtitlePickerAdmission.Pick("content://documents/a.srt", true),
+            picker.finish("first", "content://documents/a.srt"))
+    }
+
+    @Test
     fun `single pending request admits only the original playing item once`() {
         val picker = TvSubtitlePickerAdmission()
         assertFalse(picker.begin(null))
