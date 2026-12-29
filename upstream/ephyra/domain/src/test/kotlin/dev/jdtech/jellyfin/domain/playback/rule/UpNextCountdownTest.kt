@@ -99,6 +99,37 @@ class UpNextCountdownTest {
     }
 
     @Test
+    fun `enabling autoplay after a long disabled outro starts a fresh countdown`() {
+        val countdown = UpNextCountdown()
+        val outro = duration - 90_000L
+        assertEquals(UpNextDecision.Show(null, null),
+            countdown.at(outro, outroStartMs = outro, autoPlay = false))
+        assertEquals(UpNextDecision.Show(null, null),
+            countdown.at(outro + 30_000L, outroStartMs = outro, autoPlay = false))
+        assertEquals(UpNextDecision.Show(15, 1f),
+            countdown.at(outro + 30_000L, outroStartMs = outro))
+        assertEquals(UpNextDecision.Show(1, 1f / 15),
+            countdown.at(outro + 44_000L, outroStartMs = outro))
+        assertEquals(UpNextDecision.Advance,
+            countdown.at(outro + 45_000L, outroStartMs = outro))
+    }
+
+    @Test
+    fun `disabling an active countdown and reenabling near the end caps the new countdown`() {
+        val countdown = UpNextCountdown()
+        val outro = duration - 90_000L
+        assertEquals(UpNextDecision.Show(15, 1f), countdown.at(outro, outroStartMs = outro))
+        assertEquals(UpNextDecision.Show(10, 10f / 15),
+            countdown.at(outro + 5_000L, outroStartMs = outro))
+        assertEquals(UpNextDecision.Show(null, null),
+            countdown.at(outro + 5_000L, outroStartMs = outro, autoPlay = false))
+        assertEquals(UpNextDecision.Show(5, 5f / 15),
+            countdown.at(duration - 5_000L, outroStartMs = outro))
+        assertEquals(UpNextDecision.Show(0, 0f),
+            countdown.at(duration, outroStartMs = outro))
+    }
+
+    @Test
     fun `nothing when not eligible`() {
         val countdown = UpNextCountdown()
         assertEquals(UpNextDecision.Hidden, countdown.at(duration - 5_000L, eligible = false))
