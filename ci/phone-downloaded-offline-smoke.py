@@ -233,7 +233,13 @@ def run():
         def sample():
             if not foreground():
                 return None
-            raw = adb("shell", "dumpsys", "media_session").stdout
+            raw = adb("shell", "dumpsys", "media_session", timeout=30).stdout
+            # Retain the unfiltered first and last observation even when the
+            # parser or playback-state assertion never matches.
+            first_dump = E / (name + "-first-observed-media-session.txt")
+            if not first_dump.exists():
+                first_dump.write_text(raw)
+            (E / (name + "-last-observed-media-session.txt")).write_text(raw)
             got = media_state(raw)
             if got is None or got[0] != state:
                 return None
@@ -273,6 +279,24 @@ if __name__ == "__main__":
             failed = tree()
             if failed is not None:
                 snapshot("failure-screen", failed)
+        except Exception:
+            pass
+        # Capture diagnostics independently; one failed diagnostic must not
+        # suppress the original failure or prevent other evidence.
+        for name, args in (
+            ("failure-media-session.txt", ("shell", "dumpsys", "media_session")),
+            ("failure-activities.txt", ("shell", "dumpsys", "activity", "activities")),
+        ):
+            try:
+                (E / name).write_text(adb(*args, timeout=30, check=False).stdout)
+            except Exception:
+                pass
+        try:
+            failed_pid = adb("shell", "pidof", P, check=False, timeout=10).stdout.strip()
+            if failed_pid.isdigit():
+                raw = adb("logcat", "-d", "--pid=" + failed_pid, "-t", "400",
+                          timeout=30, check=False).stdout
+                (E / "failure-owned-process-log.txt").write_text(raw)
         except Exception:
             pass
         raise
