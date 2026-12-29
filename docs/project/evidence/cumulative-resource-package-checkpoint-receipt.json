@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-29",
+  "status": "OPTIMIZED_UNSIGNED_PACKAGE_QUALIFIED",
+  "source": "dd30095cf011706e97286b3b5ff4f20a425dc8ab",
+  "tree": "93e623809831f5200f4186d1bb3121a3662ff6fa",
+  "installed_predecessor": "2a9a3c3f38250407093154b290f46b1e5c880ab8",
+  "delta": {
+    "commits": 12,
+    "paths": 11
+  },
+  "workflow": "62ae3c4bce8fa001e30b18456fba39b81bdc08f7",
+  "run": 52491695378,
+  "job": 162391191892,
+  "artifact": {
+    "id": 18132614260,
+    "bytes": 25523,
+    "sha256": "a54182061436563ef6b712be58b86af87803048355e592d5a357e34874a43a42",
+    "unique_entries": 29,
+    "crc_valid": true
+  },
+  "build": "SUCCESSFUL in 15m10s",
+  "actual_tasks": [
+    ":app:phone:assembleLibreRelease",
+    ":app:tv:assembleLibreRelease"
+  ],
+  "version_name": "2.11.1",
+  "version_codes": {
+    "phone": 2110100,
+    "tv": 2110101
+  },
+  "package_count": 8,
+  "packages": {
+    "phone": {
+      "arm64-v8a": {
+        "bytes": 70562656,
+        "sha256": "7f31ba8797c578951f310b8c29d4a9e99bc58e0f8c5b8ae1a1340960f2ca8459",
+        "baseline_bytes": 70408152,
+        "delta_bytes": 154504,
+        "delta_percent": 0.21944049887859576,
+        "native_bytes": 52362864,
+        "dex_bytes": 13937104
+      },
+      "armeabi-v7a": {
+        "bytes": 60979560,
+        "sha256": "e2e2f4debd6944cd8825f56061e3aae0038986e1cd29b12be8abb42dffb933cb",
+        "baseline_bytes": 60825056,
+        "delta_bytes": 154504,
+        "delta_percent": 0.254013740653194,
+        "native_bytes": 42744208,
+        "dex_bytes": 13937104
+      },
+      "x86": {
+        "bytes": 78885900,
+        "sha256": "a4acb37cd004c7be8f4a6017a36b5f20eb1caeb17b14d42be7fed9f28120bdb2",
+        "baseline_bytes": 78731396,
+        "delta_bytes": 154504,
+        "delta_percent": 0.1962419159949863,
+        "native_bytes": 60692380,
+        "dex_bytes": 13937104
+      },
+      "x86_64": {
+        "bytes": 81174792,
+        "sha256": "32996605339105ce904652ee087b2bc8d2193512df8b93750efa4a0749c841b4",
+        "baseline_bytes": 81020288,
+        "delta_bytes": 154504,
+        "delta_percent": 0.1906979150703587,
+        "native_bytes": 62967432,
+        "dex_bytes": 13937104
+      }
+    },
+    "tv": {
+      "arm64-v8a": {
+        "bytes": 67671692,
+        "sha256": "ae58919932a3ffceff49e2e75ff85d71dfb99b520dcfe1c1fd57dd0d4befb379",
+        "baseline_bytes": 67491816,
+        "delta_bytes": 179876,
+        "delta_percent": 0.2665152764595933,
+        "native_bytes": 52362864,
+        "dex_bytes": 11751132
+      },
+      "armeabi-v7a": {
+        "bytes": 58088596,
+        "sha256": "a8efc98de14b64f25dd181a32a8ef27ec6f140a02ebdabbb232b283618b39e36",
+        "baseline_bytes": 57908720,
+        "delta_bytes": 179876,
+        "delta_percent": 0.3106198859170087,
+        "native_bytes": 42744208,
+        "dex_bytes": 11751132
+      },
+      "x86": {
+        "bytes": 75994936,
+        "sha256": "ab48f4d0218415f28bd30e33cf15c3e90faf532d4531b6ec0edf453e7faa2dd7",
+        "baseline_bytes": 75815060,
+        "delta_bytes": 179876,
+        "delta_percent": 0.2372562918238144,
+        "native_bytes": 60692380,
+        "dex_bytes": 11751132
+      },
+      "x86_64": {
+        "bytes": 78283828,
+        "sha256": "56a0bad40fd35b1152788fd0c93b87cf21cf6689f7085918739a64f07a24766a",
+        "baseline_bytes": 78103952,
+        "delta_bytes": 179876,
+        "delta_percent": 0.2303033270326705,
+        "native_bytes": 62967432,
+        "dex_bytes": 11751132
+      }
+    }
+  },
+  "ci_verified": {
+    "unique_zip_entries": true,
+    "apk_crc": true,
+    "alignment_16k": true,
+    "lgpl_text_sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+    "sdk_refs_per_package": 8
+  },
+  "baseline_source": "327ab5904a894570166f5cb6bfa23b6c63e8d7d3",
+  "limits": "Actual measurement archive independently opened; APK binary bytes not downloaded, CI package checks retained as reports. Historical unsigned optimized comparison only; no causal attribution to particular optimization, RAM/CPU, installed runtime, final signing, full licensing compliance, or later PiP candidate acceptance."
+}
