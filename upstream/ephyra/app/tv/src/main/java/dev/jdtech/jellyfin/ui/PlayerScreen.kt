@@ -52,6 +52,7 @@ import dev.jdtech.jellyfin.di.SubtitleStyleEntryPoint
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigation
 import dev.jdtech.jellyfin.player.local.presentation.PlayerAction
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
@@ -244,6 +245,8 @@ fun PlayerScreen(
                     state = videoPlayerState,
                     focusRequester = focusRequester,
                     chapters = uiState.currentChapters,
+                    chapterTimeline = uiState.chapterTimeline,
+                    chapterItemId = uiState.currentItemId?.asString(),
                     onChaptersClick = { showChaptersDialog = true },
                     // navigator = navigator,
                 )
@@ -254,7 +257,8 @@ fun PlayerScreen(
             val chapterState = remember { uiState }
             ChapterListDialog(
                 chapters = chapterState.currentChapters,
-                durationMs = remember { activePlayer.duration.takeIf { it != C.TIME_UNSET } },
+                timeline = uiState.chapterTimeline.takeIf { uiState.currentItemId == chapterState.currentItemId && uiState.currentChapters == chapterState.currentChapters } ?: ChapterNavigation.Timeline(),
+                expectedItemId = chapterState.currentItemId?.asString(),
                 chapterImageUrl = { index ->
                     chapterState.currentChapters.getOrNull(index)?.let { chapter ->
                         viewModel.chapterImageUrl(index, chapterState.currentItemId, chapter.startPosition)
@@ -285,6 +289,8 @@ fun VideoPlayerControls(
     chapters: List<PlayerChapter> = emptyList(),
     onChaptersClick: () -> Unit = {},
     currentPlayer: () -> Player = { player },
+    chapterTimeline: ChapterNavigation.Timeline = ChapterNavigation.Timeline(player.currentMediaItem?.mediaId, player.duration.takeIf { it != C.TIME_UNSET }),
+    chapterItemId: String? = player.currentMediaItem?.mediaId,
     // navigator: DestinationsNavigator,
 ) {
     val onPlayPauseToggle = { shouldPlay: Boolean ->
@@ -295,12 +301,11 @@ fun VideoPlayerControls(
         }
     }
 
-    val duration = player.duration
     // Recomputed only when the chapter set or duration changes; the per-tick currentPosition
     // updates would otherwise re-allocate this list every 300ms.
     val chapterMarkers =
-        remember(chapters, duration) {
-            ChapterNavigation.markerFractions(chapters, duration) { it.startPosition }
+        remember(chapters, chapterTimeline, chapterItemId) {
+            chapterTimeline.markerFractions(chapterItemId, chapters) { it.startPosition }
         }
 
     VideoPlayerControlsLayout(
@@ -331,7 +336,7 @@ fun VideoPlayerControls(
                     isPlaying = isPlaying,
                     onClick = {},
                 )
-                if (remember(chapters, duration) { ChapterNavigation.visibleIndices(chapters, duration.takeIf { it != C.TIME_UNSET }) { it.startPosition }.isNotEmpty() }) {
+                if (remember(chapters, chapterTimeline, chapterItemId) { chapterTimeline.visibleIndices(chapterItemId, chapters) { it.startPosition }.isNotEmpty() }) {
                     VideoPlayerMediaButton(
                         icon = painterResource(id = R.drawable.ic_list),
                         state = state,

@@ -273,6 +273,7 @@ constructor(
         val currentSegments: List<Segment> = emptyList(),
         val currentTrickplay: Trickplay?,
         val currentChapters: List<PlayerChapter>,
+        val chapterTimeline: ChapterNavigation.Timeline = ChapterNavigation.Timeline(),
         val fileLoaded: Boolean,
         val showStillWatching: Boolean,
         val stillWatchingTimeoutSeconds: Int,
@@ -459,6 +460,7 @@ constructor(
     private fun updateItemDuration() {
         val durationMs = player.duration
         itemDurationUs.set(if (durationMs == C.TIME_UNSET) C.TIME_UNSET else durationMs * 1000)
+        _uiState.update { it.copy(chapterTimeline = ChapterNavigation.Timeline(player.currentMediaItem?.mediaId, durationMs.takeIf { it != C.TIME_UNSET })) }
     }
 
     private val _subtitleDelay = MutableStateFlow(0)

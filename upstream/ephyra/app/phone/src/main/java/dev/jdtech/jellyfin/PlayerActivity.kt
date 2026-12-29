@@ -70,7 +70,6 @@ import dev.jdtech.jellyfin.databinding.ActivityPlayerBinding
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.asString
-import dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigation
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
 import dev.jdtech.jellyfin.domain.playback.rule.pipDisplayAspect
 import dev.jdtech.jellyfin.film.presentation.season.SeasonState
@@ -992,10 +991,7 @@ class PlayerActivity : BasePlayerActivity() {
                             // Chapters
                             val playerControlView =
                                 findViewById<PlayerControlView>(R.id.exo_controller)
-                            val chapterPlayer = viewModel.player
-                            val chapterIndices = if (currentItemId?.asString()?.let { it == chapterPlayer.currentMediaItem?.mediaId } == true) {
-                                ChapterNavigation.visibleIndices(currentChapters, chapterPlayer.duration.takeIf { it != C.TIME_UNSET }) { it.startPosition }
-                            } else emptyList()
+                            val chapterIndices = chapterTimeline.visibleIndices(currentItemId?.asString(), currentChapters) { it.startPosition }
                             val hasChapters = chapterIndices.isNotEmpty()
                             val showChapterMarkers =
                                 hasChapters &&

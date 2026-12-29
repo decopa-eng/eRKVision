@@ -50,13 +50,14 @@ import dev.jdtech.jellyfin.presentation.theme.spacings
 @Composable
 fun ChapterListDialog(
     chapters: List<PlayerChapter>,
-    durationMs: Long?,
+    timeline: ChapterNavigation.Timeline,
+    expectedItemId: String?,
     chapterImageUrl: (Int) -> String?,
     onChapterSelected: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val indices = remember(chapters, durationMs) {
-        ChapterNavigation.visibleIndices(chapters, durationMs, PlayerChapter::startPosition)
+    val indices = remember(chapters, timeline, expectedItemId) {
+        timeline.visibleIndices(expectedItemId, chapters, PlayerChapter::startPosition)
     }
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -77,8 +78,9 @@ fun ChapterListDialog(
 
                 val listState = rememberLazyListState()
                 val firstItemFocusRequester = remember { FocusRequester() }
-                LaunchedEffect(Unit) {
+                LaunchedEffect(indices) {
                     if (indices.isNotEmpty()) {
+                        listState.scrollToItem(0)
                         firstItemFocusRequester.requestFocus()
                     }
                 }
@@ -87,7 +89,7 @@ fun ChapterListDialog(
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
                 ) {
-                    itemsIndexed(indices) { row, index ->
+                    itemsIndexed(indices, key = { _, index -> index }) { row, index ->
                         val chapter = chapters[index]
                         ChapterRow(
                             index = index,

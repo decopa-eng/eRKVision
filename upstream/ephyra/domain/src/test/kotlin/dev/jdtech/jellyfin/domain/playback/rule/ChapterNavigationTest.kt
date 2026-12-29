@@ -141,6 +141,22 @@ class ChapterNavigationTest {
     }
 
     @Test
+    fun `timeline duration updates preserve source indices and reject foreign items`() {
+        val markers = listOf(-1L, 15_000L, 0L, 20_000L, 30_000L)
+        val unknown = ChapterNavigation.Timeline("episode-a")
+        val known = unknown.copy(durationMs = 20_000L)
+        assertEquals(listOf(1, 2, 3, 4), unknown.visibleIndices("episode-a", markers) { it })
+        assertEquals(emptyList(), unknown.markerFractions("episode-a", markers) { it })
+        assertEquals(listOf(1, 2), known.visibleIndices("episode-a", markers) { it })
+        assertEquals(listOf(0.75f, 0f), known.markerFractions("episode-a", markers) { it })
+        assertEquals(emptyList(), known.visibleIndices("episode-b", markers) { it })
+        assertEquals(emptyList(), known.markerFractions("episode-b", markers) { it })
+        assertEquals(emptyList(), known.visibleIndices(null, markers) { it })
+        assertEquals(emptyList(), ChapterNavigation.Timeline().visibleIndices(null, markers) { it })
+        assertEquals(listOf(2), known.copy(durationMs = 10_000L).visibleIndices("episode-a", markers) { it })
+    }
+
+    @Test
     fun `previous threshold does not overflow at large chapter starts`() {
         assertEquals(0, ChapterNavigation.previousIndex(listOf(0L, Long.MAX_VALUE - 2), Long.MAX_VALUE) { it })
     }

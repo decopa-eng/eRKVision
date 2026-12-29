@@ -10,7 +10,9 @@ import android.widget.TextView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.media3.common.C
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.fragment.app.DialogFragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -23,12 +25,13 @@ import dev.jdtech.jellyfin.BasePlayerActivity
 import dev.jdtech.jellyfin.R
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.asString
-import dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigation
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.formatStartTimestamp
 import dev.jdtech.jellyfin.player.local.R as PlayerR
 import dev.jdtech.jellyfin.player.local.presentation.PlayerAction
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * Phone chapter list overlay. Shows each chapter with its server-extracted thumbnail (when
@@ -43,33 +46,46 @@ class ChapterListDialogFragment : DialogFragment() {
     private val viewModel: PlayerViewModel
         get() = (requireActivity() as BasePlayerActivity).viewModel
 
+    private var chapterUpdates: Job? = null
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val activity = requireActivity()
         val state = viewModel.uiState.value
         val chapters = state.currentChapters
-        val player = viewModel.player
-        val indices = if (state.currentItemId?.asString() == player.currentMediaItem?.mediaId &&
-            state.currentItemId != null) {
-            ChapterNavigation.visibleIndices(chapters, player.duration.takeIf { it != C.TIME_UNSET }, PlayerChapter::startPosition)
-        } else emptyList()
-
-        val recycler =
-            RecyclerView(activity).apply {
-                layoutManager = LinearLayoutManager(activity)
-                adapter =
-                    ChapterAdapter(chapters, indices, state.currentItemId) { index ->
-                        chapters.getOrNull(index)?.let { chapter ->
-                            viewModel.onAction(PlayerAction.JumpToChapter(index, state.currentItemId, chapter.startPosition))
-                        }
-                        dismiss()
-                    }
+        val itemId = state.currentItemId?.asString()
+        val chapterAdapter = ChapterAdapter(chapters, state.chapterTimeline.visibleIndices(itemId, chapters, PlayerChapter::startPosition), state.currentItemId) { index ->
+            chapters.getOrNull(index)?.let { chapter ->
+                viewModel.onAction(PlayerAction.JumpToChapter(index, state.currentItemId, chapter.startPosition))
             }
+            dismiss()
+        }
+        val recycler = RecyclerView(activity).apply {
+            layoutManager = LinearLayoutManager(activity)
+            adapter = chapterAdapter
+        }
+        chapterUpdates?.cancel()
+        chapterUpdates = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.uiState.collect { live ->
+                    val indices = if (live.currentItemId == state.currentItemId && live.currentChapters == chapters) {
+                        live.chapterTimeline.visibleIndices(itemId, chapters, PlayerChapter::startPosition)
+                    } else emptyList()
+                    chapterAdapter.updateIndices(indices)
+                }
+            }
+        }
 
         return MaterialAlertDialogBuilder(activity)
             .setTitle(getString(PlayerR.string.select_chapter))
             .setView(recycler)
             .setNegativeButton(android.R.string.cancel) { dialog, _ -> dialog.dismiss() }
             .create()
+    }
+
+    override fun onDestroyView() {
+        chapterUpdates?.cancel()
+        chapterUpdates = null
+        super.onDestroyView()
     }
 
     override fun onDestroy() {
@@ -86,7 +102,7 @@ class ChapterListDialogFragment : DialogFragment() {
 
     private inner class ChapterAdapter(
         private val chapters: List<PlayerChapter>,
-        private val indices: List<Int>,
+        private var indices: List<Int>,
         private val itemId: ItemId?,
         private val onClick: (Int) -> Unit,
     ) : RecyclerView.Adapter<ChapterViewHolder>() {
@@ -111,6 +127,13 @@ class ChapterListDialogFragment : DialogFragment() {
                 imageUrl = viewModel.chapterImageUrl(index, itemId, chapter.startPosition),
                 onClick = onClick,
             )
+        }
+
+        @android.annotation.SuppressLint("NotifyDataSetChanged")
+        fun updateIndices(next: List<Int>) {
+            if (indices == next) return
+            indices = next
+            notifyDataSetChanged()
         }
 
         override fun getItemCount(): Int = indices.size

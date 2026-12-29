@@ -2,6 +2,17 @@ package dev.jdtech.jellyfin.domain.playback.rule
 
 /** Navigation over chapter start timestamps in milliseconds, retaining original marker indices. */
 object ChapterNavigation {
+    /** Item-bound duration snapshot. Unknown duration is null, not a zero-length item. */
+    data class Timeline(val itemId: String? = null, val durationMs: Long? = null) {
+        fun owns(expectedItemId: String?): Boolean = expectedItemId != null && expectedItemId == itemId
+
+        fun <T> visibleIndices(expectedItemId: String?, chapters: List<T>, start: (T) -> Long): List<Int> =
+            if (owns(expectedItemId)) ChapterNavigation.visibleIndices(chapters, durationMs, start) else emptyList()
+
+        fun <T> markerFractions(expectedItemId: String?, chapters: List<T>, start: (T) -> Long): List<Float> =
+            if (owns(expectedItemId)) ChapterNavigation.markerFractions(chapters, durationMs ?: 0L, start) else emptyList()
+    }
+
     /** A chapter must start inside playable media. Null means duration is not known yet. */
     fun isSeekableStart(startMs: Long, durationMs: Long?): Boolean =
         startMs >= 0 && (durationMs == null || startMs < durationMs)

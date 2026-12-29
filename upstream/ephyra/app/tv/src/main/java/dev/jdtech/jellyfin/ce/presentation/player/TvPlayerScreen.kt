@@ -104,6 +104,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.common.model.asString
 import dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigation
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
 import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
@@ -805,15 +806,15 @@ fun TvPlayerScreen(
                     giveWayAlpha = giveWayAlpha,
                     seekSettings = seekSettings,
                     chapterMarkers =
-                        remember(uiState.currentChapters, durationMs) {
-                            ChapterNavigation.markerFractions(uiState.currentChapters, durationMs) { it.startPosition }
+                        remember(uiState.currentChapters, uiState.chapterTimeline, uiState.currentItemId) {
+                            uiState.chapterTimeline.markerFractions(uiState.currentItemId?.asString(), uiState.currentChapters) { it.startPosition }
                         },
                     segmentMarkers =
                         remember(uiState.currentSegments, durationMs) {
                             seekBarSegments(uiState.currentSegments, durationMs)
                         },
-                    hasChapters = remember(uiState.currentChapters, durationMs) {
-                        ChapterNavigation.visibleIndices(uiState.currentChapters, player.duration.takeIf { it != C.TIME_UNSET }) { it.startPosition }.isNotEmpty()
+                    hasChapters = remember(uiState.currentChapters, uiState.chapterTimeline, uiState.currentItemId) {
+                        uiState.chapterTimeline.visibleIndices(uiState.currentItemId?.asString(), uiState.currentChapters) { it.startPosition }.isNotEmpty()
                     },
                     sleepTimerActive = sleepTimerActive,
                     sleepTimerRemainingMs = sleepTimerRemainingMs,
@@ -1004,7 +1005,8 @@ fun TvPlayerScreen(
                 val chapterState = remember { uiState }
                 ChapterListDialog(
                     chapters = chapterState.currentChapters,
-                    durationMs = remember { player.duration.takeIf { it != C.TIME_UNSET } },
+                    timeline = uiState.chapterTimeline.takeIf { uiState.currentItemId == chapterState.currentItemId && uiState.currentChapters == chapterState.currentChapters } ?: ChapterNavigation.Timeline(),
+                    expectedItemId = chapterState.currentItemId?.asString(),
                     chapterImageUrl = { index ->
                         chapterState.currentChapters.getOrNull(index)?.let { chapter ->
                             viewModel.chapterImageUrl(index, chapterState.currentItemId, chapter.startPosition)
