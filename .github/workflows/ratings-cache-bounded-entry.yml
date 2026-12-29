@@ -1,0 +1,78 @@
+name: External ratings bounded cache entry
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ratings-cache-bounded-entry.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Pin qualified Home base and exact ratings candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52488994900 | jq -e '.id==52488994900 and .head_sha=="dcc2ade78c2a4160262e560921b2d82db86363a6" and .path==".github/workflows/home-cache-bounded-disk.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52488994900/artifacts | jq -e 'any(.artifacts[]; .id==18130623058 and .size_in_bytes==5988 and .digest=="sha256:40bfb62234ddc95a63c9bc7762293aadc4fec6c5b4a882577c22058a40dbc7ee")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/ratings-cache-bounded-entry
+          test "$(git -C project rev-parse FETCH_HEAD)" = d219dd6bb8cb36692e50da35154d4e0b60bb467d
+          git -C project checkout --detach d219dd6bb8cb36692e50da35154d4e0b60bb467d
+          test "$(git -C project rev-parse HEAD^)" = 7f48aa9c73fc1272782848538e650ade96744d1b
+          test "$(git -C project rev-parse HEAD~2)" = b2134c5e14e7278d3abea0c1ca46e6d2881fb275
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 50031359af58aab97b3a98c8f14982b744ca5a22
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCache.kt' 'upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCacheTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCache.kt')" = b78582e46b7fe6ac5f7d4271a152789e1d029d76
+          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCacheTest.kt')" = a83bf30a18ef9279a29d32c9ebce97103ace698e
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise bounded ratings cache read and publication
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :ratings:mdblist:testDebugUnitTest --tests dev.jdtech.jellyfin.ratings.mdblist.FileRatingsCacheTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact five passing cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["reads back what it stored, and drops a broken file","concurrent corrupt entry recovery preserves valid writes and independent keys","oversized cache entry is discarded while other titles and subsequent writes survive","oversized refresh retains last valid entry and linked reads never follow the target","a site it no longer knows is left out"])
+          root=pathlib.Path("project/upstream/ephyra/ratings/mdblist/build/test-results/testDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==5
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.ratings.mdblist.FileRatingsCacheTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":ratings:mdblist:compileDebugKotlin",":ratings:mdblist:testDebugUnitTest"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"d219dd6bb8cb36692e50da35154d4e0b60bb467d","cases":5,"failures":0,"errors":0,"skips":0,"limits":"Bounded disposable per-title rating cache entry size and static leaf admission; not measured Android PSS or aggregate disk quota."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ratings-cache-bounded-entry-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/ratings/mdblist/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
