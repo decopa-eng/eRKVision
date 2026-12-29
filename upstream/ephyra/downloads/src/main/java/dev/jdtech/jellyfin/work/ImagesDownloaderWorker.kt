@@ -63,15 +63,8 @@ constructor(
                     !Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) continue
 
                 try {
-                    val request = Request.Builder().url(uri.toString()).build()
-                    client.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) {
-                            // Avoid logging a signed media URL or token.
-                            Timber.w("Artwork request failed: HTTP %d", response.code)
-                            if (response.code >= 500 || response.code == 408) transientFailure = true
-                        } else if (!publishArtwork(file, response.body.byteStream(), response.body.contentLength())) {
-                            transientFailure = true
-                        }
+                    if (fetchArtwork(client, file, uri) == ArtworkTransfer.RETRY) {
+                        transientFailure = true
                     }
                 } catch (e: IOException) {
                     Timber.w(e, "Artwork transfer failed")
@@ -86,6 +79,27 @@ constructor(
 
     companion object {
         const val KEY_ITEM_ID = "KEY_ITEM_ID"
+    }
+}
+
+internal enum class ArtworkTransfer { COMPLETE, RETRY, SKIP }
+
+/** We never request a range for artwork. A 206 (or other non-200 2xx) is not a full image. */
+internal fun fetchArtwork(client: OkHttpClient, file: File, url: String): ArtworkTransfer {
+    if (cachedArtwork(file)) return ArtworkTransfer.COMPLETE
+    if (!Files.notExists(file.toPath(), NOFOLLOW_LINKS) &&
+        !Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) return ArtworkTransfer.SKIP
+    val request = Request.Builder().url(url).build()
+    return client.newCall(request).execute().use { response ->
+        when {
+            response.code == 200 -> {
+                if (publishArtwork(file, response.body.byteStream(), response.body.contentLength()))
+                    ArtworkTransfer.COMPLETE
+                else ArtworkTransfer.RETRY
+            }
+            response.code == 408 || response.code in 500..599 -> ArtworkTransfer.RETRY
+            else -> ArtworkTransfer.SKIP
+        }
     }
 }
 
@@ -117,7 +131,18 @@ internal fun publishArtwork(file: File, input: InputStream, expectedBytes: Long)
         !Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) return false
     val temp = File.createTempFile(".artwork-", ".tmp", parent)
     try {
-        val count = temp.outputStream().use { output -> input.copyTo(output) }
+        var count = 0L
+        temp.outputStream().use { output ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                if (read <= 0 || read.toLong() > Long.MAX_VALUE - count ||
+                    (expectedBytes >= 0L && read.toLong() > expectedBytes - count)) return false
+                output.write(buffer, 0, read)
+                count += read
+            }
+        }
         if (count <= 0L || (expectedBytes >= 0L && count != expectedBytes)) return false
         if (cachedArtwork(file)) return true
         if (!Files.notExists(file.toPath(), NOFOLLOW_LINKS) &&
