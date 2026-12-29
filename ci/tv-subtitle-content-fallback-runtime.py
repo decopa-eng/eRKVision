@@ -101,7 +101,8 @@ def fixture_focus(root):
     if root is None:
         return None
     focused = [n for n in root.iter("node") if n.get("focused") == "true" and
-               n.get("package") == FIXTURE and n.get("text") == "Select synthetic subtitle" and
+               n.get("package") == FIXTURE and n.get("class") == "android.widget.Button" and
+               (n.get("text") or "").casefold() == "select synthetic subtitle" and
                n.get("clickable") == "true" and n.get("enabled") == "true"]
     return root if len(focused) == 1 else None
 
