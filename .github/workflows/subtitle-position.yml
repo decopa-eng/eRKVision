@@ -1,0 +1,99 @@
+name: Subtitle position
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/subtitle-position.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Pin qualified source and exact subtitle position delta
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52541281900 | jq -e '.id==52541281900 and .head_sha=="8d9281af6f2f4550038d6eef303dede086b1dc35" and .path==".github/workflows/mpv-subtitle-color-admission.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52541281900/artifacts | jq -e 'any(.artifacts[]; .id==18154495046 and .size_in_bytes==7475 and .digest=="sha256:c1cda27ac46c4594fb0f865dbec444484b5dd95652791fa70be4a682d77ea8d3")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-position
+          test "$(git -C project rev-parse FETCH_HEAD)" = fc963cc78c0a5f3d0ca2a46fd3d7e528ae184354
+          git -C project checkout --detach fc963cc78c0a5f3d0ca2a46fd3d7e528ae184354
+          test "$(git -C project rev-parse HEAD^)" = 1bd7f3064010a313f94d15fa9ea3e235676720b2
+          test "$(git -C project rev-parse HEAD^{tree})" = d2e3b42979698a721f1b450d6fd644c1db1098a0
+          test "$(git -C project rev-parse HEAD^^{tree})" = e7efd66e1f10fa44b14473269bab4f41717a2b61
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/settings/SubtitleStyleScreen.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/settings/SettingsPagesTest.kt' 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/utils/SubtitleStyle.kt' 'upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/utils/SubtitleStyleTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleOptions.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleOptionsTest.kt' 'upstream/ephyra/settings/src/main/java/dev/jdtech/jellyfin/settings/domain/AppPreferences.kt' 'upstream/ephyra/settings/src/main/java/dev/jdtech/jellyfin/settings/domain/SubtitlePosition.kt' 'upstream/ephyra/settings/src/main/java/dev/jdtech/jellyfin/settings/presentation/settings/SubtitleStyleSettingsViewModel.kt' 'upstream/ephyra/settings/src/main/java/dev/jdtech/jellyfin/settings/presentation/subtitle/SubtitleStyleState.kt' 'upstream/ephyra/settings/src/main/java/dev/jdtech/jellyfin/settings/presentation/subtitle/SubtitleStyleViewModel.kt' 'upstream/ephyra/settings/src/main/res/values-tr/strings.xml' 'upstream/ephyra/settings/src/main/res/values/string_arrays.xml' 'upstream/ephyra/settings/src/main/res/values/strings.xml' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/app/phone/src/main/java/dev/jdtech/jellyfin/presentation/settings/SubtitleStyleScreen.kt')" = 64738e2a3cfb32b7fbc8939b2253a9515dde389b
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/settings/SettingsPagesTest.kt')" = 137180e8c3d62c2bbe6e82f3a07c0d478a97330c
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/utils/SubtitleStyle.kt')" = 87ad6a30126b96f5400f0ac4b30b056523547558
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/utils/SubtitleStyleTest.kt')" = 00d71b8173f3c99b44b37ab2070a4e3f96256a47
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleOptions.kt')" = f917a18cf6d2dfca1a191883975c7da94f54a1a6
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/engine/mpv/MpvSubtitleOptionsTest.kt')" = 0632206920a2be98e9b4b116f8f62f199d8ef980
+          test "$(git -C project hash-object 'upstream/ephyra/settings/src/main/java/dev/jdtech/jellyfin/settings/domain/AppPreferences.kt')" = 3bc6bb62e04c6ed113546554320a0e2c4e3c0e3c
+          test "$(git -C project hash-object 'upstream/ephyra/settings/src/main/java/dev/jdtech/jellyfin/settings/domain/SubtitlePosition.kt')" = 0f161370950c779b78f09cbe52c74db19a1b18b4
+          test "$(git -C project hash-object 'upstream/ephyra/settings/src/main/java/dev/jdtech/jellyfin/settings/presentation/settings/SubtitleStyleSettingsViewModel.kt')" = ae8769d142da190cf8285bf73036d683a9d769b2
+          test "$(git -C project hash-object 'upstream/ephyra/settings/src/main/java/dev/jdtech/jellyfin/settings/presentation/subtitle/SubtitleStyleState.kt')" = b42e5ba2e1c6d2433cca8b8dd3f21b1fff113d59
+          test "$(git -C project hash-object 'upstream/ephyra/settings/src/main/java/dev/jdtech/jellyfin/settings/presentation/subtitle/SubtitleStyleViewModel.kt')" = f3f85659135a05d7ff274015bab3460a2095afce
+          test "$(git -C project hash-object 'upstream/ephyra/settings/src/main/res/values-tr/strings.xml')" = cec52b35f3055c0077201f98d77de242c237959d
+          test "$(git -C project hash-object 'upstream/ephyra/settings/src/main/res/values/string_arrays.xml')" = 6bfaff7a2b018838216fc79f64cc1c5925025eec
+          test "$(git -C project hash-object 'upstream/ephyra/settings/src/main/res/values/strings.xml')" = 42994afd818b745882bb4b3bc396572c268db2a2
+          wc -l < project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt > evidence/player-lines.txt
+          test "$(cat evidence/player-lines.txt)" -le 2424
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise changed subtitle mappers and settings persistence and compile phone
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :core:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.utils.SubtitleStyleTest :player:local:testDebugUnitTest --tests dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleOptionsTest :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.presentation.settings.SettingsPagesTest.subtitlePositionPersistsAcrossSettingsPages :app:phone:compileLibreDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require 27 exact affected cases and actual application compile tasks
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          groups=[
+              ("core/build/test-results/testLibreDebugUnitTest","dev.jdtech.jellyfin.utils.SubtitleStyleTest",["subtitle position preserves default and uses bounded raised padding","parseColorOr accepts a six digit hex and assumes full opacity","parseColorOr accepts an eight digit hex with explicit alpha","parseColorOr is case insensitive for hex digits","parseColorOr returns fallback for null and blank input","parseColorOr returns fallback when the hash prefix is missing","parseColorOr returns fallback for wrong length","parseColorOr returns fallback for non-hex characters","parseColorOr rejects signed and non ASCII hex even at valid lengths","parseColorOr trims surrounding whitespace","subtitleEdgeTypeFor round-trips every documented edge value","subtitleEdgeTypeFor falls back to outline for unknown or null input"]),
+              ("player/local/build/test-results/testDebugUnitTest","dev.jdtech.jellyfin.player.local.engine.mpv.MpvSubtitleOptionsTest",["override off leaves ASS styles to the track","override on forces the app style onto ASS tracks","the default style is white text with a black outline in a translucent box","font scale scales the font size and is clamped","subtitle position raises text and resets to native default without track reselection","a transparent background draws no box","a drop shadow without a box is drawn in the edge colour","a drop shadow gives way to the background box","no edge draws neither outline nor shadow","fonts map onto the fontconfig families","colours are normalised and bad ones fall back","colour grammar matches the shared caption parser","switching the override during playback selects the subtitle track again","a style change that keeps the override leaves the track alone"]),
+              ("app/tv/build/test-results/testLibreDebugUnitTest","dev.jdtech.jellyfin.ce.presentation.settings.SettingsPagesTest",["subtitlePositionPersistsAcrossSettingsPages"]),
+          ]
+          for folder,classname,names in groups:
+              root=pathlib.Path("project/upstream/ephyra")/folder
+              cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+              assert len(cases)==len(names),(folder,len(cases))
+              assert {c.attrib["name"].removesuffix("()") for c in cases}==set(names)
+              assert all(c.attrib["classname"]==classname and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":core:compileLibreDebugKotlin",":core:testLibreDebugUnitTest",":player:local:compileDebugKotlin",":player:local:testDebugUnitTest",":app:tv:compileLibreDebugKotlin",":app:tv:testLibreDebugUnitTest",":app:phone:compileLibreDebugKotlin"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"fc963cc78c0a5f3d0ca2a46fd3d7e528ae184354","cases":27,"failures":0,"errors":0,"skips":0,"limits":"Position mapping, shared persisted settings and actual application compile; no rendered native subtitle geometry or installed settings UI acceptance."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: subtitle-position-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+            project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
