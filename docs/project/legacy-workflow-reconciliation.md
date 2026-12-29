@@ -13,7 +13,7 @@ Date: 2026-12-29. This is an explicitly provisional traceability document, **not
 | 05 | CPU and startup | WP-03 / F-059, F-085; WP-01 / F-056 | Partial | [Resource retention](evidence/local-resource-retention-receipt.json); comparable current CPU/startup measurements open. |
 | 06 | Network and buffering | WP-01 / F-060, F-063; WP-06 / F-047, F-049 | Partial | Historical controlled streams; current representation/buffer matrix open. |
 | 07 | Cache and download | WP-03 / F-061, F-078 | Partial | [Restored removal](evidence/download-remove-restored-versions-receipt.json), [offline runtime](evidence/phone-downloaded-offline-runtime-success-receipt.json); broader quotas/concurrency open. |
-| 08 | Playback UX | WP-04 / F-064–F-068, F-077, F-091 | Partial | [Offline runtime](evidence/phone-downloaded-offline-runtime-success-receipt.json); [PiP gate](https://github.com/decopa-eng/eRKVision/actions/runs/52493075790) active. |
+| 08 | Playback UX | WP-04 / F-064–F-068, F-077, F-091 | Partial | [Offline runtime](evidence/phone-downloaded-offline-runtime-success-receipt.json); [PiP geometry](evidence/shared-pip-display-geometry-receipt.json) 6/6 scoped-qualified. |
 | 09 | Subtitle compatibility | WP-07 / F-069–F-073, F-075, F-076 | Partial | [Device import](evidence/device-subtitle-import-staging-receipt.json); full current format matrix open. |
 | 10 | Automatic subtitle sync | WP-07 / F-074 | Partial | Historical alignment evidence; current broader scope in F-074. |
 | 11 | 32-bit subtitle translation | WP-07 / F-090 | Partial | [Translation component](evidence/translation-component-independent-receipt.json); ABI-specific acceptance not inferred. |
