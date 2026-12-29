@@ -331,10 +331,13 @@ class DownloadQueue(
             val base = wallClock()
             val claimed = IdentityHashMap<Entry, Entry>()
             val newEntries = mutableListOf<Entry>()
-            // Each item is decided against every entry of it before the call (rows 1 to 4): a
-            // restore can hold two for one item, and each live one is claimed by itself. New ones
-            // are one millisecond apart, so they keep the order they were given in.
+            val seen = mutableSetOf<ItemId>()
+            // Each distinct requested item is decided against every entry of it before the
+            // call (rows 1 to 4). A restore can hold two versions for one item; claim each
+            // existing live version but never create duplicate entries from a repeated input.
+            // Keep the first occurrence and its original order.
             for (item in items) {
+                if (!seen.add(item.id)) continue
                 val event = DownloadEvent.Enqueue(item.id, maxBitrate, smartQueued = false)
                 val entries = byId[item.id].orEmpty()
                 val live = entries.filter { it.isDownloadWork() }
