@@ -45,6 +45,29 @@ class TmdbArtworkCacheTest {
         assertContentEquals(image(1), c.read(url("valid")))
     }
 
+    @Test fun boundedReadReturnsExactBytesAtLimitAndRejectsChangedLength() {
+        val bytes = image(9).copyOf(32)
+        assertContentEquals(bytes, readExactArtwork(bytes.inputStream(), 32, 32))
+        assertNull(readExactArtwork(bytes.inputStream(), 31, 32))
+        assertNull(readExactArtwork(bytes.inputStream(), 33, 64))
+        assertNull(readExactArtwork(bytes.inputStream(), 33, 32))
+        assertNull(readExactArtwork(bytes.inputStream(), 0, 32))
+    }
+
+    @Test fun boundedReadHandlesFragmentedInputAndRejectsZeroProgress() {
+        val expected = image(5)
+        val fragmented = object : java.io.ByteArrayInputStream(expected) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int =
+                super.read(b, off, minOf(2, len))
+        }
+        assertContentEquals(expected, readExactArtwork(fragmented, expected.size, 32))
+        val stalled = object : java.io.InputStream() {
+            override fun read(): Int = error("single-byte read must not follow zero progress")
+            override fun read(b: ByteArray, off: Int, len: Int): Int = 0
+        }
+        assertNull(readExactArtwork(stalled, expected.size, 32))
+    }
+
     @Test fun replacementAndClearAreScoped() {
         val c = cache()
         val unrelated = dir.resolve("unrelated").toFile().apply { writeText("keep") }
