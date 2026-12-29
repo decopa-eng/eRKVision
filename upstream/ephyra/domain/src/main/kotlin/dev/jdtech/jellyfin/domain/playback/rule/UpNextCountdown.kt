@@ -60,9 +60,13 @@ class UpNextCountdown(private val countdownMs: Long = DEFAULT_COUNTDOWN_MS) {
             shownAtMs = null
             return UpNextDecision.Hidden
         }
+        // Time spent with autoplay disabled must not consume a later countdown.
+        if (!autoPlay) {
+            shownAtMs = null
+            return UpNextDecision.Show(secondsLeft = null, fractionLeft = null)
+        }
         val shownAt = shownAtMs?.takeIf { positionMs >= it } ?: positionMs
         shownAtMs = shownAt
-        if (!autoPlay) return UpNextDecision.Show(secondsLeft = null, fractionLeft = null)
 
         val rate = speed.coerceAtLeast(MIN_SPEED)
         val endMs = minOf(shownAt + (countdownMs * rate).toLong(), durationMs)
