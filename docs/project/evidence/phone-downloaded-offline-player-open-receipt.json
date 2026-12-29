@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-077",
+    "F-078"
+  ],
+  "status": "PARTIAL_EVIDENCE_RUN_FAILED",
+  "source": "53e8b842ca46384faf28382ae5918d4df60027ee",
+  "tree": "e140233da59b468d68127540dabfc7b5bcf7a454",
+  "parent": "82a93560b36dfbbea1140c864ebfabb5609fbadb",
+  "workflow": "f97d0a20acdc68ce2f1149f21df8da4cbc914a71",
+  "run": 52470944378,
+  "job": 162322197626,
+  "artifact": {
+    "id": 18124551411,
+    "bytes": 26554,
+    "sha256": "ae3e36b17f089044ebe831e385ef8495b3129f17f647d033b32f9d31595eee06",
+    "unique_entries": 27,
+    "crc_valid": true
+  },
+  "build": "SUCCESSFUL in 8m 10s",
+  "apk_sha256": "a41fe53fa0ecfcf4c2eaf466f00d1aa8219620ac5f45ed88d810da5e7ef7b72b",
+  "installed_sha256": "a41fe53fa0ecfcf4c2eaf466f00d1aa8219620ac5f45ed88d810da5e7ef7b72b",
+  "preinstall_crash_empty": true,
+  "final_crash_empty": true,
+  "notification_fixture_granted": true,
+  "download_completion_ui": true,
+  "cold_relaunch_log": true,
+  "active_default_network": "none",
+  "server_stop_and_isolation_precondition_passed": true,
+  "offline_library_xml": {
+    "title": "Long Movie (2016)",
+    "metadata": "2016 · 12 mins · 360p · 39 MB",
+    "owned_play_control": true
+  },
+  "failure_screen_xml": {
+    "player_view": "com.decopa.erkvision:id/player_view",
+    "description": "Show player controls",
+    "exo_content_frame": true
+  },
+  "player_activity_observed": true,
+  "failure": "Timed out: owned local media session state 3",
+  "actual_media_session_raw_saved": false,
+  "position_progress_observed": false,
+  "diagnosis": "Insufficient media-session evidence. Neither parser failure nor actual stalled playback established. Do not infer playback success or patch product without actual observations.",
+  "next": "Collect raw first/last media-session snapshots on unsuccessful samples and bounded owned-process diagnostics. No relaxation of actual progression assertions. Integrate with next qualified source; no blind retry of older APK."
+}
