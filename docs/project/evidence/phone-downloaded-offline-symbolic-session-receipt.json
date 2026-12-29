@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-077",
+    "F-078"
+  ],
+  "status": "PARTIAL_EVIDENCE_RUN_FAILED_PARSER",
+  "source": "ed4baa682e90c2e93de143ee5fa9d1480c0795a6",
+  "tree": "853bdb2faf8e0fa9556f44bbb65b92bc7519abc3",
+  "parent": "d5dbf7e546ac8c4268c7ad27f317de5d925b8cba",
+  "workflow": "ac14c8c94345c1281077a58b49690582b1a9e023",
+  "run": 52482382153,
+  "job": 162359919281,
+  "artifact": {
+    "id": 18129935751,
+    "bytes": 46836,
+    "sha256": "b57354993cb6501e3a9939f7165be8d3cca2c700108a53f889f72e39c5ce5c5c",
+    "unique_entries": 44,
+    "crc_valid": true
+  },
+  "build": "SUCCESSFUL in 8m17s",
+  "apk_sha256": "140f109b3954e671fb7c46c1a54efc20e2c39def87ca00a5b692f6cc7d2513d8",
+  "installed_hash_equal": true,
+  "preinstall_crash_empty": true,
+  "final_crash_empty": true,
+  "notification_fixture_granted": true,
+  "actual_download_completed": true,
+  "pre_download_default_network": "100",
+  "pre_playback_default_network": "none",
+  "server_stopped_and_network_isolation_precondition_passed": true,
+  "offline_library_title": "Long Movie (2016)",
+  "session": {
+    "package": "com.decopa.erkvision",
+    "owner_pid": 4846,
+    "id": "androidx.media3.session.id.5ec2917d-6b7b-469c-9616-dbd840fc11bf/7",
+    "state": "PLAYING(3)",
+    "first_position_ms": 2729,
+    "last_position_ms": 47695,
+    "advance_ms": 44966,
+    "first_updated_ms": 119755,
+    "last_updated_ms": 164763,
+    "final_diagnostic_position_ms": 53701,
+    "metadata": "Long Movie (2016)",
+    "speed": 1,
+    "error": null
+  },
+  "failure": "Initial playing state parser only accepted digits, not actual PLAYING(3). Pause/resume assertions and final network isolation not reached.",
+  "parser_fix": {
+    "commit": "d1bed6a0d7e5030b5c76638ccf0766f3c0a8cf1c",
+    "blob": "39ba234f2ad268e9d6c4064cece06cefc99ed832",
+    "local_checks": 14,
+    "actual_samples": 3,
+    "synthetic_positive": 2,
+    "synthetic_negative": 9
+  },
+  "scope": "Actual offline start and 44.966 seconds of reported session progress after cold restart and initial network/server isolation. Not full pause/resume, after-isolation, physical output, or installed acceptance on newer product."
+}
