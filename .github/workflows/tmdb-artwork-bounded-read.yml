@@ -1,0 +1,78 @@
+name: TMDB artwork bounded disk read
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tmdb-artwork-bounded-read.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Pin qualified queue base and exact artwork candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52486591483 | jq -e '.id==52486591483 and .head_sha=="68046257b02790aa4a9f32c1c714ca522034d645" and .path==".github/workflows/download-remove-restored-versions.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52486591483/artifacts | jq -e 'any(.artifacts[]; .id==18130122035 and .size_in_bytes==5154 and .digest=="sha256:5f1cec0bcbd1429e9e00546d04770ceef1d1b20f3d190273791d5a906973cffa")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/tmdb-artwork-bounded-read
+          test "$(git -C project rev-parse FETCH_HEAD)" = b9fb07132a9444f5417d0142e8d5e6a0954a2afc
+          git -C project checkout --detach b9fb07132a9444f5417d0142e8d5e6a0954a2afc
+          test "$(git -C project rev-parse HEAD^)" = 13f51a1cd20cc58e93cc23ba23d81bfb772d11dc
+          test "$(git -C project rev-parse HEAD~2)" = 8472c2f36281bfadadb29899135f0b6ddd54e97d
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 2089e2e5c46651c41bf730da69904103c062079d
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCache.kt' 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCacheTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCache.kt')" = 21a8b867d07a1fd2fa7781a9383916f78e7ce6bc
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCacheTest.kt')" = 5826b9fbd817ec791dc989510ed21b087ab59d44
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise artwork read bounds and cache contract
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :metadata:tmdb:test --tests dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkCacheTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact eight passing cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["artworkReopensWithoutNetworkAndExpires","countAndByteQuotaEvictOldestOnly","rejectUnsafeUrlAndInvalidBytesWithoutMutation","boundedReadReturnsExactBytesAtLimitAndRejectsChangedLength","boundedReadHandlesFragmentedInputAndRejectsZeroProgress","replacementAndClearAreScoped","abandonedAtomicWriteIsRecoveredButForeignFileIsNotRemoved","unexpectedFileOrSymlinkFailsClosed"])
+          root=pathlib.Path("project/upstream/ephyra/metadata/tmdb/build/test-results/test")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==8
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkCacheTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":metadata:tmdb:compileKotlin",":metadata:tmdb:test"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"b9fb07132a9444f5417d0142e8d5e6a0954a2afc","cases":8,"failures":0,"errors":0,"skips":0,"limits":"Bounded cached artwork byte allocation and actual JVM cache behavior; not Android measured PSS, decoder memory or installed rendering."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tmdb-artwork-bounded-read-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/metadata/tmdb/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
