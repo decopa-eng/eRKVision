@@ -64,6 +64,7 @@ class MediaRepositoryImplTest {
     private var current: ServerId? = serverId
     private var syncRequests = 0
     private var knownAway = false
+    private var skippedServerRequests = 0
 
     /** Where the repository runs: each test runs on it too, in [runOnIo]. */
     private val io = StandardTestDispatcher()
@@ -81,7 +82,7 @@ class MediaRepositoryImplTest {
                 object : KnownServerState {
                     override fun isKnownUnreachable() = knownAway
 
-                    override fun onServerSkipped() = Unit
+                    override fun onServerSkipped() { skippedServerRequests++ }
                 },
         )
 
@@ -138,6 +139,34 @@ class MediaRepositoryImplTest {
         assertEquals("Stored", repository.getItem(movie.id)?.name)
         current = otherServer
         assertFailsWith<ServerException> { repository.getMovie(movie.id) }
+    }
+
+    @Test
+    fun `stored playable metadata skips a known unreachable server and probes for recovery`() = runOnIo {
+        stores.items.put(serverId, movie.copy(name = "Stored movie"), episode.copy(name = "Stored episode"))
+        knownAway = true
+
+        assertEquals("Stored movie", repository.getMovie(movie.id).name)
+        assertEquals("Stored episode", repository.getEpisode(episode.id).name)
+        assertTrue(server.calls.isEmpty())
+        assertEquals(2, skippedServerRequests)
+
+        knownAway = false
+        assertEquals(movie.name, repository.getMovie(movie.id).name)
+        assertEquals(episode.name, repository.getEpisode(episode.id).name)
+        assertTrue(server.calls.isNotEmpty())
+        assertEquals(2, skippedServerRequests)
+    }
+
+    @Test
+    fun `known unreachable metadata never substitutes another servers stored movie or episode`() = runOnIo {
+        stores.items.put(otherServer, movie.copy(name = "Other movie"), episode.copy(name = "Other episode"))
+        knownAway = true
+        away()
+
+        assertFailsWith<ServerException> { repository.getMovie(movie.id) }
+        assertFailsWith<ServerException> { repository.getEpisode(episode.id) }
+        assertEquals(0, skippedServerRequests)
     }
 
     @Test
