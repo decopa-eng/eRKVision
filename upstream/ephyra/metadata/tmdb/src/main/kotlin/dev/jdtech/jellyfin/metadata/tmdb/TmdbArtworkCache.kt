@@ -32,6 +32,7 @@ class TmdbArtworkCache(
 
     private val lock = Any()
     private val namePattern = Regex("[0-9a-f]{64}\\.art")
+    private val pendingPattern = Regex("\\.art-[0-9]{1,20}\\.pending")
     private val urlPattern = Regex("https://image\\.tmdb\\.org/t/p/w[0-9]{2,4}/[A-Za-z0-9_-]{1,150}\\.(jpg|jpeg|png|webp)")
 
     internal fun requireUrl(url: String) {
@@ -41,8 +42,15 @@ class TmdbArtworkCache(
     private fun file(url: String): File {
         requireUrl(url)
         val digest = MessageDigest.getInstance("SHA-256").digest(url.encodeToByteArray())
-        val key = digest.joinToString("") { "%02x".format(it.toInt() and 255) }
-        return File(root, "$key.art")
+        // Preserve the exact lowercase SHA-256 filename without 32 Formatter calls.
+        val key = CharArray(digest.size * 2)
+        val hex = "0123456789abcdef"
+        for (i in digest.indices) {
+            val value = digest[i].toInt() and 255
+            key[i * 2] = hex[value ushr 4]
+            key[i * 2 + 1] = hex[value and 15]
+        }
+        return File(root, key.concatToString() + ".art")
     }
 
     private fun initialize() {
@@ -62,7 +70,7 @@ class TmdbArtworkCache(
                 val name = entry.fileName.toString()
                 when {
                     namePattern.matches(name) -> owned.add(entry.toFile())
-                    Regex("\\.art-[0-9]{1,20}\\.pending").matches(name) -> abandoned.add(entry)
+                    pendingPattern.matches(name) -> abandoned.add(entry)
                     else -> error("Unexpected artwork cache entry")
                 }
             }
