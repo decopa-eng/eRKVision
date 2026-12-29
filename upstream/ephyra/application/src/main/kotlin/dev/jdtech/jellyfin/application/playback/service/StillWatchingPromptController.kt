@@ -37,6 +37,12 @@ class StillWatchingPromptController(
             throw error
         }
         if (gate.active != prompt) return false
+        // Pausing and reporting can consume the remaining decision interval.
+        // Keep playback paused, but never publish an already expired decision.
+        if (nowMs() >= prompt.endsAtMs) {
+            dismiss(prompt.id)
+            return false
+        }
         val job = scope.launch(start = CoroutineStart.LAZY) {
             while (gate.active == prompt) {
                 val remaining = prompt.endsAtMs - nowMs()
