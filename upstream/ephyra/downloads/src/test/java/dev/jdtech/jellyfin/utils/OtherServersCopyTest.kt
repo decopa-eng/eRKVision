@@ -406,7 +406,7 @@ class OtherServersCopyTest {
     fun `fresh download refuses linked leaves before replacing the other server copy`(): Unit = runBlocking {
         val file = storeMovie(SERVER_A)
         val movie = database.getMovie(movieId).toMovie(database, userB)
-        val source = serverSource(1L)
+        val source = serverSource(0L) // Unknown size: isolate path admission from free-space policy.
         server = { name ->
             when (name) {
                 "PlaybackMedia.getMediaSources" -> listOf(source)
@@ -444,7 +444,7 @@ class OtherServersCopyTest {
     fun `fresh download refuses a linked root and preserves the existing copy`(): Unit = runBlocking {
         val file = storeMovie(SERVER_A)
         val movie = database.getMovie(movieId).toMovie(database, userB)
-        val source = serverSource(1L)
+        val source = serverSource(0L) // Unknown size: isolate path admission from free-space policy.
         server = { name ->
             when (name) {
                 "PlaybackMedia.getMediaSources" -> listOf(source)
