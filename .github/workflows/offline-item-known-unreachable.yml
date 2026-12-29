@@ -1,0 +1,78 @@
+name: Offline playable metadata
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/offline-item-known-unreachable.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Pin qualified player base and exact metadata candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52474571120 | jq -e '.id==52474571120 and .head_sha=="6ad9eccfe3eee6a15c2a9655d5d2bb9a354763fa" and .path==".github/workflows/player-start-media-admission.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52474571120/artifacts | jq -e 'any(.artifacts[]; .id==18124153931 and .size_in_bytes==6905 and .digest=="sha256:26dfcfecce495cf5589fbc93d6a433b8405af958abcbcf1eb5de6df6522603ee")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/offline-item-known-unreachable
+          test "$(git -C project rev-parse FETCH_HEAD)" = ed4baa682e90c2e93de143ee5fa9d1480c0795a6
+          git -C project checkout --detach ed4baa682e90c2e93de143ee5fa9d1480c0795a6
+          test "$(git -C project rev-parse HEAD^)" = d5dbf7e546ac8c4268c7ad27f317de5d925b8cba
+          test "$(git -C project rev-parse HEAD~2)" = e131b021c38d0715c4aa73ecccff3eebcc4104a2
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 444d7a94a5d87026ed02c034d6206011523db5be
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImpl.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImplTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImpl.kt')" = d60e59d934913164bbf6c00fd0e35a85959e7fbf
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImplTest.kt')" = 879cc73cfb7b6227ed0a84a7cfa4a058a4b45c8f
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise offline metadata and server recovery contract
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests "dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImplTest.an item comes from the server while it answers" --tests "dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImplTest.a stored movie takes the kind the server reports" --tests "dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImplTest.an item comes from the store of the current server when the server is away" --tests "dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImplTest.stored playable metadata skips a known unreachable server and probes for recovery" --tests "dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImplTest.known unreachable metadata never substitutes another servers stored movie or episode" --tests "dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImplTest.a list known to be away comes from the store without asking the server" --tests "dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImplTest.stored items and lists are the current user's" 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact seven passing cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["an item comes from the server while it answers","a stored movie takes the kind the server reports","an item comes from the store of the current server when the server is away","stored playable metadata skips a known unreachable server and probes for recovery","known unreachable metadata never substitutes another servers stored movie or episode","a list known to be away comes from the store without asking the server","stored items and lists are the current user's"])
+          root=pathlib.Path("project/upstream/ephyra/application/build/test-results/test")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==7
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.application.catalog.service.MediaRepositoryImplTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":application:compileKotlin",":application:test"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"ed4baa682e90c2e93de143ee5fa9d1480c0795a6","cases":7,"failures":0,"errors":0,"skips":0,"limits":"Known-unreachable metadata routing and account/server storage isolation with fake stores; not installed playback or live reconnect timing."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: offline-item-known-unreachable-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/application/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
