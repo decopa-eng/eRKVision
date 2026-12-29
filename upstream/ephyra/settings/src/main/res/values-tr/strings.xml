@@ -100,4 +100,9 @@
     <string name="none">Hiçbiri</string>
     <string name="ce_external_ratings_storage_error">Anahtar güvenli şekilde okunamadı veya kaydedilemedi. Tekrar denemeden önce anahtarı temizleyin veya uygulamayı yeniden başlatın.</string>
     <string name="ce_external_ratings_clear_key">Kayıtlı anahtarı temizle</string>
+    <string name="subtitle_position">Altyazı konumu</string>
+    <string name="subtitle_position_summary">Normal altyazıları yukarı taşı. Özel konumlu ve görsel altyazılar, biçim ve oynatıcıya göre farklı davranabilir.</string>
+    <string name="subtitle_position_normal">Normal (varsayılan)</string>
+    <string name="subtitle_position_raised">Yükseltilmiş</string>
+    <string name="subtitle_position_high">Yüksek</string>
 </resources>

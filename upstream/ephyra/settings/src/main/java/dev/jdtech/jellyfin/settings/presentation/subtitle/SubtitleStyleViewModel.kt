@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.settings.R
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
+import dev.jdtech.jellyfin.settings.domain.SubtitlePosition
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
@@ -43,6 +44,7 @@ class SubtitleStyleViewModel @Inject constructor(private val appPreferences: App
                     appPreferences.getValue(appPreferences.subtitleFontFamily)
                         ?: Constants.SubtitleStyle.FONT_DEFAULT,
                 fontScale = appPreferences.getValue(appPreferences.subtitleFontScale),
+                position = SubtitlePosition.fromPreference(appPreferences.getValue(appPreferences.subtitlePosition)),
             ),
         )
     val state = _state.asStateFlow()
@@ -138,6 +140,14 @@ class SubtitleStyleViewModel @Inject constructor(private val appPreferences: App
                                 suffixRes = R.string.subtitle_font_scale_suffix,
                                 value = appPreferences.getValue(appPreferences.subtitleFontScale),
                             ),
+                            PreferenceSelect(
+                                nameStringResource = R.string.subtitle_position,
+                                descriptionStringRes = R.string.subtitle_position_summary,
+                                backendPreference = appPreferences.subtitlePosition,
+                                options = R.array.subtitle_positions,
+                                optionValues = R.array.subtitle_position_values,
+                                value = SubtitlePosition.fromPreference(appPreferences.getValue(appPreferences.subtitlePosition)).key,
+                            ),
                             PreferenceSwitch(
                                 nameStringResource = R.string.subtitle_override_embedded_styles,
                                 descriptionStringRes =
@@ -171,6 +181,7 @@ class SubtitleStyleViewModel @Inject constructor(private val appPreferences: App
                     appPreferences.getValue(appPreferences.subtitleFontFamily)
                         ?: Constants.SubtitleStyle.FONT_DEFAULT,
                 fontScale = appPreferences.getValue(appPreferences.subtitleFontScale),
+                position = SubtitlePosition.fromPreference(appPreferences.getValue(appPreferences.subtitlePosition)),
             )
         }
     }

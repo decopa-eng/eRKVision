@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.utils
 
 import androidx.media3.ui.CaptionStyleCompat
 import dev.jdtech.jellyfin.settings.domain.Constants
+import dev.jdtech.jellyfin.settings.domain.SubtitlePosition
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -12,6 +13,15 @@ import org.junit.jupiter.api.Test
  * framework) so these run as a plain JVM test without Robolectric.
  */
 class SubtitleStyleTest {
+
+    @Test
+    fun `subtitle position preserves default and uses bounded raised padding`() {
+        assertEquals(0.08f, SubtitlePosition.fromPreference(null).bottomPaddingFraction)
+        assertEquals(0.08f, SubtitlePosition.fromPreference("unexpected").bottomPaddingFraction)
+        assertEquals(0.08f, SubtitlePosition.fromPreference("normal").bottomPaddingFraction)
+        assertEquals(0.16f, SubtitlePosition.fromPreference("raised").bottomPaddingFraction)
+        assertEquals(0.24f, SubtitlePosition.fromPreference("high").bottomPaddingFraction)
+    }
 
     // --- parseColorOr -------------------------------------------------------
 

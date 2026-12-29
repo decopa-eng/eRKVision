@@ -57,6 +57,13 @@ class SubtitleStyleSettingsViewModel @Inject constructor(tree: SettingsTree) :
                             backendPreference = appPreferences.subtitleFontScale,
                             suffixRes = R.string.subtitle_font_scale_suffix,
                         ),
+                        PreferenceSelect(
+                            nameStringResource = R.string.subtitle_position,
+                            descriptionStringRes = R.string.subtitle_position_summary,
+                            backendPreference = appPreferences.subtitlePosition,
+                            options = R.array.subtitle_positions,
+                            optionValues = R.array.subtitle_position_values,
+                        ),
                         PreferenceSwitch(
                             nameStringResource = R.string.subtitle_override_embedded_styles,
                             descriptionStringRes =

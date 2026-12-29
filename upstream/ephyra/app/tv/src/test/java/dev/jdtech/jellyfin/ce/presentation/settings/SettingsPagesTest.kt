@@ -7,6 +7,9 @@ import androidx.test.core.app.ApplicationProvider
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.AppCaches
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.domain.SubtitlePosition
+import dev.jdtech.jellyfin.settings.presentation.subtitle.SubtitleStyleAction
+import dev.jdtech.jellyfin.settings.presentation.subtitle.SubtitleStyleViewModel
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
 import dev.jdtech.jellyfin.settings.presentation.models.Preference
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAction
@@ -74,6 +77,25 @@ class SettingsPagesTest {
     private fun SettingsPageViewModel.nextEvent(action: () -> Unit): SettingsEvent = runBlocking {
         action()
         withTimeout(1_000) { events.first() }
+    }
+
+    @Test
+    fun subtitlePositionPersistsAcrossSettingsPages() {
+        val tv = SubtitleStyleSettingsViewModel(tree(AppVariant.TV))
+        val row = tv.row<PreferenceSelect>(SettingsR.string.subtitle_position)
+        assertEquals("normal", row.value)
+        assertEquals(listOf("normal", "raised", "high"), context.resources.getStringArray(row.optionValues).toList())
+        tv.onAction(SettingsAction.OnUpdate(row.copy(value = "raised")))
+        assertEquals("raised", appPreferences.getValue(appPreferences.subtitlePosition))
+        val phone = SubtitleStyleViewModel(appPreferences)
+        assertEquals(SubtitlePosition.RAISED, phone.state.value.position)
+        val phoneRow = phone.state.value.preferenceGroups.flatMap { it.preferences }
+            .filterIsInstance<PreferenceSelect>().single { it.nameStringResource == SettingsR.string.subtitle_position }
+        phone.onAction(SubtitleStyleAction.OnUpdate(phoneRow.copy(value = "high")))
+        assertEquals(SubtitlePosition.HIGH, phone.state.value.position)
+        assertEquals("high", tv.row<PreferenceSelect>(SettingsR.string.subtitle_position).value)
+        tv.onAction(SettingsAction.OnUpdate(row.copy(value = "normal")))
+        assertEquals(SubtitlePosition.NORMAL, SubtitleStyleViewModel(appPreferences).state.value.position)
     }
 
     @Test

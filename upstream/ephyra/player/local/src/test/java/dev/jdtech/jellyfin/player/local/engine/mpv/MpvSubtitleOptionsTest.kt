@@ -17,6 +17,7 @@ class MpvSubtitleOptionsTest {
         edgeType: String? = Constants.SubtitleStyle.EDGE_OUTLINE,
         fontFamily: String? = Constants.SubtitleStyle.FONT_DEFAULT,
         fontScalePercent: Int = 100,
+        position: String? = null,
     ) =
         mpvSubtitleOptions(
             overrideEmbeddedStyles,
@@ -26,6 +27,7 @@ class MpvSubtitleOptionsTest {
             edgeType,
             fontFamily,
             fontScalePercent,
+            position,
         )
 
     @Test
@@ -57,6 +59,20 @@ class MpvSubtitleOptionsTest {
         assertEquals("71", options(fontScalePercent = 150)["sub-font-size"])
         assertEquals("94", options(fontScalePercent = 500)["sub-font-size"])
         assertEquals("24", options(fontScalePercent = 10)["sub-font-size"])
+    }
+
+    @Test
+    fun `subtitle position raises text and resets to native default without track reselection`() {
+        val normal = options()
+        val raised = options(position = "raised")
+        val high = options(position = "high")
+        assertEquals("100", normal["sub-pos"])
+        assertEquals("100", options(position = "unknown")["sub-pos"])
+        assertEquals("92", raised["sub-pos"])
+        assertEquals("84", high["sub-pos"])
+        assertEquals("100", options(position = "normal")["sub-pos"])
+        assertFalse(mpvSubtitleNeedsReselect(normal, raised))
+        assertFalse(mpvSubtitleNeedsReselect(high, normal))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.settings.presentation.subtitle
 
+import dev.jdtech.jellyfin.settings.domain.SubtitlePosition
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 
 data class SubtitleStyleState(
@@ -12,4 +13,5 @@ data class SubtitleStyleState(
     val edgeType: String,
     val fontFamily: String,
     val fontScale: Int,
+    val position: SubtitlePosition = SubtitlePosition.NORMAL,
 )

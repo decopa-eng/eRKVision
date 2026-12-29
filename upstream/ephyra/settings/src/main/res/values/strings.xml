@@ -100,7 +100,7 @@
     <string name="subtitles">Subtitles</string>
     <string name="subtitles_summary">Customize subtitles appearance</string>
     <string name="subtitle_style">Subtitle style</string>
-    <string name="subtitle_style_summary">Color, outline, size and font</string>
+    <string name="subtitle_style_summary">Color, outline, size, font and position</string>
     <string name="subtitle_style_preview_text">The quick brown fox jumps over the lazy dog.</string>
     <string name="subtitle_foreground_color">Text color</string>
     <string name="subtitle_background_color">Background color</string>
@@ -109,6 +109,11 @@
     <string name="subtitle_font_family">Font</string>
     <string name="subtitle_font_scale">Text size</string>
     <string name="subtitle_font_scale_suffix">%</string>
+    <string name="subtitle_position">Subtitle position</string>
+    <string name="subtitle_position_summary">Raise ordinary subtitles. Authored positions and image subtitles may behave differently depending on format and player.</string>
+    <string name="subtitle_position_normal">Normal (default)</string>
+    <string name="subtitle_position_raised">Raised</string>
+    <string name="subtitle_position_high">High</string>
     <string name="subtitle_override_embedded_styles">Override embedded styles</string>
     <string name="subtitle_override_embedded_styles_summary">Use this style for subtitles that bring their own, such as ASS. Their colors, fonts and sizes are replaced; positions stay.</string>
     <string name="subtitle_edge_type_none">None</string>

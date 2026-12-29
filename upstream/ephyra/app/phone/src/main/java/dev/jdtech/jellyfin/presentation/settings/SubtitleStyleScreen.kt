@@ -190,6 +190,7 @@ private fun SubtitleStylePreview(state: SubtitleStyleState, modifier: Modifier =
                             Constants.SubtitleStyle.FONT_SCALE_MAX,
                         ) / 100f),
                 )
+                view.setBottomPaddingFraction(state.position.bottomPaddingFraction)
                 view.setCues(listOf(Cue.Builder().setText(sampleText).build()))
             },
         )

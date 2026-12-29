@@ -5,6 +5,7 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
+import dev.jdtech.jellyfin.settings.domain.SubtitlePosition
 import timber.log.Timber
 
 /**
@@ -94,6 +95,7 @@ fun AppPreferences.subtitleFontScaleFraction(): Float {
 /** Applies the current subtitle preferences to [subtitleView]. */
 fun SubtitleView.applySubtitleStyle(appPreferences: AppPreferences) {
     setStyle(appPreferences.buildCaptionStyle())
+    setBottomPaddingFraction(SubtitlePosition.fromPreference(appPreferences.getValue(appPreferences.subtitlePosition)).bottomPaddingFraction)
     setFractionalTextSize(
         SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * appPreferences.subtitleFontScaleFraction(),
     )

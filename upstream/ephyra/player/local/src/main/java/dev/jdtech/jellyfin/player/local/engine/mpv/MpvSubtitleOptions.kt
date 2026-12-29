@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.player.local.engine.mpv
 
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
+import dev.jdtech.jellyfin.settings.domain.SubtitlePosition
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
@@ -39,6 +40,7 @@ fun mpvSubtitleOptions(
     edgeType: String? = null,
     fontFamily: String? = null,
     fontScalePercent: Int = Constants.SubtitleStyle.FONT_SCALE_DEFAULT,
+    position: String? = null,
 ): Map<String, String> {
     val background = mpvColor(backgroundColor, TRANSPARENT)
     val edge = mpvColor(edgeColor, DEFAULT_EDGE)
@@ -71,6 +73,7 @@ fun mpvSubtitleOptions(
                 else -> "sans-serif"
             },
         "sub-font-size" to (FONT_SIZE * scale / 100f).roundToInt().toString(),
+        "sub-pos" to SubtitlePosition.fromPreference(position).mpvPositionPercent.toString(),
         "sub-color" to mpvColor(foregroundColor, DEFAULT_FOREGROUND),
         "sub-border-style" to if (hasBackground) "background-box" else "outline-and-shadow",
         "sub-back-color" to if (shadow) edge else background,
@@ -124,6 +127,7 @@ fun AppPreferences.mpvSubtitleOptions(): Map<String, String> =
         edgeType = getValue(subtitleEdgeType),
         fontFamily = getValue(subtitleFontFamily),
         fontScalePercent = getValue(subtitleFontScale),
+        position = getValue(subtitlePosition),
     )
 
 /** The options from [mpvSubtitleOptions] each time one of the subtitle settings changes. */
@@ -136,5 +140,6 @@ fun AppPreferences.mpvSubtitleOptionChanges(): Flow<Map<String, String>> =
             observe(subtitleEdgeType).drop(1),
             observe(subtitleFontFamily).drop(1),
             observe(subtitleFontScale).drop(1),
+            observe(subtitlePosition).drop(1),
         )
         .map { mpvSubtitleOptions() }

@@ -99,6 +99,16 @@
         <item>depressed</item>
         <item>raised</item>
     </string-array>
+    <string-array name="subtitle_positions">
+        <item>@string/subtitle_position_normal</item>
+        <item>@string/subtitle_position_raised</item>
+        <item>@string/subtitle_position_high</item>
+    </string-array>
+    <string-array name="subtitle_position_values" translatable="false">
+        <item>normal</item>
+        <item>raised</item>
+        <item>high</item>
+    </string-array>
     <string-array name="subtitle_font_families">
         <item>@string/subtitle_font_default</item>
         <item>@string/subtitle_font_serif</item>
