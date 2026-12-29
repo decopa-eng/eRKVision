@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
-      SOURCE_SHA: 59571feacf2304a22ee8b6a7d777da24040abf3e
+      SOURCE_SHA: 53e8b842ca46384faf28382ae5918d4df60027ee
       ANDROID_SERIAL: emulator-5554
       EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
       EPHYRA_TEST_SERVER_PORT: '8096'
@@ -32,23 +32,27 @@ jobs:
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52460476020/artifacts | jq -e 'any(.artifacts[]; .id==18118923836 and .size_in_bytes==7642 and .digest=="sha256:9d7b2d11da371b29d176f1629b2777cc4fdcc133d0688b30a218b5a6142879fb")' > evidence/predecessor-artifact.json
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52459840210 | jq -e '.id==52459840210 and .head_sha=="9c001b255768536d43e1ddf714cb6ad248dfc0c3" and .path==".github/workflows/download-fresh-storage-boundary.yml" and .status=="completed" and .conclusion=="success"' > evidence/fresh-predecessor-gate.json
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52459840210/artifacts | jq -e 'any(.artifacts[]; .id==18119751226 and .size_in_bytes==5854 and .digest=="sha256:b0a647167b276ff7bc531d067a0f70532f495685a5b35ae76ea2843a871d8343")' > evidence/fresh-predecessor-artifact.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52457422151 | jq -e '.id==52457422151 and .head_sha=="1f9968ae791a3c5e49eed53325ab4ec2e7077bf2" and .path==".github/workflows/phone-downloaded-offline-runtime.yml" and .status=="completed" and .conclusion=="failure"' > evidence/previous-failed-run.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52457422151/artifacts | jq -e 'any(.artifacts[]; .id==18119665521 and .size_in_bytes==15707 and .digest=="sha256:84e6c4a116205fff03d2b7a1cf06d936ad91e8b528c1de3a4dd11d577d66b297")' > evidence/previous-failed-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52469894835 | jq -e '.id==52469894835 and .head_sha=="cb9dd24a720de4f85a351f3aca7af5ac4ab689ae" and .path==".github/workflows/offline-artwork-http-integrity.yml" and .status=="completed" and .conclusion=="success"' > evidence/artwork-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52469894835/artifacts | jq -e 'any(.artifacts[]; .id==18123855973 and .size_in_bytes==5767 and .digest=="sha256:ec60119c17aedc8dca625491fe920f938520c170d85b2ed36584679ec4275043")' > evidence/artwork-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52468193527 | jq -e '.id==52468193527 and .head_sha=="0cf149317f921687bf51d4d2e7c22697de6e5b2f" and .path==".github/workflows/phone-downloaded-offline-runtime.yml" and .status=="completed" and .conclusion=="failure"' > evidence/previous-failed-run.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52468193527/artifacts | jq -e 'any(.artifacts[]; .id==18121844249 and .size_in_bytes==23207 and .digest=="sha256:371ec0d534f167df104c0ec930aa84245101dc3ef5a2ade314b207122b7e34c1")' > evidence/previous-failed-artifact.json
           git init project
-          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/download-finalize-storage-boundary
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/offline-artwork-http-integrity
           test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
           timeout 90 git -C project checkout --detach "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = 28f8a503a3794999aee8de5d60a2d8bb0f49ac36
-          test "$(git -C project rev-parse HEAD^)" = 6f4395c6c85dd24e62d9c54d4002b4bae0f6cdcd
+          test "$(git -C project rev-parse HEAD^{tree})" = e140233da59b468d68127540dabfc7b5bcf7a454
+          test "$(git -C project rev-parse HEAD^)" = 82a93560b36dfbbea1140c864ebfabb5609fbadb
           git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
           test "$(git -C project hash-object upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt)" = 9b56f1fb59b5fb093b51df5245eeee207ef9cd02
+          test "$(git -C project hash-object upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/work/ImagesDownloaderWorker.kt)" = c1bd991689c11532662214b0a4025c4cf1ca1bef
+          test "$(git -C project hash-object upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/data/files/DownloadedFilesOnDisk.kt)" = 081f1641811cf67e358ae26938579f15598d31ce
           grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/phone/build.gradle.kts
           grep -F 'isShrinkResources = true' project/upstream/ephyra/app/phone/build.gradle.kts
           git init harness
-          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 8c412547404d59446531a1424be45d0c342d737c
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 60e93aed9b0676b64cbe99709d55778c38a05b4c
           timeout 90 git -C harness checkout --detach FETCH_HEAD
-          test "$(git -C harness rev-parse HEAD)" = 8c412547404d59446531a1424be45d0c342d737c
-          test "$(git -C harness hash-object 'ci/phone-downloaded-offline-smoke.py')" = ac2ee23e36c1bcfa81d5567ca7cb0b48c85e9d0e
+          test "$(git -C harness rev-parse HEAD)" = 60e93aed9b0676b64cbe99709d55778c38a05b4c
+          test "$(git -C harness hash-object 'ci/phone-downloaded-offline-smoke.py')" = 2fe6c2a061aa39926ae594b26ff19beb4c479702
           test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
           test "$(git -C harness hash-object ci/jellyfin-phone-smoke.py)" = 0254a452a41fbd49e038554a332b3eabdc09c56e
           test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
@@ -70,6 +74,42 @@ jobs:
           assert parse(row.replace("active=true","active=false")) is None
           assert parse(row.replace("position=4321","position=-1")) is None
           Path("evidence/media-parser-preflight.txt").write_text("PASS owned unique active state; foreign, ambiguous, inactive and invalid positions rejected\n")
+          import xml.etree.ElementTree as ET
+          def load_functions(file,names,scope):
+              nodes=[n for n in ast.parse(file.read_text()).body if isinstance(n,ast.FunctionDef) and n.name in names]
+              assert len(nodes)==len(names)
+              exec(compile(ast.Module(body=nodes,type_ignores=[]),str(file),"exec"),scope)
+          scope={"re":re,"P":"com.decopa.erkvision","DOWNLOADS":("Downloads","İndirilenler")}
+          load_functions(Path("harness/ci/phone-profile-smoke.py"),{"center"},scope)
+          load_functions(Path("harness/ci/optimized-phone-subtitle-session-smoke.py"),{"nodes","labels","action"},scope)
+          load_functions(path,{"offline_downloads_route"},scope)
+          route=scope["offline_downloads_route"]
+          def node(parent,text="",bounds="[0,0][100,40]",click=False,package="com.decopa.erkvision"):
+              return ET.SubElement(parent,"node",{"package":package,"text":text,"bounds":bounds,"clickable":str(click).lower(),"enabled":"true"})
+          def screen(flat=False,warning=True):
+              root=ET.Element("hierarchy")
+              main=node(root,bounds="[0,0][1080,1920]")
+              node(main,"Home")
+              node(main,"Downloads","[0,300][120,400]",True)
+              card=main if flat else node(main,bounds="[156,150][1040,240]")
+              if warning:
+                  node(card,"Can't reach the Jellyfin server")
+                  node(card,"Your downloads still play.")
+                  node(card,"Retry","[650,180][790,240]",True)
+                  close=node(card,"Close","[980,180][1020,240]",True)
+              node(card,"Downloads","[800,180][940,240]",True)
+              return root
+          assert route(screen())==("downloads",(870,210))
+          assert route(screen(flat=True))==("dismiss",(1000,210))
+          assert route(screen(flat=True,warning=False)) is None
+          root=screen(flat=True)
+          node(root,"Allow",click=True,package="com.google.android.permissioncontroller")
+          assert route(root) is None
+          root=ET.Element("hierarchy")
+          node(root,"Downloads","[0,300][120,400]",True)
+          assert route(root)==("downloads",(60,350))
+          assert route(None) is None
+          Path("evidence/offline-navigation-preflight.txt").write_text("PASS 6 route admission cases; card-local, flat dismiss, ambiguity, foreign modal, unique and missing\n")
           p=Path("harness/ci/phone-profile-smoke.py")
           s=p.read_text()
           old='PACKAGE = "com.decopa.erkvision.debug"'
