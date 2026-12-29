@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-077"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "ed4baa682e90c2e93de143ee5fa9d1480c0795a6",
+  "tree": "853bdb2faf8e0fa9556f44bbb65b92bc7519abc3",
+  "parents": [
+    "d5dbf7e546ac8c4268c7ad27f317de5d925b8cba",
+    "e131b021c38d0715c4aa73ecccff3eebcc4104a2"
+  ],
+  "workflow": "952ff0fc1691613ff06db5a2110c082ca7a7ad86",
+  "run": 52481402251,
+  "job": 162356603112,
+  "artifact": {
+    "id": 18126823796,
+    "bytes": 5188,
+    "sha256": "ea8a63e8d55d0b20668015afd909c1b12b0005e56503bee33d29a51df80ca14b",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 0.251
+  },
+  "actual_tasks": [
+    ":application:compileKotlin",
+    ":application:test"
+  ],
+  "build": "SUCCESSFUL in 2m 43s",
+  "scope": "Known-unreachable movie/episode metadata routing and current-server storage isolation with fake stores; show shares helper but not independently tested here. No installed playback or measured reconnect latency."
+}
