@@ -992,7 +992,7 @@ class PlayerActivity : BasePlayerActivity() {
                             val playerControlView =
                                 findViewById<PlayerControlView>(R.id.exo_controller)
                             val chapterPlayer = viewModel.player
-                            val chapterIndices = if (currentItemId != null && currentItemId.asString() == chapterPlayer.currentMediaItem?.mediaId) {
+                            val chapterIndices = if (currentItemId?.asString()?.let { it == chapterPlayer.currentMediaItem?.mediaId } == true) {
                                 ChapterNavigation.visibleIndices(currentChapters, chapterPlayer.duration.takeIf { it != C.TIME_UNSET }) { it.startPosition }
                             } else emptyList()
                             val hasChapters = chapterIndices.isNotEmpty()
