@@ -1,0 +1,78 @@
+name: Download restored version removal
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/download-remove-restored-versions.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Pin qualified batch base and exact removal candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52485920362 | jq -e '.id==52485920362 and .head_sha=="1483208a9c34d4bb7b8883d12b3efde87c5da500" and .path==".github/workflows/download-batch-deduplication.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52485920362/artifacts | jq -e 'any(.artifacts[]; .id==18128449144 and .size_in_bytes==5155 and .digest=="sha256:83b85a643a090a5b33fe499b7003a447f3f435dd1bf3f55106e5f54528cdc5d5")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/download-remove-restored-versions
+          test "$(git -C project rev-parse FETCH_HEAD)" = 8472c2f36281bfadadb29899135f0b6ddd54e97d
+          git -C project checkout --detach 8472c2f36281bfadadb29899135f0b6ddd54e97d
+          test "$(git -C project rev-parse HEAD^)" = 9bc3e8319ed1b2ee15d92add03a6648786732758
+          test "$(git -C project rev-parse HEAD~2)" = 1f0ee3b512b482a0d8c958381607169d67ffa615
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 42142aa00a25dac5a447043dd9e60d55fa7b57ea
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCancelTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt')" = 6e432ffe5251c4dc970ca95d2f9b82f5b4292039
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCancelTest.kt')" = 55006b447f59bc3ebd36fbce8149e176bf07eb9b
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise restored version removal and cancellation contracts
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests dev.jdtech.jellyfin.application.downloads.service.DownloadQueueCancelTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact nine passing cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["cancelling a download restored at start removes its partial download","cancelling a download that waits for its retry removes its partial download","cancelling a failed download removes its partial download","cancelling and re-enqueueing during a start cancels old task instead of attaching to new entry","cancelling and re-enqueueing during a failing start does not fail the new entry","cancelling during a start that fails offline does not re-persist the pending download","cancelling while persisting a wait-for-network retry drops the recreated pending row","removing restored queued versions cancels every known id even when source rows cannot be read","removing restored versions deduplicates known and stored partial transfer ids"])
+          root=pathlib.Path("project/upstream/ephyra/application/build/test-results/test")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==9
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.application.downloads.service.DownloadQueueCancelTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":application:compileKotlin",":application:test"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"8472c2f36281bfadadb29899135f0b6ddd54e97d","cases":9,"failures":0,"errors":0,"skips":0,"limits":"Removed unfinished version IDs and source-read failure using fake ports; not installed transfer or atomic concurrent persistence."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: download-remove-restored-versions-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/application/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
