@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-29",
+  "feature": "F-072",
+  "classification": "SOFTWARE_QUALIFIED",
+  "source": "fc963cc78c0a5f3d0ca2a46fd3d7e528ae184354",
+  "tree": "d2e3b42979698a721f1b450d6fd644c1db1098a0",
+  "parent": "1bd7f3064010a313f94d15fa9ea3e235676720b2",
+  "workflow": "f0aa8c3480b57417473a94adff08aff215545b6f",
+  "run": 52545391028,
+  "job": 162573663807,
+  "artifact": {
+    "id": 18153844346,
+    "bytes": 27169,
+    "entries": 16,
+    "crcValid": true,
+    "sha256": "32d93cd95d5674bdf02e4bfad6239d9b3a1d30ee70e128222cdb3c718d5a33c0",
+    "verifiedLocally": true
+  },
+  "tests": [
+    {
+      "module": "core SubtitleStyleTest",
+      "cases": 12,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "timeSeconds": 0.124
+    },
+    {
+      "module": "player local MpvSubtitleOptionsTest",
+      "cases": 14,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "timeSeconds": 0.118
+    },
+    {
+      "module": "TV SettingsPagesTest.subtitlePositionPersistsAcrossSettingsPages",
+      "cases": 1,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "timeSeconds": 1.536
+    }
+  ],
+  "totalCases": 27,
+  "actualGradleTasks": [
+    ":core:compileLibreDebugKotlin",
+    ":core:testLibreDebugUnitTest",
+    ":player:local:compileDebugKotlin",
+    ":player:local:testDebugUnitTest",
+    ":app:tv:compileLibreDebugKotlin",
+    ":app:tv:testLibreDebugUnitTest",
+    ":app:phone:compileLibreDebugKotlin"
+  ],
+  "build": "BUILD SUCCESSFUL in 5m 10s",
+  "playerViewModelLines": 2424,
+  "scope": "Normal/raised/high preference mapping, shared Exo/MPV mapping, actual phone/TV compile and shared TV settings persistence. No installed rendered subtitle geometry acceptance."
+}
