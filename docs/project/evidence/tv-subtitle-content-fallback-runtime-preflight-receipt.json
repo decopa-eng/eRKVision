@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-29",
+  "status": "BLOCKED_FIXTURE_RESOLUTION",
+  "source": "120aaec22b7aef7699ab1e1f1c6ce2182be8f13d",
+  "tree": "75c9f93f6d53bfca4a835ace2f3aef5c7d9e40b7",
+  "workflow": "af2ecaf715acfb8fa86372d48c144748e7f4540e",
+  "run": 52509274019,
+  "job": 162450605713,
+  "artifact": {
+    "id": 18138079532,
+    "bytes": 5424,
+    "sha256": "4af604f455853f757a3f8fca2a4fb648fb9131dde06a76c1161657ca69a64111",
+    "unique_entries": 12,
+    "crc_valid": true
+  },
+  "image": "system-images;android-36;google-tv;x86_64",
+  "open_document": "com.android.tv.frameworkpackagestubs/.Stubs$DocumentsStub",
+  "get_content": "com.google.android.photopicker/com.android.photopicker.PhotopickerGetContentActivity",
+  "get_content_priority": 110,
+  "fixture_compiled_installed": true,
+  "fixture_permissions": [],
+  "product_assembly": "SKIPPED",
+  "product_install": "SKIPPED",
+  "runtime": "SKIPPED",
+  "boot_crash": "com.android.systemui volume_dialog_legacy inflation failure; product not installed",
+  "scope": "Exact failed synthetic preflight independently inspected. No product runtime result; default wildcard GET_CONTENT may resolve to a photo picker, not necessarily a usable subtitle picker. Existing nine unit cases remain qualified."
+}
