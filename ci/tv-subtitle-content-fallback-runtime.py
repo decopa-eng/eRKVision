@@ -20,20 +20,38 @@ LOAD = ("Load from device", "Cihazdan yükle")
 TITLE = ("Select subtitle track", "Altyazı parçasını seç")
 
 
+def component_names(output):
+    # cmd package --brief prints an indented component; normalize short classes.
+    components = []
+    for package, cls in re.findall(r"(?m)^\s*([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)\s*$", output):
+        components.append(f"{package}/{package + cls if cls.startswith('.') else cls}")
+    return components
+
+
+def picker_snapshot(action, openable, label):
+    category = " -c android.intent.category.OPENABLE" if openable else ""
+    suffix = f' --brief --query-flags 65536 -a android.intent.action.{action}{category} -t "*/*"'
+    phase = "-preflight" if "--preflight" in sys.argv else ""
+    results = {}
+    for command in ("resolve-activity", "query-activities"):
+        output = adb("shell", "cmd package " + command + suffix).stdout.strip()
+        (E / f"{label}-{command}{phase}.txt").write_text(output + "\n")
+        names = component_names(output)
+        if not names and not re.search(r"No activit(?:y|ies) found", output, re.I):
+            raise RuntimeError(f"Unexpected {command} result: {output}")
+        results[command] = names
+    return results
+
+
 def unavailable_handler():
-    # AndroidX OpenDocument sets ACTION_OPEN_DOCUMENT and wildcard type, not OPENABLE.
-    # Mirror MATCH_DEFAULT_ONLY; shell visibility is still not app visibility.
-    result = adb("shell", 'cmd package resolve-activity --brief --query-flags 65536 -a android.intent.action.OPEN_DOCUMENT -t "*/*"')
-    output = result.stdout.strip()
-    (E / ("document-handler-preflight.txt" if "--preflight" in sys.argv else "document-handler.txt")).write_text(output + "\n")
-    if output == "No activity found":
-        return "absent"
-    components = re.findall(r"(?m)^([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)$", output)
-    assert len(components) == 1, output
-    package, cls = components[0]
-    assert package == "com.android.tv.frameworkpackagestubs" and cls.split(".")[-1] == "Stubs$DocumentsStub", (
-        "Image has a different handler; unavailable-picker scenario not applicable", output)
-    return "known_stub"
+    # AndroidX OpenDocument uses the wildcard type without OPENABLE.
+    # Shell visibility is not app visibility: the installed UI is decisive.
+    result = picker_snapshot("OPEN_DOCUMENT", False, "document-handler")
+    names = result["resolve-activity"] + result["query-activities"]
+    if any(not (name.startswith("com.android.tv.frameworkpackagestubs/") and
+                name.split(".")[-1] == "Stubs$DocumentsStub") for name in names):
+        raise RuntimeError(f"Image has an unexpected document candidate: {result}")
+    return "known_stub" if names else "absent"
 
 
 def owned_dialog(root):
@@ -43,35 +61,36 @@ def owned_dialog(root):
 FIXTURE = "dev.erkvision.ci.subtitlefixture"
 FILE = "erkvision-tv-fixture.srt"
 
-PHOTO_COMPONENT = "com.google.android.photopicker/com.android.photopicker.PhotopickerGetContentActivity"
+PHOTO_COMPONENTS = {
+    "com.google.android.photopicker/com.android.photopicker.PhotopickerGetContentActivity",
+    "com.google.android.providers.media.module/com.android.providers.media.photopicker.PhotoPickerGetContentActivity",
+}
+FIXTURE_COMPONENT = FIXTURE + "/" + FIXTURE + ".PickSubtitle"
 
-def resolve_content():
-    return adb("shell", 'cmd package resolve-activity --brief --query-flags 65536 -a android.intent.action.GET_CONTENT -c android.intent.category.OPENABLE -t "*/*"').stdout.strip()
 
-def isolate_competing_picker():
-    # Only on the new disposable CI emulator, before installing the product.
-    assert adb("shell", "getprop", "ro.kernel.qemu").stdout.strip() == "1"
-    assert adb("shell", "getprop", "ro.product.cpu.abi").stdout.strip() == "x86_64"
-    assert adb("shell", "am", "get-current-user").stdout.strip() == "0"
-    assert "feature:android.software.leanback" in adb("shell", "pm", "list", "features").stdout
-    assert not adb("shell", "pm", "path", PACKAGE, check=False).stdout.strip()
-    before = resolve_content()
-    (E / "content-handler-original.txt").write_text(before + "\n")
-    components = re.findall(r"(?m)^([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)$", before)
-    if components == [PHOTO_COMPONENT]:
-        result = adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.photopicker")
-        (E / "fixture-isolation.txt").write_text(result.stdout + result.stderr)
-        assert "package:com.google.android.photopicker" in adb("shell", "pm", "list", "packages", "-d", "--user", "0").stdout.splitlines()
-    else:
-        assert len(components) == 1 and components[0].startswith(FIXTURE + "/"), before
-        (E / "fixture-isolation.txt").write_text("No competing picker modification needed\n")
-    fixture_handler()
+def picker_system_state():
+    disabled = adb("shell", "pm", "list", "packages", "-d", "--user", "0").stdout.splitlines()
+    photo_packages = {"package:" + name.split("/")[0] for name in PHOTO_COMPONENTS}
+    if photo_packages.intersection(disabled):
+        raise RuntimeError("Photo picker packages must not be disabled for this scenario")
+    phase = "-preflight" if "--preflight" in sys.argv else ""
+    (E / f"photo-picker-disabled{phase}.txt").write_text("none\n")
+
 
 def fixture_handler():
-    output = resolve_content()
-    (E / "content-handler.txt").write_text(output + "\n")
-    components = re.findall(r"(?m)^([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)$", output)
-    assert len(components) == 1 and components[0][0] == FIXTURE and components[0][1].endswith(".PickSubtitle"), output
+    # Do not require the fixture to be the default, or mutate system packages.
+    # Require an actual queried fixture and no unexpected competing file handler.
+    picker_system_state()
+    result = picker_snapshot("GET_CONTENT", True, "content-handler")
+    preferred = result["resolve-activity"]
+    candidates = result["query-activities"]
+    eligible = [name for name in candidates if name not in PHOTO_COMPONENTS]
+    if len(preferred) != 1 or preferred[0] not in PHOTO_COMPONENTS | {FIXTURE_COMPONENT}:
+        raise RuntimeError(f"Unexpected default content handler: {result}")
+    if eligible != [FIXTURE_COMPONENT]:
+        raise RuntimeError(f"Expected one eligible synthetic document candidate: {result}")
+    return preferred[0]
+
 
 def fixture_focus(root):
     if root is None:
@@ -86,7 +105,7 @@ def run():
     assert adb("shell", "getprop", "ro.product.cpu.abi").stdout.strip() == "x86_64"
     assert "feature:android.software.leanback" in adb("shell", "pm", "list", "features").stdout
     handler = unavailable_handler()
-    fixture_handler()
+    default_handler = fixture_handler()
     peer = h["peer_type"](h["USERNAME"], "erkvision-tv-subtitle-picker-peer")
     item = peer.catalog()
     uid, item_id = peer.uid, item["Id"]
@@ -164,7 +183,9 @@ def run():
     resumed = until(lambda: session(False), "same TV item resumed after import", seconds=45)
     assert resumed["Id"] == paused["Id"]
     last = until(lambda: advance_from(resumed), "TV playback advances after import", seconds=90)
-    result = {"handler": handler, "external_picker_dpad": True, "provider_read": True,
+    result = {"handler": handler, "default_content_handler": default_handler,
+              "queried_fixture": FIXTURE_COMPONENT, "system_photo_pickers_disabled": False,
+              "external_picker_dpad": True, "provider_read": True,
               "track": FILE, "same_paused_session": True,
               "advance_ticks": last["PlayState"]["PositionTicks"] - resumed["PlayState"]["PositionTicks"],
               "scope": "Actual GET_CONTENT launch, D-pad selection, granted private provider read, visible track and same session progression; not rendered cue pixels or vendor picker acceptance."}
@@ -176,7 +197,13 @@ if __name__ == "__main__":
         assert adb("shell", "getprop", "ro.kernel.qemu").stdout.strip() == "1"
         assert adb("shell", "getprop", "ro.product.cpu.abi").stdout.strip() == "x86_64"
         unavailable_handler()
-        isolate_competing_picker()
+        if adb("shell", "am", "get-current-user").stdout.strip() != "0":
+            raise RuntimeError("Expected disposable user 0")
+        if "feature:android.software.leanback" not in adb("shell", "pm", "list", "features").stdout:
+            raise RuntimeError("Expected TV emulator")
+        if adb("shell", "pm", "path", PACKAGE, check=False).stdout.strip():
+            raise RuntimeError("Product must not be installed before preflight")
+        fixture_handler()
     else:
         assert not sys.argv[1:]
         run()
