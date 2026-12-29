@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-29",
+  "classification": "SOFTWARE_QUALIFIED",
+  "features": [
+    "F-025",
+    "F-071",
+    "F-076"
+  ],
+  "source": "ca8cb8a69b75f76d12be9b70d0d468830ff08ba1",
+  "tree": "0bde7180a4c1f9c252a62a2a59a069fd11d07219",
+  "predecessor": "120aaec22b7aef7699ab1e1f1c6ce2182be8f13d",
+  "workflow": "2bd6128e6a2274b05cfd7049f8b7985ae6a23e09",
+  "run": 52512524794,
+  "job": 162461586492,
+  "artifact": {
+    "id": 18140842339,
+    "bytes": 9474,
+    "sha256": "3a8afb812cc06c169265b934a76b1e4fcf5c4d9bb21c304a04db87a3f305141f",
+    "entries": 11,
+    "crc": "valid",
+    "verification": "Actual ZIP independently opened; nine named raw XML cases, source and actual Gradle task lines checked."
+  },
+  "tests": {
+    "cases": 9,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "actualTasks": [
+      ":app:tv:compileLibreDebugKotlin",
+      ":app:tv:testLibreDebugUnitTest"
+    ],
+    "build": "BUILD SUCCESSFUL in 3m 54s"
+  },
+  "limits": [
+    "No installed resolver, granted content read, vendor picker, rendered cue or physical acceptance.",
+    "Two known photo components excluded; unknown vendor handlers not established."
+  ],
+  "next": {
+    "harness": "55e15325c1c444d46c6e0a43f506205b7b070dfe",
+    "workflow": "2ec9ecd1b351e888165709e60489d0ecc9276292",
+    "run": 52513534988,
+    "status": [
+      {
+        "id": 162464949338,
+        "status": "in_progress",
+        "conclusion": null,
+        "active": [
+          "Boot fresh TV and install separate synthetic picker before product assembly"
+        ]
+      }
+    ],
+    "scope": "Unmodified disposable TV image with installed synthetic provider; no system package disabling. No new product code."
+  }
+}
