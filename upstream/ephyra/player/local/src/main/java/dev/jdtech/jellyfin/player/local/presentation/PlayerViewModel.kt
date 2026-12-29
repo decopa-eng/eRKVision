@@ -2283,7 +2283,7 @@ constructor(
         ChapterNavigation.previousIndex(getChapters(), player.currentPosition, PlayerChapter::startPosition)
 
     fun isLastChapter(): Boolean =
-        getChapters().let { chapters -> getCurrentChapterIndex() == chapters.size - 1 }
+        ChapterNavigation.isLast(getChapters(), player.currentPosition, PlayerChapter::startPosition)
 
     /**
      * Seek to chapter
@@ -2292,7 +2292,7 @@ constructor(
      * @return the [PlayerChapter] which has been sought to
      */
     fun seekToChapter(chapterIndex: Int): PlayerChapter? {
-        return getChapters().getOrNull(chapterIndex)?.also { chapter ->
+        return getChapters().getOrNull(chapterIndex)?.takeIf { it.startPosition >= 0 }?.also { chapter ->
             player.seekTo(chapter.startPosition)
         }
     }
