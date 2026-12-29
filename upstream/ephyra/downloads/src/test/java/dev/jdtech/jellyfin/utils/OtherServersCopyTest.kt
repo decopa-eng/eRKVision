@@ -77,10 +77,11 @@ class OtherServersCopyTest {
             .build()
     private val database: ServerDatabaseDao = room.getServerDatabaseDao()
     private val currentServer = TestCurrentServerId()
-    private val dir = File(context.getExternalFilesDirs(null).first(), "downloads/other-servers-copy").apply {
+    private val dir = run {
         ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
-        ShadowEnvironment.setExternalStorageState(context.getExternalFilesDirs(null).first(), Environment.MEDIA_MOUNTED)
-        mkdirs()
+        val external = context.getExternalFilesDirs(null).first()
+        ShadowEnvironment.setExternalStorageState(external, Environment.MEDIA_MOUNTED)
+        File(external, "downloads/other-servers-copy").apply { mkdirs() }
     }
 
     /** What the server answers; anything else fails, as with the server gone. */
@@ -264,6 +265,32 @@ class OtherServersCopyTest {
             assertNull(database.getMovieOrNull(movieId))
         } finally {
             Files.deleteIfExists(link)
+            outside.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `replacement removes ordinary artwork but leaves linked artwork trees untouched`(): Unit = runBlocking {
+        val video = storeMovie(SERVER_A)
+        val ordinary = File(context.filesDir, "images/$movieId/primary").apply {
+            parentFile!!.mkdirs()
+            writeText("image")
+        }
+        val linkedTree = File(context.filesDir, "trickplay/$movieId").apply { mkdirs() }
+        val outside = File(context.cacheDir, "outside-artwork-fixture").apply { mkdirs() }
+        val target = File(outside, "keep").apply { writeText("keep") }
+        val link = File(linkedTree, "link").toPath()
+        Files.createSymbolicLink(link, outside.toPath())
+        try {
+            current(SERVER_B)
+            downloader.releaseOtherServersCopy(database.getMovie(movieId).toMovie(database, userB), SERVER_B.toServerId())
+            assertFalse(video.exists())
+            assertFalse(ordinary.exists())
+            assertTrue(Files.isSymbolicLink(link))
+            assertEquals("keep", target.readText())
+        } finally {
+            Files.deleteIfExists(link)
+            linkedTree.deleteRecursively()
             outside.deleteRecursively()
         }
     }

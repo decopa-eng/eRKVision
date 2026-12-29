@@ -544,14 +544,20 @@ class DownloaderImpl(
     }
 
     private fun deleteOwnedDownload(file: File, prune: Boolean = false) {
-        val root = ownedDownloadRoot(file) ?: return
-        if (!Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) return
-        if (file.delete() && prune) pruneEmptyParents(file, root)
+        try {
+            val root = ownedDownloadRoot(file) ?: return
+            if (!Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) return
+            if (file.delete() && prune) pruneEmptyParents(file, root)
+        } catch (_: IllegalArgumentException) {
+            // Invalid persisted path; never pass it on to a deletion operation.
+        } catch (_: SecurityException) {
+            // The current process cannot access this path.
+        }
     }
 
     private fun deleteOwnedArtwork(id: ItemId) {
         val name = id.asString()
-        if (name.isEmpty() || name == "." || name == ".." || '/' in name || '\\\\' in name) return
+        if (name.isEmpty() || name == "." || name == ".." || '/' in name || '\\' in name) return
         for (kind in listOf("trickplay", "images")) {
             val base = File(context.filesDir, kind)
             if (!Files.isDirectory(base.toPath(), NOFOLLOW_LINKS)) continue

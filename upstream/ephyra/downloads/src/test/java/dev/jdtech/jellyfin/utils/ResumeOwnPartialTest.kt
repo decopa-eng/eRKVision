@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.utils
 
 import android.app.Application
 import android.content.Context
+import android.os.Environment
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.jdtech.jellyfin.application.catalog.port.ItemCatalog
@@ -54,6 +55,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.junit.jupiter.RobolectricExtension
+import org.robolectric.shadows.ShadowEnvironment
 
 /**
  * #1109: a restore can bring back two partial rows of one item, each with its own download id. A
@@ -75,7 +77,12 @@ class ResumeOwnPartialTest {
             .setDriver(AndroidSQLiteDriver())
             .build()
     private val database: ServerDatabaseDao = room.getServerDatabaseDao()
-    private val dir = File(context.cacheDir, "resume-own-partial").apply { mkdirs() }
+    private val dir = run {
+        ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
+        val external = context.getExternalFilesDirs(null).first()
+        ShadowEnvironment.setExternalStorageState(external, Environment.MEDIA_MOUNTED)
+        File(external, "downloads/resume-own-partial").apply { mkdirs() }
+    }
 
     private val engine =
         MediaDownloadEngine(
@@ -285,8 +292,8 @@ class ResumeOwnPartialTest {
 
                 val start = request(item)
 
-                // The fresh start has no storage to write to in this test: what counts is that
-                // the partial was not resumed and is gone.
+                // The fixture refuses fresh server segment resolution; the old partial
+                // must still be removed from the mounted app-owned download directory.
                 assertNotEquals(FIRST_ID, (start as? DownloadStart.Started)?.downloadId)
                 assertEquals(emptyList(), partialIds())
                 assertFalse(file.exists(), "the partial file is removed")
