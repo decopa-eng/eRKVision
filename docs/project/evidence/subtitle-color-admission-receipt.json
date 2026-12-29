@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-29",
+  "feature": "F-072",
+  "classification": "SOFTWARE_QUALIFIED",
+  "source": "cf858250e46829c2a183a655b6ba88712531143a",
+  "tree": "db1cd9c282a5efdb196e16448954934d8f2d9a46",
+  "parent": "c472e3116cbe033be6fce8ca5f53a029494a8fc6",
+  "workflow": "105a9fd5aaeee8257299e050d8b69e60b8c6cf0a",
+  "run": 52537766345,
+  "job": 162547345603,
+  "artifact": {
+    "id": 18152006231,
+    "bytes": 6423,
+    "entries": 10,
+    "crcValid": true,
+    "sha256": "be7ed280cfaac83f3ea6401e735bf220524c72eb1c5b676079d682e02f8cb408"
+  },
+  "rawXml": {
+    "cases": 11,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "timeSeconds": 0.077
+  },
+  "actualTasks": [
+    ":core:compileLibreDebugKotlin",
+    ":core:testLibreDebugUnitTest"
+  ],
+  "build": "BUILD SUCCESSFUL in 3m 13s",
+  "limits": "Strict color grammar only; position, installed and rendered acceptance remain open."
+}
