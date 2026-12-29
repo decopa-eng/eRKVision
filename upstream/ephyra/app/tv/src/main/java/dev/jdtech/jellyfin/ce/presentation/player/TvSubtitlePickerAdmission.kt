@@ -48,11 +48,21 @@ internal fun chooseTvSubtitleHandler(
     preferred: TvSubtitleHandler?,
     candidates: List<TvSubtitleHandler>,
 ): TvSubtitleHandler? {
-    // These concrete system activities advertise wildcard GET_CONTENT but are
-    // photo pickers, not arbitrary document pickers. Do not disable their apps.
+    // These concrete TV activities advertise wildcard GET_CONTENT but do not
+    // provide arbitrary documents. Reject known photo pickers and framework
+    // stubs even when no real file handler remains; never disable their apps.
     val eligible = candidates.filterNot {
-        it == TvSubtitleHandler("com.google.android.photopicker", "com.android.photopicker.PhotopickerGetContentActivity") ||
-            it == TvSubtitleHandler("com.google.android.providers.media.module", "com.android.providers.media.photopicker.PhotoPickerGetContentActivity")
+        val component = if (it.className.startsWith(".")) it.packageName + it.className else it.className
+        when (it.packageName) {
+            "com.google.android.photopicker" ->
+                component == "com.android.photopicker.PhotopickerGetContentActivity"
+            "com.google.android.providers.media.module" ->
+                component == "com.android.providers.media.photopicker.PhotoPickerGetContentActivity"
+            "com.android.tv.frameworkpackagestubs" ->
+                component == "com.android.tv.frameworkpackagestubs.Stubs\$DocumentsStub" ||
+                    component == "com.android.tv.frameworkpackagestubs.Stubs\$MediaStub"
+            else -> false
+        }
     }
     return preferred?.takeIf { it in eligible } ?: eligible.firstOrNull()
 }
