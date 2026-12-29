@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-077",
+    "F-078"
+  ],
+  "status": "PARTIAL_EVIDENCE_RUN_FAILED",
+  "source": "59571feacf2304a22ee8b6a7d777da24040abf3e",
+  "tree": "28f8a503a3794999aee8de5d60a2d8bb0f49ac36",
+  "parent": "6f4395c6c85dd24e62d9c54d4002b4bae0f6cdcd",
+  "workflow": "0cf149317f921687bf51d4d2e7c22697de6e5b2f",
+  "run": 52468193527,
+  "job": 162313218861,
+  "artifact": {
+    "id": 18121844249,
+    "bytes": 23207,
+    "sha256": "371ec0d534f167df104c0ec930aa84245101dc3ef5a2ade314b207122b7e34c1",
+    "unique_entries": 21,
+    "crc_valid": true
+  },
+  "build": "SUCCESSFUL in 7m 28s",
+  "apk_sha256": "e7a6fc98206d3e45fcade6131494146660715a55e7e5933a8f3a768437fad347",
+  "installed_hash_equal": true,
+  "preinstall_crash_empty": true,
+  "final_crash_empty": true,
+  "notification_fixture_granted": true,
+  "download_ui_xml": {
+    "title": "Long Movie (2016)",
+    "owned_action": "Delete download"
+  },
+  "cold_relaunch_log": true,
+  "active_default_network": "none",
+  "offline_home_timeout_diagnostic": [
+    "Showing downloads only",
+    "Long Movie (2016)",
+    "Downloaded indicator",
+    "Can't reach the Jellyfin server",
+    "Your downloads still play.",
+    "Downloads (two labels)"
+  ],
+  "failure": "owned action ('Downloads', 'İndirilenler') timed out; helper rejects multiple clickable positions, code review confirms two controls target same DownloadsRoute. Actual hierarchy not saved for this timeout; exact ancestor positions not proven.",
+  "local_playback_observed": false,
+  "scope": "Only partial installed evidence; no offline player activity or session progression, no full F-077/F-078 acceptance."
+}
