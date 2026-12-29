@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-067"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "655a25666547bc95b36f5a23b5553e9ed916f771",
+  "tree": "807b7188050bbf2a4a75e17c11f00160c90871cf",
+  "parents": [
+    "9395a4159dbcf6adc42024390111fea38cd01d36",
+    "c50ff907e1ac19b3c820e9ade57ade91e06bd66a"
+  ],
+  "workflow": "bfe9afc8662494923b54079927548c59fcf7765b",
+  "run": 52499439732,
+  "job": 162417268563,
+  "artifact": {
+    "id": 18135237644,
+    "bytes": 4915,
+    "sha256": "de490a8c5b708eab210b6d0e9e8fb184352f8ddc5c5977fc48c9b7e339aa6fb1",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 0.125
+  },
+  "actual_tasks": [
+    ":application:compileKotlin",
+    ":application:test"
+  ],
+  "build": "SUCCESSFUL in 2m 33s",
+  "scope": "Prompt deadline admission after synchronous pause callback and existing decision lifetime; not installed playback UI acceptance."
+}
