@@ -6,6 +6,17 @@ object ChapterNavigation {
     fun isSeekableStart(startMs: Long, durationMs: Long?): Boolean =
         startMs >= 0 && (durationMs == null || startMs < durationMs)
 
+    /** Indices into the original server list, never compacted or renumbered. */
+    fun <T> visibleIndices(chapters: List<T>, durationMs: Long?, start: (T) -> Long): List<Int> =
+        chapters.indices.filter { isSeekableStart(start(chapters[it]), durationMs) }
+
+    /** No seek-bar fractions until the playable duration is known and positive. */
+    fun <T> markerFractions(chapters: List<T>, durationMs: Long, start: (T) -> Long): List<Float> =
+        if (durationMs <= 0L) emptyList()
+        else visibleIndices(chapters, durationMs, start).map {
+            (start(chapters[it]).toDouble() / durationMs.toDouble()).toFloat()
+        }
+
     /** Reject a dialog selection that no longer belongs to the playing item and marker. */
     fun matchesSelection(
         expectedItemId: String?,

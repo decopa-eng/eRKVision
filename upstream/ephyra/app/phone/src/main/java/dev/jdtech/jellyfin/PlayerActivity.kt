@@ -69,6 +69,7 @@ import dev.jdtech.jellyfin.core.presentation.spoiler.Spoilers
 import dev.jdtech.jellyfin.databinding.ActivityPlayerBinding
 import dev.jdtech.jellyfin.domain.common.model.toItemId
 import dev.jdtech.jellyfin.domain.common.model.toMediaSourceId
+import dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigation
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
 import dev.jdtech.jellyfin.domain.playback.rule.pipDisplayAspect
 import dev.jdtech.jellyfin.film.presentation.season.SeasonState
@@ -990,15 +991,19 @@ class PlayerActivity : BasePlayerActivity() {
                             // Chapters
                             val playerControlView =
                                 findViewById<PlayerControlView>(R.id.exo_controller)
-                            val hasChapters = currentChapters.isNotEmpty()
+                            val chapterPlayer = viewModel.player
+                            val chapterIndices = if (currentItemId != null && currentItemId.asString() == chapterPlayer.currentMediaItem?.mediaId) {
+                                ChapterNavigation.visibleIndices(currentChapters, chapterPlayer.duration.takeIf { it != C.TIME_UNSET }) { it.startPosition }
+                            } else emptyList()
+                            val hasChapters = chapterIndices.isNotEmpty()
                             val showChapterMarkers =
                                 hasChapters &&
                                     appPreferences.getValue(appPreferences.playerChapterMarkers)
                             if (showChapterMarkers) {
-                                val numOfChapters = currentChapters.size
+                                val numOfChapters = chapterIndices.size
                                 playerControlView.setExtraAdGroupMarkers(
                                     LongArray(numOfChapters) { index ->
-                                        currentChapters[index].startPosition
+                                        currentChapters[chapterIndices[index]].startPosition
                                     },
                                     BooleanArray(numOfChapters) { false },
                                 )

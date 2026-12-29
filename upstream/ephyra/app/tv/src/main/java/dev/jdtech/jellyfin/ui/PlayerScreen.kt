@@ -37,6 +37,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
@@ -51,6 +52,7 @@ import dev.jdtech.jellyfin.di.SubtitleStyleEntryPoint
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
+import dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigation
 import dev.jdtech.jellyfin.player.local.presentation.PlayerAction
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
@@ -252,6 +254,7 @@ fun PlayerScreen(
             val chapterState = remember { uiState }
             ChapterListDialog(
                 chapters = chapterState.currentChapters,
+                durationMs = remember { activePlayer.duration.takeIf { it != C.TIME_UNSET } },
                 chapterImageUrl = { index ->
                     chapterState.currentChapters.getOrNull(index)?.let { chapter ->
                         viewModel.chapterImageUrl(index, chapterState.currentItemId, chapter.startPosition)
@@ -297,11 +300,7 @@ fun VideoPlayerControls(
     // updates would otherwise re-allocate this list every 300ms.
     val chapterMarkers =
         remember(chapters, duration) {
-            if (chapters.isNotEmpty() && duration > 0L) {
-                chapters.map { it.startPosition.toFloat() / duration.toFloat() }
-            } else {
-                emptyList()
-            }
+            ChapterNavigation.markerFractions(chapters, duration) { it.startPosition }
         }
 
     VideoPlayerControlsLayout(
@@ -332,7 +331,7 @@ fun VideoPlayerControls(
                     isPlaying = isPlaying,
                     onClick = {},
                 )
-                if (chapters.isNotEmpty()) {
+                if (remember(chapters, duration) { ChapterNavigation.visibleIndices(chapters, duration.takeIf { it != C.TIME_UNSET }) { it.startPosition }.isNotEmpty() }) {
                     VideoPlayerMediaButton(
                         icon = painterResource(id = R.drawable.ic_list),
                         state = state,

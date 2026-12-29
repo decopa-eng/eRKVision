@@ -123,6 +123,24 @@ class ChapterNavigationTest {
     }
 
     @Test
+    fun `visible rows preserve source indices and server order across rejected markers`() {
+        val markers = listOf(-1L, 15_000L, 20_000L, 0L, 30_000L, 15_000L)
+        assertEquals(listOf(1, 3, 5), ChapterNavigation.visibleIndices(markers, 20_000L) { it })
+        assertEquals(listOf(1, 2, 3, 4, 5), ChapterNavigation.visibleIndices(markers, null) { it })
+        assertEquals(emptyList(), ChapterNavigation.visibleIndices(markers, 0L) { it })
+        assertEquals(emptyList(), ChapterNavigation.visibleIndices(emptyList<Long>(), 20_000L) { it })
+    }
+
+    @Test
+    fun `seek bar fractions exclude invalid markers and unknown duration`() {
+        val markers = listOf(-1L, 15_000L, 20_000L, 0L, 30_000L, 15_000L)
+        assertEquals(listOf(0.75f, 0f, 0.75f), ChapterNavigation.markerFractions(markers, 20_000L) { it })
+        assertEquals(emptyList(), ChapterNavigation.markerFractions(markers, 0L) { it })
+        assertEquals(emptyList(), ChapterNavigation.markerFractions(markers, Long.MIN_VALUE + 1) { it })
+        assertEquals(emptyList(), ChapterNavigation.markerFractions(listOf(20_000L), 20_000L) { it })
+    }
+
+    @Test
     fun `previous threshold does not overflow at large chapter starts`() {
         assertEquals(0, ChapterNavigation.previousIndex(listOf(0L, Long.MAX_VALUE - 2), Long.MAX_VALUE) { it })
     }

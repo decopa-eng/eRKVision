@@ -35,6 +35,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigation
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.formatStartTimestamp
 import dev.jdtech.jellyfin.player.local.R
@@ -49,10 +50,14 @@ import dev.jdtech.jellyfin.presentation.theme.spacings
 @Composable
 fun ChapterListDialog(
     chapters: List<PlayerChapter>,
+    durationMs: Long?,
     chapterImageUrl: (Int) -> String?,
     onChapterSelected: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val indices = remember(chapters, durationMs) {
+        ChapterNavigation.visibleIndices(chapters, durationMs, PlayerChapter::startPosition)
+    }
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f),
@@ -73,7 +78,7 @@ fun ChapterListDialog(
                 val listState = rememberLazyListState()
                 val firstItemFocusRequester = remember { FocusRequester() }
                 LaunchedEffect(Unit) {
-                    if (chapters.isNotEmpty()) {
+                    if (indices.isNotEmpty()) {
                         firstItemFocusRequester.requestFocus()
                     }
                 }
@@ -82,13 +87,14 @@ fun ChapterListDialog(
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
                 ) {
-                    itemsIndexed(chapters) { index, chapter ->
+                    itemsIndexed(indices) { row, index ->
+                        val chapter = chapters[index]
                         ChapterRow(
                             index = index,
                             chapter = chapter,
                             imageUrl = chapterImageUrl(index),
                             modifier =
-                                if (index == 0) Modifier.focusRequester(firstItemFocusRequester)
+                                if (row == 0) Modifier.focusRequester(firstItemFocusRequester)
                                 else Modifier,
                             onClick = {
                                 onChapterSelected(index)

@@ -104,6 +104,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.Episode
 import dev.jdtech.jellyfin.domain.catalog.model.Item
 import dev.jdtech.jellyfin.domain.common.model.ItemId
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
+import dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigation
 import dev.jdtech.jellyfin.domain.playback.rule.SleepTimerOption
 import dev.jdtech.jellyfin.domain.playback.rule.StillWatchingTracker
 import dev.jdtech.jellyfin.player.local.R as PlayerR
@@ -805,20 +806,15 @@ fun TvPlayerScreen(
                     seekSettings = seekSettings,
                     chapterMarkers =
                         remember(uiState.currentChapters, durationMs) {
-                            val duration = durationMs
-                            if (duration > 0) {
-                                uiState.currentChapters.map {
-                                    it.startPosition.toFloat() / duration
-                                }
-                            } else {
-                                emptyList()
-                            }
+                            ChapterNavigation.markerFractions(uiState.currentChapters, durationMs) { it.startPosition }
                         },
                     segmentMarkers =
                         remember(uiState.currentSegments, durationMs) {
                             seekBarSegments(uiState.currentSegments, durationMs)
                         },
-                    hasChapters = uiState.currentChapters.isNotEmpty(),
+                    hasChapters = remember(uiState.currentChapters, durationMs) {
+                        ChapterNavigation.visibleIndices(uiState.currentChapters, player.duration.takeIf { it != C.TIME_UNSET }) { it.startPosition }.isNotEmpty()
+                    },
                     sleepTimerActive = sleepTimerActive,
                     sleepTimerRemainingMs = sleepTimerRemainingMs,
                     playPauseFocus = playPauseFocus,
@@ -1008,6 +1004,7 @@ fun TvPlayerScreen(
                 val chapterState = remember { uiState }
                 ChapterListDialog(
                     chapters = chapterState.currentChapters,
+                    durationMs = remember { player.duration.takeIf { it != C.TIME_UNSET } },
                     chapterImageUrl = { index ->
                         chapterState.currentChapters.getOrNull(index)?.let { chapter ->
                             viewModel.chapterImageUrl(index, chapterState.currentItemId, chapter.startPosition)

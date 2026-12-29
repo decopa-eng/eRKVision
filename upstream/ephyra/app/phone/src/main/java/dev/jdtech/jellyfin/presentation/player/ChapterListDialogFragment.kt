@@ -10,6 +10,7 @@ import android.widget.TextView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.C
 import androidx.fragment.app.DialogFragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -21,6 +22,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.jdtech.jellyfin.BasePlayerActivity
 import dev.jdtech.jellyfin.R
 import dev.jdtech.jellyfin.domain.common.model.ItemId
+import dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigation
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.formatStartTimestamp
 import dev.jdtech.jellyfin.player.local.R as PlayerR
@@ -44,12 +46,17 @@ class ChapterListDialogFragment : DialogFragment() {
         val activity = requireActivity()
         val state = viewModel.uiState.value
         val chapters = state.currentChapters
+        val player = viewModel.player
+        val indices = if (state.currentItemId?.asString() == player.currentMediaItem?.mediaId &&
+            state.currentItemId != null) {
+            ChapterNavigation.visibleIndices(chapters, player.duration.takeIf { it != C.TIME_UNSET }, PlayerChapter::startPosition)
+        } else emptyList()
 
         val recycler =
             RecyclerView(activity).apply {
                 layoutManager = LinearLayoutManager(activity)
                 adapter =
-                    ChapterAdapter(chapters, state.currentItemId) { index ->
+                    ChapterAdapter(chapters, indices, state.currentItemId) { index ->
                         chapters.getOrNull(index)?.let { chapter ->
                             viewModel.onAction(PlayerAction.JumpToChapter(index, state.currentItemId, chapter.startPosition))
                         }
@@ -78,6 +85,7 @@ class ChapterListDialogFragment : DialogFragment() {
 
     private inner class ChapterAdapter(
         private val chapters: List<PlayerChapter>,
+        private val indices: List<Int>,
         private val itemId: ItemId?,
         private val onClick: (Int) -> Unit,
     ) : RecyclerView.Adapter<ChapterViewHolder>() {
@@ -88,22 +96,23 @@ class ChapterListDialogFragment : DialogFragment() {
         }
 
         override fun onBindViewHolder(holder: ChapterViewHolder, position: Int) {
-            val chapter = chapters[position]
+            val index = indices[position]
+            val chapter = chapters[index]
             holder.bind(
-                index = position,
+                index = index,
                 title =
                     chapter.name?.takeIf { it.isNotBlank() }
                         ?: holder.itemView.context.getString(
                             PlayerR.string.chapter_number,
-                            position + 1,
+                            index + 1,
                         ),
                 timestamp = chapter.formatStartTimestamp(),
-                imageUrl = viewModel.chapterImageUrl(position, itemId, chapter.startPosition),
+                imageUrl = viewModel.chapterImageUrl(index, itemId, chapter.startPosition),
                 onClick = onClick,
             )
         }
 
-        override fun getItemCount(): Int = chapters.size
+        override fun getItemCount(): Int = indices.size
     }
 
     private class ChapterViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
