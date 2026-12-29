@@ -1,0 +1,230 @@
+name: Optimized TV actual subtitle content fallback
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/optimized-tv-subtitle-content-fallback.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      SOURCE_SHA: 120aaec22b7aef7699ab1e1f1c6ce2182be8f13d
+      ANDROID_SERIAL: emulator-5554
+      EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
+      EPHYRA_TEST_SERVER_PORT: '8096'
+      EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+    steps:
+      - name: Pin qualified picker source and separate fixture
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52507545461 | jq -e '.id==52507545461 and .head_sha=="ed0b9a3ad5afef463f3744040c22725b150a7d34" and .path==".github/workflows/tv-subtitle-content-fallback.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52507545461/artifacts | jq -e 'any(.artifacts[]; .id==18139113093 and .size_in_bytes==13639 and .digest=="sha256:84e9f03e86d0519ea650ed877d873508772cc9654fc640cbd249d515e3c5ba3c")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -C project fetch --depth=5 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/tv-subtitle-content-fallback
+          test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
+          git -C project checkout --detach "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 75c9f93f6d53bfca4a835ace2f3aef5c7d9e40b7
+          test "$(git -C project rev-parse HEAD~4)" = c6fae733360762c78e5d4725e4b1e47f6ff73743
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~4 > evidence/source.txt
+          grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/tv/build.gradle.kts
+          grep -F 'isShrinkResources = true' project/upstream/ephyra/app/tv/build.gradle.kts
+          git init harness
+          timeout 180 git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 2c836a6df74255d75c2b535719ddca358247605f
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = 2c836a6df74255d75c2b535719ddca358247605f
+          test "$(git -C harness hash-object 'ci/boot-android-emulator.sh')" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object 'ci/jellyfin-cross-device-smoke.py')" = 9399c207d729d4327977e86cf2e0086a5fb06777
+          test "$(git -C harness hash-object 'ci/jellyfin-phone-smoke.py')" = 0254a452a41fbd49e038554a332b3eabdc09c56e
+          test "$(git -C harness hash-object 'ci/jellyfin-tv-smoke.py')" = d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10
+          test "$(git -C harness hash-object 'ci/phone-profile-smoke.py')" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object 'ci/prepare-jellyfin-contract-fixture.py')" = f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f
+          test "$(git -C harness hash-object 'ci/prepare-tv-emulator.sh')" = 1317e7313f75ebdd482caa155a58216a46f28702
+          test "$(git -C harness hash-object 'ci/tv-profile-smoke.py')" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
+          test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-provider-smoke.py')" = 82a9d3064961f3cda91be8ab1ab094bf23843a6e
+          test "$(git -C harness hash-object 'ci/tv-subtitle-content-fallback-runtime.py')" = 69f2f9794065e9982c2bbd818032d37d0bc57553
+          test "$(git -C harness hash-object 'ci/tv-subtitle-fixture/AndroidManifest.xml')" = ca1cfa290733349d0918585af29af67a826183ac
+          test "$(git -C harness hash-object 'ci/tv-subtitle-fixture/PickSubtitle.java')" = a348146b2e44412c0bcc255733ee3fc6519d4183
+          test "$(git -C harness hash-object 'ci/tv-subtitle-fixture/SubtitleProvider.java')" = e2d6fae3965dec77ebfada77b9f449ba981009ed
+          printf '%s\n' 2c836a6df74255d75c2b535719ddca358247605f 152568247066b1c4b5499edfa36c4f566d891ea4 9399c207d729d4327977e86cf2e0086a5fb06777 0254a452a41fbd49e038554a332b3eabdc09c56e d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10 04b3bb9c39fb8243eac0592758d9a5de22f827cf f8af25eed280d01d70ed44e6ef93b9d06b1d6f6f 1317e7313f75ebdd482caa155a58216a46f28702 15de8aa72407efc001b7a006c6dda2e5ccba6639 82a9d3064961f3cda91be8ab1ab094bf23843a6e 69f2f9794065e9982c2bbd818032d37d0bc57553 ca1cfa290733349d0918585af29af67a826183ac a348146b2e44412c0bcc255733ee3fc6519d4183 e2d6fae3965dec77ebfada77b9f449ba981009ed > evidence/harness.txt
+          python3 -m py_compile harness/ci/tv-subtitle-content-fallback-runtime.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("harness/ci/phone-profile-smoke.py")
+          s=p.read_text()
+          old='PACKAGE = "com.decopa.erkvision.debug"'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'PACKAGE = "com.decopa.erkvision"'))
+          PY
+          echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-live-jellyfin" >> "$GITHUB_ENV"
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Discover compatible Android TV image and ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager --list > "$RUNNER_TEMP/sdk-list.txt"
+          python3 - <<'PY'
+          import os, pathlib, re
+          catalog = pathlib.Path(os.environ["RUNNER_TEMP"], "sdk-list.txt").read_text()
+          candidates = []
+          for api, tag, abi in re.findall(r'system-images;android-(\d+);(android-tv|google-tv);(x86_64)(?=\s|\|)', catalog):
+              if 28 <= int(api) <= 37:
+                  candidates.append((abi == "x86_64", int(api), tag, abi))
+          if not candidates:
+              print("TV catalog lines:", *[s for s in catalog.splitlines() if "android-tv" in s or "google-tv" in s], sep="\n")
+              raise SystemExit("No compatible Android TV image in SDK catalog")
+          _, api, tag, abi = max(candidates)
+          image = f"system-images;android-{api};{tag};{abi}"
+          print("Selected:", image)
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              print(f"TV_IMAGE={image}\nTV_ABI={abi}", file=out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(f"TV emulator image: {image}", file=out)
+          PY
+      - name: Boot fresh TV and install separate synthetic picker before product assembly
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          bash harness/ci/boot-android-emulator.sh "$TV_IMAGE" erkvision-tv-subtitle-picker
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash harness/ci/prepare-tv-emulator.sh
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          printf '%s\n' "$TV_IMAGE" > evidence/tv-image.txt
+          test -z "$(adb shell pm path com.decopa.erkvision | tr -d '\r')"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          work="$RUNNER_TEMP/tv-subtitle-fixture"
+          mkdir -m 700 "$work"
+          mkdir "$work/classes" "$work/dex"
+          trap 'rm -f "$work/fixture.p12"' EXIT
+          src="$(realpath harness/ci/tv-subtitle-fixture)"
+          platform="$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -1)"
+          bt="$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -1)")"
+          javac --release 8 -classpath "$platform" -d "$work/classes" "$src/PickSubtitle.java" "$src/SubtitleProvider.java"
+          mapfile -t classes < <(find "$work/classes" -name '*.class')
+          "$bt/d8" --lib "$platform" --min-api 26 --output "$work/dex" "${classes[@]}"
+          "$bt/aapt2" link --manifest "$src/AndroidManifest.xml" -I "$platform" -o "$work/unsigned.apk"
+          (cd "$work/dex" && zip -q -0 "$work/unsigned.apk" classes.dex)
+          "$bt/zipalign" -f 4 "$work/unsigned.apk" "$work/aligned.apk"
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias fixture -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable Subtitle Provider CI" >/dev/null 2>&1
+          "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/fixture.apk" "$work/aligned.apk"
+          "$bt/apksigner" verify "$work/fixture.apk"
+          "$bt/aapt2" dump xmltree --file AndroidManifest.xml "$work/fixture.apk" > evidence/fixture-manifest.txt
+          "$bt/aapt" dump permissions "$work/fixture.apk" > evidence/fixture-permissions.txt
+          ! grep -F 'uses-permission:' evidence/fixture-permissions.txt
+          sha256sum "$work/fixture.apk" > evidence/fixture-apk.sha256
+          adb install "$work/fixture.apk"
+          python3 harness/ci/tv-subtitle-content-fallback-runtime.py --preflight | tee evidence/preflight.txt
+          adb logcat -c
+      - name: Prepare and start isolated synthetic Jellyfin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a project/upstream/ephyra/tools/test-server fixture
+          python3 harness/ci/prepare-jellyfin-contract-fixture.py fixture
+          bash -n fixture/setup.sh
+          python3 -m py_compile fixture/configure.py
+          docker pull "$EPHYRA_TEST_SERVER_IMAGE"
+          digest="$(docker image inspect "$EPHYRA_TEST_SERVER_IMAGE" --format '{{index .RepoDigests 0}}')"
+          [[ "$digest" =~ ^jellyfin/jellyfin@sha256:[0-9a-f]{64}$ ]]
+          export EPHYRA_TEST_SERVER_IMAGE="$digest"
+          echo "Resolved server image: $digest" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$digest" > evidence/server-image.txt
+          bash fixture/setup.sh up
+          test "$(docker inspect -f '{{range (index .HostConfig.PortBindings "8096/tcp")}}{{.HostIp}}:{{.HostPort}}{{end}}' "$EPHYRA_TEST_SERVER_NAME")" = '127.0.0.1:8096'
+          python3 fixture/user.py add contract --no-password
+          python3 - <<'PY'
+          import json, os, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=10) as response:
+              info = json.load(response)
+          assert info["StartupWizardCompleted"] is True
+          assert info["ProductName"] == "Jellyfin Server"
+          version = info["Version"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Jellyfin version: {version}\n")
+          PY
+      - name: Build once and sign only the x86_64 fixture with a disposable key
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD BETA_BUILD
+          test ! -e keystore.properties
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:assembleLibreRelease 2>&1 | tee ../../../evidence/assembly.txt
+          test -s app/tv/build/outputs/mapping/libreRelease/mapping.txt
+          sha256sum app/tv/build/outputs/mapping/libreRelease/mapping.txt > ../../../evidence/r8-mapping.sha256
+          work="$RUNNER_TEMP/tv-subtitle-picker-runtime"
+          mkdir -m 700 "$work"
+          trap 'rm -f "$work/fixture.p12"' EXIT
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias fixture -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable TV Subtitle CI" >/dev/null 2>&1
+          mapfile -t apks < <(find app/tv/build/outputs/apk/libre/release -name '*x86_64*.apk')
+          test "${#apks[@]}" -eq 1
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          "$bt/zipalign" -c -P 16 4 "${apks[0]}"
+          sha256sum "${apks[0]}" > ../../../evidence/unsigned-apk.sha256
+          "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/tv.apk" "${apks[0]}"
+          "$bt/apksigner" verify --verbose --print-certs "$work/tv.apk" > ../../../evidence/signer.txt
+          "$aapt" dump badging "$work/tv.apk" > ../../../evidence/badging.txt
+          grep -F "package: name='com.decopa.erkvision' versionCode='2110101' versionName='2.11.1'" ../../../evidence/badging.txt
+          grep -Fx "native-code: 'x86_64'" ../../../evidence/badging.txt
+          sha256sum "$work/tv.apk" > ../../../evidence/signed-apk.sha256
+      - name: Verify installed signed TV APK
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/tv-subtitle-picker-runtime"
+          adb install "$work/tv.apk"
+          remote="$(adb shell pm path com.decopa.erkvision | tr -d '\r' | sed -n 's/^package://p')"
+          test -n "$remote"
+          test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+          adb pull "$remote" "$work/installed.apk"
+          test "$(sha256sum "$work/installed.apk" | cut -d ' ' -f1)" = "$(sha256sum "$work/tv.apk" | cut -d ' ' -f1)"
+          sha256sum "$work/installed.apk" > evidence/installed-apk.sha256
+      - name: Verify actual granted subtitle and same TV playback
+        run: |
+          set -euo pipefail
+          timeout 900 python3 harness/ci/tv-subtitle-content-fallback-runtime.py | tee evidence/runtime.txt
+          grep -Fx 'PASS actual TV GET_CONTENT subtitle import and same playback' evidence/runtime.txt
+          jq -e '(.handler=="known_stub" or .handler=="absent") and .external_picker_dpad and .provider_read and .track=="erkvision-tv-fixture.srt" and .same_paused_session and .advance_ticks>=30000000' evidence/tv-subtitle-content-fallback.json
+          cmp evidence/document-handler-preflight.txt evidence/document-handler.txt
+          timeout 20 adb logcat -b crash -d > evidence/posttest-crash.txt
+          test ! -s evidence/posttest-crash.txt
+      - name: Clean disposable fixtures
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 20 adb logcat -b crash -d > evidence/crash.txt 2>&1 || true
+          adb emu kill || true
+          if docker container inspect "$EPHYRA_TEST_SERVER_NAME" >/dev/null 2>&1; then
+            docker rm -f "$EPHYRA_TEST_SERVER_NAME"
+          fi
+          rm -rf "$RUNNER_TEMP/tv-subtitle-picker-runtime" "$RUNNER_TEMP/tv-subtitle-fixture"
+      - name: Preserve only synthetic reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: optimized-tv-subtitle-content-fallback-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
