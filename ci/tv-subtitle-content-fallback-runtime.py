@@ -43,8 +43,32 @@ def owned_dialog(root):
 FIXTURE = "dev.erkvision.ci.subtitlefixture"
 FILE = "erkvision-tv-fixture.srt"
 
+PHOTO_COMPONENT = "com.google.android.photopicker/com.android.photopicker.PhotopickerGetContentActivity"
+
+def resolve_content():
+    return adb("shell", 'cmd package resolve-activity --brief --query-flags 65536 -a android.intent.action.GET_CONTENT -c android.intent.category.OPENABLE -t "*/*"').stdout.strip()
+
+def isolate_competing_picker():
+    # Only on the new disposable CI emulator, before installing the product.
+    assert adb("shell", "getprop", "ro.kernel.qemu").stdout.strip() == "1"
+    assert adb("shell", "getprop", "ro.product.cpu.abi").stdout.strip() == "x86_64"
+    assert adb("shell", "am", "get-current-user").stdout.strip() == "0"
+    assert "feature:android.software.leanback" in adb("shell", "pm", "list", "features").stdout
+    assert not adb("shell", "pm", "path", PACKAGE, check=False).stdout.strip()
+    before = resolve_content()
+    (E / "content-handler-original.txt").write_text(before + "\n")
+    components = re.findall(r"(?m)^([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)$", before)
+    if components == [PHOTO_COMPONENT]:
+        result = adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.photopicker")
+        (E / "fixture-isolation.txt").write_text(result.stdout + result.stderr)
+        assert "package:com.google.android.photopicker" in adb("shell", "pm", "list", "packages", "-d", "--user", "0").stdout.splitlines()
+    else:
+        assert len(components) == 1 and components[0].startswith(FIXTURE + "/"), before
+        (E / "fixture-isolation.txt").write_text("No competing picker modification needed\n")
+    fixture_handler()
+
 def fixture_handler():
-    output = adb("shell", 'cmd package resolve-activity --brief --query-flags 65536 -a android.intent.action.GET_CONTENT -c android.intent.category.OPENABLE -t "*/*"').stdout.strip()
+    output = resolve_content()
     (E / "content-handler.txt").write_text(output + "\n")
     components = re.findall(r"(?m)^([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)$", output)
     assert len(components) == 1 and components[0][0] == FIXTURE and components[0][1].endswith(".PickSubtitle"), output
@@ -120,7 +144,10 @@ def run():
         return output if "READ_OPEN_OK" in output else None
     reads = until(read_evidence, "actual private content provider read", seconds=45)
     (E / "provider-read.txt").write_text(reads)
-    until(lambda: not fixture_focus(tree()), "picker returned", seconds=30)
+    def returned_to_product():
+        root = tree()
+        return root if root is not None and any(n.get("package") == PACKAGE for n in root.iter("node")) and not fixture_focus(root) else None
+    until(returned_to_product, "picker returned to product", seconds=30)
     key(175)
     def track_visible():
         root = tree()
@@ -149,7 +176,7 @@ if __name__ == "__main__":
         assert adb("shell", "getprop", "ro.kernel.qemu").stdout.strip() == "1"
         assert adb("shell", "getprop", "ro.product.cpu.abi").stdout.strip() == "x86_64"
         unavailable_handler()
-        fixture_handler()
+        isolate_competing_picker()
     else:
         assert not sys.argv[1:]
         run()
