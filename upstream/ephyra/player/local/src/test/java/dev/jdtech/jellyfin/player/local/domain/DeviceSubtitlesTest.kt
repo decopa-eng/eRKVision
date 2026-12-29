@@ -181,6 +181,43 @@ class DeviceSubtitlesTest {
     }
 
     @Test
+    fun `oversized provider stream consumes only the budget and one probe byte`() {
+        val limit = 11
+        val requests = mutableListOf<Int>()
+        var consumed = 0
+        val endless = object : InputStream() {
+            override fun read(): Int = error("unexpected single-byte fallback")
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                requests += length
+                check(requests.size <= 2) { "read continued past the limit" }
+                buffer.fill(65.toByte(), offset, offset + length)
+                consumed += length
+                return length
+            }
+        }
+        assertEquals(
+            DeviceSubtitleCopy.Failed(DeviceSubtitleFailure.UNREADABLE),
+            DeviceSubtitleImport(root, maxBytes = limit.toLong()).import("oversized.srt") { endless },
+        )
+        assertEquals(listOf(limit, 1), requests)
+        assertEquals(limit + 1, consumed)
+        assertTrue(root.listFiles().isNullOrEmpty())
+    }
+
+    @Test
+    fun `provider reporting more bytes than requested is rejected without publication`() {
+        val broken = object : InputStream() {
+            override fun read(): Int = error("unexpected single-byte fallback")
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int = length + 1
+        }
+        assertEquals(
+            DeviceSubtitleCopy.Failed(DeviceSubtitleFailure.UNREADABLE),
+            DeviceSubtitleImport(root, maxBytes = 11).import("invalid.srt") { broken },
+        )
+        assertTrue(root.listFiles().isNullOrEmpty())
+    }
+
+    @Test
     fun `a file that cannot be opened or read fails as unreadable`() {
         assertEquals(
             DeviceSubtitleCopy.Failed(DeviceSubtitleFailure.UNREADABLE),
