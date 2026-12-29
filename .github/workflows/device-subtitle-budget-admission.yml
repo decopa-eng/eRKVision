@@ -1,0 +1,79 @@
+name: Device subtitle read budget admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/device-subtitle-budget-admission.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Pin qualified ratings base and exact subtitle candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52489828731 | jq -e '.id==52489828731 and .head_sha=="b6e82e9a4c6a7c1667c8c254443bd0695804d42e" and .path==".github/workflows/ratings-cache-bounded-entry.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52489828731/artifacts | jq -e 'any(.artifacts[]; .id==18132335332 and .size_in_bytes==4880 and .digest=="sha256:8d76054050e7557b614f1f207d7e12a073cbcf07df2f2c2ac529adbf28f14fb7")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/device-subtitle-budget-admission
+          test "$(git -C project rev-parse FETCH_HEAD)" = dd30095cf011706e97286b3b5ff4f20a425dc8ab
+          git -C project checkout --detach dd30095cf011706e97286b3b5ff4f20a425dc8ab
+          test "$(git -C project rev-parse HEAD^)" = 8d925152d5425263bd015475f2f019cca7445500
+          test "$(git -C project rev-parse HEAD~2)" = d219dd6bb8cb36692e50da35154d4e0b60bb467d
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 4f7b5b30feef656d91b5f29c77536521c837ce8d
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt')" = 6a50b29edbea6101176bfd00c967ec0418f8c467
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt')" = 62c83552818436fd41c32c45b2c05e056d997f1e
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise subtitle budget and existing encoding contract
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :player:local:testDebugUnitTest --tests "dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest.a file larger than the limit cannot be read" --tests "dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest.oversized provider stream consumes only the budget and one probe byte" --tests "dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest.provider reporting more bytes than requested is rejected without publication" --tests "dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest.a file that cannot be opened or read fails as unreadable" --tests "dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest.nonprogressing document stream fails without spinning or publishing" --tests "dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest.UTF-8 Turkish subtitle text is copied without loss" --tests "dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest.a UTF-16 SRT with a byte order mark is copied as UTF-8 without it" 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require seven exact passing cases and actual player compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["a file larger than the limit cannot be read","oversized provider stream consumes only the budget and one probe byte","provider reporting more bytes than requested is rejected without publication","a file that cannot be opened or read fails as unreadable","nonprogressing document stream fails without spinning or publishing","UTF-8 Turkish subtitle text is copied without loss","a UTF-16 SRT with a byte order mark is copied as UTF-8 without it"])
+          root=pathlib.Path("project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==7
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.player.local.domain.DeviceSubtitlesTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":player:local:compileDebugKotlin",":player:local:testDebugUnitTest"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"dd30095cf011706e97286b3b5ff4f20a425dc8ab","cases":7,"failures":0,"errors":0,"skips":0,"limits":"Device text subtitle input budget and invalid provider count rejection; not total parser memory or remote bitmap subtitle limit."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: device-subtitle-budget-admission-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/player/local/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
