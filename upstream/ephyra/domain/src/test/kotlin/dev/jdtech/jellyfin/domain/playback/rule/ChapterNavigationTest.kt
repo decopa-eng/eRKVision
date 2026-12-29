@@ -85,6 +85,44 @@ class ChapterNavigationTest {
     }
 
     @Test
+    fun `known duration excludes end and beyond end markers without renumbering`() {
+        val markers = listOf(30_000L, 0L, 10_000L, 20_000L, 15_000L, -1L)
+        val duration = 20_000L
+        assertEquals(2, ChapterNavigation.currentIndex(markers, 12_000L, duration) { it })
+        assertEquals(4, ChapterNavigation.nextIndex(markers, 12_000L, duration) { it })
+        assertEquals(4, ChapterNavigation.currentIndex(markers, 30_000L, duration) { it })
+        assertEquals(4, ChapterNavigation.nextIndex(markers, 16_000L, duration) { it })
+        assertEquals(2, ChapterNavigation.previousIndex(markers, 16_000L, duration) { it })
+        assertFalse(ChapterNavigation.isLast(markers, 12_000L, duration) { it })
+        assertTrue(ChapterNavigation.isLast(markers, 16_000L, duration) { it })
+    }
+
+    @Test
+    fun `no playable marker in a known empty or malformed interval`() {
+        for (duration in listOf(0L, -1L, 10_000L)) {
+            val markers = listOf(-1L, 10_000L, Long.MAX_VALUE)
+            assertNull(ChapterNavigation.currentIndex(markers, Long.MAX_VALUE, duration) { it })
+            assertNull(ChapterNavigation.nextIndex(markers, 0L, duration) { it })
+            assertNull(ChapterNavigation.previousIndex(markers, Long.MAX_VALUE, duration) { it })
+            assertFalse(ChapterNavigation.isLast(markers, Long.MAX_VALUE, duration) { it })
+        }
+    }
+
+    @Test
+    fun `direct start admission preserves unknown duration and rejects known end`() {
+        assertFalse(ChapterNavigation.isSeekableStart(-1L, null))
+        assertTrue(ChapterNavigation.isSeekableStart(0L, null))
+        assertTrue(ChapterNavigation.isSeekableStart(Long.MAX_VALUE, null))
+        assertFalse(ChapterNavigation.isSeekableStart(0L, 0L))
+        assertTrue(ChapterNavigation.isSeekableStart(19_999L, 20_000L))
+        assertFalse(ChapterNavigation.isSeekableStart(20_000L, 20_000L))
+        assertFalse(ChapterNavigation.isSeekableStart(Long.MAX_VALUE, 20_000L))
+        assertTrue(ChapterNavigation.isSeekableStart(Long.MAX_VALUE - 1, Long.MAX_VALUE))
+        assertFalse(ChapterNavigation.isSeekableStart(Long.MAX_VALUE, Long.MAX_VALUE))
+        assertEquals(0, ChapterNavigation.nextIndex(listOf(20_000L), 0L, null) { it })
+    }
+
+    @Test
     fun `previous threshold does not overflow at large chapter starts`() {
         assertEquals(0, ChapterNavigation.previousIndex(listOf(0L, Long.MAX_VALUE - 2), Long.MAX_VALUE) { it })
     }

@@ -2272,18 +2272,20 @@ constructor(
         return if (id == player.currentMediaItem?.mediaId) state.currentChapters else emptyList()
     }
 
+    private fun chapterDurationMs(): Long? = player.duration.takeIf { it != C.TIME_UNSET }
+
     private fun getCurrentChapterIndex(): Int? =
-        ChapterNavigation.currentIndex(getChapters(), player.currentPosition, PlayerChapter::startPosition)
+        ChapterNavigation.currentIndex(getChapters(), player.currentPosition, chapterDurationMs(), PlayerChapter::startPosition)
 
     private fun getNextChapterIndex(): Int? =
-        ChapterNavigation.nextIndex(getChapters(), player.currentPosition, PlayerChapter::startPosition)
+        ChapterNavigation.nextIndex(getChapters(), player.currentPosition, chapterDurationMs(), PlayerChapter::startPosition)
 
     /** Restart the current chapter after five seconds; otherwise seek to the previous one. */
     private fun getPreviousChapterIndex(): Int? =
-        ChapterNavigation.previousIndex(getChapters(), player.currentPosition, PlayerChapter::startPosition)
+        ChapterNavigation.previousIndex(getChapters(), player.currentPosition, chapterDurationMs(), PlayerChapter::startPosition)
 
     fun isLastChapter(): Boolean =
-        ChapterNavigation.isLast(getChapters(), player.currentPosition, PlayerChapter::startPosition)
+        ChapterNavigation.isLast(getChapters(), player.currentPosition, chapterDurationMs(), PlayerChapter::startPosition)
 
     /**
      * Seek to chapter
@@ -2292,7 +2294,7 @@ constructor(
      * @return the [PlayerChapter] which has been sought to
      */
     fun seekToChapter(chapterIndex: Int): PlayerChapter? {
-        return getChapters().getOrNull(chapterIndex)?.takeIf { it.startPosition >= 0 }?.also { chapter ->
+        return getChapters().getOrNull(chapterIndex)?.takeIf { ChapterNavigation.isSeekableStart(it.startPosition, chapterDurationMs()) }?.also { chapter ->
             player.seekTo(chapter.startPosition)
         }
     }
