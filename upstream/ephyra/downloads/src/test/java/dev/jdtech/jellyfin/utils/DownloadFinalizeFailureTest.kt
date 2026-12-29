@@ -309,6 +309,37 @@ class DownloadFinalizeFailureTest {
         assertTrue(File(subtitle.path).exists(), "the subtitle's file is kept")
     }
 
+    @Test
+    fun `recovery does not promote files outside owned storage or through a linked parent`() {
+        val original = downloadingSource()
+        val outside = File(context.cacheDir, "outside-finalize-video").apply { mkdirs() }
+        val target = File(outside, "movie.mkv").apply { writeBytes(VIDEO) }
+        val link = File(root, "linked-finalize-video")
+        Files.createSymbolicLink(link.toPath(), outside.toPath())
+        try {
+            for (parent in listOf(outside, link)) {
+                val partial = File(parent, "movie.mkv.download")
+                val row = original.copy(path = partial.absolutePath)
+                runBlocking { database().insertSource(row) }
+                val downloader = downloader()
+                assertFalse(runBlocking { downloader.finalizeDownload(VIDEO_ID) })
+                assertEquals(listOf(itemId), runBlocking { downloader.getActiveDownloads() }.map { it.item.id })
+                assertEquals(row.path, sourceRow().path)
+                assertTrue(target.readBytes().contentEquals(VIDEO))
+                assertFalse(partial.exists())
+            }
+            assertEquals(emptyList(), requests)
+        } finally {
+            Files.deleteIfExists(link.toPath())
+            outside.deleteRecursively()
+        }
+        // Owned recovery remains possible for this exact item and transfer.
+        runBlocking { database().insertSource(original) }
+        File(final(original)).writeBytes(VIDEO)
+        assertTrue(runBlocking { downloader().finalizeDownload(VIDEO_ID) })
+        assertFinalized(original)
+    }
+
     private fun assertKeptForRetry(source: ItemSourceEntity) {
         assertEquals(source.path, sourceRow().path)
         assertTrue(File(source.path).readBytes().contentEquals(VIDEO), "the finished file is gone")
