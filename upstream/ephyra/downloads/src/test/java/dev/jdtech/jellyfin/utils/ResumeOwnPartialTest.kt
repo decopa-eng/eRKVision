@@ -35,6 +35,7 @@ import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
+import java.nio.file.Files
 import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -188,6 +189,7 @@ class ResumeOwnPartialTest {
         sharedFile: Boolean = false,
         only: Boolean = false,
         cap: Int? = null,
+        firstPath: File? = null,
     ) {
         database.insertMovie(
             MovieEntity(
@@ -217,8 +219,9 @@ class ResumeOwnPartialTest {
                     name = source.asString(),
                     type = ItemSourceType.LOCAL,
                     path =
-                        File(dir, "${if (sharedFile) "movie" else source.asString()}.mkv.download")
-                            .apply { writeText("part") }
+                        (firstPath?.takeIf { source == firstSource }
+                            ?: File(dir, "${if (sharedFile) "movie" else source.asString()}.mkv.download")
+                                .apply { writeText("part") })
                             .absolutePath,
                     downloadId = downloadId,
                     downloadMaxBitrate = cap,
@@ -351,7 +354,7 @@ class ResumeOwnPartialTest {
         }
     }
 
-    private suspend fun storeSubtitlePartials() {
+    private suspend fun storeSubtitlePartials(firstPath: File? = null) {
         storeTwoPartials()
         // A subtitle of each partial whose transfer the engine no longer knows: failed.
         for ((source, downloadId) in
@@ -366,7 +369,8 @@ class ResumeOwnPartialTest {
                     type = MediaStreamType.SUBTITLE,
                     codec = "subrip",
                     isExternal = true,
-                    path = File(dir, "${source.asString()}.deu.srt.download").absolutePath,
+                    path = (firstPath?.takeIf { source == firstSource }
+                        ?: File(dir, "${source.asString()}.deu.srt.download")).absolutePath,
                     channelLayout = null,
                     videoRangeType = null,
                     height = null,
@@ -437,6 +441,63 @@ class ResumeOwnPartialTest {
             downloader.retryFailedMediaStreams(item, FIRST_ID)
             assertNotNull(engine.snapshot(FIRST_SUBTITLE_ID))
         }
+
+    @Test
+    fun `restored video outside the download root or through a link cannot start`(): Unit = runBlocking {
+        val outside = File(context.filesDir, "resume-outside-video.mkv.download").apply { writeText("outside") }
+        val linkedDir = File(dir, "linked-dir")
+        val linkedLeaf = File(dir, "linked-leaf.mkv.download")
+        val danglingLeaf = File(dir, "dangling.mkv.download")
+        Files.createSymbolicLink(linkedDir.toPath(), outside.parentFile!!.toPath())
+        Files.createSymbolicLink(linkedLeaf.toPath(), outside.toPath())
+        Files.createSymbolicLink(danglingLeaf.toPath(), File(context.filesDir, "not-created.mkv.download").toPath())
+        try {
+            for (path in listOf(outside, File(linkedDir, outside.name), linkedLeaf, danglingLeaf)) {
+                storeTwoPartials(only = true, firstPath = path)
+                val item = downloader.getActiveDownloads().single().item
+                val result = downloader.downloadItem(item, resumeDownloadId = FIRST_ID)
+                assertEquals(DownloadFailure.StorageUnavailable, assertIs<DownloadStart.Failed>(result).reason)
+                assertNull(engine.snapshot(FIRST_ID))
+                assertEquals(path.absolutePath, database.getSources(movieId).single().path)
+                assertEquals("outside", outside.readText())
+            }
+            // The same restored ID is still usable with an ordinary owned partial.
+            storeTwoPartials(only = true)
+            val item = downloader.getActiveDownloads().single().item
+            assertEquals(FIRST_ID, assertIs<DownloadStart.Started>(
+                downloader.downloadItem(item, resumeDownloadId = FIRST_ID)
+            ).downloadId)
+        } finally {
+            engine.cancel(FIRST_ID)
+            Files.deleteIfExists(danglingLeaf.toPath())
+            Files.deleteIfExists(linkedLeaf.toPath())
+            Files.deleteIfExists(linkedDir.toPath())
+            outside.delete()
+        }
+    }
+
+    @Test
+    fun `restored linked subtitle is not restarted while ordinary missing subtitle can resume`(): Unit = runBlocking {
+        val outside = File(context.filesDir, "resume-outside-subtitle.srt.download").apply { writeText("outside") }
+        val link = File(dir, "linked.srt.download")
+        Files.createSymbolicLink(link.toPath(), outside.toPath())
+        try {
+            storeSubtitlePartials(firstPath = link)
+            val item = downloader.getActiveDownloads().first().item
+            downloader.retryFailedMediaStreams(item, FIRST_ID)
+            assertNull(engine.snapshot(FIRST_SUBTITLE_ID))
+            assertEquals("outside", outside.readText())
+            assertEquals(true, Files.isSymbolicLink(link.toPath()))
+            downloader.retryFailedMediaStreams(item, SECOND_ID)
+            assertNotNull(engine.snapshot(SECOND_SUBTITLE_ID))
+            assertNull(engine.snapshot(FIRST_SUBTITLE_ID))
+        } finally {
+            engine.cancel(FIRST_SUBTITLE_ID)
+            engine.cancel(SECOND_SUBTITLE_ID)
+            Files.deleteIfExists(link.toPath())
+            outside.delete()
+        }
+    }
 
     private object Online : NetworkConnectivity {
         override fun isOnline() = true
