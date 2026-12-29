@@ -1,0 +1,78 @@
+name: Download cancellation owner admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/download-cancel-owner-admission.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Pin cumulative source and exact owner admission candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52481402251 | jq -e '.id==52481402251 and .head_sha=="952ff0fc1691613ff06db5a2110c082ca7a7ad86" and .path==".github/workflows/offline-item-known-unreachable.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52481402251/artifacts | jq -e 'any(.artifacts[]; .id==18126823796 and .size_in_bytes==5188 and .digest=="sha256:ea8a63e8d55d0b20668015afd909c1b12b0005e56503bee33d29a51df80ca14b")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/download-cancel-owner-admission
+          test "$(git -C project rev-parse FETCH_HEAD)" = 2a9a3c3f38250407093154b290f46b1e5c880ab8
+          git -C project checkout --detach 2a9a3c3f38250407093154b290f46b1e5c880ab8
+          test "$(git -C project rev-parse HEAD^)" = 013e6e92fa94f36167209a46d0479b3d59df69b8
+          test "$(git -C project rev-parse HEAD~2)" = ed4baa682e90c2e93de143ee5fa9d1480c0795a6
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 853bdb2faf8e0fa9556f44bbb65b92bc7519abc3
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt' 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/ResumeOwnPartialTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt')" = fabfea3b9ec03c750b395866be8e61d4927e4a3c
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/ResumeOwnPartialTest.kt')" = 5d60df365be015e27be6b2febeefc8ac1704ff73
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise cancellation ownership and existing resume contract
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :downloads:testDebugUnitTest --tests dev.jdtech.jellyfin.utils.ResumeOwnPartialTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact eighteen passing resume cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["two restored partials of one item each resume their own download","a start that names no partial, or one that is gone, resumes the item's first","a request for the partial's own version and cap resumes it","a request for another version, or another cap, does not go on with the partial","a start that names the partial's own download resumes it, whatever cap it carries","a resume whose version the server no longer has fails as gone, and the partial goes","a resume of an item the server has no version of keeps the partial","two partial rows that share one file both resume the first","cancelling one restored version removes only its exclusive files and rows","cancelling a restored alias keeps the video and subtitle still referenced by its sibling","mismatched item cannot cancel an existing transfer","ambiguous restored transfer id does not select an arbitrary version to cancel","cancelling a transfer whose row disappeared still stops its engine task","the subtitle retry of an entry restarts its own partial's failed subtitle","stale named subtitle retry cannot fall back to another partial","cancelled subtitle source resolution propagates and does not restart the transfer","restored video outside the download root or through a link cannot start","restored linked subtitle is not restarted while ordinary missing subtitle can resume"])
+          root=pathlib.Path("project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==18
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.utils.ResumeOwnPartialTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":downloads:compileDebugKotlin",":downloads:testDebugUnitTest"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"2a9a3c3f38250407093154b290f46b1e5c880ab8","cases":18,"failures":0,"errors":0,"skips":0,"limits":"Persisted source ownership and same-item duplicate numeric IDs; rowless cancellation retained, not atomic queue mutation or globally unique identity."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: download-cancel-owner-admission-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
