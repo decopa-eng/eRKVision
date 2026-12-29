@@ -264,4 +264,15 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    try:
+        run()
+    except Exception:
+        # Retain the exact hierarchy (including resource IDs, bounds and ownership)
+        # for diagnostic failures, rather than relying on textual labels alone.
+        try:
+            failed = tree()
+            if failed is not None:
+                snapshot("failure-screen", failed)
+        except Exception:
+            pass
+        raise
