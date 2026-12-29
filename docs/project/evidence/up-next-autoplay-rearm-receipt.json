@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-065"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "28553812be160d9e46e6c510a28fd2a4c32e8390",
+  "tree": "389f496085b47101be2e697639641654e9500916",
+  "parents": [
+    "cac288f48f5434926a1222f7d9dd077cab657005",
+    "655a25666547bc95b36f5a23b5553e9ed916f771"
+  ],
+  "workflow": "564fc37bb1035f2d3e388e53d3b50f8201582641",
+  "run": 52500488522,
+  "job": 162420844373,
+  "artifact": {
+    "id": 18135592481,
+    "bytes": 4710,
+    "sha256": "3bf057f2dfb16cdec02c1249ec7e4d9ae2b0dfd2a81736f0f7fe9a2227a60818",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 0.058
+  },
+  "actual_tasks": [
+    ":domain:compileKotlin",
+    ":domain:test"
+  ],
+  "build": "SUCCESSFUL in 2m",
+  "scope": "Autoplay rearm and pure countdown behavior; not installed settings or playback UI acceptance."
+}
