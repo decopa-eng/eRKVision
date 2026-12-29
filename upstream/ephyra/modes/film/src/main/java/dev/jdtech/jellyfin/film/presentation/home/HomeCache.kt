@@ -19,6 +19,8 @@ import dev.jdtech.jellyfin.models.HomeSection
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.models.View
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -39,7 +41,14 @@ import timber.log.Timber
  * the refresh.
  */
 @Singleton
-open class HomeCache internal constructor(private val dir: File) {
+open class HomeCache internal constructor(
+    private val dir: File,
+    private val maxFileBytes: Int = MAX_FILE_BYTES,
+) {
+    init {
+        require(maxFileBytes in 1..MAX_FILE_BYTES)
+    }
+
     @Inject
     constructor(@ApplicationContext context: Context) : this(File(context.filesDir, "home-cache"))
 
@@ -66,8 +75,21 @@ open class HomeCache internal constructor(private val dir: File) {
         onDisk {
             try {
                 val file = file(serverId, userId)
-                if (!file.exists()) return@onDisk null
-                val json = JSONObject(file.readText())
+                if (!Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) return@onDisk null
+                val length = file.length()
+                if (length !in 1L..maxFileBytes.toLong()) return@onDisk null
+                val bytes = ByteArray(length.toInt())
+                Files.newInputStream(file.toPath(), NOFOLLOW_LINKS).use { input ->
+                    var offset = 0
+                    while (offset < bytes.size) {
+                        currentCoroutineContext().ensureActive()
+                        val count = input.read(bytes, offset, bytes.size - offset)
+                        if (count <= 0 || count > bytes.size - offset) return@onDisk null
+                        offset += count
+                    }
+                    if (input.read() != -1) return@onDisk null
+                }
+                val json = JSONObject(bytes.decodeToString(throwOnInvalidSequence = true))
                 if (json.optInt("version") != VERSION) return@onDisk null
                 Rows(
                     suggestions =
@@ -129,11 +151,18 @@ open class HomeCache internal constructor(private val dir: File) {
                 }
                 state.resumeSection?.let { json.put("resume", sectionJson(it)) }
                 state.nextUpSection?.let { json.put("nextUp", sectionJson(it)) }
+                // This is a disposable startup snapshot, not the live catalogue.
+                // Keep a previous valid snapshot if a refresh exceeds the cap.
+                val encoded = json.toString()
+                if (encoded.length > maxFileBytes) return@onDisk
+                val bytes = encoded.encodeToByteArray()
+                if (bytes.size > maxFileBytes) return@onDisk
+                currentCoroutineContext().ensureActive()
                 dir.mkdirs()
                 val target = file(serverId, userId)
                 val temp = File.createTempFile("home-", ".tmp", dir)
                 try {
-                    temp.writeText(json.toString())
+                    temp.writeBytes(bytes)
                     currentCoroutineContext().ensureActive()
                     if (!temp.renameTo(target)) {
                         Timber.w("Home cache replacement failed")
@@ -342,5 +371,6 @@ open class HomeCache internal constructor(private val dir: File) {
     private companion object {
         const val VERSION = 2
         const val OVERVIEW_MAX = 400
+        const val MAX_FILE_BYTES = 4 * 1024 * 1024
     }
 }
