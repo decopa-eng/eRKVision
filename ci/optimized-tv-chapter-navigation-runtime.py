@@ -150,6 +150,49 @@ def chapter_dialog(root):
     return root if all(h["own_label"](root, (name,)) for name, _ in CHAPTERS[:3]) else None
 
 
+def focused_chapter_target(root):
+    # LazyColumn can dispose Opening once Part Two receives focus.
+    if root is None or not h["own_label"](root, TITLE):
+        return None
+    matches = []
+    for node in root.iter("node"):
+        if (node.get("package") != PACKAGE or node.get("focused") != "true" or
+                node.get("enabled") != "true" or node.get("clickable") != "true"):
+            continue
+        labels = {label for c in node.iter("node") if c.get("package") == PACKAGE
+                  for label in (c.get("text"), c.get("content-desc"))}
+        if {"Part Two", "3:00"} <= labels:
+            matches.append(node)
+    return root if len(matches) == 1 else None
+
+
+def verify_chapter_focus_guard():
+    def make(**attrs):
+        return ET.Element("node", {"package": PACKAGE, "enabled": "true", **attrs})
+    root = ET.Element("hierarchy")
+    title = make(text="Chapters")
+    card = make(focused="true", clickable="true")
+    label = make(text="Part Two")
+    stamp = make(text="3:00")
+    root.extend((title, card))
+    card.extend((label, stamp))
+    assert focused_chapter_target(root) is root  # Opening is outside the viewport.
+    for field, value in (("focused", "false"), ("clickable", "false"), ("enabled", "false"), ("package", "other.app")):
+        prior = card.get(field)
+        card.set(field, value)
+        assert focused_chapter_target(root) is None
+        card.set(field, prior)
+    stamp.set("text", "1:00")
+    assert focused_chapter_target(root) is None
+    stamp.set("text", "3:00")
+    root.remove(title)
+    assert focused_chapter_target(root) is None
+    root.append(title)
+    root.append(ET.fromstring(ET.tostring(card)))
+    assert focused_chapter_target(root) is None
+    print("PASS scrolled chapter focus guard: 1 positive, 7 negative cases", flush=True)
+
+
 def run():
     assert adb("shell", "getprop", "ro.kernel.qemu").stdout.strip() == "1"
     assert adb("shell", "getprop", "ro.product.cpu.abi").stdout.strip() == "x86_64"
@@ -201,20 +244,10 @@ def run():
     snapshot("chapter-dialog-open.xml", opened)
     focus("Part Two")
 
-    def focused_target():
-        root = chapter_dialog(tree())
-        if root is None:
-            return None
-        matches = [n for n in root.iter("node") if n.get("package") == PACKAGE
-                   and n.get("focused") == "true" and n.get("enabled") != "false"
-                   and any(c.get("package") == PACKAGE and "Part Two" in (c.get("text"), c.get("content-desc"))
-                           for c in n.iter("node"))]
-        return root if len(matches) == 1 else None
-
-    chosen = until(focused_target, "owned focused Part Two row", seconds=30)
+    chosen = until(lambda: focused_chapter_target(tree()), "owned focused Part Two row", seconds=30)
     snapshot("chapter-row-focused.xml", chosen)
     key(23)
-    until(lambda: not chapter_dialog(tree()), "chapter dialog dismissed", seconds=30)
+    until(lambda: (root := tree()) is not None and not any(n.get("package") == PACKAGE and n.get("class") == "android.widget.TextView" and n.get("text") == "Chapters" for n in root.iter("node")) and not h["own_label"](root, ("Part Two",)), "chapter dialog dismissed", seconds=30)
 
     def sought():
         row = session(True)
@@ -240,6 +273,7 @@ def run():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--preflight"]:
         verify_series_card_guard()
+        verify_chapter_focus_guard()
         fixture()
         print("PASS chapter-only server metadata preflight", flush=True)
     else:
