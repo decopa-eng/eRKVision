@@ -38,21 +38,25 @@ def snapshot(name, root):
     (E / (name + ".xml")).write_bytes(ET.tostring(root, encoding="utf-8"))
 
 
-def notification_deny_position(root):
-    # API35 Google permission controller uses U+2019 in its English label.
-    # Never dismiss a different permission or tap a foreign/ambiguous button.
-    if root is None:
-        return None
-    controller = "com.google.android.permissioncontroller"
-    nodes = [n for n in root.iter("node") if n.get("package") == controller]
-    titles = [n for n in nodes if n.get("text") == "Allow eRKVISION to send you notifications?"]
-    buttons = [n for n in nodes
-               if n.get("resource-id", "") == controller + ":id/permission_deny_button"
-               and n.get("text", "").replace("\u2019", "'") == "Don't allow"
-               and n.get("enabled") == "true" and n.get("clickable") == "true"]
-    if len(titles) == 1 and len(buttons) == 1:
-        return legacy["center"](buttons[0].get("bounds", ""))
-    return None
+def configure_notification_fixture():
+    # The download acceptance does not test notification-permission UX. Set only
+    # this declared permission on the fresh disposable CI install, not owner devices.
+    assert os.environ.get("CI") == "true" and os.environ.get("ANDROID_SERIAL") == "emulator-5554"
+    assert adb("shell", "getprop", "ro.kernel.qemu").stdout.strip() == "1"
+    assert adb("shell", "getprop", "ro.build.version.sdk").stdout.strip() == "35"
+    assert adb("shell", "am", "get-current-user").stdout.strip() == "0"
+    assert P == "com.decopa.erkvision"
+    installed = adb("shell", "pm", "path", "--user", "0", P).stdout.splitlines()
+    assert len(installed) == 1 and installed[0].startswith("package:")
+    permission = "android.permission.POST_NOTIFICATIONS"
+    adb("shell", "pm", "grant", "--user", "0", P, permission)
+    raw = adb("shell", "dumpsys", "package", P, timeout=30).stdout
+    grants = re.findall(r"(?m)^\s*android\.permission\.POST_NOTIFICATIONS:\s*granted=(true|false)\b", raw)
+    assert grants == ["true"], grants
+    (E / "notification-fixture.json").write_text(json.dumps(
+        {"package": P, "android_user": 0, "permission": permission, "granted": True,
+         "scope": "fresh disposable API35 CI emulator only; notification prompt UX not tested"},
+        indent=2) + "\n")
 
 
 def media_state(raw):
@@ -100,6 +104,7 @@ def run():
     items = [i for i in obs("/Items?recursive=true&includeItemTypes=Movie&searchTerm=Long%20Movie")["Items"]
              if i["Name"] == TITLE]
     assert len(items) == 1 and items[0]["RunTimeTicks"] > 2_400_000_000
+    configure_notification_fixture()
     h["launch_jellyfin_household"]()
     owned(("Jellyfin modunu aç",))
     owned(("Continue", "Devam et"))
@@ -124,14 +129,12 @@ def run():
         root = tree()
         if root is None:
             return None
-        # Permission prompt is optional; decline notification delivery only,
-        # never a data or storage permission. Download does not depend on it.
-        position = notification_deny_position(root)
-        if position is not None:
-            snapshot("notification-permission-prompt", root)
-            press(position)
-            print("Observed and declined synthetic app notification permission", flush=True)
-            return None
+        # Do not guess a permission control. The sole notification grant was
+        # verified before launch; an unexpected modal is diagnostic failure.
+        if any(n.get("package") == "com.google.android.permissioncontroller"
+               for n in root.iter("node")):
+            snapshot("unexpected-permission-prompt", root)
+            raise AssertionError("Unexpected permission dialog after fixture setup")
         return root if labels(root, (TITLE,)) and action(root, ("Delete download", "İndirileni sil")) else None
 
     snapshot("download-complete", until(completed, "actual movie download completed", 420))
