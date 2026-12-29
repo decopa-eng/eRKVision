@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-29",
+  "feature_ids": [
+    "F-077",
+    "F-078"
+  ],
+  "deletion_boundary": {
+    "status": "SOFTWARE_QUALIFIED",
+    "source": "384aee247f967ab20d6de5e1f7706de13945464a",
+    "tree": "d8f20d2428c201943cffd52a462f111072076335",
+    "parent": "758fa0591bf525f29d5d47463a4c7885258ac29b",
+    "base": "7333a0fac12b118f191c2ae70c504dd94e58c62c",
+    "run": 52417203681,
+    "job": 162143742470,
+    "artifact": 18099519293,
+    "bytes": 8423,
+    "sha256": "f1aec13183b9facf9af86f2d0377bfce2e9eeab4b79beb65439094856cfbe5be",
+    "unique_zip_entries": 12,
+    "crc_valid": true,
+    "distinct_raw_xml_cases": 25,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "actual_compile_and_test": true,
+    "limitations": "Static mounted-storage/JVM/Robolectric checks; no hostile concurrent path replacement or installed offline playback."
+  },
+  "offline_attempt": {
+    "status": "FAILURE",
+    "source": "7333a0fac12b118f191c2ae70c504dd94e58c62c",
+    "run": 52414918621,
+    "job": 162135894306,
+    "artifact": 18101976734,
+    "bytes": 15112,
+    "sha256": "c2291427ee0d3cbff36f59d2cfd905cbece2fbe62d24c06d7aa4271e849a09a8",
+    "unique_zip_entries": 15,
+    "crc_valid": true,
+    "apk_and_installed_sha256": "99b7a8bbe58d92845e0c96da365ca9de8d430d325c8b860ccb65cff8a09adc99",
+    "build_success": true,
+    "preinstall_and_final_crash_empty": true,
+    "actual_download_completion_observed": false,
+    "offline_playback_observed": false,
+    "diagnosis": "Runtime timeout foreground Google permission controller displayed Allow eRKVISION to send you notifications? and Don’t allow (U+2019). Original selector matches ASCII apostrophe only; notification prompt remained. Exact resource-id was not in prior diagnostic, and successful download is not inferred."
+  },
+  "retry": {
+    "status": "IN_PROGRESS",
+    "harness": "f0641b90a2256ca05d7e2541f9ad12f994085127",
+    "harness_blob": "0152d02e25b5e060ffce7b2adb0dff3e4d8a5e32",
+    "workflow": "1f9968ae791a3c5e49eed53325ab4ec2e7077bf2",
+    "run": 52457422151,
+    "scope": "Same production source to isolate harness correction. Eight notification selector preflight cases, existing media and isolation assertions unchanged. English API35 fixture only, exact resource ID/title required."
+  }
+}
