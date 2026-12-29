@@ -1,4 +1,4 @@
-# Work-package evidence checkpoint — revision 672
+# Work-package evidence checkpoint — revision 673
 
 Date: 2026-12-29. Canonical execution plan and feature scope remain controlling. This is a current traceability index, not a new acceptance database. Base main at review 2df0698388cc11b89dff35985200fa1b42046497; latest component-qualified cumulative candidate dd30095cf011706e97286b3b5ff4f20a425dc8ab. No transfer of older installed acceptance to that candidate.
 
@@ -24,7 +24,7 @@ Historical totals: R=16, H=30, C=16, O=25, OPT=3, DEF=1. No whole-package softwa
 
 ## Owner-facing 39-group tracking
 
-The existing aggregate is 19 software groups, 15 field/service groups and 5 final delivery groups, from the earlier owner-facing list. Only group 01 has an explicit software closure in the plan (revision 360 onward, [MPV delayed-end receipt](evidence/delayed-end-mpv-complete-receipt.json)); 38 groups remain without a recorded closure, not 38 bugs. The original full numbered list was not recoverable in the current review; do not invent names or promote groups from isolated passing cases. The primary WP/91-ID mapping above is exact and provides the auditable index for further reconciliation. Prioritize the verified canonical WP-03 download/storage and WP-04 playback UX assignments; no unsupported numerical mapping to the unrecovered 39-group list or new group closure. Do not use 1/39 as a development percentage. Field and owner gates stay separate and last; no paid work.
+The existing aggregate is 19 software groups, 15 field/service groups and 5 final delivery groups, from the earlier owner-facing list. Only group 01 has an explicit software closure in the plan (revision 360 onward, [MPV delayed-end receipt](evidence/delayed-end-mpv-complete-receipt.json)); 38 groups remain without a recorded closure, not 38 bugs. A prior-conversation summary recovered the ordered topics of 37/39 groups, not the verbatim original table or closure criteria. See [provisional legacy workflow reconciliation](legacy-workflow-reconciliation.md); groups 38–39 remain unidentified. Do not invent names or promote groups from isolated passing cases. The primary WP/91-ID mapping above is exact and provides the auditable index for further reconciliation. Prioritize the verified canonical WP-03 download/storage and WP-04 playback UX assignments; use the explicitly provisional legacy crosswalk only for traceability, not new group closure. Do not use 1/39 as a development percentage. Field and owner gates stay separate and last; no paid work.
 
 ## Next action
 
