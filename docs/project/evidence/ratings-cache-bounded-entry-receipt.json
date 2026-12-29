@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-059",
+    "F-061"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "d219dd6bb8cb36692e50da35154d4e0b60bb467d",
+  "tree": "4f7b5b30feef656d91b5f29c77536521c837ce8d",
+  "parents": [
+    "7f48aa9c73fc1272782848538e650ade96744d1b",
+    "b2134c5e14e7278d3abea0c1ca46e6d2881fb275"
+  ],
+  "workflow": "b6e82e9a4c6a7c1667c8c254443bd0695804d42e",
+  "run": 52489828731,
+  "job": 162384895696,
+  "artifact": {
+    "id": 18132335332,
+    "bytes": 4880,
+    "sha256": "8d76054050e7557b614f1f207d7e12a073cbcf07df2f2c2ac529adbf28f14fb7",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 0.377
+  },
+  "actual_tasks": [
+    ":ratings:mdblist:compileDebugKotlin",
+    ":ratings:mdblist:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 2m30s",
+  "scope": "Bounded disposable per-title rating cache entry size and static leaf admission; not measured Android PSS, aggregate disk quota, full serialization heap bound or live ratings."
+}
