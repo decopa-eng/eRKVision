@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-077",
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "5cca092cfa664739fcd4bb71928e7eb9bcd97fc8",
+  "tree": "f918c2415d16758202c539b5fafa25994abaeeca",
+  "parents": [
+    "a2caccaf0fbf9f2287f0bf19f65f946cffa4a1e5",
+    "57a69f6dc99c13e47072381aa0d9a2ead119c678",
+    "384aee247f967ab20d6de5e1f7706de13945464a"
+  ],
+  "workflow": "2013c33ebd2ac800f5619b902b283541782a1a20",
+  "run": 52458374649,
+  "job": 162281026667,
+  "artifact": {
+    "id": 18118257127,
+    "bytes": 5932,
+    "sha256": "ec93ef402f7d9aed7db3cd416c9c768bf7e797083f4f3ecb58c34e6b263b839e",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 3.386
+  },
+  "actual_tasks": [
+    ":data:compileDebugKotlin",
+    ":downloads:compileDebugKotlin",
+    ":downloads:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 3m 32s",
+  "scope": "Static path admission for preview directory/sheet reads and writes and normal version/index behavior; actual installed preview rendering, image paths, and concurrent hostile replacement not qualified."
+}
