@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "de7c5df92003bef0e1e672b1f841271e59e02e58",
+  "tree": "d802e1c40662a3865fd19b873ffde8427c26a714",
+  "parents": [
+    "d01905c8fe0fe5f0ed354a3b187fd883e96b1d64",
+    "c2b9b69d1e5e8af0fdf6d7bc8fc7179eea638daa",
+    "e010601c5770a07e5a1ae67f8142cb89df2b9611"
+  ],
+  "workflow": "9c001b255768536d43e1ddf714cb6ad248dfc0c3",
+  "run": 52459840210,
+  "job": 162285813768,
+  "artifact": {
+    "id": 18119751226,
+    "bytes": 5854,
+    "sha256": "b0a647167b276ff7bc531d067a0f70532f495685a5b35ae76ea2843a871d8343",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 4.088
+  },
+  "actual_tasks": [
+    ":downloads:compileDebugKotlin",
+    ":downloads:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 4m 7s",
+  "scope": "Fresh video target refusal and preservation of other server copy, static mounted JVM/Robolectric filesystem; no transactional rollback, concurrent replacement, direct fresh sidecar integration or successful full new transfer claim."
+}
