@@ -1,4 +1,4 @@
-# Legacy 39-group workflow reconciliation — revision 673
+# Legacy 39-group workflow reconciliation — revision 674
 
 Date: 2026-12-29. This is an explicitly provisional traceability document, **not the recovered verbatim original list or a new acceptance contract**. A retrieved summary of the earlier owner-facing eRKVISION conversation dated 2026-12-26 23:41:42 UTC identifies the ordered topics of groups 01–37; the original full table and exact closure criteria were not retrieved. Groups 38–39 remain unidentified (the recovered summary truncates at “final”). Repository execution plan independently corroborates group 01, group 02 and group 18 numbering. The WP/F-ID crosswalk below is a new editorial mapping, not original owner wording or scope authorization. Canonical 91-ID register and WP plan control. Links were checked against current main tree, not all reopened in this checkpoint; historical acceptance stays exact-source scoped.
 
@@ -23,7 +23,7 @@ Date: 2026-12-29. This is an explicitly provisional traceability document, **not
 | 15 | Sources and filters | WP-06 / F-027–F-032, F-045–F-055, F-088 | Partial | Authorized-source scope only; remaining filter and reliability cases. |
 | 16 | Native security | WP-09 / F-080, F-082–F-084 | Partial | Native-only and permission audits in register; no whole-group closure. |
 | 17 | Application security | WP-09 / F-080–F-084 | Partial | [Credential migration](evidence/credential-android-migration-receipt.json); full current security acceptance open. |
-| 18 | APK size | WP-03 / F-059, F-085; WP-10 | Active | [Phone baseline](evidence/phone-apk-size-baseline-receipt.json), [TV baseline](evidence/tv-apk-size-baseline-receipt.json); [current gate](https://github.com/decopa-eng/eRKVision/actions/runs/52491695378). |
+| 18 | APK size | WP-03 / F-059, F-085; WP-10 | Scoped package measurement qualified; original closure unverified | [Phone baseline](evidence/phone-apk-size-baseline-receipt.json), [TV baseline](evidence/tv-apk-size-baseline-receipt.json); [current package measurements](evidence/cumulative-resource-package-checkpoint-receipt.json) PASS (eight APKs). |
 | 19 | Licenses | WP-09 / WP-10 cross-cutting | Partial | [FFmpeg license scope](evidence/truehd-ffmpeg617-license-scope-receipt.json); final complete package compliance remains open. |
 | 20 | 4K UHD | WP-01 / F-001, F-002, F-060 | Field last | Historical software evidence; physical output not accepted. |
 | 21 | HDR and 10-bit | WP-01 / F-003, F-005, F-009 | Field last | Actual display/codec matrix remains open. |
@@ -42,7 +42,7 @@ Date: 2026-12-29. This is an explicitly provisional traceability document, **not
 | 34 | Cast | WP-01/WP-04 cross-cutting; no distinct primary F-ID established | Field last | Original group topic recovered; no new scope inferred. |
 | 35 | Persistent signing | WP-09 / F-086; WP-10 | Final delivery open | Owner-controlled durable signing; no private key in public CI. |
 | 36 | Secure update | WP-09 / F-086 | Final delivery open | [Phone upgrade](evidence/credential-cumulative-phone-upgrade-receipt.json), [TV upgrade](evidence/credential-cumulative-tv-upgrade-receipt.json); real release migration open. |
-| 37 | Integrated regression | WP-10 | Final delivery open | Latest meaningful cumulative package gate active; final exact-source acceptance open. |
+| 37 | Integrated regression | WP-10 | Final delivery open | Latest meaningful cumulative package gate passed on dd30095c; final exact-source acceptance open. |
 | 38 | Not recovered (final delivery group) | Unmapped | Unknown original title/criteria; open | Do not infer from generic final tasks. |
 | 39 | Not recovered (final delivery group) | Unmapped | Unknown original title/criteria; open | Do not infer from generic final tasks. |
 
