@@ -1,0 +1,80 @@
+name: Subtitle color admission
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/subtitle-color-admission.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Pin qualified source and exact subtitle color delta
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52529841257 | jq -e '.id==52529841257 and .head_sha=="49d1581f5a56af95936c9c43ce824722614bb85d" and .path==".github/workflows/chapter-timestamp-navigation.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52529841257/artifacts | jq -e 'any(.artifacts[]; .id==18148029456 and .size_in_bytes==9820 and .digest=="sha256:bf1e4870e9083095806d3787d8f79b85162365e7572dd6fb2bfa31d888d2087e")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/subtitle-color-admission
+          test "$(git -C project rev-parse FETCH_HEAD)" = cf858250e46829c2a183a655b6ba88712531143a
+          git -C project checkout --detach cf858250e46829c2a183a655b6ba88712531143a
+          test "$(git -C project rev-parse HEAD^)" = c472e3116cbe033be6fce8ca5f53a029494a8fc6
+          test "$(git -C project rev-parse HEAD^{tree})" = db1cd9c282a5efdb196e16448954934d8f2d9a46
+          test "$(git -C project rev-parse HEAD^^{tree})" = 7da6b71d1224723b0c9aabd2023164ab41c31030
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          git -C project diff --name-only HEAD^ HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/utils/SubtitleStyle.kt' 'upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/utils/SubtitleStyleTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/main/java/dev/jdtech/jellyfin/utils/SubtitleStyle.kt')" = 7c3d1c33b3612e39d3c39caad0eaa9a11e31ac40
+          test "$(git -C project hash-object 'upstream/ephyra/core/src/test/java/dev/jdtech/jellyfin/utils/SubtitleStyleTest.kt')" = 41cf138efd6a192d04bbc5e4137a12dc91c3a25b
+          wc -l < project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt > evidence/player-lines.txt
+          test "$(cat evidence/player-lines.txt)" -le 2424
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise actual core subtitle style tests
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :core:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.utils.SubtitleStyleTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact eleven subtitle style cases
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["parseColorOr accepts a six digit hex and assumes full opacity","parseColorOr accepts an eight digit hex with explicit alpha","parseColorOr is case insensitive for hex digits","parseColorOr returns fallback for null and blank input","parseColorOr returns fallback when the hash prefix is missing","parseColorOr returns fallback for wrong length","parseColorOr returns fallback for non-hex characters","parseColorOr rejects signed and non ASCII hex even at valid lengths","parseColorOr trims surrounding whitespace","subtitleEdgeTypeFor round-trips every documented edge value","subtitleEdgeTypeFor falls back to outline for unknown or null input"])
+          root=pathlib.Path("project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==11
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.utils.SubtitleStyleTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":core:compileLibreDebugKotlin",":core:testLibreDebugUnitTest"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"cf858250e46829c2a183a655b6ba88712531143a","cases":11,"failures":0,"errors":0,"skips":0,"limits":"Actual core style mapper and strict ASCII color grammar; no installed or rendered style/position acceptance."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: subtitle-color-admission-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/core/build/test-results/testLibreDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
