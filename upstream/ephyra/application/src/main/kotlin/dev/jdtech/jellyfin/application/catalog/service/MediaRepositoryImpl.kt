@@ -240,12 +240,26 @@ class MediaRepositoryImpl(
     // of a downloaded episode) when the server fails or is slow, see serverOrStored. CE (#718):
     // only
     // a copy stored for the current server: another server can have the same item ids.
+    /** A known-unreachable server must not delay stored playback metadata.
+     * Keep the same reconnect probe as stored lists and retain ordinary fallback
+     * when the server is not known to be away or no stored row is available.
+     */
+    private suspend fun <T> serverOrStoredPlayableMetadata(
+        stored: (suspend () -> T)?,
+        fresh: suspend () -> T,
+    ): T {
+        if (stored != null && knownServerState.isKnownUnreachable()) {
+            knownServerState.onServerSkipped()
+            return stored()
+        }
+        return serverOrStored(stored, log = fallbackLog, server = fresh)
+    }
+
     override suspend fun getEpisode(itemId: ItemId): Episode =
         withContext(io) {
             val stored = currentServerId()?.let { storedItems.episodeOfServer(itemId, it) }
-            serverOrStored(
+            serverOrStoredPlayableMetadata(
                 stored?.let { row -> suspend { row.load(currentUserId) } },
-                log = fallbackLog,
             ) {
                 server.items.episode(itemId).withLocalSources(localSourcesFor(listOf(itemId)))
             }
@@ -255,9 +269,8 @@ class MediaRepositoryImpl(
         withContext(io) {
             val serverId = currentServerId()
             val stored = serverId?.let { storedItems.movieOfServer(itemId, it) }
-            serverOrStored(
+            serverOrStoredPlayableMetadata(
                 stored?.let { row -> suspend { row.load(currentUserId) } },
-                log = fallbackLog,
             ) {
                 server.items.movie(itemId).withLocalSources(localSourcesFor(listOf(itemId))).also {
                     // CE (#1076): a download from before kinds were stored learns its kind here,
@@ -279,9 +292,8 @@ class MediaRepositoryImpl(
     override suspend fun getShow(itemId: ItemId): Show =
         withContext(io) {
             val stored = currentServerId()?.let { storedItems.showOfServer(itemId, it) }
-            serverOrStored(
+            serverOrStoredPlayableMetadata(
                 stored?.let { row -> suspend { row.load(currentUserId) } },
-                log = fallbackLog,
             ) {
                 server.items.show(itemId)
             }
