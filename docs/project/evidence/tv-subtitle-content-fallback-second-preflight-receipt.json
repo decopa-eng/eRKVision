@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-29",
+  "status": "BLOCKED_SECOND_PHOTO_PICKER_BEFORE_PRODUCT_BUILD",
+  "source": "120aaec22b7aef7699ab1e1f1c6ce2182be8f13d",
+  "workflow": "e049ce822144289f011c76a5fa1a2f260b2f2bff",
+  "run": 52510686851,
+  "job": 162455410842,
+  "artifact": {
+    "id": 18140851720,
+    "bytes": 5632,
+    "sha256": "a734920e94150e86679e6c62058f80ab57239fe2c84fe45e4726333e88d8b74b",
+    "unique_entries": 16,
+    "crc_valid": true
+  },
+  "original": "com.google.android.photopicker/com.android.photopicker.PhotopickerGetContentActivity",
+  "original_priority": 110,
+  "fixture_only_disabled_state": "disabled-user",
+  "next": "com.google.android.providers.media.module/com.android.providers.media.photopicker.PhotoPickerGetContentActivity",
+  "next_priority": 105,
+  "open_document": "com.android.tv.frameworkpackagestubs/.Stubs$DocumentsStub",
+  "fixture_permissions": [],
+  "product_build": "SKIPPED",
+  "product_install": "SKIPPED",
+  "runtime": "SKIPPED",
+  "boot_crash": "SystemUI volume_dialog_legacy inflation failure before product install",
+  "scope": "Independent ZIP and raw resolver inspection. No installed product outcome. Stop sequential system package disabling; route candidate filtering in product instead."
+}
