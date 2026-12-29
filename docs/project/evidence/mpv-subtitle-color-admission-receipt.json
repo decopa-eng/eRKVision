@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-29",
+  "feature": "F-072",
+  "classification": "SOFTWARE_QUALIFIED",
+  "source": "1bd7f3064010a313f94d15fa9ea3e235676720b2",
+  "tree": "e7efd66e1f10fa44b14473269bab4f41717a2b61",
+  "parent": "cf858250e46829c2a183a655b6ba88712531143a",
+  "workflow": "8d9281af6f2f4550038d6eef303dede086b1dc35",
+  "run": 52541281900,
+  "job": 162559453936,
+  "artifact": {
+    "id": 18154495046,
+    "bytes": 7475,
+    "entries": 10,
+    "crcValid": true,
+    "sha256": "c1cda27ac46c4594fb0f865dbec444484b5dd95652791fa70be4a682d77ea8d3"
+  },
+  "rawXml": {
+    "cases": 13,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "timeSeconds": 0.121
+  },
+  "actualTasks": [
+    ":player:local:compileDebugKotlin",
+    ":player:local:testDebugUnitTest"
+  ],
+  "build": "BUILD SUCCESSFUL in 4m 57s",
+  "playerLines": 2424,
+  "limits": "MPV option mapper only; native rendered appearance and position remain open."
+}
