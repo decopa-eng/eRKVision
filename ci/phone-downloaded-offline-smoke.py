@@ -269,6 +269,31 @@ def run():
     print("PASS downloaded playback progresses after process restart with Android network isolated and Jellyfin stopped", flush=True)
 
 
+def capture_failed_player_controls():
+    # Diagnostic only, after recording the original failed state. Tab shows the
+    # existing PlayerActivity controls without seeking or toggling playback.
+    if not foreground():
+        return
+    for index in range(2):
+        if not foreground():
+            break
+        adb("shell", "input", "keyevent", "KEYCODE_TAB", timeout=10)
+        root = tree()
+        if root is not None:
+            snapshot("failure-player-controls-" + str(index), root)
+            time_nodes = {}
+            for name in ("exo_position", "exo_duration"):
+                matches = [n.get("text") for n in root.iter("node")
+                           if n.get("package") == P and n.get("resource-id") == P + ":id/" + name
+                           and n.get("text")]
+                if len(matches) == 1:
+                    time_nodes[name] = matches[0]
+            (E / ("failure-player-times-" + str(index) + ".json")).write_text(
+                json.dumps(time_nodes, indent=2) + "\n")
+        if index == 0:
+            time.sleep(3)
+
+
 if __name__ == "__main__":
     try:
         run()
@@ -294,9 +319,20 @@ if __name__ == "__main__":
         try:
             failed_pid = adb("shell", "pidof", P, check=False, timeout=10).stdout.strip()
             if failed_pid.isdigit():
-                raw = adb("logcat", "-d", "--pid=" + failed_pid, "-t", "400",
+                # Only decoder/player warnings in a bounded synthetic process log;
+                # never upload general app logs or HTTP/authentication traces.
+                raw = adb("logcat", "-d", "--pid=" + failed_pid, "-t", "400", "-v", "brief",
+                          "ExoPlayerImplInternal:W", "MediaCodec:W", "MediaCodecVideoRenderer:W",
+                          "MediaCodecAudioRenderer:W", "AudioTrack:W", "*:S",
                           timeout=30, check=False).stdout
-                (E / "failure-owned-process-log.txt").write_text(raw)
+                raw = re.sub(r"(?i)(?:https?|file)://[^\\s]+", "[redacted-uri]", raw)
+                raw = re.sub(r"(?i)(?:authorization|x-emby-token|api[_-]?key|access[_-]?token|token)\\s*[:=].*",
+                             "[redacted-credential]", raw)
+                (E / "failure-player-decoder-log.txt").write_text(raw)
+        except Exception:
+            pass
+        try:
+            capture_failed_player_controls()
         except Exception:
             pass
         raise
