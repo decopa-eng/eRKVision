@@ -27,6 +27,8 @@ jobs:
           mkdir evidence
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52529841257 | jq -e '.id==52529841257 and .head_sha=="49d1581f5a56af95936c9c43ce824722614bb85d" and .path==".github/workflows/chapter-timestamp-navigation.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52529841257/artifacts | jq -e 'any(.artifacts[]; .id==18148029456 and .size_in_bytes==9820 and .digest=="sha256:bf1e4870e9083095806d3787d8f79b85162365e7572dd6fb2bfa31d888d2087e")' > evidence/predecessor-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52531894099 | jq -e '.id==52531894099 and .head_sha=="62f64717eb2cd4df14e75773331973142f6b8910" and .status=="completed" and .conclusion=="failure"' > evidence/prior-runtime-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52531894099/artifacts | jq -e 'any(.artifacts[]; .id==18150371646 and .size_in_bytes==17805 and .digest=="sha256:0f471b43142c57246dcc8e18d0446db88f71efe834ecf29159e7afc5789ed12c")' > evidence/prior-runtime-artifact.json
           git init project
           timeout 240 git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/chapter-live-duration
           test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
@@ -37,9 +39,9 @@ jobs:
           grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/tv/build.gradle.kts
           grep -F 'isShrinkResources = true' project/upstream/ephyra/app/tv/build.gradle.kts
           git init harness
-          timeout 180 git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 37d4111f83114bf1c30d07ee004d503f9203732f
+          timeout 180 git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 665974b74395d63d458aaa684e697886f509c496
           git -C harness checkout --detach FETCH_HEAD
-          test "$(git -C harness rev-parse HEAD)" = 37d4111f83114bf1c30d07ee004d503f9203732f
+          test "$(git -C harness rev-parse HEAD)" = 665974b74395d63d458aaa684e697886f509c496
           test "$(git -C harness hash-object 'ci/boot-android-emulator.sh')" = 152568247066b1c4b5499edfa36c4f566d891ea4
           test "$(git -C harness hash-object 'ci/jellyfin-cross-device-smoke.py')" = 9399c207d729d4327977e86cf2e0086a5fb06777
           test "$(git -C harness hash-object 'ci/jellyfin-phone-smoke.py')" = 0254a452a41fbd49e038554a332b3eabdc09c56e
@@ -49,8 +51,8 @@ jobs:
           test "$(git -C harness hash-object 'ci/prepare-tv-emulator.sh')" = 1317e7313f75ebdd482caa155a58216a46f28702
           test "$(git -C harness hash-object 'ci/tv-profile-smoke.py')" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
           test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-provider-smoke.py')" = 82a9d3064961f3cda91be8ab1ab094bf23843a6e
-          test "$(git -C harness hash-object 'ci/optimized-tv-chapter-navigation-runtime.py')" = 94684b824b7e3a371771d4f1b9f500533145f88d
-          printf '%s\n' 37d4111f83114bf1c30d07ee004d503f9203732f 152568247066b1c4b5499edfa36c4f566d891ea4 9399c207d729d4327977e86cf2e0086a5fb06777 0254a452a41fbd49e038554a332b3eabdc09c56e d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10 04b3bb9c39fb8243eac0592758d9a5de22f827cf cc3ba3b82574d14ba462b1a165c3ea02ad3dae2e 1317e7313f75ebdd482caa155a58216a46f28702 15de8aa72407efc001b7a006c6dda2e5ccba6639 82a9d3064961f3cda91be8ab1ab094bf23843a6e 94684b824b7e3a371771d4f1b9f500533145f88d > evidence/harness.txt
+          test "$(git -C harness hash-object 'ci/optimized-tv-chapter-navigation-runtime.py')" = 18aca37e04d12299864c13319e4d15aa011c60a8
+          printf '%s\n' 665974b74395d63d458aaa684e697886f509c496 152568247066b1c4b5499edfa36c4f566d891ea4 9399c207d729d4327977e86cf2e0086a5fb06777 0254a452a41fbd49e038554a332b3eabdc09c56e d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10 04b3bb9c39fb8243eac0592758d9a5de22f827cf cc3ba3b82574d14ba462b1a165c3ea02ad3dae2e 1317e7313f75ebdd482caa155a58216a46f28702 15de8aa72407efc001b7a006c6dda2e5ccba6639 82a9d3064961f3cda91be8ab1ab094bf23843a6e 18aca37e04d12299864c13319e4d15aa011c60a8 > evidence/harness.txt
           python3 -m py_compile harness/ci/prepare-jellyfin-chapter-fixture.py harness/ci/optimized-tv-chapter-navigation-runtime.py
           python3 - <<'PY'
           from pathlib import Path
@@ -143,6 +145,7 @@ jobs:
           set -euo pipefail
           timeout 180 python3 harness/ci/optimized-tv-chapter-navigation-runtime.py --preflight | tee evidence/preflight.txt
           grep -Fx 'PASS chapter-only server metadata preflight' evidence/preflight.txt
+          grep -Fx 'PASS series result focus guard: 2 positive, 7 negative cases' evidence/preflight.txt
           jq -e 'length==2 and all(.[]; (.chapters | map(.ticks)) == [0,600000000,1800000000,3000000000])' evidence/chapter-catalog.json
       - name: Build once and sign only the x86_64 fixture with a disposable key
         working-directory: project/upstream/ephyra
