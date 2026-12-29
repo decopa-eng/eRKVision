@@ -32,7 +32,23 @@ internal class TvSubtitlePickerAdmission {
         preferTurkishLegacy = false
         pendingItem = null
         invalidated = false
-        return uri?.takeIf { valid && expected != null && expected == currentMediaId && it.isNotBlank() }
+        return uri?.takeIf {
+            valid && expected != null && expected == currentMediaId &&
+                it.startsWith("content://") &&
+                it.removePrefix("content://").substringBefore('/').substringBefore('?').substringBefore('#').isNotBlank()
+        }
             ?.let { Pick(it, legacy) }
     }
+}
+
+/** A subtitle is copied immediately, so a temporary content grant is sufficient. */
+internal enum class TvSubtitlePickerRoute { OPEN_DOCUMENT, GET_CONTENT }
+
+internal fun chooseTvSubtitlePicker(
+    documentAvailable: Boolean,
+    contentAvailable: () -> Boolean,
+): TvSubtitlePickerRoute? = when {
+    documentAvailable -> TvSubtitlePickerRoute.OPEN_DOCUMENT
+    contentAvailable() -> TvSubtitlePickerRoute.GET_CONTENT
+    else -> null
 }
