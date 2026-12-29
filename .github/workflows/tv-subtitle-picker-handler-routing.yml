@@ -19,24 +19,23 @@ jobs:
         run: |
           set -euo pipefail
           mkdir evidence
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52507545461 | jq -e '.id==52507545461 and .head_sha=="ed0b9a3ad5afef463f3744040c22725b150a7d34" and .path==".github/workflows/tv-subtitle-content-fallback.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52507545461/artifacts | jq -e 'any(.artifacts[]; .id==18139113093 and .size_in_bytes==13639 and .digest=="sha256:84e9f03e86d0519ea650ed877d873508772cc9654fc640cbd249d515e3c5ba3c")' > evidence/predecessor-artifact.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52510686851 | jq -e '.id==52510686851 and .head_sha=="e049ce822144289f011c76a5fa1a2f260b2f2bff" and .status=="completed" and .conclusion=="failure"' > evidence/blocked-runtime.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52510686851/artifacts | jq -e 'any(.artifacts[]; .id==18140851720 and .size_in_bytes==5632 and .digest=="sha256:a734920e94150e86679e6c62058f80ab57239fe2c84fe45e4726333e88d8b74b")' > evidence/blocked-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52512524794 | jq -e '.id==52512524794 and .head_sha=="2bd6128e6a2274b05cfd7049f8b7985ae6a23e09" and .path==".github/workflows/tv-subtitle-picker-handler-routing.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52512524794/artifacts | jq -e 'any(.artifacts[]; .id==18140842339 and .size_in_bytes==9474 and .digest=="sha256:3a8afb812cc06c169265b934a76b1e4fcf5c4d9bb21c304a04db87a3f305141f")' > evidence/predecessor-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52513534988 | jq -e '.id==52513534988 and .head_sha=="2ec9ecd1b351e888165709e60489d0ecc9276292" and .status=="completed" and .conclusion=="failure"' > evidence/blocked-runtime.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52513534988/artifacts | jq -e 'any(.artifacts[]; .id==18142495337 and .size_in_bytes==6717 and .digest=="sha256:533e2d48e72a3e8ca46fa2a9722a552ca3dc8c54337ab447cd41e56a0cb58be3")' > evidence/blocked-artifact.json
           git init project
-          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=6 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/tv-subtitle-picker-handler-routing
-          test "$(git -C project rev-parse FETCH_HEAD)" = ca8cb8a69b75f76d12be9b70d0d468830ff08ba1
-          git -C project checkout --detach ca8cb8a69b75f76d12be9b70d0d468830ff08ba1
-          test "$(git -C project rev-parse HEAD^{tree})" = 0bde7180a4c1f9c252a62a2a59a069fd11d07219
-          test "$(git -C project rev-parse HEAD~5)" = 120aaec22b7aef7699ab1e1f1c6ce2182be8f13d
-          test "$(git -C project rev-parse HEAD~5^{tree})" = 75c9f93f6d53bfca4a835ace2f3aef5c7d9e40b7
-          git -C project rev-parse HEAD HEAD^{tree} HEAD~5 > evidence/source.txt
-          git -C project diff --name-only HEAD~5 HEAD | LC_ALL=C sort > evidence/paths.txt
-          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt' | LC_ALL=C sort > expected.txt
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/tv-subtitle-stub-admission
+          test "$(git -C project rev-parse FETCH_HEAD)" = 4e9d9994b28e8bc172f61d5b42ac01f0ad798fbe
+          git -C project checkout --detach 4e9d9994b28e8bc172f61d5b42ac01f0ad798fbe
+          test "$(git -C project rev-parse HEAD~2)" = ca8cb8a69b75f76d12be9b70d0d468830ff08ba1
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 0bde7180a4c1f9c252a62a2a59a069fd11d07219
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt' 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt' | LC_ALL=C sort > expected.txt
           diff -u expected.txt evidence/paths.txt
           test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvPlayerScreen.kt')" = fdf12eb90bba072e3db78c925685a43d809e7aac
-          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt')" = 3713b7bb972461e1894ae5fa45490982f1572e1d
-          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt')" = ad73948c1c8a3e57fd52f657ec43443913a187ef
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/main/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmission.kt')" = 9350b30f80cabd82a5f13fa5a38964c79c4e20a4
+          test "$(git -C project hash-object 'upstream/ephyra/app/tv/src/test/java/dev/jdtech/jellyfin/ce/presentation/player/TvSubtitlePickerAdmissionTest.kt')" = d19e37cca55b00561ec4d45697612421fd17b31e
           test "$(git -C project hash-object upstream/ephyra/app/tv/src/main/AndroidManifest.xml)" = a10078df6719e7cfd5f96f699a5c404eee235358
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -54,23 +53,23 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
           ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:testLibreDebugUnitTest --tests dev.jdtech.jellyfin.ce.presentation.player.TvSubtitlePickerAdmissionTest 2>&1 | tee ../../../evidence/regression.txt
           git diff --exit-code
-      - name: Require exact nine cases and actual TV compilation
+      - name: Require exact ten cases and actual TV compilation
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json,pathlib,xml.etree.ElementTree as ET
           cls="dev.jdtech.jellyfin.ce.presentation.player.TvSubtitlePickerAdmissionTest"
-          expected={(cls,n) for n in ["both observed photo handlers are excluded in favor of a queried file handler","eligible preferred component wins but unqueried preference is never launched","photo only or empty candidate lists do not launch a picker","non content or missing authority result is rejected and reservation released","single pending request admits only the original playing item once","cancel or changed playing item discards result and permits another request","new screen does not accept a result from a previous screen","transition invalidates pending request even when the original item returns","explicit encoding belongs to one admitted picker request"]}
+          expected={(cls,n) for n in ["observed five TV candidates admit only the real document handler","both observed photo handlers are excluded in favor of a queried file handler","eligible preferred component wins but unqueried preference is never launched","photo only or empty candidate lists do not launch a picker","non content or missing authority result is rejected and reservation released","single pending request admits only the original playing item once","cancel or changed playing item discards result and permits another request","new screen does not accept a result from a previous screen","transition invalidates pending request even when the original item returns","explicit encoding belongs to one admitted picker request"]}
           root=pathlib.Path("project/upstream/ephyra/app/tv/build/test-results/testLibreDebugUnitTest")
           cases=[c for p in root.glob("TEST-*.xml") for c in ET.parse(p).getroot().findall("testcase")]
-          assert len(cases)==9
+          assert len(cases)==10
           assert {(c.attrib["classname"],c.attrib["name"].removesuffix("()")) for c in cases}==expected
           assert all(not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
           log=pathlib.Path("evidence/regression.txt").read_text()
           assert "BUILD SUCCESSFUL" in log
           for task in (":app:tv:compileLibreDebugKotlin",":app:tv:testLibreDebugUnitTest"):
               assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
-          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"ca8cb8a69b75f76d12be9b70d0d468830ff08ba1","cases":9,"failures":0,"errors":0,"skips":0,"limits":"Eligible handler selection and URI ownership, actual TV compile, unchanged manifest; no installed resolver or actual cue acceptance."},indent=2)+"\n")
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"4e9d9994b28e8bc172f61d5b42ac01f0ad798fbe","cases":10,"failures":0,"errors":0,"skips":0,"limits":"Eligible handler selection and URI ownership, actual TV compile, unchanged manifest; no installed resolver or actual cue acceptance."},indent=2)+"\n")
           PY
       - name: Preserve raw evidence
         if: always()
