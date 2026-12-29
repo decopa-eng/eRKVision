@@ -135,6 +135,17 @@ def isolation(name):
     return server.stdout.strip() == "false"
 
 
+def capture_download_connectivity(name):
+    # Only disposable CI emulator network state; no application data or
+    # credentials. Capture facts, do not change network policy or bypass it.
+    raw = adb("shell", "dumpsys", "connectivity", timeout=30).stdout
+    (E / (name + "-connectivity.txt")).write_text(raw)
+    values = {}
+    for key in ("airplane_mode_on", "wifi_on", "mobile_data"):
+        values[key] = adb("shell", "settings", "get", "global", key, timeout=10).stdout.strip()
+    (E / (name + "-network-settings.json")).write_text(json.dumps(values, indent=2) + "\n")
+
+
 def run():
     assert adb("shell", "getprop", "ro.kernel.qemu").stdout.strip() == "1"
     assert adb("shell", "getprop", "ro.build.version.sdk").stdout.strip() == "35"
@@ -165,10 +176,16 @@ def run():
     owned(SEARCH, 90)
     edit(0, "Long Movie")
     owned((TITLE,), 90)
+    # Record the actual online transport before a transfer is requested. A
+    # successful login over host loopback does not prove Android's active
+    # network satisfies the download policy (internet, metered, roaming).
+    capture_download_connectivity("before-download")
     owned(("Download", "İndir"), 90)
     owned(("Original quality", "Orijinal kalite"), 60)
 
+    waiting_since = None
     def completed():
+        nonlocal waiting_since
         root = tree()
         if root is None:
             return None
@@ -178,7 +195,20 @@ def run():
                for n in root.iter("node")):
             snapshot("unexpected-permission-prompt", root)
             raise AssertionError("Unexpected permission dialog after fixture setup")
-        return root if labels(root, (TITLE,)) and action(root, ("Delete download", "İndirileni sil")) else None
+        if labels(root, (TITLE,)) and action(root, ("Delete download", "İndirileni sil")):
+            return root
+        if labels(root, ("Waiting for network", "Ağ bekleniyor")):
+            if waiting_since is None:
+                waiting_since = time.monotonic()
+                snapshot("download-network-wait-first", root)
+                capture_download_connectivity("download-network-wait-first")
+            elif time.monotonic() - waiting_since >= 60:
+                snapshot("download-network-wait-persistent", root)
+                capture_download_connectivity("download-network-wait-persistent")
+                raise AssertionError("Persistent download network-policy wait; inspect Android connectivity evidence")
+        else:
+            waiting_since = None
+        return None
 
     snapshot("download-complete", until(completed, "actual movie download completed", 420))
     print("PASS synthetic original download completed through UI", flush=True)
