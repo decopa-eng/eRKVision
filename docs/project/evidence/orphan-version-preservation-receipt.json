@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "73efd2717e3b999af4295b0a75dfe45a4d387e51",
+  "tree": "4eda96df78832651c4539947df8fdf88f746a3d0",
+  "parents": [
+    "2dca8aa4483df60fb8a1ef07c1ab82d0cfc46843",
+    "53e8b842ca46384faf28382ae5918d4df60027ee"
+  ],
+  "workflow": "e88c2237d67017a4b1458a639c532e5c720045bd",
+  "run": 52471530035,
+  "job": 162324123735,
+  "artifact": {
+    "id": 18124356018,
+    "bytes": 5774,
+    "sha256": "9b64943a23ea4678516563a445707bfd00d02e8eb041a940aa4e45e9764785df",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 3.924
+  },
+  "actual_tasks": [
+    ":downloads:compileDebugKotlin",
+    ":downloads:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 4m 11s",
+  "scope": "Static orphan sweep and real Room sibling-row preservation, not concurrent queue mutation or installed playback."
+}
