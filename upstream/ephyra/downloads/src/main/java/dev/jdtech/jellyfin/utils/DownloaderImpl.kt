@@ -318,16 +318,23 @@ class DownloaderImpl(
                 )
             }
 
-            // CE (#718): the download can no longer be refused, and nothing is written yet: another
-            // server's copy of the item gives way now (it may have the same path). What can still
-            // fail after this is local (the engine start, the Room inserts), and the catch below
-            // removes this download then.
-            releaseOtherServersCopy(item, serverId)
+            // Check the destination before discarding another server's copy. In particular,
+            // a link or a non-directory parent must never authorize destructive replacement.
+            if (!prepareFreshDestination(storageLocation, destFile)) {
+                return@coroutineScope DownloadStart.Failed(DownloadFailure.StorageUnavailable)
+            }
 
-            destFile.parentFile?.mkdirs()
-            // A leftover .download file from a previous failed/cancelled attempt with no DB
-            // row is an orphan. Drop it before starting so the engine starts at byte 0.
-            if (destFile.exists()) destFile.delete()
+            // CE (#718): another server's copy of the item gives way now (it may have the
+            // same path). Cleanup may prune a parent directory, so check again before writing.
+            releaseOtherServersCopy(item, serverId)
+            if (!prepareFreshDestination(storageLocation, destFile)) {
+                return@coroutineScope DownloadStart.Failed(DownloadFailure.StorageUnavailable)
+            }
+            // A leftover partial must be removed successfully; otherwise a fresh transfer
+            // could append to stale bytes. Never delete or open a linked/special leaf.
+            if (!Files.notExists(destFile.toPath(), NOFOLLOW_LINKS) && !destFile.delete()) {
+                return@coroutineScope DownloadStart.Failed(DownloadFailure.StorageUnavailable)
+            }
 
             // Mint a new id and start the engine transfer.
             val downloadId = idCounter.incrementAndGet().also { mintedDownloadId = it }
@@ -564,6 +571,34 @@ class DownloaderImpl(
         false
     }
 
+    /** Prepare only directories beneath the selected mounted app-owned download root.
+     * Never use mkdirs through an unchecked ancestor. Existing leaves must be regular.
+     * Creating empty owned parents before replacement is intentional; the orphan sweep
+     * can prune them. Like the resume/deletion boundary, this is a static path check.
+     */
+    private fun prepareFreshDestination(external: File, file: File): Boolean {
+        return try {
+            if (Environment.getExternalStorageState(external) != Environment.MEDIA_MOUNTED) return false
+            val base = File(external, "downloads").absoluteFile.toPath()
+            val path = file.toPath()
+            if (!path.isAbsolute || path != path.normalize() || path == base || !path.startsWith(base)) return false
+            var dir = base.toFile()
+            if (Files.notExists(dir.toPath(), NOFOLLOW_LINKS)) dir.mkdir()
+            if (!Files.isDirectory(dir.toPath(), NOFOLLOW_LINKS)) return false
+            val parts = base.relativize(path)
+            for (index in 0 until parts.nameCount - 1) {
+                dir = File(dir, parts.getName(index).toString())
+                if (Files.notExists(dir.toPath(), NOFOLLOW_LINKS)) dir.mkdir()
+                if (!Files.isDirectory(dir.toPath(), NOFOLLOW_LINKS)) return false
+            }
+            Files.notExists(path, NOFOLLOW_LINKS) || Files.isRegularFile(path, NOFOLLOW_LINKS)
+        } catch (_: IllegalArgumentException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     private fun deleteOwnedDownload(file: File, prune: Boolean = false) {
         try {
             val root = ownedDownloadRoot(file) ?: return
@@ -630,7 +665,6 @@ class DownloaderImpl(
                 }
                 ?: return
         val downloadsDir = File(storageLocation, "downloads")
-        downloadsDir.mkdirs()
 
         // Fresh pass only: this is reached when no in-progress source row exists for the
         // item, so no external-stream rows exist yet. Resume of in-progress streams is
@@ -653,13 +687,16 @@ class DownloaderImpl(
                             ),
                         )
                         .absolutePath
+                val destination = File(streamPath)
+                if (!prepareFreshDestination(storageLocation, destination) ||
+                    !Files.notExists(destination.toPath(), NOFOLLOW_LINKS)) continue
                 downloadStreams.insertMediaStream(id, source.id, mediaStream, streamPath)
                 val downloadId = idCounter.incrementAndGet()
                 engine.start(
                     MediaDownloadEngine.Request(
                         id = downloadId,
                         url = mediaStreamPath,
-                        destFile = File(streamPath),
+                        destFile = destination,
                         allowMetered = allowMetered,
                         allowRoaming = allowRoaming,
                     ),
