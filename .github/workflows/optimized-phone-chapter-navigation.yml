@@ -45,7 +45,7 @@ jobs:
           test "$(git -C harness hash-object 'ci/jellyfin-phone-smoke.py')" = 0254a452a41fbd49e038554a332b3eabdc09c56e
           test "$(git -C harness hash-object 'ci/phone-profile-smoke.py')" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
           test "$(git -C harness hash-object 'ci/prepare-jellyfin-chapter-fixture.py')" = cc3ba3b82574d14ba462b1a165c3ea02ad3dae2e
-          test "$(git -C harness hash-object 'ci/optimized-phone-chapter-navigation-runtime.py')" = e34f8648875a0df2ab6563470c8dc4675c580c49
+          test "$(git -C harness hash-object 'ci/optimized-phone-chapter-navigation-runtime.py')" = 0f1cb39f094bb5ad41bf4e3d548554aba2bc9e67
           python3 - <<'PY'
           from pathlib import Path
           p=Path("harness/ci/phone-profile-smoke.py")
