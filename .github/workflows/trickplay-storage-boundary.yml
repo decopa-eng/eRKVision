@@ -1,0 +1,79 @@
+name: Offline trickplay storage boundary
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/trickplay-storage-boundary.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Pin exact candidate and prior deletion qualification
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52417203681 | jq -e '.id==52417203681 and .head_sha=="65c4b6ef2c9069f18b02d0c3b42bc11d0a0c5ca6" and .path==".github/workflows/download-delete-boundary.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52417203681/artifacts | jq -e 'any(.artifacts[]; .id==18099519293 and .size_in_bytes==8423 and .digest=="sha256:f1aec13183b9facf9af86f2d0377bfce2e9eeab4b79beb65439094856cfbe5be")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/trickplay-storage-boundary
+          test "$(git -C project rev-parse FETCH_HEAD)" = 5cca092cfa664739fcd4bb71928e7eb9bcd97fc8
+          git -C project checkout --detach 5cca092cfa664739fcd4bb71928e7eb9bcd97fc8
+          test "$(git -C project rev-parse HEAD^)" = a2caccaf0fbf9f2287f0bf19f65f946cffa4a1e5
+          test "$(git -C project rev-parse HEAD~2)" = 57a69f6dc99c13e47072381aa0d9a2ead119c678
+          test "$(git -C project rev-parse HEAD~3)" = 384aee247f967ab20d6de5e1f7706de13945464a
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 > evidence/source.txt
+          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt' 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/data/files/DownloadedFilesOnDisk.kt' 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/TrickplayDownloadTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt')" = ec96ab9b7bcdd6124514f7da5b0b2f280555d659
+          test "$(git -C project hash-object 'upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/data/files/DownloadedFilesOnDisk.kt')" = 4c1e4965a3e29810bdf3b9b93e0cf19c19548e0b
+          test "$(git -C project hash-object 'upstream/ephyra/downloads/src/test/java/dev/jdtech/jellyfin/utils/TrickplayDownloadTest.kt')" = df1372d162f4b58d5b93308f2c6be5b858e01309
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise preview file reads and writes
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :downloads:testDebugUnitTest --tests dev.jdtech.jellyfin.utils.TrickplayDownloadTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact ten passing preview cases and both module compiles
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["only the sheets there are are asked for, and each is stored under its index","the sheets are asked for the version that is downloaded","the offline preview of a version shows that version's sheets","an exact multiple of a sheet asks for no empty sheet","a failed first, middle or last sheet leaves the others under their index","the preview of a position after a failed sheet shows that position's sheet","invalid layouts do not request sheets or create a preview directory","linked version directory is neither read nor populated","linked leaf is skipped without preventing ordinary preview sheets","traversing version is rejected before requesting or reading sheets"])
+          root=pathlib.Path("project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==10
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.utils.TrickplayDownloadTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":downloads:compileDebugKotlin",":data:compileDebugKotlin",":downloads:testDebugUnitTest"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"5cca092cfa664739fcd4bb71928e7eb9bcd97fc8","cases":10,"failures":0,"errors":0,"skips":0,"limits":"Static paths in JVM/Robolectric; not concurrent hostile replacement or actual installed preview rendering."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: trickplay-storage-boundary-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/downloads/build/test-results/testDebugUnitTest/
+          retention-days: 3
+          if-no-files-found: warn
