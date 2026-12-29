@@ -14,6 +14,23 @@ class TmdbArtworkCacheTest {
     private fun url(name: String) = "https://image.tmdb.org/t/p/w500/$name.jpg"
     private fun image(marker: Int) = byteArrayOf(-1, -40, -1, marker.toByte(), 0, 0, -1, -39)
 
+    @Test fun existingSha256FileNamesRemainReadableAndWritable() {
+        val root = dir.resolve("art")
+        Files.createDirectory(root)
+        val existing = root.resolve("ea2eddeae778a1719901ba6e8324b047ce8071081ed6d230658264ec485b3617.art")
+        Files.write(existing, image(1))
+        Files.setLastModifiedTime(existing, java.nio.file.attribute.FileTime.fromMillis(now))
+        val c = cache()
+        assertContentEquals(image(1), c.read(url("poster")))
+        c.put(url("poster"), image(2))
+        c.put(url("another"), image(3))
+        assertContentEquals(image(2), Files.readAllBytes(existing))
+        assertContentEquals(image(3), Files.readAllBytes(root.resolve(
+            "cecd56a3e49ea595eb81e3ba1038f3ad71f8de0124e64a32261e264e40584ff5.art",
+        )))
+        assertEquals(2, root.toFile().listFiles()!!.size)
+    }
+
     @Test fun artworkReopensWithoutNetworkAndExpires() {
         cache().put(url("poster"), image(1))
         assertContentEquals(image(1), cache().read(url("poster")))
