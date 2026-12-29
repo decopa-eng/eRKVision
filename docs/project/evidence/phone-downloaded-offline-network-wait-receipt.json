@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-077",
+    "F-078"
+  ],
+  "status": "PARTIAL_EVIDENCE_RUN_FAILED",
+  "source": "31a1bd95fd7fe3fe657d3d8f52de3450fcfd1476",
+  "tree": "f7243dd8f57d08b1a6bb6febf727f1187c1fb2f3",
+  "parent": "49fcacde87b22d7088d4f3feae96fc11a1dde558",
+  "workflow": "b79bf26ebcb90b5560750df721078105318f958e",
+  "run": 52473935278,
+  "job": 162331978613,
+  "artifact": {
+    "id": 18124479425,
+    "bytes": 26163,
+    "sha256": "5ecf09874207709294536305ac692e9084aeb0c6056205e8ab143ced16d3db50",
+    "unique_entries": 28,
+    "crc_valid": true
+  },
+  "build": "SUCCESSFUL in 6m 51s",
+  "apk_sha256": "26e5c9bb12f2024452b32e0ccaea03eb2a82e8ec3b400d0ee736f1863ec270d6",
+  "installed_hash_equal": true,
+  "notification_granted": true,
+  "preinstall_crash_empty": true,
+  "final_crash_empty": true,
+  "download_completed": false,
+  "failure_screen": {
+    "title": "Long Movie (2016)",
+    "state": "Waiting for network",
+    "progress": "0%",
+    "cancel_control": true
+  },
+  "failure": "Timed out: actual movie download completed",
+  "player_open_observed": false,
+  "media_session_dump_observed": true,
+  "decoder_log_empty": true,
+  "diagnosis": "Actual network-policy wait observed; online/metered/roaming cause not established because connectivity capabilities were not saved at time of wait. No playback diagnosis from this run. Prior successful download and player-open evidence remains scoped to earlier source.",
+  "next": "Capture connectivity and settings before download and first/persistent waiting state; do not weaken policy or replay blindly."
+}
