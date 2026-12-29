@@ -41,18 +41,6 @@ internal class TvSubtitlePickerAdmission {
     }
 }
 
-/** A subtitle is copied immediately, so a temporary content grant is sufficient. */
-internal enum class TvSubtitlePickerRoute { OPEN_DOCUMENT, GET_CONTENT }
-
-internal fun chooseTvSubtitlePicker(
-    documentAvailable: Boolean,
-    contentAvailable: () -> Boolean,
-): TvSubtitlePickerRoute? = when {
-    documentAvailable -> TvSubtitlePickerRoute.OPEN_DOCUMENT
-    contentAvailable() -> TvSubtitlePickerRoute.GET_CONTENT
-    else -> null
-}
-
 /** Only components returned for the actual document intent may be selected. */
 internal data class TvSubtitleHandler(val packageName: String, val className: String)
 
