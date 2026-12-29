@@ -3,6 +3,8 @@ package dev.jdtech.jellyfin.utils
 import android.app.Application
 import dev.jdtech.jellyfin.data.files.DownloadedFilesOnDisk
 import dev.jdtech.jellyfin.domain.common.model.toItemId
+import dev.jdtech.jellyfin.work.ArtworkTransfer
+import dev.jdtech.jellyfin.work.fetchArtwork
 import dev.jdtech.jellyfin.work.artworkDirectory
 import dev.jdtech.jellyfin.work.cachedArtwork
 import dev.jdtech.jellyfin.work.publishArtwork
@@ -16,6 +18,10 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.robolectric.RuntimeEnvironment
@@ -121,4 +127,62 @@ class OfflineArtworkStorageTest {
         }
         assertEquals("keep", outside.readText())
     }
+
+    @Test
+    fun `HTTP artwork fetch rejects partial responses and keeps the retry policy`() {
+        val dir = assertNotNull(artworkDirectory(context.filesDir, item))
+        val file = File(dir, "primary")
+        var code = 206
+        var requests = 0
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            requests++
+            assertNull(chain.request().header("Range"))
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(code)
+                .message("Synthetic artwork response")
+                .apply { if (code == 206) header("Content-Range", "bytes 0-99999/200000") }
+                .body(bytes.toResponseBody())
+                .build()
+        }.build()
+        val url = "https://artwork.invalid/primary"
+        for ((status, outcome) in listOf(
+            206 to ArtworkTransfer.SKIP, 204 to ArtworkTransfer.SKIP,
+            404 to ArtworkTransfer.SKIP, 408 to ArtworkTransfer.RETRY, 503 to ArtworkTransfer.RETRY,
+        )) {
+            code = status
+            assertEquals(outcome, fetchArtwork(client, file, url))
+            assertFalse(files.hasImage(id, "primary"))
+            assertTrue(dir.list()!!.isEmpty())
+        }
+        code = 200
+        assertEquals(ArtworkTransfer.COMPLETE, fetchArtwork(client, file, url))
+        assertTrue(file.readBytes().contentEquals(bytes))
+        assertEquals(6, requests)
+        assertEquals(ArtworkTransfer.COMPLETE, fetchArtwork(client, file, url))
+        assertEquals(6, requests)
+    }
+
+    @Test
+    fun `declared length overrun stops consuming the body and removes staging file`() {
+        val dir = assertNotNull(artworkDirectory(context.filesDir, item))
+        val file = File(dir, "backdrop")
+        var reads = 0
+        val overlong = object : InputStream() {
+            override fun read(): Int = error("Expected buffered read")
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                reads++
+                check(reads == 1) { "Read continued after declared length was exceeded" }
+                b[off] = 1
+                b[off + 1] = 2
+                return 2
+            }
+        }
+        assertFalse(publishArtwork(file, overlong, 1L))
+        assertEquals(1, reads)
+        assertFalse(files.hasImage(id, "backdrop"))
+        assertTrue(dir.list()!!.isEmpty())
+    }
+
 }
