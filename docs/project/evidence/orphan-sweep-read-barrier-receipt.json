@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "c8a17ae91f4189055648bf6ac27c9b00a8bd53bb",
+  "tree": "313907639631d27777547f493e91abdd0b94dcac",
+  "parents": [
+    "1efde0aa6840b31e278cf6f7f8c0eaa085e3eeb9",
+    "73efd2717e3b999af4295b0a75dfe45a4d387e51"
+  ],
+  "workflow": "c19ec25f197c7a3d049af81f9c5688a8fb868e90",
+  "run": 52472350705,
+  "job": 162326799867,
+  "artifact": {
+    "id": 18123543914,
+    "bytes": 5850,
+    "sha256": "8e2b37109e8b7e4dde8fafaea4e891e8900b30eefdf407c2de693b749a84e1c4",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 3.979
+  },
+  "build": "SUCCESSFUL in 4m 13s",
+  "actual_tasks": [
+    ":downloads:compileDebugKotlin",
+    ":downloads:testDebugUnitTest"
+  ],
+  "scope": "Initial inventory read failure barrier and sibling preservation; not atomic database snapshot, subsequent failure or concurrent transaction qualification."
+}
