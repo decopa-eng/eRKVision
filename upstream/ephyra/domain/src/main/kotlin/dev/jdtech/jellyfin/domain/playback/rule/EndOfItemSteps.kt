@@ -29,9 +29,9 @@ class EndOfItemSteps(
      * The first step at a new end of item [itemId]. The sleep timer comes first, even on the last
      * item; a cancelled "Up next" card counts only when there is a next item.
      */
-    fun atEnd(itemId: String?, hasNextItem: Boolean): AtEnd =
+    fun atEnd(itemId: String?, hasNextItem: Boolean, nowMs: Long): AtEnd =
         when {
-            sleepTimer.stopsAtEndOfItem -> AtEnd.SleepTimerStops(endedItemId = itemId)
+            sleepTimerTakesEnd(nowMs) -> AtEnd.SleepTimerStops(endedItemId = itemId)
             hasNextItem && upNextCountdown.isCancelled(itemId) -> AtEnd.EndWithoutAdvancing
             hasNextItem -> AtEnd.NeedsAutoPlay(endedItemId = itemId)
             else -> AtEnd.LastItem
@@ -44,11 +44,11 @@ class EndOfItemSteps(
      * a seek, replay, item change or release invalidates an earlier end even for the same ID.
      */
     fun afterAutoPlay(
-        endedItemId: String?, itemId: String?, autoPlay: Boolean, contextStillValid: Boolean,
+        endedItemId: String?, itemId: String?, autoPlay: Boolean, contextStillValid: Boolean, nowMs: Long,
     ): AfterAutoPlay =
         when {
             !contextStillValid || itemId != endedItemId -> AfterAutoPlay.ItemLeft
-            sleepTimer.stopsAtEndOfItem -> AfterAutoPlay.SleepTimerStops
+            sleepTimerTakesEnd(nowMs) -> AfterAutoPlay.SleepTimerStops
             upNextCountdown.isCancelled(itemId) || !autoPlay -> AfterAutoPlay.EndWithoutAdvancing
             else -> AfterAutoPlay.GoOn
         }
@@ -59,11 +59,16 @@ class EndOfItemSteps(
      * counted. The prompt's deadline uses that same monotonic timestamp.
      */
     fun advance(hasNextItem: Boolean, nowMs: Long): Advance =
-        if (hasNextItem && stillWatching.onAutoAdvance(nowMs = nowMs)) {
-            Advance.AskStillWatching(promptEndsAtMs = nowMs + promptTimeoutSeconds * 1000L)
-        } else {
-            Advance.Next
+        when {
+            sleepTimerTakesEnd(nowMs) -> Advance.SleepTimerStops
+            hasNextItem && stillWatching.onAutoAdvance(nowMs = nowMs) ->
+                Advance.AskStillWatching(promptEndsAtMs = nowMs + promptTimeoutSeconds * 1000L)
+            else -> Advance.Next
         }
+
+    // The periodic timer tick may not yet have run at an automatic transition boundary.
+    private fun sleepTimerTakesEnd(nowMs: Long): Boolean =
+        sleepTimer.isDue(nowMs) || sleepTimer.stopsAtEndOfItem
 
     /** Recheck local timer policy after a timely, consumed prompt decision.
      * A timer that became due while the dialog was open wins over advancing.
@@ -93,7 +98,7 @@ class EndOfItemSteps(
                 facts.nextInQueue &&
                 facts.hasNextItem &&
                 !facts.idleOrEnded &&
-                !sleepTimer.stopsAtEndOfItem &&
+                !sleepTimerTakesEnd(nowMs) &&
                 !facts.stillWatchingShown &&
                 !(autoPlay && stillWatching.wouldPromptOnAutoAdvance(nowMs))
         return upNextCountdown.update(
@@ -112,10 +117,10 @@ class EndOfItemSteps(
      * The first step of an automatic skip to [target]. Only a skip to the next item (an outro that
      * runs to the end) is about the end of the item; any other target is skipped to at once.
      */
-    fun atOutroSkip(target: SkipTarget): OutroSkip =
+    fun atOutroSkip(target: SkipTarget, nowMs: Long): OutroSkip =
         when {
             target != SkipTarget.NextItem -> OutroSkip.Skip(target)
-            sleepTimer.stopsAtEndOfItem -> OutroSkip.SleepTimerStops
+            sleepTimerTakesEnd(nowMs) -> OutroSkip.SleepTimerStops
             else -> OutroSkip.UpdateUpNextFirst
         }
 
@@ -133,10 +138,10 @@ class EndOfItemSteps(
         }
 
     /** Recheck context and local controls after awaiting the autoplay preference. */
-    fun afterOutroWait(contextStillValid: Boolean, isPlaying: Boolean): OutroWait =
+    fun afterOutroWait(contextStillValid: Boolean, isPlaying: Boolean, nowMs: Long): OutroWait =
         when {
             !contextStillValid -> OutroWait.Ignore
-            sleepTimer.stopsAtEndOfItem -> OutroWait.SleepTimerStops
+            sleepTimerTakesEnd(nowMs) -> OutroWait.SleepTimerStops
             !isPlaying -> OutroWait.Ignore
             else -> OutroWait.UpdateCard
         }
@@ -225,6 +230,9 @@ class EndOfItemSteps(
 
     /** The automatic move to the next item. */
     sealed interface Advance {
+        /** A timer owns the transition even before its next periodic tick. */
+        data object SleepTimerStops : Advance
+
         /**
          * Pause, report the stop, and ask "Are you still watching?" until [promptEndsAtMs] on the
          * monotonic clock.
