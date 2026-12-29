@@ -38,6 +38,47 @@ def snapshot(name, root):
     (E / (name + ".xml")).write_bytes(ET.tostring(root, encoding="utf-8"))
 
 
+# Pinned English API35 fixture: the actual offline home exposes a navigation
+# Downloads label and a second Downloads action in the unreachable card.
+# Keep ambiguity rejection for every ordinary owned action.
+def offline_downloads_route(root):
+    if root is None:
+        return None
+    warning = labels(root, ("Can't reach the Jellyfin server",))
+    explanation = labels(root, ("Your downloads still play.",))
+    if not warning or not explanation:
+        position = action(root, DOWNLOADS)
+        return ("downloads", position) if position is not None else None
+    # Prefer the unique card-local action when the actual accessibility subtree
+    # exposes it. Never choose one of two global matches by index or coordinates.
+    positions = set()
+    for node in root.iter("node"):
+        if node.get("package") != P:
+            continue
+        if (labels(node, ("Can't reach the Jellyfin server",)) and
+            labels(node, ("Your downloads still play.",)) and labels(node, ("Retry",)) and
+            not labels(node, ("Home", "Favorites", "My media"))):
+            position = action(node, DOWNLOADS)
+            if position is not None:
+                positions.add(position)
+    if len(positions) == 1:
+        return ("downloads", next(iter(positions)))
+    if positions:
+        return None
+    # Compose may flatten the card's subtree. Its unique Close control is
+    # explicitly implemented to dismiss the card without changing navigation.
+    # Require the observed offline card, exact retry and download labels, and
+    # no foreign dialog before using the unique owned close action.
+    if (len(labels(root, ("Downloads",))) >= 2 and labels(root, ("Retry",)) and
+        all(n.get("package") in (P, "android", "com.android.systemui")
+            for n in root.iter("node"))):
+        position = action(root, ("Close",))
+        if position is not None:
+            return ("dismiss", position)
+    position = action(root, DOWNLOADS)
+    return ("downloads", position) if position is not None else None
+
+
 def configure_notification_fixture():
     # The download acceptance does not test notification-permission UX. Set only
     # this declared permission on the fresh disposable CI install, not owner devices.
@@ -149,15 +190,35 @@ def run():
     until(lambda: isolation("before"), "airplane, Wi-Fi off, no default network, stopped Jellyfin", 60)
     h["launch_jellyfin_household"]()
     owned(("Jellyfin modunu aç",), 90)
-    owned(DOWNLOADS, 90)
+    def route():
+        root = tree()
+        selected = offline_downloads_route(root)
+        if selected is not None:
+            return root, selected
+        return None
+
+    root, (kind, position) = until(route, "unambiguous offline Downloads route", 90)
+    snapshot("offline-home", root)
+    if kind == "dismiss":
+        press(position)
+        def dismissed():
+            root = tree()
+            if root is None or labels(root, ("Can't reach the Jellyfin server", "Your downloads still play.")):
+                return None
+            position = action(root, DOWNLOADS)
+            return (root, position) if position is not None else None
+        root, position = until(dismissed, "offline card dismissed and unique Downloads action", 30)
+        snapshot("offline-home-dismissed", root)
+    press(position)
 
     def downloaded():
         root = tree()
         # Only one downloaded item exists in the fresh disposable application.
         return root if labels(root, (TITLE,)) and action(root, PLAY) else None
 
-    snapshot("offline-library", until(downloaded, "retained downloaded title and play control", 90))
-    owned(PLAY)
+    root = until(downloaded, "retained downloaded title and play control", 90)
+    snapshot("offline-library", root)
+    press(action(root, PLAY))
     until(foreground, "actual offline PlayerActivity", 60)
     ack = h["immersive_education_ack"](tree())
     if ack is not None:
