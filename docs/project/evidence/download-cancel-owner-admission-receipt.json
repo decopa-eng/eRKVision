@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "2a9a3c3f38250407093154b290f46b1e5c880ab8",
+  "tree": "3ad49d230ee7a375b328e3692688c599c8d63108",
+  "parents": [
+    "013e6e92fa94f36167209a46d0479b3d59df69b8",
+    "ed4baa682e90c2e93de143ee5fa9d1480c0795a6"
+  ],
+  "workflow": "7cad755d3925cdf0b236fed23757dfa34adf9fe5",
+  "run": 52483068570,
+  "job": 162362230669,
+  "artifact": {
+    "id": 18128134141,
+    "bytes": 6520,
+    "sha256": "23174d8937b5f0db97d478de1231459bc99b770936af13fe346754e60edf81a2",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 3.882
+  },
+  "actual_tasks": [
+    ":downloads:compileDebugKotlin",
+    ":downloads:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 3m 29s",
+  "scope": "Persisted source ownership and same-item duplicate numeric IDs; rowless cancellation retained, not atomic queue mutation, globally unique identity or installed playback."
+}
