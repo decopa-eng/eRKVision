@@ -61,7 +61,12 @@ class SubtitleStyleViewModel @Inject constructor(private val appPreferences: App
             is SubtitleStyleAction.OnUpdate -> {
                 when (val preference = action.preference) {
                     is PreferenceSelect ->
-                        appPreferences.setValue(preference.backendPreference, preference.value)
+                        appPreferences.setValue(
+                            preference.backendPreference,
+                            if (preference.backendPreference == appPreferences.subtitlePosition)
+                                SubtitlePosition.fromPreference(preference.value).key
+                            else preference.value,
+                        )
                     is PreferenceIntInput ->
                         appPreferences.setValue(
                             preference.backendPreference,

@@ -80,6 +80,27 @@ class SettingsPagesTest {
     }
 
     @Test
+    fun subtitlePositionInvalidPreferenceFallsBackConsistently() {
+        val tv = SubtitleStyleSettingsViewModel(tree(AppVariant.TV))
+        for (invalid in listOf(null, "", "unknown", "HIGH")) {
+            appPreferences.setValue(appPreferences.subtitlePosition, invalid)
+            val tvRow = tv.row<PreferenceSelect>(SettingsR.string.subtitle_position)
+            assertEquals("normal", tvRow.value)
+            val phone = SubtitleStyleViewModel(appPreferences)
+            assertEquals(SubtitlePosition.NORMAL, phone.state.value.position)
+            val phoneRow = phone.state.value.preferenceGroups.flatMap { it.preferences }
+                .filterIsInstance<PreferenceSelect>().single { it.nameStringResource == SettingsR.string.subtitle_position }
+            assertEquals("normal", phoneRow.value)
+            tv.onAction(SettingsAction.OnUpdate(tvRow.copy(value = invalid)))
+            assertEquals("normal", appPreferences.getValue(appPreferences.subtitlePosition))
+            appPreferences.setValue(appPreferences.subtitlePosition, "raised")
+            phone.onAction(SubtitleStyleAction.OnUpdate(phoneRow.copy(value = invalid)))
+            assertEquals("normal", appPreferences.getValue(appPreferences.subtitlePosition))
+            assertEquals(SubtitlePosition.NORMAL, phone.state.value.position)
+        }
+    }
+
+    @Test
     fun subtitlePositionPersistsAcrossSettingsPages() {
         val tv = SubtitleStyleSettingsViewModel(tree(AppVariant.TV))
         val row = tv.row<PreferenceSelect>(SettingsR.string.subtitle_position)

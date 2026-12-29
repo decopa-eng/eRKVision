@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.domain.server.model.ServerCapabilities
 import dev.jdtech.jellyfin.domain.server.port.CurrentServerCapabilities
 import dev.jdtech.jellyfin.settings.R
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.settings.domain.SubtitlePosition
 import dev.jdtech.jellyfin.settings.domain.Constants
 import dev.jdtech.jellyfin.settings.domain.bounded
 import dev.jdtech.jellyfin.settings.presentation.enums.AppVariant
@@ -83,7 +84,11 @@ constructor(
                 preference
                     .copy(
                         enabled = preference.enabled && preference.dependenciesMet(),
-                        value = appPreferences.getValue(preference.backendPreference),
+                        value = appPreferences.getValue(preference.backendPreference).let { value ->
+                            if (preference.backendPreference == appPreferences.subtitlePosition)
+                                SubtitlePosition.fromPreference(value).key
+                            else value
+                        },
                     )
                     .let {
                         if (
@@ -137,7 +142,12 @@ constructor(
             is PreferenceSwitch ->
                 appPreferences.setValue(preference.backendPreference, preference.value)
             is PreferenceSelect ->
-                appPreferences.setValue(preference.backendPreference, preference.value)
+                appPreferences.setValue(
+                    preference.backendPreference,
+                    if (preference.backendPreference == appPreferences.subtitlePosition)
+                        SubtitlePosition.fromPreference(preference.value).key
+                    else preference.value,
+                )
             is PreferenceMultiSelect ->
                 appPreferences.setValue(preference.backendPreference, preference.value)
             is PreferenceIntInput ->
