@@ -1059,7 +1059,7 @@ constructor(
         val clearSegment = {
             _uiState.update { it.copy(currentSegment = null, skipButtonInWindow = false) }
         }
-        when (val step = endOfItem.atOutroSkip(decision.target)) {
+        when (val step = endOfItem.atOutroSkip(decision.target, SystemClock.elapsedRealtime())) {
             OutroSkip.SleepTimerStops -> {
                 clearSegment()
                 fireSleepTimer()
@@ -1076,7 +1076,7 @@ constructor(
                     player.currentMediaItemIndex == index && segmentTracker.activeSegment(player.currentPosition) == decision.segment &&
                     player.hasNextMediaItem() && !_uiState.value.showStillWatching &&
                     player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
-                when (endOfItem.afterOutroWait(valid, player.isPlaying)) {
+                when (endOfItem.afterOutroWait(valid, player.isPlaying, SystemClock.elapsedRealtime())) {
                     EndOfItemSteps.OutroWait.Ignore -> return segmentTracker.retryAutoSkip(decision)
                     EndOfItemSteps.OutroWait.SleepTimerStops -> {
                         clearSegment()
@@ -1267,7 +1267,7 @@ constructor(
             viewModelScope.launch(Dispatchers.Main) {
                 if (epoch != endDecisionEpoch || player.playWhenReady) return@launch
                 refreshPlayingSnapshot()
-                when (val step = endOfItem.atEnd(mediaId, player.hasNextMediaItem())) {
+                when (val step = endOfItem.atEnd(mediaId, player.hasNextMediaItem(), SystemClock.elapsedRealtime())) {
                     // CE (#298): stay paused on the last frame with the player open; play goes on
                     // from here. Already paused by the end of the item, so the pause in
                     // fireSleepTimer changes nothing and is not reported by itself (#674).
@@ -1278,11 +1278,11 @@ constructor(
                         val autoPlay = autoPlayNext.await()
                         val itemId = player.currentMediaItem?.mediaId
                         val valid = epoch == endDecisionEpoch && !player.playWhenReady
-                        when (endOfItem.afterAutoPlay(step.endedItemId, itemId, autoPlay, valid)) {
+                        when (endOfItem.afterAutoPlay(step.endedItemId, itemId, autoPlay, valid, SystemClock.elapsedRealtime())) {
                             AfterAutoPlay.ItemLeft -> Unit
                             AfterAutoPlay.SleepTimerStops -> stopAtSleepTimerEnd(step.endedItemId)
                             AfterAutoPlay.EndWithoutAdvancing -> endItemWithoutAdvancing()
-                            AfterAutoPlay.GoOn -> advanceOrAskStillWatching()
+                            AfterAutoPlay.GoOn -> advanceOrAskStillWatching(endedItemId = step.endedItemId)
                         }
                     }
                     // The last item ends the playlist (STATE_ENDED → NavigateBack) and reports the
@@ -1304,10 +1304,15 @@ constructor(
      * The automatic move to the next item, at the end of an item or when the "Up next" countdown
      * runs out during an outro (#272): advance, or ask "Are you still watching?" first.
      */
-    private fun advanceOrAskStillWatching() {
+    private fun advanceOrAskStillWatching(endedItemId: String? = null) {
         if (stillWatchingPrompt.hasActive) return
         val now = SystemClock.elapsedRealtime()
         when (val step = endOfItem.advance(player.hasNextMediaItem(), now)) {
+            Advance.SleepTimerStops -> {
+                if (endedItemId != null) stopAtSleepTimerEnd(endedItemId)
+                else if (!sleepTimer.holdsAutoPlay) fireSleepTimer()
+                else player.pause()
+            }
             // Paused on the finished item (or, after the "Up next" countdown, in its outro), so no
             // transition happens yet. Report the stop now so the server knows the item finished,
             // and clear the snapshot so the transition after the prompt (confirm, or the user
