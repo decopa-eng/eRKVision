@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-065",
+    "F-067"
+  ],
+  "status": "INSTALLED_SYNTHETIC_DEBUG_SCENARIO_QUALIFIED",
+  "source": "607f977b15e9da58cdee6bbe4830bc2c8948d614",
+  "tree": "d7588e07a5752d23c0e1d5b7311793db09c6ee69",
+  "base": "dd30095cf011706e97286b3b5ff4f20a425dc8ab",
+  "delta": {
+    "commits": 13,
+    "paths": 12
+  },
+  "workflow": "367d0b280932dd071345a9780cd5cd0a2a7d5f47",
+  "harness": "bf204f4cd19c83092ba9f8124734bca47e2b5ec1",
+  "run": 52503713633,
+  "job": 162431828356,
+  "artifact": {
+    "id": 18137687484,
+    "bytes": 22579,
+    "sha256": "1ef5b29ef2bead25c589b8346421780b018f682bc84f5b2351c1dd5159029c28",
+    "unique_entries": 41,
+    "crc_valid": true
+  },
+  "build": "SUCCESSFUL in 5m 53s",
+  "actual_task": ":app:phone:assembleLibreDebug",
+  "package": "com.decopa.erkvision.debug",
+  "abi": "x86_64",
+  "api": 35,
+  "version": "2.11.1",
+  "version_code": 2110100,
+  "apk_sha256": "37928ae7e7e1c9e43d51a6a9cfd0deb3cc4c26e4f0b6378ae9c17469783ea525",
+  "installed_sha256": "37928ae7e7e1c9e43d51a6a9cfd0deb3cc4c26e4f0b6378ae9c17469783ea525",
+  "signer_sha256": "3ad3fde1a233c8f73b26f5cfbb3ebe9c1147f4548b8f3a8f4452935f0bf1addd",
+  "crash_buffers": {
+    "preinstall": 0,
+    "postinstall": 0,
+    "final": 0
+  },
+  "cases": [
+    {
+      "confirm": true,
+      "first_last_position_ticks": 434230000,
+      "first_duration_ticks": 450230000,
+      "second_observed_position_ticks": 30280000,
+      "observed_prompt_remaining_seconds": 25
+    },
+    {
+      "confirm": false,
+      "first_last_position_ticks": 434720000,
+      "first_duration_ticks": 450230000,
+      "second_observed_position_ticks": null,
+      "observed_prompt_remaining_seconds": 28,
+      "timeout_closed_after_sample_seconds": 32.79318193100005,
+      "no_second_episode_observation_seconds": 45
+    }
+  ],
+  "scope": "Actual synthetic Jellyfin two-episode debug phone scenario with typed preferences seeded before launch; real owned dialog, timely confirm advances second episode and unanswered timeout prevents observed next episode. Independently inspected archive, UI XML, sample logs and summary; timeout observation after prompt sample includes polling latency, not exact timer duration. No settings UI, direct sleep timer firing, live autoplay toggling, newer chapter candidate, TV, optimized release, physical A/V or late callback injection acceptance. Inherited harness ran its own embedded preflight self-tests; no separate repeat of component suites."
+}
