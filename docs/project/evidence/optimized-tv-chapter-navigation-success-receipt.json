@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-29",
+  "feature": "F-068",
+  "classification": "INSTALLED_SYNTHETIC_SCENARIO_QUALIFIED",
+  "source": "c472e3116cbe033be6fce8ca5f53a029494a8fc6",
+  "tree": "7da6b71d1224723b0c9aabd2023164ab41c31030",
+  "parent": "c15f01be10f5e27de4cf5e27d0e43c13de8be83a",
+  "workflow": "b7b2e928ed5767f05edfa9ebc3e0d5bfac6ff9a8",
+  "harness": "aab5476a7bacc63aff32ea51f65a3966708b26cb",
+  "run": 52538948789,
+  "job": 162551427504,
+  "artifact": {
+    "id": 18153990569,
+    "bytes": 23540,
+    "entries": 35,
+    "crcValid": true,
+    "sha256": "f7f796becb89de3743108031265b3d250a471ad641d469c36a7387d839f700f4"
+  },
+  "build": "BUILD SUCCESSFUL in 7m 59s",
+  "image": "system-images;android-36;google-tv;x86_64",
+  "unsignedSha256": "fd78fc60798c17eb7da7bbe82bd536a44843b0dd0e2704060445780c0d2fc213",
+  "signedInstalledSha256": "ad4d4b27a81363a7b21bac91eb4a3453a3052f2909ef7e9fcd55d43817743147",
+  "apkBinariesRetained": false,
+  "signer": "Disposable v3",
+  "catalog": {
+    "episodes": 2,
+    "chapterTicks": [
+      0,
+      600000000,
+      1800000000,
+      3000000000
+    ]
+  },
+  "preflight": {
+    "seriesGuardCases": 9,
+    "chapterGuardCases": 8
+  },
+  "session": {
+    "id": "3693dc55c20b49c18702a07f8c06ab4f",
+    "item": "a972537fb8f4156e545bb40646c7352b",
+    "beforeTicks": 12780000,
+    "targetTicks": 1800000000,
+    "landedTicks": 1800000000,
+    "resumedTicks": 1800010000,
+    "lastTicks": 1831000000,
+    "advanceTicks": 30990000
+  },
+  "focus": "Independently parsed actual series card, Opening/0:00 then Part Two/3:00 focused, owned, enabled and clickable XML nodes; runtime PASS.",
+  "crash": {
+    "preinstallBytes": 20616,
+    "preinstallClearedBytes": 0,
+    "posttestBytes": 0,
+    "finalBytes": 0,
+    "preinstallFatalProcess": "com.android.systemui"
+  },
+  "limits": "Normal-duration installed synthetic TV scenario only. Server-reported exact position, not frame-accurate decoder output. No dynamic-duration change, phone, all D-pad paths, newer color candidate package, physical or release acceptance."
+}
