@@ -107,9 +107,11 @@ private val KNOWN_EDGE_TYPES =
 
 /** Normalises a stored `#RRGGBB` or `#AARRGGBB` colour to mpv's `#AARRGGBB`, else [fallback]. */
 internal fun mpvColor(value: String?, fallback: String): String {
-    val hex = value?.trim()?.removePrefix("#") ?: return fallback
+    val trimmed = value?.trim() ?: return fallback
+    if (!trimmed.startsWith('#')) return fallback
+    val hex = trimmed.substring(1)
     if (hex.length != 6 && hex.length != 8) return fallback
-    if (hex.any { Character.digit(it, 16) < 0 }) return fallback
+    if (hex.any { it !in '0'..'9' && it !in 'A'..'F' && it !in 'a'..'f' }) return fallback
     return "#" + (if (hex.length == 6) "FF$hex" else hex).uppercase()
 }
 

@@ -119,6 +119,18 @@ class MpvSubtitleOptionsTest {
         assertEquals("#FF000000", mpvColor(null, "#FF000000"))
     }
 
+    @Test
+    fun `colour grammar matches the shared caption parser`() {
+        val fallback = "#FF000000"
+        for (malformed in listOf("FFFFFF", "80FFFFFF", "#+12345", "#-12345",
+            "#+1234567", "#-1234567", "#１２３４５６", "#１２３４５６７８", "#١٢٣٤٥٦", "#１２abＣＤ")) {
+            assertEquals(fallback, mpvColor(malformed, fallback), malformed)
+        }
+        assertEquals("#FFABCDEF", mpvColor("  #abcdef  ", fallback))
+        assertEquals("#80ABCDEF", mpvColor("\t#80aBcDeF\n", fallback))
+        assertEquals("#00000000", mpvColor("#00000000", fallback))
+    }
+
     // #833: switching the override on during playback lost the bottom ASS cue, because mpv
     // rebuilt the track from the latest subtitle packet only.
     @Test
