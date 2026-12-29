@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "8472c2f36281bfadadb29899135f0b6ddd54e97d",
+  "tree": "2089e2e5c46651c41bf730da69904103c062079d",
+  "parents": [
+    "9bc3e8319ed1b2ee15d92add03a6648786732758",
+    "1f0ee3b512b482a0d8c958381607169d67ffa615"
+  ],
+  "workflow": "68046257b02790aa4a9f32c1c714ca522034d645",
+  "run": 52486591483,
+  "job": 162374067391,
+  "artifact": {
+    "id": 18130122035,
+    "bytes": 5154,
+    "sha256": "5f1cec0bcbd1429e9e00546d04770ceef1d1b20f3d190273791d5a906973cffa",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 0.233
+  },
+  "actual_tasks": [
+    ":application:compileKotlin",
+    ":application:test"
+  ],
+  "build": "SUCCESSFUL in 2m11s",
+  "scope": "Queue-known unfinished version IDs retained on source read failure and deduplicated with persisted partial IDs using fake ports; underlying real downloader DB failure or atomic concurrent persistence not qualified."
+}
