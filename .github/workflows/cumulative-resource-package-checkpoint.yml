@@ -1,0 +1,164 @@
+name: Cumulative optimized phone and TV package checkpoint
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cumulative-resource-package-checkpoint.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: dd30095cf011706e97286b3b5ff4f20a425dc8ab
+    steps:
+      - name: Pin exact cumulative source and scoped predecessor evidence
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52485273290 | jq -e '.id==52485273290 and .head_sha=="f034abf6deaa5a2f4b0a159feb5c1a6f7b02c58a" and .path==".github/workflows/phone-downloaded-offline-runtime.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52485273290.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52485273290/artifacts | jq -e 'any(.artifacts[]; .id==18129054437 and .size_in_bytes==53329 and .digest=="sha256:5529d8d4a07de63cb7cc9a47094b37f7eec55d41519c7acb1203cb1372259e15")' > evidence/artifact-18129054437.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52485920362 | jq -e '.id==52485920362 and .head_sha=="1483208a9c34d4bb7b8883d12b3efde87c5da500" and .path==".github/workflows/download-batch-deduplication.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52485920362.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52485920362/artifacts | jq -e 'any(.artifacts[]; .id==18128449144 and .size_in_bytes==5155 and .digest=="sha256:83b85a643a090a5b33fe499b7003a447f3f435dd1bf3f55106e5f54528cdc5d5")' > evidence/artifact-18128449144.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52486591483 | jq -e '.id==52486591483 and .head_sha=="68046257b02790aa4a9f32c1c714ca522034d645" and .path==".github/workflows/download-remove-restored-versions.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52486591483.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52486591483/artifacts | jq -e 'any(.artifacts[]; .id==18130122035 and .size_in_bytes==5154 and .digest=="sha256:5f1cec0bcbd1429e9e00546d04770ceef1d1b20f3d190273791d5a906973cffa")' > evidence/artifact-18130122035.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52488139859 | jq -e '.id==52488139859 and .head_sha=="5b287f9e93b0993a42ce2e0ef0f3ba7807313916" and .path==".github/workflows/tmdb-artwork-bounded-read.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52488139859.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52488139859/artifacts | jq -e 'any(.artifacts[]; .id==18129529708 and .size_in_bytes==4625 and .digest=="sha256:f905988c36385571ef34a161ef1b732b858da6141f7582ea64c3f6db488a0813")' > evidence/artifact-18129529708.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52488994900 | jq -e '.id==52488994900 and .head_sha=="dcc2ade78c2a4160262e560921b2d82db86363a6" and .path==".github/workflows/home-cache-bounded-disk.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52488994900.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52488994900/artifacts | jq -e 'any(.artifacts[]; .id==18130623058 and .size_in_bytes==5988 and .digest=="sha256:40bfb62234ddc95a63c9bc7762293aadc4fec6c5b4a882577c22058a40dbc7ee")' > evidence/artifact-18130623058.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52489828731 | jq -e '.id==52489828731 and .head_sha=="b6e82e9a4c6a7c1667c8c254443bd0695804d42e" and .path==".github/workflows/ratings-cache-bounded-entry.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52489828731.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52489828731/artifacts | jq -e 'any(.artifacts[]; .id==18132335332 and .size_in_bytes==4880 and .digest=="sha256:8d76054050e7557b614f1f207d7e12a073cbcf07df2f2c2ac529adbf28f14fb7")' > evidence/artifact-18132335332.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52490624547 | jq -e '.id==52490624547 and .head_sha=="33c6deb8d905aed348e5fde4e474be388e8c630c" and .path==".github/workflows/device-subtitle-budget-admission.yml" and .status=="completed" and .conclusion=="success"' > evidence/gate-52490624547.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52490624547/artifacts | jq -e 'any(.artifacts[]; .id==18132700661 and .size_in_bytes==7124 and .digest=="sha256:b16e9663cd32aebfd3b3c6b94cbdc06aa719aac90662ddf03acfb05f0e7f67fa")' > evidence/artifact-18132700661.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=13 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/device-subtitle-budget-admission
+          test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
+          git -C project checkout --detach "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 93e623809831f5200f4186d1bb3121a3662ff6fa
+          test "$(git -C project rev-parse HEAD~12)" = 2a9a3c3f38250407093154b290f46b1e5c880ab8
+          test "$(git -C project rev-parse HEAD~12^{tree})" = 3ad49d230ee7a375b328e3692688c599c8d63108
+          git -C project rev-parse HEAD HEAD^{tree} HEAD~12 > evidence/source.txt
+          git -C project log --format='%H' HEAD~12..HEAD > evidence/commits.txt
+          git -C project diff --name-only HEAD~12 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCancelTest.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCharacterisationTest.kt' 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCache.kt' 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCacheTest.kt' 'upstream/ephyra/modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/home/HomeCache.kt' 'upstream/ephyra/modes/film/src/test/java/dev/jdtech/jellyfin/film/presentation/home/HomeCacheDiskTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt' 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt' 'upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCache.kt' 'upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCacheTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt')" = 6e432ffe5251c4dc970ca95d2f9b82f5b4292039
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCancelTest.kt')" = 55006b447f59bc3ebd36fbce8149e176bf07eb9b
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCharacterisationTest.kt')" = 6f54580b2bd7921d8fae17ee2f3eca9af4b9c0af
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCache.kt')" = 21a8b867d07a1fd2fa7781a9383916f78e7ce6bc
+          test "$(git -C project hash-object 'upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCacheTest.kt')" = 5826b9fbd817ec791dc989510ed21b087ab59d44
+          test "$(git -C project hash-object 'upstream/ephyra/modes/film/src/main/java/dev/jdtech/jellyfin/film/presentation/home/HomeCache.kt')" = 9c2daa633151d80f29e7c4c602ed2306048f887f
+          test "$(git -C project hash-object 'upstream/ephyra/modes/film/src/test/java/dev/jdtech/jellyfin/film/presentation/home/HomeCacheDiskTest.kt')" = f79b18ace057d6874047ee46b27df92028a17899
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitles.kt')" = 6a50b29edbea6101176bfd00c967ec0418f8c467
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/test/java/dev/jdtech/jellyfin/player/local/domain/DeviceSubtitlesTest.kt')" = 62c83552818436fd41c32c45b2c05e056d997f1e
+          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/main/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCache.kt')" = b78582e46b7fe6ac5f7d4271a152789e1d029d76
+          test "$(git -C project hash-object 'upstream/ephyra/ratings/mdblist/src/test/java/dev/jdtech/jellyfin/ratings/mdblist/FileRatingsCacheTest.kt')" = a83bf30a18ef9279a29d32c9ebce97103ace698e
+          for app in phone tv; do
+            grep -F 'isMinifyEnabled = true' "project/upstream/ephyra/app/$app/build.gradle.kts"
+            grep -F 'isShrinkResources = true' "project/upstream/ephyra/app/$app/build.gradle.kts"
+          done
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Assemble both optimized unsigned variants in one Gradle invocation
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD BETA_BUILD
+          test ! -e keystore.properties
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:phone:assembleLibreRelease :app:tv:assembleLibreRelease 2>&1 | tee ../../../evidence/build.txt
+          grep -F 'BUILD SUCCESSFUL' ../../../evidence/build.txt
+          for app in phone tv; do
+            test -s "app/$app/build/outputs/mapping/libreRelease/mapping.txt"
+            sha256sum "app/$app/build/outputs/mapping/libreRelease/mapping.txt" > "../../../evidence/$app-mapping.sha256"
+          done
+          git diff --exit-code
+      - name: Measure eight ABI packages and verify packaged notice and alignment
+        run: |
+          set -euo pipefail
+          export AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          python3 - <<'PY'
+          import hashlib,json,os,re,subprocess,zipfile
+          from pathlib import Path
+          abis={"arm64-v8a","armeabi-v7a","x86","x86_64"}
+          key="e0deb79316377348046c5a35d1eba645"
+          expected_hash="996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1"
+          expected_refs={f"org.jellyfin.sdk:{n}" for n in ("jellyfin-api","jellyfin-api-jvm","jellyfin-api-okhttp","jellyfin-api-okhttp-jvm","jellyfin-core","jellyfin-core-android","jellyfin-model","jellyfin-model-jvm")}
+          def category(n):
+              if re.fullmatch(r"classes[0-9]*\.dex",n): return "dex"
+              if n.startswith("lib/"): return "native"
+              if n.startswith("assets/"): return "assets"
+              if n.startswith("res/") or n=="resources.arsc": return "resources"
+              return "other"
+          reports={}
+          for app in ("phone","tv"):
+              found={}
+              root=Path("project/upstream/ephyra/app",app,"build/outputs/apk/libre/release")
+              for apk in sorted(root.rglob("*.apk")):
+                  badging=subprocess.check_output([os.environ["AAPT"],"dump","badging",str(apk)],text=True)
+                  pkg=re.search(r"(?m)^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'",badging)
+                  abi=re.search(r"(?m)^native-code: '([^']+)'[ \t]*$",badging)
+                  assert pkg and pkg[1]=="com.decopa.erkvision" and abi and abi[1] in abis,(app,apk)
+                  name=abi[1]
+                  assert name not in found,(app,name)
+                  subprocess.run([str(Path(os.environ["AAPT"]).with_name("zipalign")),"-c","-P","16","4",str(apk)],check=True)
+                  with zipfile.ZipFile(apk) as z:
+                      entries=z.infolist()
+                      assert len(entries)==len({e.filename for e in entries}) and z.testzip() is None
+                      sizes={k:{"compressed":0,"uncompressed":0} for k in ("dex","native","assets","resources","other")}
+                      libs={}
+                      candidates=[]
+                      for e in entries:
+                          if e.is_dir(): continue
+                          c=category(e.filename)
+                          sizes[c]["compressed"]+=e.compress_size
+                          sizes[c]["uncompressed"]+=e.file_size
+                          if c=="native":
+                              assert e.filename.startswith(f"lib/{name}/"),e.filename
+                              libs[e.filename]=e.file_size
+                          if c in ("dex","native"): continue
+                          with z.open(e) as f:
+                              prefix=f.read(256)
+                              if not prefix.lstrip().startswith(b"{"): continue
+                              try: obj=json.loads(prefix+f.read())
+                              except (UnicodeError,ValueError): continue
+                          if isinstance(obj,dict) and isinstance(obj.get("libraries"),list) and isinstance(obj.get("licenses"),dict):
+                              candidates.append((e.filename,obj))
+                      assert sizes["dex"]["uncompressed"]>0 and f"lib/{name}/liberkvision_archive_fd.so" in libs
+                      assert len(candidates)==1,(app,name,[p for p,_ in candidates])
+                      notice_path,notice=candidates[0]
+                      license_entry=notice["licenses"].get(key)
+                      assert isinstance(license_entry,dict) and isinstance(license_entry.get("content"),str)
+                      digest=hashlib.sha256(license_entry["content"].encode()).hexdigest()
+                      refs=sorted({lib["uniqueId"] for lib in notice["libraries"] if key in lib.get("licenses",[])})
+                      assert digest==expected_hash and set(refs)==expected_refs,(app,name,digest,refs)
+                  with apk.open("rb") as f: sha=hashlib.file_digest(f,"sha256").hexdigest()
+                  found[name]={"package":pkg[1],"version_code":pkg[2],"version_name":pkg[3],"bytes":apk.stat().st_size,"sha256":sha,"entries":len(entries),"components":sizes,"native_libraries":libs,"notice_path":notice_path,"lgpl_text_sha256":digest,"lgpl_references":refs,"alignment_verified":True}
+                  Path(f"evidence/{app}-{name}-badging.txt").write_text(badging)
+              assert set(found)==abis,(app,found.keys())
+              assert len({(v["version_code"],v["version_name"]) for v in found.values()})==1
+              reports[app]=found
+          out={"source":os.environ["SOURCE_SHA"],"packages":reports,"count":sum(map(len,reports.values())),"limits":"Optimized unsigned package assembly, size, ABI, CRC, 16KiB native alignment and packaged notice only; no installed runtime, measured RAM/CPU or release acceptance. No APK binaries uploaded."}
+          Path("evidence/package-checkpoint.json").write_text(json.dumps(out,indent=2)+"\n")
+          print(json.dumps({a:{k:v["bytes"] for k,v in p.items()} for a,p in reports.items()},indent=2))
+          PY
+      - name: Preserve measurement evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cumulative-resource-package-checkpoint-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
