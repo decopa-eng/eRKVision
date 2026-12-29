@@ -18,6 +18,7 @@ import dev.jdtech.jellyfin.domain.catalog.model.ItemSource
 import dev.jdtech.jellyfin.domain.catalog.model.ItemSourceType
 import dev.jdtech.jellyfin.domain.catalog.model.MediaStream
 import dev.jdtech.jellyfin.domain.catalog.model.MediaStreamType
+import dev.jdtech.jellyfin.domain.catalog.model.Movie
 import dev.jdtech.jellyfin.domain.common.model.MediaSourceId
 import dev.jdtech.jellyfin.domain.common.model.MediaStreamId
 import dev.jdtech.jellyfin.domain.common.model.asString
@@ -44,6 +45,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -410,6 +412,61 @@ class ResumeOwnPartialTest {
         assertEquals(emptyList(), database.getMediaStreamsBySourceId(firstSource))
         val start = downloader.downloadItem(item, resumeDownloadId = SECOND_ID)
         assertEquals(SECOND_ID, assertIs<DownloadStart.Started>(start).downloadId)
+    }
+
+    @Test
+    fun `mismatched item cannot cancel an existing transfer`(): Unit = runBlocking {
+        val item = onePartial() as Movie
+        assertEquals(FIRST_ID, assertIs<DownloadStart.Started>(
+            downloader.downloadItem(item, resumeDownloadId = FIRST_ID),
+        ).downloadId)
+        val file = File(database.getSources(movieId).single().path)
+        assertNotNull(engine.snapshot(FIRST_ID))
+
+        downloader.cancelDownload(
+            item.copy(id = "00000000-0000-0000-0000-000000000041".toItemId()),
+            FIRST_ID,
+        )
+
+        assertNotNull(engine.snapshot(FIRST_ID))
+        assertNotNull(database.getMovieOrNull(movieId))
+        assertEquals(listOf(firstSource), partialIds())
+        assertTrue(file.exists())
+        downloader.cancelDownload(item, FIRST_ID)
+        assertNull(engine.snapshot(FIRST_ID))
+    }
+
+    @Test
+    fun `ambiguous restored transfer id does not select an arbitrary version to cancel`(): Unit = runBlocking {
+        storeTwoPartials()
+        val item = downloader.getActiveDownloads().first().item
+        assertEquals(FIRST_ID, assertIs<DownloadStart.Started>(
+            downloader.downloadItem(item, resumeDownloadId = FIRST_ID),
+        ).downloadId)
+        val second = database.getSources(movieId).single { it.id == secondSource }
+        database.insertSource(second.copy(downloadId = FIRST_ID))
+
+        downloader.cancelDownload(item, FIRST_ID)
+
+        assertNotNull(engine.snapshot(FIRST_ID))
+        assertEquals(setOf(firstSource, secondSource), partialIds().toSet())
+        assertTrue(database.getSources(movieId).all { File(it.path).exists() })
+        engine.cancel(FIRST_ID)
+    }
+
+    @Test
+    fun `cancelling a transfer whose row disappeared still stops its engine task`(): Unit = runBlocking {
+        val item = onePartial()
+        assertEquals(FIRST_ID, assertIs<DownloadStart.Started>(
+            downloader.downloadItem(item, resumeDownloadId = FIRST_ID),
+        ).downloadId)
+        assertNotNull(engine.snapshot(FIRST_ID))
+        database.deleteSource(firstSource)
+
+        downloader.cancelDownload(item, FIRST_ID)
+
+        assertNull(engine.snapshot(FIRST_ID))
+        assertNotNull(database.getMovieOrNull(movieId))
     }
 
     private suspend fun storeSubtitlePartials(firstPath: File? = null) {
