@@ -103,22 +103,37 @@ def configure_notification_fixture():
 
 
 def media_state(raw):
-    # Only use the tested package's unique active media-session block. Do not
-    # mistake a different package's playing state for actual local playback.
+    # Android 15 renders symbolic states such as PLAYING(3); older versions
+    # render the number alone. Only a unique owned active session is eligible.
+    names = ("NONE", "STOPPED", "PAUSED", "PLAYING", "FAST_FORWARDING",
+             "REWINDING", "BUFFERING", "ERROR", "CONNECTING",
+             "SKIPPING_TO_PREVIOUS", "SKIPPING_TO_NEXT", "SKIPPING_TO_QUEUE_ITEM")
     boundaries = list(re.finditer(r"(?m)^[ \t]*package=([^\s]+)[ \t]*$", raw))
-    states = []
+    active = []
     for i, match in enumerate(boundaries):
         if match.group(1) != P:
             continue
         block = raw[match.end():boundaries[i+1].start() if i+1 < len(boundaries) else len(raw)]
-        if not re.search(r"(?m)^\s*active=true\s*$", block):
-            continue
-        found = re.findall(r"state=PlaybackState\s*\{state=(\d+),\s*position=(-?\d+),", block)
-        if len(found) == 1:
-            state, pos = map(int, found[0])
-            if pos >= 0:
-                states.append((state, pos))
-    return states[0] if len(states) == 1 else None
+        flags = re.findall(r"(?m)^[ \t]*active=(true|false)[ \t]*$", block)
+        if flags == ["true"]:
+            active.append(block)
+        elif flags != ["false"]:
+            return None
+    if len(active) != 1:
+        return None
+    found = re.findall(
+        r"(?m)^[ \t]*state=PlaybackState[ \t]*\{state=(?:(?P<label>[A-Z_]+)\((?P<named>\d+)\)|(?P<numeric>\d+)),[ \t]*position=(?P<position>-?\d+),",
+        active[0],
+    )
+    if len(found) != 1:
+        return None
+    label, named, numeric, position = found[0]
+    state, pos = int(named or numeric), int(position)
+    if not 0 <= state < len(names) or pos < 0:
+        return None
+    if label and label != names[state]:
+        return None
+    return state, pos
 
 
 def isolation(name):
