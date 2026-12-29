@@ -1,4 +1,4 @@
-# Work-package evidence checkpoint — revision 713
+# Work-package evidence checkpoint — revision 714
 
 Date: 2026-12-29. Canonical execution plan and feature scope remain controlling. This is a current traceability index, not a new acceptance database. Base main at review 2df0698388cc11b89dff35985200fa1b42046497; latest component-qualified cumulative source 8e015d303c6fbb051f84f3c28f614d2bf77ac941, position setting wiring independently inspected in phone PlayerActivity, TV PlayerScreen, common Exo SubtitleView mapper and MPV live option observer (27-case subtitle position receipt: SOFTWARE_QUALIFIED). Installed synthetic episode acceptance on 607f977b remains separately scoped.
 
