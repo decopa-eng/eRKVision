@@ -2274,9 +2274,6 @@ constructor(
 
     private fun chapterDurationMs(): Long? = player.duration.takeIf { it != C.TIME_UNSET }
 
-    private fun getCurrentChapterIndex(): Int? =
-        ChapterNavigation.currentIndex(getChapters(), player.currentPosition, chapterDurationMs(), PlayerChapter::startPosition)
-
     private fun getNextChapterIndex(): Int? =
         ChapterNavigation.nextIndex(getChapters(), player.currentPosition, chapterDurationMs(), PlayerChapter::startPosition)
 
