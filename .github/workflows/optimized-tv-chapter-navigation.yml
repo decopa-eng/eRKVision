@@ -1,0 +1,211 @@
+name: Optimized TV actual chapter navigation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/optimized-tv-chapter-navigation.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      SOURCE_SHA: c472e3116cbe033be6fce8ca5f53a029494a8fc6
+      ANDROID_SERIAL: emulator-5554
+      EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
+      EPHYRA_TEST_SERVER_PORT: '8096'
+      EPHYRA_TEST_SERVER_IMAGE: jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+    steps:
+      - name: Pin qualified chapter source and isolated harness
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52529841257 | jq -e '.id==52529841257 and .head_sha=="49d1581f5a56af95936c9c43ce824722614bb85d" and .path==".github/workflows/chapter-timestamp-navigation.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52529841257/artifacts | jq -e 'any(.artifacts[]; .id==18148029456 and .size_in_bytes==9820 and .digest=="sha256:bf1e4870e9083095806d3787d8f79b85162365e7572dd6fb2bfa31d888d2087e")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/chapter-live-duration
+          test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
+          git -C project checkout --detach "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = 7da6b71d1224723b0c9aabd2023164ab41c31030
+          test "$(git -C project rev-parse HEAD^)" = c15f01be10f5e27de4cf5e27d0e43c13de8be83a
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
+          grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/tv/build.gradle.kts
+          grep -F 'isShrinkResources = true' project/upstream/ephyra/app/tv/build.gradle.kts
+          git init harness
+          timeout 180 git -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 37d4111f83114bf1c30d07ee004d503f9203732f
+          git -C harness checkout --detach FETCH_HEAD
+          test "$(git -C harness rev-parse HEAD)" = 37d4111f83114bf1c30d07ee004d503f9203732f
+          test "$(git -C harness hash-object 'ci/boot-android-emulator.sh')" = 152568247066b1c4b5499edfa36c4f566d891ea4
+          test "$(git -C harness hash-object 'ci/jellyfin-cross-device-smoke.py')" = 9399c207d729d4327977e86cf2e0086a5fb06777
+          test "$(git -C harness hash-object 'ci/jellyfin-phone-smoke.py')" = 0254a452a41fbd49e038554a332b3eabdc09c56e
+          test "$(git -C harness hash-object 'ci/jellyfin-tv-smoke.py')" = d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10
+          test "$(git -C harness hash-object 'ci/phone-profile-smoke.py')" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
+          test "$(git -C harness hash-object 'ci/prepare-jellyfin-chapter-fixture.py')" = cc3ba3b82574d14ba462b1a165c3ea02ad3dae2e
+          test "$(git -C harness hash-object 'ci/prepare-tv-emulator.sh')" = 1317e7313f75ebdd482caa155a58216a46f28702
+          test "$(git -C harness hash-object 'ci/tv-profile-smoke.py')" = 15de8aa72407efc001b7a006c6dda2e5ccba6639
+          test "$(git -C harness hash-object 'ci/optimized-tv-watch-next-provider-smoke.py')" = 82a9d3064961f3cda91be8ab1ab094bf23843a6e
+          test "$(git -C harness hash-object 'ci/optimized-tv-chapter-navigation-runtime.py')" = 94684b824b7e3a371771d4f1b9f500533145f88d
+          printf '%s\n' 37d4111f83114bf1c30d07ee004d503f9203732f 152568247066b1c4b5499edfa36c4f566d891ea4 9399c207d729d4327977e86cf2e0086a5fb06777 0254a452a41fbd49e038554a332b3eabdc09c56e d8f50ac2c1ef23fce26dd696a27c41b03fdfdc10 04b3bb9c39fb8243eac0592758d9a5de22f827cf cc3ba3b82574d14ba462b1a165c3ea02ad3dae2e 1317e7313f75ebdd482caa155a58216a46f28702 15de8aa72407efc001b7a006c6dda2e5ccba6639 82a9d3064961f3cda91be8ab1ab094bf23843a6e 94684b824b7e3a371771d4f1b9f500533145f88d > evidence/harness.txt
+          python3 -m py_compile harness/ci/prepare-jellyfin-chapter-fixture.py harness/ci/optimized-tv-chapter-navigation-runtime.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("harness/ci/phone-profile-smoke.py")
+          s=p.read_text()
+          old='PACKAGE = "com.decopa.erkvision.debug"'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'PACKAGE = "com.decopa.erkvision"'))
+          PY
+          echo "EPHYRA_TEST_SERVER_DIR=$RUNNER_TEMP/erkvision-live-jellyfin" >> "$GITHUB_ENV"
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Discover compatible Android TV image and ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager --list > "$RUNNER_TEMP/sdk-list.txt"
+          python3 - <<'PY'
+          import os, pathlib, re
+          catalog = pathlib.Path(os.environ["RUNNER_TEMP"], "sdk-list.txt").read_text()
+          candidates = []
+          for api, tag, abi in re.findall(r'system-images;android-(\d+);(android-tv|google-tv);(x86_64)(?=\s|\|)', catalog):
+              if 28 <= int(api) <= 37:
+                  candidates.append((abi == "x86_64", int(api), tag, abi))
+          if not candidates:
+              print("TV catalog lines:", *[s for s in catalog.splitlines() if "android-tv" in s or "google-tv" in s], sep="\n")
+              raise SystemExit("No compatible Android TV image in SDK catalog")
+          _, api, tag, abi = max(candidates)
+          image = f"system-images;android-{api};{tag};{abi}"
+          print("Selected:", image)
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              print(f"TV_IMAGE={image}\nTV_ABI={abi}", file=out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(f"TV emulator image: {image}", file=out)
+          PY
+      - name: Boot fresh TV before product assembly
+        run: |
+          set -euo pipefail
+          ldconfig -p > "$RUNNER_TEMP/ldconfig.txt"
+          if ! grep -Fq 'libpulse.so.0 (libc6,x86-64)' "$RUNNER_TEMP/ldconfig.txt"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          bash harness/ci/boot-android-emulator.sh "$TV_IMAGE" erkvision-tv-chapter
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash harness/ci/prepare-tv-emulator.sh
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          test "$(adb shell am get-current-user | tr -d '\r')" = 0
+          adb shell pm list features | grep -Fx 'feature:android.software.leanback'
+          printf '%s\n' "$TV_IMAGE" > evidence/tv-image.txt
+          test -z "$(adb shell pm path com.decopa.erkvision | tr -d '\r')"
+          timeout 20 adb logcat -b crash -d > evidence/preproduct-crash.txt
+          adb logcat -c
+      - name: Prepare and start isolated synthetic Jellyfin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a project/upstream/ephyra/tools/test-server fixture
+          python3 harness/ci/prepare-jellyfin-chapter-fixture.py fixture
+          bash -n fixture/setup.sh
+          python3 -m py_compile fixture/configure.py
+          docker pull "$EPHYRA_TEST_SERVER_IMAGE"
+          digest="$(docker image inspect "$EPHYRA_TEST_SERVER_IMAGE" --format '{{index .RepoDigests 0}}')"
+          [[ "$digest" =~ ^jellyfin/jellyfin@sha256:[0-9a-f]{64}$ ]]
+          export EPHYRA_TEST_SERVER_IMAGE="$digest"
+          echo "Resolved server image: $digest" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$digest" > evidence/server-image.txt
+          bash fixture/setup.sh up
+          test "$(docker inspect -f '{{range (index .HostConfig.PortBindings "8096/tcp")}}{{.HostIp}}:{{.HostPort}}{{end}}' "$EPHYRA_TEST_SERVER_NAME")" = '127.0.0.1:8096'
+          python3 fixture/user.py add contract --no-password
+          python3 - <<'PY'
+          import json, os, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8096/System/Info/Public", timeout=10) as response:
+              info = json.load(response)
+          assert info["StartupWizardCompleted"] is True
+          assert info["ProductName"] == "Jellyfin Server"
+          version = info["Version"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Jellyfin version: {version}\n")
+          PY
+      - name: Require actual chapter metadata before assembling APK
+        run: |
+          set -euo pipefail
+          timeout 180 python3 harness/ci/optimized-tv-chapter-navigation-runtime.py --preflight | tee evidence/preflight.txt
+          grep -Fx 'PASS chapter-only server metadata preflight' evidence/preflight.txt
+          jq -e 'length==2 and all(.[]; (.chapters | map(.ticks)) == [0,600000000,1800000000,3000000000])' evidence/chapter-catalog.json
+      - name: Build once and sign only the x86_64 fixture with a disposable key
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD BETA_BUILD
+          test ! -e keystore.properties
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' 'cmake;3.22.1'
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:tv:assembleLibreRelease 2>&1 | tee ../../../evidence/assembly.txt
+          test -s app/tv/build/outputs/mapping/libreRelease/mapping.txt
+          sha256sum app/tv/build/outputs/mapping/libreRelease/mapping.txt > ../../../evidence/r8-mapping.sha256
+          work="$RUNNER_TEMP/tv-chapter-runtime"
+          mkdir -m 700 "$work"
+          trap 'rm -f "$work/fixture.p12"' EXIT
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias fixture -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable TV Chapter CI" >/dev/null 2>&1
+          mapfile -t apks < <(find app/tv/build/outputs/apk/libre/release -name '*x86_64*.apk')
+          test "${#apks[@]}" -eq 1
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          bt="$(dirname "$aapt")"
+          "$bt/zipalign" -c -P 16 4 "${apks[0]}"
+          sha256sum "${apks[0]}" > ../../../evidence/unsigned-apk.sha256
+          "$bt/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/tv.apk" "${apks[0]}"
+          "$bt/apksigner" verify --verbose --print-certs "$work/tv.apk" > ../../../evidence/signer.txt
+          "$aapt" dump badging "$work/tv.apk" > ../../../evidence/badging.txt
+          grep -F "package: name='com.decopa.erkvision' versionCode='2110101' versionName='2.11.1'" ../../../evidence/badging.txt
+          grep -Fx "native-code: 'x86_64'" ../../../evidence/badging.txt
+          sha256sum "$work/tv.apk" > ../../../evidence/signed-apk.sha256
+      - name: Verify installed signed TV APK
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/tv-chapter-runtime"
+          adb install "$work/tv.apk"
+          remote="$(adb shell pm path com.decopa.erkvision | tr -d '\r' | sed -n 's/^package://p')"
+          test -n "$remote"
+          test "$(printf '%s\n' "$remote" | wc -l)" -eq 1
+          adb pull "$remote" "$work/installed.apk"
+          test "$(sha256sum "$work/installed.apk" | cut -d ' ' -f1)" = "$(sha256sum "$work/tv.apk" | cut -d ' ' -f1)"
+          sha256sum "$work/installed.apk" > evidence/installed-apk.sha256
+      - name: Verify actual chapter D-pad selection and same episode playback
+        run: |
+          set -euo pipefail
+          timeout 900 python3 harness/ci/optimized-tv-chapter-navigation-runtime.py | tee evidence/runtime.txt
+          grep -Fx 'PASS actual TV chapter D-pad selection and same episode progression' evidence/runtime.txt
+          jq -e '.chapter=="Part Two" and .target_ticks==1800000000 and .before_ticks<600000000 and .landed_ticks>=1780000000 and .landed_ticks<=1820000000 and .same_item and .same_session and .dpad_selection and .advance_ticks>=30000000' evidence/tv-chapter-navigation.json
+          timeout 20 adb logcat -b crash -d > evidence/posttest-crash.txt
+          test ! -s evidence/posttest-crash.txt
+      - name: Clean disposable fixtures
+        if: always()
+        run: |
+          mkdir -p evidence
+          timeout 20 adb logcat -b crash -d > evidence/crash.txt 2>&1 || true
+          adb emu kill || true
+          if docker container inspect "$EPHYRA_TEST_SERVER_NAME" >/dev/null 2>&1; then
+            docker rm -f "$EPHYRA_TEST_SERVER_NAME"
+          fi
+          rm -rf "$RUNNER_TEMP/tv-chapter-runtime"
+      - name: Preserve only synthetic reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: optimized-tv-chapter-navigation-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
