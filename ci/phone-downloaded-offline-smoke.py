@@ -1,0 +1,186 @@
+"""Installed phone: download authorized synthetic media, restart, isolate Android networking, play.
+
+No private storage access, injected database rows, owner credentials, or root.
+Run only on the disposable CI emulator with the pinned loopback Jellyfin fixture.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+assert os.environ.get("CI") == "true" and os.environ.get("ANDROID_SERIAL") == "emulator-5554"
+legacy = runpy.run_path(str(Path(__file__).with_name("optimized-phone-subtitle-session-smoke.py")),
+                        run_name="offline_helpers")
+h, adb, tree, until, edit, foreground, press, action = (legacy[k] for k in
+    ("h", "adb", "tree", "until", "edit", "foreground", "press", "action"))
+P = h["PACKAGE"]
+assert P == "com.decopa.erkvision"
+E = Path("evidence")
+SEARCH = ("Search movies and TV shows", "Film ve Dizileri ara", "Search", "Ara")
+DOWNLOADS = ("Downloads", "İndirilenler")
+PLAY = ("Play", "Oynat")
+TITLE = h["TITLE"]
+
+
+def owned(values, seconds=60):
+    press(until(lambda: action(tree(), values), "owned action " + repr(values), seconds))
+
+
+def labels(root, values):
+    return legacy["labels"](root, values)
+
+
+def snapshot(name, root):
+    (E / (name + ".xml")).write_bytes(ET.tostring(root, encoding="utf-8"))
+
+
+def media_state(raw):
+    # Only use the tested package's unique active media-session block. Do not
+    # mistake a different package's playing state for actual local playback.
+    boundaries = list(re.finditer(r"(?m)^[ \t]*package=([^\s]+)[ \t]*$", raw))
+    states = []
+    for i, match in enumerate(boundaries):
+        if match.group(1) != P:
+            continue
+        block = raw[match.end():boundaries[i+1].start() if i+1 < len(boundaries) else len(raw)]
+        if not re.search(r"(?m)^\s*active=true\s*$", block):
+            continue
+        found = re.findall(r"state=PlaybackState\s*\{state=(\d+),\s*position=(-?\d+),", block)
+        if len(found) == 1:
+            state, pos = map(int, found[0])
+            if pos >= 0:
+                states.append((state, pos))
+    return states[0] if len(states) == 1 else None
+
+
+def isolation(name):
+    plane = adb("shell", "settings", "get", "global", "airplane_mode_on").stdout.strip()
+    wifi = adb("shell", "settings", "get", "global", "wifi_on").stdout.strip()
+    connectivity = adb("shell", "dumpsys", "connectivity", timeout=30).stdout
+    (E / (name + "-connectivity.txt")).write_text(connectivity)
+    # Fail closed rather than treating an unavailable/unknown network dump as offline.
+    default = re.findall(r"(?im)^[ \t]*Active default network:[ \t]*(\S+)[ \t]*$", connectivity)
+    if plane != "1" or wifi != "0" or [s.lower() for s in default] != ["none"]:
+        return False
+    server = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}",
+        os.environ["EPHYRA_TEST_SERVER_NAME"]], text=True, capture_output=True, timeout=15, check=True)
+    return server.stdout.strip() == "false"
+
+
+def run():
+    assert adb("shell", "getprop", "ro.kernel.qemu").stdout.strip() == "1"
+    assert adb("shell", "getprop", "ro.build.version.sdk").stdout.strip() == "35"
+    assert adb("shell", "getprop", "ro.product.cpu.abi").stdout.strip() == "x86_64"
+    assert os.environ["EPHYRA_TEST_SERVER_NAME"] == "erkvision-contract-jellyfin"
+    obs = h["api_observer"]()
+    users = [u for u in obs("/Users") if u["Name"] == h["USERNAME"]]
+    assert len(users) == 1 and not users[0]["Policy"]["IsAdministrator"]
+    assert users[0]["Policy"]["EnableContentDownloading"] is True
+    items = [i for i in obs("/Items?recursive=true&includeItemTypes=Movie&searchTerm=Long%20Movie")["Items"]
+             if i["Name"] == TITLE]
+    assert len(items) == 1 and items[0]["RunTimeTicks"] > 2_400_000_000
+    h["launch_jellyfin_household"]()
+    owned(("Jellyfin modunu aç",))
+    owned(("Continue", "Devam et"))
+    # Existing helper navigates the known fixture's server setup and account.
+    route = h["tap_any"](("Not now", "Şimdi değil", "Add server", "Sunucu ekle"))
+    if route in ("Not now", "Şimdi değil"):
+        owned(("Add server", "Sunucu ekle"))
+    edit(0, "http://10.0.2.2:8096")
+    h["hide_ime_if_visible"]()
+    owned(("Connect", "Bağlan"))
+    owned(("Add user", "Kullanıcı ekle"))
+    edit(0, h["USERNAME"])
+    h["hide_ime_if_visible"]()
+    owned(("Login", "Giriş yap"))
+    owned(SEARCH, 90)
+    edit(0, "Long Movie")
+    owned((TITLE,), 90)
+    owned(("Download", "İndir"), 90)
+    owned(("Original quality", "Orijinal kalite"), 60)
+
+    def completed():
+        root = tree()
+        if root is None:
+            return None
+        # Permission prompt is optional; decline notification delivery only,
+        # never a data or storage permission. Download does not depend on it.
+        buttons = [n for n in root.iter("node")
+                   if n.get("package") == "com.google.android.permissioncontroller"
+                   and n.get("resource-id", "").endswith(":id/permission_deny_button")
+                   and n.get("text") in ("Don't allow", "İzin verme")
+                   and n.get("enabled") == "true" and n.get("clickable") == "true"]
+        if len(buttons) == 1 and legacy["center"](buttons[0].get("bounds", "")):
+            press(legacy["center"](buttons[0].get("bounds", "")))
+            return None
+        return root if labels(root, (TITLE,)) and action(root, ("Delete download", "İndirileni sil")) else None
+
+    snapshot("download-complete", until(completed, "actual movie download completed", 420))
+    print("PASS synthetic original download completed through UI", flush=True)
+    adb("shell", "am", "force-stop", P)
+    assert not adb("shell", "pidof", P, check=False).stdout.strip()
+    subprocess.run(["docker", "stop", "-t", "10", os.environ["EPHYRA_TEST_SERVER_NAME"]],
+                   timeout=40, check=True, capture_output=True)
+    adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+    adb("shell", "svc", "wifi", "disable")
+    adb("shell", "svc", "data", "disable")
+    until(lambda: isolation("before"), "airplane, Wi-Fi off, no default network, stopped Jellyfin", 60)
+    h["launch_jellyfin_household"]()
+    owned(("Jellyfin modunu aç",), 90)
+    owned(DOWNLOADS, 90)
+
+    def downloaded():
+        root = tree()
+        # Only one downloaded item exists in the fresh disposable application.
+        return root if labels(root, (TITLE,)) and action(root, PLAY) else None
+
+    snapshot("offline-library", until(downloaded, "retained downloaded title and play control", 90))
+    owned(PLAY)
+    until(foreground, "actual offline PlayerActivity", 60)
+    ack = h["immersive_education_ack"](tree())
+    if ack is not None:
+        press(ack)
+        until(lambda: h["immersive_education_ack"](tree()) is None, "immersive acknowledgement", 15)
+    pid = adb("shell", "pidof", P).stdout.strip()
+    assert pid.isdigit()
+
+    def observe(state, name):
+        def sample():
+            if not foreground():
+                return None
+            raw = adb("shell", "dumpsys", "media_session").stdout
+            got = media_state(raw)
+            if got is None or got[0] != state:
+                return None
+            (E / (name + "-media-session.txt")).write_text(raw)
+            return got
+        return until(sample, "owned local media session state " + str(state), 45)
+
+    observe(3, "initial-playing")
+    adb("shell", "input", "keyevent", "KEYCODE_MEDIA_PAUSE")
+    first = observe(2, "first-paused")[1]
+    adb("shell", "input", "keyevent", "KEYCODE_MEDIA_PLAY")
+    observe(3, "resumed")
+    time.sleep(5)
+    adb("shell", "input", "keyevent", "KEYCODE_MEDIA_PAUSE")
+    last = observe(2, "last-paused")[1]
+    assert last - first >= 2000, (first, last)
+    assert adb("shell", "pidof", P).stdout.strip() == pid
+    assert isolation("after")
+    adb("shell", "input", "keyevent", "4")
+    until(lambda: not foreground(), "normal return from offline player", 60)
+    result = {"download_completed_ui": True, "cold_process_relaunch": True, "server_stopped": True,
+              "airplane_mode": True, "wifi_disabled": True, "no_default_network": True,
+              "downloaded_title_observed": True, "paused_position_before_ms": first,
+              "paused_position_after_ms": last, "advance_ms": last-first, "same_process": True,
+              "scope": "synthetic original download and local player media-session progress, not physical output or byte-for-byte media verification"}
+    (E / "offline-playback.json").write_text(json.dumps(result, indent=2) + "\n")
+    print("PASS downloaded playback progresses after process restart with Android network isolated and Jellyfin stopped", flush=True)
+
+
+if __name__ == "__main__":
+    run()
