@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-29",
+  "classification": "PARTIAL_INSTALLED_EVIDENCE_HARNESS_FAILURE",
+  "features": [
+    "F-025",
+    "F-071",
+    "F-076"
+  ],
+  "source": "4e9d9994b28e8bc172f61d5b42ac01f0ad798fbe",
+  "tree": "d6206ce99a177aa9ecfdcee668c6e6c226374ded",
+  "workflow": "19b3acb2d07e1b387e573888598f6524e53b33a9",
+  "run": 52515675006,
+  "job": 162472169774,
+  "artifact": {
+    "id": 18141804144,
+    "bytes": 24497,
+    "entries": 35,
+    "crc": "valid",
+    "sha256": "0d065097862c2b6c2c77a007bf1ccadfd29a85e0da8634a7896001cb2b0a7b8a"
+  },
+  "observed": {
+    "image": "system-images;android-36;google-tv;x86_64",
+    "preflight": "PASS",
+    "resolverSnapshotsIdentical": true,
+    "photoPackagesDisabled": false,
+    "build": "BUILD SUCCESSFUL in 6m 59s",
+    "signedAndInstalledSha256": "e7c69030dc7667a0a0af99ec9892438d87a831503037f9bf996c8d37bbb686e7",
+    "authenticatedCatalog": true,
+    "actualPlayingAndPausedBeforePicker": true,
+    "focusedWindow": "dev.erkvision.ci.subtitlefixture/dev.erkvision.ci.subtitlefixture.PickSubtitle",
+    "actualButtonLabel": "SELECT SYNTHETIC SUBTITLE",
+    "actualButtonFocused": true,
+    "actualButtonEnabled": true,
+    "postProductCrashBufferEmpty": true
+  },
+  "failure": "Harness case-sensitive comparison expected 'Select synthetic subtitle', while Android button theme exposes uppercase. No picker activation after opening, granted read, track admission or resumed playback observed.",
+  "correction": {
+    "harness": "bdd0ce93f1cede55752e9a6d718ab276638603d7",
+    "blob": "05773508223428507080f3aa1c38cdc473c9d9f0",
+    "method": "Casefold only label, retain exact package, unique focus, clickable and enabled; additionally require actual Button class.",
+    "localReplay": {
+      "positive": 2,
+      "negative": 9,
+      "scope": "Synthetic nodes constructed from archived diagnostic label/class/focus/enabled; expected package and clickable supplied; not actual archived full hierarchy."
+    },
+    "productCodeChanged": false
+  },
+  "next": {
+    "workflow": "9a86eef24e4454ba37825c03325a3424d171fd51",
+    "run": 52520092980,
+    "status": [
+      {
+        "id": 162487054826,
+        "status": "in_progress",
+        "conclusion": null,
+        "active": [
+          "Restore Gradle dependency cache"
+        ]
+      }
+    ],
+    "whyRebuild": "Previous disposable APK was not preserved and its key was removed; one necessary rebuilt runtime on unchanged source. No component test replay."
+  }
+}
