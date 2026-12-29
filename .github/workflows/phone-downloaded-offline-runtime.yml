@@ -31,6 +31,8 @@ jobs:
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52413061261 | jq -e '.id==52413061261 and .head_sha=="a38d33f52f83a0954fd367e95229c51fb3e82444" and .path==".github/workflows/orphan-sweep-no-follow.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
           timeout 45 gh api 'repos/decopa-eng/eRKVision/contents/.github/workflows/orphan-sweep-no-follow.yml?ref=a38d33f52f83a0954fd367e95229c51fb3e82444' | jq -e '.sha=="39c0cc52312123ef5b9b59f2a63583b1a1654aa7"' > evidence/predecessor-workflow.json
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52413061261/artifacts | jq -e 'any(.artifacts[]; .id==18100145467 and .size_in_bytes==5793 and .digest=="sha256:eac403864baffb0192c599a3912ea27491c19f323ab5dfe904e2da17159bdc23")' > evidence/predecessor-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52414918621 | jq -e '.id==52414918621 and .path==".github/workflows/phone-downloaded-offline-runtime.yml" and .status=="completed" and .conclusion=="failure"' > evidence/previous-failed-run.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52414918621/artifacts | jq -e 'any(.artifacts[]; .id==18101976734 and .size_in_bytes==15112 and .digest=="sha256:c2291427ee0d3cbff36f59d2cfd905cbece2fbe62d24c06d7aa4271e849a09a8")' > evidence/previous-failed-artifact.json
           git init project
           timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/orphan-sweep-no-follow
           test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
@@ -42,10 +44,10 @@ jobs:
           grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/phone/build.gradle.kts
           grep -F 'isShrinkResources = true' project/upstream/ephyra/app/phone/build.gradle.kts
           git init harness
-          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 01eaf11230ed1650e430c2ff922abff6fc9e59de
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git f0641b90a2256ca05d7e2541f9ad12f994085127
           timeout 90 git -C harness checkout --detach FETCH_HEAD
-          test "$(git -C harness rev-parse HEAD)" = 01eaf11230ed1650e430c2ff922abff6fc9e59de
-          test "$(git -C harness hash-object 'ci/phone-downloaded-offline-smoke.py')" = 8ff1076aa7c5f11be3619af861a65dd6f687c962
+          test "$(git -C harness rev-parse HEAD)" = f0641b90a2256ca05d7e2541f9ad12f994085127
+          test "$(git -C harness hash-object 'ci/phone-downloaded-offline-smoke.py')" = 0152d02e25b5e060ffce7b2adb0dff3e4d8a5e32
           test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
           test "$(git -C harness hash-object ci/jellyfin-phone-smoke.py)" = 0254a452a41fbd49e038554a332b3eabdc09c56e
           test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
@@ -67,6 +69,28 @@ jobs:
           assert parse(row.replace("active=true","active=false")) is None
           assert parse(row.replace("position=4321","position=-1")) is None
           Path("evidence/media-parser-preflight.txt").write_text("PASS owned unique active state; foreign, ambiguous, inactive and invalid positions rejected\n")
+          import xml.etree.ElementTree as ET
+          fn=next(n for n in ast.parse(path.read_text()).body if isinstance(n,ast.FunctionDef) and n.name=="notification_deny_position")
+          scope={"legacy":{"center":lambda bounds:(539,1072) if bounds=="[211,1030][868,1114]" else None}}
+          exec(compile(ast.Module(body=[fn],type_ignores=[]),str(path),"exec"),scope)
+          deny=scope["notification_deny_position"]
+          controller="com.google.android.permissioncontroller"
+          def fixture(label="Don’t allow", title="Allow eRKVISION to send you notifications?", package=controller, enabled="true", duplicate=False):
+              root=ET.Element("hierarchy")
+              ET.SubElement(root,"node",{"package":controller,"text":title})
+              attrs={"package":package,"resource-id":controller+":id/permission_deny_button","text":label,"enabled":enabled,"clickable":"true","bounds":"[211,1030][868,1114]"}
+              ET.SubElement(root,"node",attrs)
+              if duplicate: ET.SubElement(root,"node",attrs)
+              return root
+          assert deny(fixture())==(539,1072)
+          assert deny(fixture(label="Don't allow"))==(539,1072)
+          assert deny(fixture(title="Allow eRKVISION to access your photos?")) is None
+          assert deny(fixture(package="foreign")) is None
+          assert deny(fixture(enabled="false")) is None
+          assert deny(fixture(duplicate=True)) is None
+          assert deny(fixture(label="Allow")) is None
+          assert deny(None) is None
+          Path("evidence/notification-prompt-preflight.txt").write_text("PASS 8 exact notification admission cases; observed U+2019 and ASCII, foreign/wrong permission/disabled/ambiguous/allow/missing rejected\n")
           p=Path("harness/ci/phone-profile-smoke.py")
           s=p.read_text()
           old='PACKAGE = "com.decopa.erkvision.debug"'
