@@ -74,6 +74,15 @@ class SubtitleStyleTest {
     }
 
     @Test
+    fun `parseColorOr rejects signed and non ASCII hex even at valid lengths`() {
+        val fallback = 0x12345678
+        for (malformed in listOf("#+12345", "#-12345", "#+1234567", "#-1234567",
+            "#１２３４５６", "#１２３４５６７８", "#١٢٣٤٥٦", "#１２abＣＤ")) {
+            assertEquals(fallback, parseColorOr(malformed, fallback), malformed)
+        }
+    }
+
+    @Test
     fun `parseColorOr trims surrounding whitespace`() {
         assertEquals(0xFFFFFFFF.toInt(), parseColorOr("  #FFFFFF  ", fallback = 0))
         assertEquals(0x80000000.toInt(), parseColorOr("\t#80000000\n", fallback = 0))

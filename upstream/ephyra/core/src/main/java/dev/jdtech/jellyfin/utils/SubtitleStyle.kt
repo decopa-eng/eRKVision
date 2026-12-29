@@ -125,11 +125,13 @@ internal fun parseColorOr(value: String?, fallback: Int): Int {
         Timber.w("Invalid subtitle color value (length %d): %s", hex.length, value)
         return fallback
     }
-    val parsed = hex.toLongOrNull(16)
-    if (parsed == null) {
+    // toLongOrNull(radix) also accepts a leading sign and non-ASCII digits.
+    // A restored preference must obey the documented unsigned ASCII ARGB grammar.
+    if (hex.any { it !in '0'..'9' && it !in 'A'..'F' && it !in 'a'..'f' }) {
         Timber.w("Invalid subtitle color value (not hex): %s", value)
         return fallback
     }
+    val parsed = hex.toLong(16)
     // #RRGGBB → assume fully opaque.
     val argb = if (hex.length == 6) parsed or 0xFF000000L else parsed
     return argb.toInt()
