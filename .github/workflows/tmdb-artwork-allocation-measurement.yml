@@ -1,0 +1,127 @@
+name: Matched artwork cache allocation measurement
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tmdb-artwork-allocation-measurement.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  measure:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE_SHA: 8472c2f36281bfadadb29899135f0b6ddd54e97d
+      SOURCE_SHA: f7b42473b59078e1a493b763fa86d44d7fe62f02
+      CACHE_PATH: upstream/ephyra/metadata/tmdb/src/main/kotlin/dev/jdtech/jellyfin/metadata/tmdb/TmdbArtworkCache.kt
+    steps:
+      - name: Pin measured implementations and already qualified predecessor
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52488139859 | jq -e '.id==52488139859 and .head_sha=="5b287f9e93b0993a42ce2e0ef0f3ba7807313916" and .path==".github/workflows/tmdb-artwork-bounded-read.yml" and .status=="completed" and .conclusion=="success"' > evidence/cache-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52488139859/artifacts | jq -e 'any(.artifacts[]; .id==18129529708 and .size_in_bytes==4625 and .digest=="sha256:f905988c36385571ef34a161ef1b732b858da6141f7582ea64c3f6db488a0813")' > evidence/cache-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/shared-pip-display-geometry
+          test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
+          git -C project checkout --detach "$SOURCE_SHA"
+          test "$(git -C project rev-parse HEAD^{tree})" = dcc457335576a53e9b64ebc9d71d1ad07401ead8
+          timeout 120 git -C project fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git "$BASE_SHA"
+          test "$(git -C project rev-parse FETCH_HEAD)" = "$BASE_SHA"
+          test "$(git -C project rev-parse "$BASE_SHA^{tree}")" = 2089e2e5c46651c41bf730da69904103c062079d
+          git -C project show "$BASE_SHA:$CACHE_PATH" > "$RUNNER_TEMP/baseline.kt"
+          test "$(git hash-object "$RUNNER_TEMP/baseline.kt")" = 28c151ac4fea4fa418bec264e6cd3e6b250e2911
+          test "$(git -C project hash-object "$CACHE_PATH")" = 21a8b867d07a1fd2fa7781a9383916f78e7ce6bc
+          git -C project fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git e9328b8529cc51f83e8cd2aa14f881a7a37a6bf7
+          test "$(git -C project rev-parse FETCH_HEAD)" = e9328b8529cc51f83e8cd2aa14f881a7a37a6bf7
+          git -C project show 'e9328b8529cc51f83e8cd2aa14f881a7a37a6bf7:ci/TmdbArtworkAllocationProbe.kt' > "$RUNNER_TEMP/probe.kt"
+          test "$(git hash-object "$RUNNER_TEMP/probe.kt")" = 8d9edac9d8aeb4b18fbd7d4f292c4f89c2d19bd9
+          printf '%s\n' "$BASE_SHA" "$SOURCE_SHA" 28c151ac4fea4fa418bec264e6cd3e6b250e2911 21a8b867d07a1fd2fa7781a9383916f78e7ce6bc 8d9edac9d8aeb4b18fbd7d4f292c4f89c2d19bd9 > evidence/source.txt
+          testdir=project/upstream/ephyra/metadata/tmdb/src/test/kotlin/dev/jdtech/jellyfin/metadata/tmdb
+          python3 - "$RUNNER_TEMP/baseline.kt" "$testdir/BaselineTmdbArtworkCache.kt" <<'PY'
+          import sys
+          from pathlib import Path
+          old=Path(sys.argv[1]).read_bytes()
+          token=b"class TmdbArtworkCache("
+          assert old.count(token)==1
+          new=old.replace(token,b"class BaselineTmdbArtworkCache(")
+          assert new.replace(b"class BaselineTmdbArtworkCache(",token)==old
+          Path(sys.argv[2]).write_bytes(new)
+          PY
+          cp "$RUNNER_TEMP/probe.kt" "$testdir/TmdbArtworkAllocationProbe.kt"
+          cat > "$testdir/TmdbArtworkAllocationMeasurementTest.kt" <<'KOTLIN'
+          package dev.jdtech.jellyfin.metadata.tmdb
+          import org.junit.jupiter.api.Test
+          class TmdbArtworkAllocationMeasurementTest {
+              @Test fun matchedCacheReads() {
+                  main(arrayOf(requireNotNull(System.getenv("ERKVISION_ARTWORK_PROBE_CSV"))))
+              }
+          }
+          KOTLIN
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Measure both real implementations in one JVM
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          export ERKVISION_ARTWORK_PROBE_CSV="$GITHUB_WORKSPACE/evidence/samples.csv"
+          java -version 2> ../../../evidence/java-version.txt
+          uname -sm > ../../../evidence/host.txt
+          lscpu > ../../../evidence/cpu.txt
+          ./gradlew --no-daemon --max-workers=2 --console=plain :metadata:tmdb:test --tests dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkAllocationMeasurementTest 2>&1 | tee ../../../evidence/measurement.txt
+          git diff --exit-code
+      - name: Validate measurement identities and report allocation and timing medians
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import csv,json,statistics,hashlib,xml.etree.ElementTree as ET
+          from pathlib import Path
+          root=Path("project/upstream/ephyra/metadata/tmdb/build/test-results/test")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==1 and cases[0].attrib["classname"]=="dev.jdtech.jellyfin.metadata.tmdb.TmdbArtworkAllocationMeasurementTest"
+          assert cases[0].attrib["name"].removesuffix("()")=="matchedCacheReads"
+          assert all(cases[0].find(k) is None for k in ("failure","error","skipped"))
+          log=Path("evidence/measurement.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":metadata:tmdb:compileKotlin",":metadata:tmdb:test"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          raw=Path("evidence/samples.csv")
+          rows=list(csv.DictReader(raw.open()))
+          sizes=(65536,524288,4194304)
+          assert len(rows)==90
+          expected={(size,round_,n) for size in sizes for round_ in range(15) for n in ("baseline","candidate")}
+          assert {(int(r["payload_bytes"]),int(r["round"]),r["implementation"]) for r in rows}==expected
+          for r in rows:
+              assert int(r["order"])==((int(r["round"])%2) ^ int(r["implementation"]=="candidate"))
+              assert int(r["allocated_bytes"])>=int(r["payload_bytes"]) and int(r["cpu_ns"])>=0 and int(r["wall_ns"])>0
+          results={}
+          for size in sizes:
+              by={n:[r for r in rows if int(r["payload_bytes"])==size and r["implementation"]==n] for n in ("baseline","candidate")}
+              assert all(len(v)==15 for v in by.values())
+              m={n:{k:statistics.median(int(r[k]) for r in v) for k in ("allocated_bytes","cpu_ns","wall_ns")} for n,v in by.items()}
+              results[str(size)]={**m,"allocation_reduction_percent":100*(1-m["candidate"]["allocated_bytes"]/m["baseline"]["allocated_bytes"]),"cpu_median_change_percent":100*(m["candidate"]["cpu_ns"]/m["baseline"]["cpu_ns"]-1) if m["baseline"]["cpu_ns"] else None}
+          result={"baseline":"8472c2f36281bfadadb29899135f0b6ddd54e97d","candidate":"f7b42473b59078e1a493b763fa86d44d7fe62f02","samples":90,"warmup_reads_per_size_per_implementation":20,"raw_csv_sha256":hashlib.sha256(raw.read_bytes()).hexdigest(),"sizes":results,"limits":"Same JVM, warm disk cache, one synthetic signature-only file per size, current-thread allocated bytes (not peak/live heap or PSS), thread CPU and elapsed timing descriptive; no Android, decoder, network, whole app or production performance claim."}
+          Path("evidence/measurement.json").write_text(json.dumps(result,indent=2)+"\n")
+          print(json.dumps(result,indent=2))
+          PY
+      - name: Preserve raw measurement evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tmdb-artwork-allocation-measurement-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/metadata/tmdb/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
