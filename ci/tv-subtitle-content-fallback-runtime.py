@@ -65,6 +65,11 @@ PHOTO_COMPONENTS = {
     "com.google.android.photopicker/com.android.photopicker.PhotopickerGetContentActivity",
     "com.google.android.providers.media.module/com.android.providers.media.photopicker.PhotoPickerGetContentActivity",
 }
+FRAMEWORK_STUBS = {
+    "com.android.tv.frameworkpackagestubs/com.android.tv.frameworkpackagestubs.Stubs$DocumentsStub",
+    "com.android.tv.frameworkpackagestubs/com.android.tv.frameworkpackagestubs.Stubs$MediaStub",
+}
+INELIGIBLE_CONTENT = PHOTO_COMPONENTS | FRAMEWORK_STUBS
 FIXTURE_COMPONENT = FIXTURE + "/" + FIXTURE + ".PickSubtitle"
 
 
@@ -84,8 +89,8 @@ def fixture_handler():
     result = picker_snapshot("GET_CONTENT", True, "content-handler")
     preferred = result["resolve-activity"]
     candidates = result["query-activities"]
-    eligible = [name for name in candidates if name not in PHOTO_COMPONENTS]
-    if len(preferred) != 1 or preferred[0] not in PHOTO_COMPONENTS | {FIXTURE_COMPONENT}:
+    eligible = [name for name in candidates if name not in INELIGIBLE_CONTENT]
+    if len(preferred) != 1 or preferred[0] not in INELIGIBLE_CONTENT | {FIXTURE_COMPONENT}:
         raise RuntimeError(f"Unexpected default content handler: {result}")
     if eligible != [FIXTURE_COMPONENT]:
         raise RuntimeError(f"Expected one eligible synthetic document candidate: {result}")
