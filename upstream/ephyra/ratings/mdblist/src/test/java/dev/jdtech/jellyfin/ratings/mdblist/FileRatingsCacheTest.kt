@@ -7,6 +7,7 @@ import dev.jdtech.jellyfin.domain.ratings.model.RatedKind
 import dev.jdtech.jellyfin.domain.ratings.model.RatingSource
 import dev.jdtech.jellyfin.domain.ratings.model.RatingsLookup
 import java.io.File
+import java.nio.file.Files
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -68,6 +69,41 @@ class FileRatingsCacheTest {
             assertEquals(CachedRatings(42, independent), cache.read(other))
             assertEquals(setOf("tmdb-movie-1.json", "tmdb-movie-2.json"), cacheDir.list()!!.toSet())
         }
+    }
+
+    @Test
+    fun `oversized cache entry is discarded while other titles and subsequent writes survive`() = runBlocking {
+        val cache = FileRatingsCache(cacheDir)
+        val other = RatingsLookup(ExternalIdType.TMDB, RatedKind.MOVIE, "2")
+        val score = listOf(ExternalRating(RatingSource.IMDB, 7.5f))
+        cache.write(lookup, score, 42)
+        cache.write(other, score, 43)
+        val file = File(cacheDir, "tmdb-movie-1.json")
+        file.writeText(file.readText().padEnd(16 * 1024, ' '))
+        assertEquals(CachedRatings(42, score), cache.read(lookup))
+        file.appendText(" ")
+        assertNull(cache.read(lookup))
+        assertFalse(file.exists())
+        assertEquals(CachedRatings(43, score), cache.read(other))
+        cache.write(lookup, score, 44)
+        assertEquals(CachedRatings(44, score), cache.read(lookup))
+    }
+
+    @Test
+    fun `oversized refresh retains last valid entry and linked reads never follow the target`() = runBlocking {
+        val cache = FileRatingsCache(cacheDir)
+        val score = listOf(ExternalRating(RatingSource.IMDB, 7.5f))
+        cache.write(lookup, score, 42)
+        val file = File(cacheDir, "tmdb-movie-1.json")
+        val before = file.readBytes()
+        cache.write(lookup, List(1024) { score.single() }, 43)
+        assertTrue(before.contentEquals(file.readBytes()))
+        assertEquals(CachedRatings(42, score), cache.read(lookup))
+        val outside = File(cacheDir, "unrelated").apply { writeBytes(before) }
+        assertTrue(file.delete())
+        Files.createSymbolicLink(file.toPath(), outside.toPath())
+        assertNull(cache.read(lookup))
+        assertTrue(before.contentEquals(outside.readBytes()))
     }
 
     @Test
