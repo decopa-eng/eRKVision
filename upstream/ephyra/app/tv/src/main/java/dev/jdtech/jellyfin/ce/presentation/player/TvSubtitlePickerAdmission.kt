@@ -52,3 +52,19 @@ internal fun chooseTvSubtitlePicker(
     contentAvailable() -> TvSubtitlePickerRoute.GET_CONTENT
     else -> null
 }
+
+/** Only components returned for the actual document intent may be selected. */
+internal data class TvSubtitleHandler(val packageName: String, val className: String)
+
+internal fun chooseTvSubtitleHandler(
+    preferred: TvSubtitleHandler?,
+    candidates: List<TvSubtitleHandler>,
+): TvSubtitleHandler? {
+    // These concrete system activities advertise wildcard GET_CONTENT but are
+    // photo pickers, not arbitrary document pickers. Do not disable their apps.
+    val eligible = candidates.filterNot {
+        it == TvSubtitleHandler("com.google.android.photopicker", "com.android.photopicker.PhotopickerGetContentActivity") ||
+            it == TvSubtitleHandler("com.google.android.providers.media.module", "com.android.providers.media.photopicker.PhotoPickerGetContentActivity")
+    }
+    return preferred?.takeIf { it in eligible } ?: eligible.firstOrNull()
+}
