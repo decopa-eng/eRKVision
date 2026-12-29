@@ -1097,8 +1097,10 @@ class DownloaderImpl(
      */
     private fun renamedBeforeStop(source: StoredSource, downloadId: Long): Boolean {
         if (engine.snapshot(downloadId) != null) return false
+        val partial = File(source.path)
         val finalFile = File(DownloadFiles.finalPath(source.path))
-        return recoveredCompletedDownload(File(source.path), finalFile)
+        return isSafeResumeDestination(partial) &&
+            recoveredCompletedDownload(partial, finalFile)
     }
 
     /**
@@ -1319,6 +1321,8 @@ class DownloaderImpl(
 
     /** The steps of the video's finalize are `sourceFinalize` and the two after it, in `domain`. */
     private suspend fun finalizeSource(source: StoredSource): Boolean {
+        // Keep already-final row idempotence; only a pending rename/recovery can mutate disk.
+        if (DownloadFiles.isPartial(source.path) && !isSafeResumeDestination(File(source.path))) return false
         val finalPath = DownloadFiles.finalPath(source.path)
         when (sourceFinalize(finalizeFacts(source.path, source.downloadId))) {
             SourceFinalize.AlreadyFinal -> return true
@@ -1538,11 +1542,12 @@ class DownloaderImpl(
     ): Boolean {
         val finalPath = DownloadFiles.finalPath(mediaStream.path)
         val downloadFile = File(mediaStream.path)
+        if (DownloadFiles.isPartial(mediaStream.path) && !isSafeResumeDestination(downloadFile)) return false
         val step =
             trackFinalize(
                 finalizeFacts(mediaStream.path, mediaStream.downloadId),
                 taskGone = taskGone,
-                partialHasBytes = downloadFile.exists() && downloadFile.length() > 0L,
+                partialHasBytes = Files.isRegularFile(downloadFile.toPath(), NOFOLLOW_LINKS) && downloadFile.length() > 0L,
             )
         when (step) {
             TrackFinalize.AlreadyFinal -> return true
@@ -1574,8 +1579,12 @@ class DownloaderImpl(
         return engine.snapshot(downloadId)?.status == EngineStatus.SUCCEEDED
     }
 
-    private fun renameDownloadFile(fromPath: String, toPath: String): Boolean =
-        moveCompletedDownload(File(fromPath), File(toPath))
+    private fun renameDownloadFile(fromPath: String, toPath: String): Boolean {
+        val from = File(fromPath)
+        val to = File(toPath)
+        return isSafeResumeDestination(from) && isSafeResumeDestination(to) &&
+            moveCompletedDownload(from, to)
+    }
 
     private suspend fun cleanupOrphanSource(itemId: ItemId, userId: UserId) {
         val item: Item? =
