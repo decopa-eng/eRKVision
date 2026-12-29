@@ -423,10 +423,17 @@ class DownloaderImpl(
         // First, and even when the row is already gone: a resume started while the queue entry
         // was being removed (#426) must not keep writing.
         engine.cancel(downloadId)
-        val source =
-            downloadSources.sourceByDownloadId(downloadId)?.let { downloadSources.itemSource(it) }
-                ?: return
-        deleteItem(item, source)
+        val source = downloadSources.sourceByDownloadId(downloadId) ?: return
+        if (source.itemId != item.id) return
+        val current = downloadSources.sources(item.id)
+        val target = current.singleOrNull { it.id == source.id } ?: return
+        if (target.path != source.path || target.downloadId != downloadId) return
+        val siblings = current.filter { it.id != target.id }
+        if (siblings.isNotEmpty()) {
+            removeSourcePreservingSiblings(target, siblings, deleteFiles = true)
+        } else {
+            deleteItem(item, downloadSources.itemSource(target))
+        }
     }
 
     /**
@@ -1595,6 +1602,41 @@ class DownloaderImpl(
             moveCompletedDownload(from, to)
     }
 
+    /** Remove a single restored version, not its movie/episode or item-wide metadata. */
+    private suspend fun removeSourcePreservingSiblings(
+        target: StoredSource,
+        siblings: List<StoredSource>,
+        deleteFiles: Boolean,
+    ) {
+        val siblingStreams = siblings.flatMap { downloadStreams.mediaStreamsOfSource(it.id) }
+        val siblingTransferIds = (siblings.mapNotNull { it.downloadId } +
+            siblingStreams.mapNotNull { it.downloadId }).toSet()
+        val targetStreams = downloadStreams.mediaStreamsOfSource(target.id)
+        val targetTransferIds = listOfNotNull(target.downloadId) + targetStreams.mapNotNull { it.downloadId }
+        for (id in targetTransferIds.distinct()) {
+            if (id !in siblingTransferIds) engine.cancel(id)
+        }
+        // Cancellation reclaims exclusive owned partials immediately; automatic
+        // sweeping instead keeps the initial inventory until the next pass.
+        val protectedPaths = if (deleteFiles) {
+            siblings.map { it.path } + siblingStreams.map { it.path } + engine.liveTaskPaths()
+        } else emptyList()
+        downloadStreams.deleteMediaStreamsOfSource(target.id)
+        downloadSources.deleteSource(target.id)
+        if (deleteFiles) {
+            fun shared(path: String): Boolean =
+                protectedPaths.any { other ->
+                    DownloadFiles.finalPath(path).trimEnd('/').equals(
+                        DownloadFiles.finalPath(other).trimEnd('/'), ignoreCase = true,
+                    )
+                }
+            for (path in (listOf(target.path) + targetStreams.map { it.path }).distinct()) {
+                if (!shared(path)) deleteOwnedDownload(File(path), prune = true)
+            }
+        }
+        dataChanges.onChanged()
+    }
+
     private suspend fun cleanupOrphanSource(source: StoredSource, userId: UserId) {
         // A restored item can have multiple version rows. Missing one version must
         // not delete another version's media, artwork, or item-wide metadata.
@@ -1603,20 +1645,7 @@ class DownloaderImpl(
         if (target.path != source.path || target.downloadId != source.downloadId) return
         val siblings = current.filter { it.id != target.id }
         if (siblings.isNotEmpty()) {
-            val siblingTransferIds = siblings.flatMap { sibling ->
-                listOfNotNull(sibling.downloadId) +
-                    downloadStreams.mediaStreamsOfSource(sibling.id).mapNotNull { it.downloadId }
-            }.toSet()
-            val targetTransferIds = listOfNotNull(target.downloadId) +
-                downloadStreams.mediaStreamsOfSource(target.id).mapNotNull { it.downloadId }
-            for (id in targetTransferIds.distinct()) {
-                if (id !in siblingTransferIds) engine.cancel(id)
-            }
-            // Leave disk cleanup to the age-gated sweep; paths may be shared by
-            // restored rows. Do not remove item-wide artwork or user progress.
-            downloadStreams.deleteMediaStreamsOfSource(target.id)
-            downloadSources.deleteSource(target.id)
-            dataChanges.onChanged()
+            removeSourcePreservingSiblings(target, siblings, deleteFiles = false)
             return
         }
 
