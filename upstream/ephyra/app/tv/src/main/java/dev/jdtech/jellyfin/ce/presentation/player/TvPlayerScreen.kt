@@ -953,6 +953,8 @@ fun TvPlayerScreen(
                                     fun candidate(info: android.content.pm.ActivityInfo?): TvSubtitleHandler? {
                                         if (info == null || !info.exported || !info.enabled ||
                                             !documentPickerHandlerAvailable(info.packageName, info.name)) return null
+                                        if (!info.permission.isNullOrBlank() &&
+                                            context.checkSelfPermission(info.permission) != PackageManager.PERMISSION_GRANTED) return null
                                         return TvSubtitleHandler(info.packageName, info.name)
                                     }
                                     val preferred = candidate(pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo)
