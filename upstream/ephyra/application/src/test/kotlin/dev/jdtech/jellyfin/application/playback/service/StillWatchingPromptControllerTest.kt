@@ -70,6 +70,29 @@ class StillWatchingPromptControllerTest {
         assertNull(f.controller.confirm(id))
     }
 
+    @Test fun deadlineDuringPauseNeverPublishesExpiredDecision() = runBlocking {
+        val f = Fixture(this)
+        var pauses = 0
+        assertFalse(f.controller.open(1000) {
+            pauses++
+            f.now = 1000
+        })
+        yield()
+        assertEquals(1, pauses)
+        assertFalse(f.controller.hasActive)
+        assertEquals(listOf<Prompt?>(null), f.published)
+        assertTrue(f.waits.isEmpty())
+        assertNull(f.controller.confirm("prompt-1"))
+
+        assertTrue(f.controller.open(2000) { pauses++ })
+        val replacement = f.active
+        assertEquals("prompt-2", replacement.id)
+        assertNull(f.controller.confirm("prompt-1"))
+        assertEquals(replacement, f.active)
+        f.controller.dismiss(replacement.id)
+        assertFalse(f.controller.hasActive)
+    }
+
     @Test fun invalidationDuringPauseNeverPublishesRevokedDecision() = runBlocking {
         val f = Fixture(this)
         assertFalse(f.controller.open(1000) { f.controller.invalidate() })
