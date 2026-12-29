@@ -1,4 +1,6 @@
-# Current delivery evidence register — revision 709 checkpoint
+# Current delivery evidence register — revision 710 checkpoint
+
+**Revision 710:** latest component-qualified cumulative source [8e015d30](https://github.com/decopa-eng/eRKVision/commit/8e015d303c6fbb051f84f3c28f614d2bf77ac941). Verified actual wiring: phone PlayerActivity and TV PlayerScreen both call shared SubtitleView.applySubtitleStyle; Exo padding comes from the persisted position, and MPV observes subtitlePosition changes and updates native sub-pos without reselecting the track. Invalid/null preference follow-up 1/1 and actual TV/phone compile receipt recorded. Native rendered geometry and installed settings UI remain open.
 
 **Revision 709:** F-072 [subtitle position receipt](evidence/subtitle-position-software-receipt.json) 27/27 and actual Core/MPV/TV tests plus phone/TV compiles; [invalid preference receipt](evidence/subtitle-position-preference-admission-receipt.json) additional 1/1 with actual TV test and phone compile, BUILD SUCCESSFUL. Latest source [8e015d30](https://github.com/decopa-eng/eRKVision/commit/8e015d303c6fbb051f84f3c28f614d2bf77ac941), tree cd47e4314df374b8db464fd2e0bbd8dc2df7af77. Native rendered caption geometry and installed settings UI remain unverified.
 
