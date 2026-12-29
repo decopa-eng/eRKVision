@@ -487,16 +487,11 @@ class DownloaderImpl(
                 val remainingEpisodes = itemRows.episodeIdsOfSeason(item.seasonId)
                 if (remainingEpisodes.isEmpty()) {
                     itemRows.deleteSeasonAndUserData(item.seasonId)
-                    File(context.filesDir, "trickplay/${item.seasonId.asString()}")
-                        .deleteRecursively()
-                    File(context.filesDir, "images/${item.seasonId.asString()}").deleteRecursively()
+                    deleteOwnedArtwork(item.seasonId)
                     val remainingSeasons = itemRows.seasonIdsOfShow(item.seriesId)
                     if (remainingSeasons.isEmpty()) {
                         itemRows.deleteShowAndUserData(item.seriesId)
-                        File(context.filesDir, "trickplay/${item.seriesId.asString()}")
-                            .deleteRecursively()
-                        File(context.filesDir, "images/${item.seriesId.asString()}")
-                            .deleteRecursively()
+                        deleteOwnedArtwork(item.seriesId)
                     }
                 }
             }
@@ -504,16 +499,14 @@ class DownloaderImpl(
 
         if (source != null) {
             downloadSources.deleteSource(source.id)
-            val sourceFile = File(source.path)
-            sourceFile.delete()
-            pruneEmptyParents(sourceFile)
+            deleteOwnedDownload(File(source.path), prune = true)
 
             val mediaStreams = downloadStreams.mediaStreamsOfSource(source.id)
             for (mediaStream in mediaStreams) {
                 // Cancel any still-running engine task for this external stream before
                 // removing the DB row, otherwise we leak in-flight downloads.
                 mediaStream.downloadId?.let { engine.cancel(it) }
-                File(mediaStream.path).delete()
+                deleteOwnedDownload(File(mediaStream.path))
             }
             downloadStreams.deleteMediaStreamsOfSource(source.id)
         }
@@ -523,20 +516,59 @@ class DownloaderImpl(
         downloadUserData.deleteSyncedUserData(item.id)
         segmentsAndTrickplay.deleteSegments(item.id)
 
-        File(context.filesDir, "trickplay/${item.id.asString()}").deleteRecursively()
-        File(context.filesDir, "images/${item.id.asString()}").deleteRecursively()
+        deleteOwnedArtwork(item.id)
     }
 
-    /**
-     * Walks up the directory tree and removes empty directories until we hit the `downloads/` root
-     * or a non-empty directory.
+    /** Check the actual mounted app-owned root and every component below it.
+     * Do not follow static links or normalize away traversal in a database-supplied path.
+     * This is not a race-proof openat-style guarantee against concurrent replacement.
      */
-    private fun pruneEmptyParents(file: File) {
+    private fun ownedDownloadRoot(file: File): File? {
+        val path = file.toPath()
+        if (!path.isAbsolute || path != path.normalize()) return null
+        for (external in context.getExternalFilesDirs(null).filterNotNull()) {
+            if (Environment.getExternalStorageState(external) != Environment.MEDIA_MOUNTED) continue
+            val root = File(external, "downloads").absoluteFile
+            val base = root.toPath()
+            if (path == base || !path.startsWith(base)) continue
+            if (!Files.isDirectory(base, NOFOLLOW_LINKS)) continue
+            var component = base
+            val parts = base.relativize(path)
+            for (index in 0 until parts.nameCount - 1) {
+                component = component.resolve(parts.getName(index))
+                if (!Files.isDirectory(component, NOFOLLOW_LINKS)) return null
+            }
+            return root
+        }
+        return null
+    }
+
+    private fun deleteOwnedDownload(file: File, prune: Boolean = false) {
+        val root = ownedDownloadRoot(file) ?: return
+        if (!Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) return
+        if (file.delete() && prune) pruneEmptyParents(file, root)
+    }
+
+    private fun deleteOwnedArtwork(id: ItemId) {
+        val name = id.asString()
+        if (name.isEmpty() || name == "." || name == ".." || '/' in name || '\\\\' in name) return
+        for (kind in listOf("trickplay", "images")) {
+            val base = File(context.filesDir, kind)
+            if (!Files.isDirectory(base.toPath(), NOFOLLOW_LINKS)) continue
+            val dir = File(base, name)
+            if (!Files.isDirectory(dir.toPath(), NOFOLLOW_LINKS)) continue
+            val entries = orphanArtworkEntries(dir) ?: continue
+            entries.asReversed().all { !Files.isSymbolicLink(it.toPath()) && it.delete() }
+        }
+    }
+
+    /** Stop at the exact mounted download root, not merely a directory named downloads. */
+    private fun pruneEmptyParents(file: File, root: File) {
         var dir = file.parentFile ?: return
-        while (dir.name != "downloads" && Files.isDirectory(dir.toPath(), NOFOLLOW_LINKS) &&
-            dir.listFiles()?.isEmpty() == true
+        while (dir != root && dir.toPath().startsWith(root.toPath()) &&
+            Files.isDirectory(dir.toPath(), NOFOLLOW_LINKS) && dir.listFiles()?.isEmpty() == true
         ) {
-            dir.delete()
+            if (!dir.delete()) break
             dir = dir.parentFile ?: return
         }
     }
@@ -734,7 +766,7 @@ class DownloaderImpl(
                     "No server match for in-progress subtitle '${row.title}'; dropping stale row",
                 )
                 engine.cancel(downloadId)
-                File(row.path).delete()
+                deleteOwnedDownload(File(row.path))
                 try {
                     downloadStreams.deleteMediaStream(row.id)
                 } catch (_: Exception) {}
@@ -1113,7 +1145,7 @@ class DownloaderImpl(
                                 "Deleted orphan download file: ${file.relativeTo(downloadsDir)}",
                             )
                         }
-                        pruneEmptyParents(file)
+                        pruneEmptyParents(file, downloadsDir)
                     } catch (e: Exception) {
                         Timber.w(e, "Failed to delete orphan ${file.relativeTo(downloadsDir)}")
                     }
@@ -1137,7 +1169,7 @@ class DownloaderImpl(
                             Timber.i(
                                 "Deleted empty download folder: ${dir.relativeTo(downloadsDir)}",
                             )
-                            pruneEmptyParents(dir)
+                            pruneEmptyParents(dir, downloadsDir)
                         }
                     }
             }

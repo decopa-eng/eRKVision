@@ -36,6 +36,7 @@ import dev.jdtech.jellyfin.testing.TestDownloadSettings
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
+import java.nio.file.Files
 import javax.inject.Provider
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -76,7 +77,11 @@ class OtherServersCopyTest {
             .build()
     private val database: ServerDatabaseDao = room.getServerDatabaseDao()
     private val currentServer = TestCurrentServerId()
-    private val dir = File(context.cacheDir, "other-servers-copy").apply { mkdirs() }
+    private val dir = File(context.getExternalFilesDirs(null).first(), "downloads/other-servers-copy").apply {
+        ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
+        ShadowEnvironment.setExternalStorageState(context.getExternalFilesDirs(null).first(), Environment.MEDIA_MOUNTED)
+        mkdirs()
+    }
 
     /** What the server answers; anything else fails, as with the server gone. */
     private var server: (String) -> Any? = { name -> throw IllegalStateException(name) }
@@ -232,6 +237,36 @@ class OtherServersCopyTest {
             // A's user watched it offline: that still goes to A.
             assertNotNull(database.getUserDataToBeSynced(userA, movieId), "A's progress to send")
         }
+
+    @Test
+    fun `replacement never deletes an outside file or traverses a linked directory`(): Unit = runBlocking {
+        val inside = storeMovie(SERVER_A)
+        val outside = File(context.cacheDir, "outside-copy-fixture").apply { mkdirs() }
+        val target = File(outside, "keep.mkv").apply { writeText("keep") }
+        val link = File(dir, "linked").toPath()
+        Files.createSymbolicLink(link, outside.toPath())
+        try {
+            val row = database.getSources(movieId).single()
+            database.insertSource(row.copy(path = File(link.toFile(), target.name).absolutePath))
+            val movie = database.getMovie(movieId).toMovie(database, userB)
+            current(SERVER_B)
+            downloader.releaseOtherServersCopy(movie, SERVER_B.toServerId())
+            assertEquals("keep", target.readText())
+            assertTrue(Files.isSymbolicLink(link))
+            assertTrue(inside.exists())
+            assertNull(database.getMovieOrNull(movieId))
+
+            storeMovie(SERVER_A)
+            val direct = database.getSources(movieId).single()
+            database.insertSource(direct.copy(path = target.absolutePath))
+            downloader.releaseOtherServersCopy(database.getMovie(movieId).toMovie(database, userB), SERVER_B.toServerId())
+            assertEquals("keep", target.readText())
+            assertNull(database.getMovieOrNull(movieId))
+        } finally {
+            Files.deleteIfExists(link)
+            outside.deleteRecursively()
+        }
+    }
 
     @Test
     fun `the current server's own copy is left alone`(): Unit = runBlocking {
