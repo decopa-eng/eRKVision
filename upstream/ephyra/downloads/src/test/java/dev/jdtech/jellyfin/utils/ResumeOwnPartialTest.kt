@@ -354,6 +354,64 @@ class ResumeOwnPartialTest {
         }
     }
 
+    @Test
+    fun `cancelling one restored version removes only its exclusive files and rows`(): Unit = runBlocking {
+        storeSubtitlePartials()
+        val item = downloader.getActiveDownloads().first().item
+        val before = database.getSources(movieId).associateBy { it.id }
+        val first = File(before.getValue(firstSource).path)
+        val second = File(before.getValue(secondSource).path)
+        val firstSubtitle = database.getMediaStreamsBySourceId(firstSource).single()
+        val secondSubtitle = database.getMediaStreamsBySourceId(secondSource).single()
+        File(firstSubtitle.path).writeText("first subtitle")
+        File(secondSubtitle.path).writeText("second subtitle")
+        val cover = File(context.filesDir, "images/$movieId/primary").apply {
+            parentFile!!.mkdirs()
+            writeText("cover")
+        }
+
+        downloader.cancelDownload(item, FIRST_ID)
+
+        assertNotNull(database.getMovieOrNull(movieId))
+        assertEquals(listOf(secondSource), partialIds())
+        assertFalse(first.exists())
+        assertFalse(File(firstSubtitle.path).exists())
+        assertEquals(emptyList(), database.getMediaStreamsBySourceId(firstSource))
+        assertEquals("part", second.readText())
+        assertEquals("second subtitle", File(secondSubtitle.path).readText())
+        assertEquals(listOf(secondSubtitle), database.getMediaStreamsBySourceId(secondSource))
+        assertEquals("cover", cover.readText())
+        assertEquals(SECOND_ID, downloader.getActiveDownloads().single().downloadId)
+
+        downloader.cancelDownload(item, SECOND_ID)
+        assertNull(database.getMovieOrNull(movieId))
+        assertFalse(second.exists())
+        assertFalse(cover.exists())
+    }
+
+    @Test
+    fun `cancelling a restored alias keeps the video and subtitle still referenced by its sibling`(): Unit = runBlocking {
+        storeSubtitlePartials()
+        storeTwoPartials(sharedFile = true)
+        val item = downloader.getActiveDownloads().first().item
+        val shared = File(database.getSources(movieId).first().path)
+        val first = database.getMediaStreamsBySourceId(firstSource).single()
+        val second = database.getMediaStreamsBySourceId(secondSource).single()
+        val subtitle = File(second.path).apply { writeText("shared subtitle") }
+        database.insertMediaStream(first.copy(path = second.path))
+
+        downloader.cancelDownload(item, FIRST_ID)
+
+        assertNotNull(database.getMovieOrNull(movieId))
+        assertEquals(listOf(secondSource), partialIds())
+        assertEquals("part", shared.readText())
+        assertEquals("shared subtitle", subtitle.readText())
+        assertEquals(listOf(second), database.getMediaStreamsBySourceId(secondSource))
+        assertEquals(emptyList(), database.getMediaStreamsBySourceId(firstSource))
+        val start = downloader.downloadItem(item, resumeDownloadId = SECOND_ID)
+        assertEquals(SECOND_ID, assertIs<DownloadStart.Started>(start).downloadId)
+    }
+
     private suspend fun storeSubtitlePartials(firstPath: File? = null) {
         storeTwoPartials()
         // A subtitle of each partial whose transfer the engine no longer knows: failed.
