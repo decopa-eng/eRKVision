@@ -1,0 +1,78 @@
+name: Download batch deduplication
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/download-batch-deduplication.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Pin qualified cumulative source and exact batch candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52483068570 | jq -e '.id==52483068570 and .head_sha=="7cad755d3925cdf0b236fed23757dfa34adf9fe5" and .path==".github/workflows/download-cancel-owner-admission.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52483068570/artifacts | jq -e 'any(.artifacts[]; .id==18128134141 and .size_in_bytes==6520 and .digest=="sha256:23174d8937b5f0db97d478de1231459bc99b770936af13fe346754e60edf81a2")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/download-batch-deduplication
+          test "$(git -C project rev-parse FETCH_HEAD)" = 1f0ee3b512b482a0d8c958381607169d67ffa615
+          git -C project checkout --detach 1f0ee3b512b482a0d8c958381607169d67ffa615
+          test "$(git -C project rev-parse HEAD^)" = 7b50dccd1d059ae20ad26403e47299081feee735
+          test "$(git -C project rev-parse HEAD~2)" = 2a9a3c3f38250407093154b290f46b1e5c880ab8
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 3ad49d230ee7a375b328e3692688c599c8d63108
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt' 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCharacterisationTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueue.kt')" = efe430d3d9f854ad30a0564ca255b7a61f152641
+          test "$(git -C project hash-object 'upstream/ephyra/application/src/test/kotlin/dev/jdtech/jellyfin/application/downloads/service/DownloadQueueCharacterisationTest.kt')" = 6f54580b2bd7921d8fae17ee2f3eca9af4b9c0af
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise duplicate bulk inputs and affected existing behavior
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :application:test --tests "dev.jdtech.jellyfin.application.downloads.service.DownloadQueueCharacterisationTest.row 1, enqueueAll adds one entry per item in the given order and saves a row for each" --tests "dev.jdtech.jellyfin.application.downloads.service.DownloadQueueCharacterisationTest.bulk duplicate item ids create one ordered entry and one persisted row each" --tests "dev.jdtech.jellyfin.application.downloads.service.DownloadQueueCharacterisationTest.bulk repeated smart item is claimed once while new items stay unique" --tests "dev.jdtech.jellyfin.application.downloads.service.DownloadQueueCharacterisationTest.row 3, a user enqueue of a running smart download makes it the user's" --tests "dev.jdtech.jellyfin.application.downloads.service.DownloadQueueCharacterisationTest.row 4, another enqueue of a live download changes nothing" 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact five passing cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["row 1, enqueueAll adds one entry per item in the given order and saves a row for each","bulk duplicate item ids create one ordered entry and one persisted row each","bulk repeated smart item is claimed once while new items stay unique","row 3, a user enqueue of a running smart download makes it the user's","row 4, another enqueue of a live download changes nothing"])
+          root=pathlib.Path("project/upstream/ephyra/application/build/test-results/test")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==5
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.application.downloads.service.DownloadQueueCharacterisationTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":application:compileKotlin",":application:test"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"1f0ee3b512b482a0d8c958381607169d67ffa615","cases":5,"failures":0,"errors":0,"skips":0,"limits":"Batch queue input identity and pending write/claim behavior using fake ports; not installed transfer or restored storage atomicity."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: download-batch-deduplication-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/application/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
