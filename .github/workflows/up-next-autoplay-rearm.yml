@@ -1,0 +1,79 @@
+name: Up next autoplay rearm
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/up-next-autoplay-rearm.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'decopa-eng/eRKVision' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Pin qualified prompt base and exact countdown candidate
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52499439732 | jq -e '.id==52499439732 and .head_sha=="bfe9afc8662494923b54079927548c59fcf7765b" and .path==".github/workflows/still-watching-publication-deadline.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52499439732/artifacts | jq -e 'any(.artifacts[]; .id==18135237644 and .size_in_bytes==4915 and .digest=="sha256:de490a8c5b708eab210b6d0e9e8fb184352f8ddc5c5977fc48c9b7e339aa6fb1")' > evidence/predecessor-artifact.json
+          git init project
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/up-next-autoplay-rearm
+          test "$(git -C project rev-parse FETCH_HEAD)" = 28553812be160d9e46e6c510a28fd2a4c32e8390
+          git -C project checkout --detach 28553812be160d9e46e6c510a28fd2a4c32e8390
+          test "$(git -C project rev-parse HEAD^{tree})" = 389f496085b47101be2e697639641654e9500916
+          test "$(git -C project rev-parse HEAD^)" = cac288f48f5434926a1222f7d9dd077cab657005
+          test "$(git -C project rev-parse HEAD~2)" = 655a25666547bc95b36f5a23b5553e9ed916f771
+          test "$(git -C project rev-parse HEAD~2^{tree})" = 807b7188050bbf2a4a75e17c11f00160c90871cf
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
+          printf '%s\n' 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/UpNextCountdown.kt' 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/UpNextCountdownTest.kt' | LC_ALL=C sort > expected.txt
+          diff -u expected.txt evidence/paths.txt
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/UpNextCountdown.kt')" = 976850eb4fdd53359b4baa894012d0ad5b38149b
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/UpNextCountdownTest.kt')" = 2e9007bb6434ae6d225abfad190ccafa190ac3ac
+      - name: Restore dependency cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: erkvision-release-upgrade-v1-Linux-X64
+          restore-keys: |
+            erkvision-gradle-modules-v1-Linux-X64-
+      - name: Exercise autoplay rearm and existing countdown contract
+        working-directory: project/upstream/ephyra
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon --max-workers=2 --console=plain :domain:test --tests dev.jdtech.jellyfin.domain.playback.rule.UpNextCountdownTest 2>&1 | tee ../../../evidence/regression.txt
+          git diff --exit-code
+      - name: Require exact thirteen passing cases and actual compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,xml.etree.ElementTree as ET
+          expected=set(["hidden before the last 15 seconds","counts down the last 15 seconds and leaves the end to the player","an outro opens the window and the countdown advances before the end","paused seek past countdown does not advance until playing resumes","a short outro at the end does not open the window early","the countdown starts where the card first showed","seeking back out of the window hides the card and restarts the countdown","without autoplay the card shows with no countdown and never advances","enabling autoplay after a long disabled outro starts a fresh countdown","disabling an active countdown and reenabling near the end caps the new countdown","nothing when not eligible","cancel hides the card for this item only","the seconds are real ones at a faster speed"])
+          root=pathlib.Path("project/upstream/ephyra/domain/build/test-results/test")
+          cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
+          assert len(cases)==13
+          assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
+          assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.domain.playback.rule.UpNextCountdownTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
+          log=pathlib.Path("evidence/regression.txt").read_text()
+          assert "BUILD SUCCESSFUL" in log
+          for task in (":domain:compileKotlin",":domain:test"):
+              assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"28553812be160d9e46e6c510a28fd2a4c32e8390","cases":13,"failures":0,"errors":0,"skips":0,"limits":"Autoplay countdown rearm and directly affected pure countdown behavior; not installed settings or playback UI acceptance."},indent=2)+"\n")
+          PY
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: up-next-autoplay-rearm-evidence
+          path: |
+            evidence/
+            project/upstream/ephyra/domain/build/test-results/test/
+          retention-days: 3
+          if-no-files-found: warn
