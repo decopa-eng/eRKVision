@@ -1121,15 +1121,7 @@ class DownloaderImpl(
         withContext(Dispatchers.IO) {
             val userId = account.getUserId()
 
-            // CE (#573): first, so the rows below have the subtitles' final names. Either name is
-            // safe: the sweep keeps a file a row names with or without `.download`.
-            try {
-                finalizeFinishedMediaStreams()
-            } catch (e: Exception) {
-                Timber.w(e, "Failed to finalize the subtitles of finished downloads")
-            }
-
-            // Live engine tasks: ids (to decide whether an active source is dead) and
+             // Live engine tasks: ids (to decide whether an active source is dead) and
             // destination paths (so we never delete a file the engine is still writing).
             // At startup these are empty — but partial files are protected by knownPaths
             // from the DB rows, so that is fine.
@@ -1154,8 +1146,25 @@ class DownloaderImpl(
                 }
             }
 
-            for (source in downloadSources.completedDownloadSources()) {
-                remember(source)
+            // Read the complete inventory before any repair or destructive cleanup.
+            // If a later source/sidecar/item-id query fails, no earlier missing
+            // source has yet been removed. Keep these paths for this entire pass.
+            val completedSources = downloadSources.completedDownloadSources()
+            val activeSources = downloadSources.activeDownloadSources()
+            for (source in completedSources) remember(source)
+            for (source in activeSources) remember(source)
+            val knownItemIds = downloadList.allItemIds().toSet()
+
+            // Either subtitle name is protected by knownPaths/knownFinalPaths.
+            try {
+                finalizeFinishedMediaStreams()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Failed to finalize the subtitles of finished downloads")
+            }
+
+            for (source in completedSources) {
                 if (!isGoneFinishedSource(source.path, File(source.path).exists(), mountedRoots)) {
                     continue
                 }
@@ -1163,8 +1172,7 @@ class DownloaderImpl(
                 cleanupOrphanSource(source, userId)
             }
 
-            for (source in downloadSources.activeDownloadSources()) {
-                remember(source)
+            for (source in activeSources) {
                 val sweep =
                     sweepActiveSource(
                         path = source.path,
@@ -1178,6 +1186,8 @@ class DownloaderImpl(
                     ActiveSourceSweep.FINISH_FINALIZE ->
                         try {
                             finalizeSource(source)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Timber.w(e, "Failed to finalize the download at ${source.path}")
                         }
@@ -1190,9 +1200,8 @@ class DownloaderImpl(
                 }
             }
 
-            // CE (#379): read before anything below is deleted, so a database that cannot be read
-            // deletes nothing.
-            val knownItemIds = downloadList.allItemIds().toSet()
+            // Use the initial inventory conservatively: deleted rows/artwork can
+            // remain protected until the next pass, never prematurely exposed.
             val knownFinalPaths = knownPaths.map { DownloadFiles.finalPath(it) }.toSet()
             val now = System.currentTimeMillis()
             var deletedFiles = 0
