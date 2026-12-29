@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-077",
+    "F-078"
+  ],
+  "status": "INSTALLED_SYNTHETIC_SCENARIO_QUALIFIED",
+  "source": "2a9a3c3f38250407093154b290f46b1e5c880ab8",
+  "tree": "3ad49d230ee7a375b328e3692688c599c8d63108",
+  "parent": "013e6e92fa94f36167209a46d0479b3d59df69b8",
+  "workflow": "f034abf6deaa5a2f4b0a159feb5c1a6f7b02c58a",
+  "run": 52485273290,
+  "job": 162369564505,
+  "artifact": {
+    "id": 18129054437,
+    "bytes": 53329,
+    "sha256": "5529d8d4a07de63cb7cc9a47094b37f7eec55d41519c7acb1203cb1372259e15",
+    "unique_entries": 51,
+    "crc_valid": true
+  },
+  "build": "SUCCESSFUL in 9m29s",
+  "apk_sha256": "14b76d3ddcc8ae1ac02c9f1cbd88ca64f41f674d0fca3e753287ef1337b12b85",
+  "installed_sha256": "14b76d3ddcc8ae1ac02c9f1cbd88ca64f41f674d0fca3e753287ef1337b12b85",
+  "signer": "Disposable Offline Playback CI (v3)",
+  "preinstall_crash_empty": true,
+  "runtime_crash_empty": true,
+  "final_crash_empty": true,
+  "notification_fixture_granted": true,
+  "actual_download_completed": true,
+  "cold_process_relaunch": true,
+  "server_stopped": true,
+  "before_default_network": "none",
+  "after_default_network": "none",
+  "same_process": true,
+  "session": {
+    "package": "com.decopa.erkvision",
+    "owner_pid": 4819,
+    "title": "Long Movie (2016)",
+    "states": [
+      {
+        "state": "PLAYING(3)",
+        "position_ms": 2515,
+        "speed": 1
+      },
+      {
+        "state": "PAUSED(2)",
+        "position_ms": 4658,
+        "speed": 0
+      },
+      {
+        "state": "PLAYING(3)",
+        "position_ms": 4667,
+        "speed": 1
+      },
+      {
+        "state": "PAUSED(2)",
+        "position_ms": 9787,
+        "speed": 0
+      }
+    ],
+    "paused_to_paused_advance_ms": 5129,
+    "error": null
+  },
+  "scope": "Exact optimized x86_64 phone APK, synthetic Jellyfin original-download UI, restart, initial and final isolation, actual media-session pause/resume progression and normal return; no physical A/V, byte-for-byte media verification, TV, durable release signer or newer cumulative source acceptance."
+}
