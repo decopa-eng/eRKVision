@@ -25,6 +25,7 @@ import dev.jdtech.jellyfin.testing.fakeProxy
 import dev.jdtech.jellyfin.testing.kotlinName
 import dev.jdtech.jellyfin.utils.download.MediaDownloadEngine
 import java.io.File
+import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Provider
@@ -193,7 +194,64 @@ class TrickplayDownloadTest {
         assertEquals(listOf(0, 1, 2), requested)
     }
 
-    private fun download(failing: Set<Int>, info: ItemTrickplayInfo = this.info) {
+    @Test
+    fun `linked version directory is neither read nor populated`() {
+        val outside = File(context.filesDir, "trickplay-outside-version").apply { mkdirs() }
+        File(outside, "0").writeText("outside")
+        val itemDir = File(context.filesDir, "trickplay/$itemId").apply { mkdirs() }
+        val link = File(itemDir, SOURCE_ID)
+        Files.createSymbolicLink(link.toPath(), outside.toPath())
+        try {
+            download(failing = emptySet())
+            assertEquals(emptyList<Int>(), requested)
+            assertEquals(listOf("0"), outside.list().orEmpty().toList())
+            assertEquals("outside", File(outside, "0").readText())
+            val reader = DownloadedFilesOnDisk(context)
+            assertNull(reader.trickplaySheet(itemId, SOURCE_ID.toMediaSourceId(), 0))
+            assertNull(reader.trickplaySheet(itemId, null, 0))
+        } finally {
+            Files.deleteIfExists(link.toPath())
+            outside.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `linked leaf is skipped without preventing ordinary preview sheets`() {
+        val outside = File(context.filesDir, "trickplay-outside-leaf").apply { writeText("outside") }
+        val base = File(context.filesDir, "trickplay/$itemId/$SOURCE_ID").apply { mkdirs() }
+        val link = File(base, "0")
+        Files.createSymbolicLink(link.toPath(), outside.toPath())
+        try {
+            download(failing = emptySet())
+            assertEquals(listOf(1, 2), requested)
+            assertEquals("outside", outside.readText())
+            val reader = DownloadedFilesOnDisk(context)
+            assertNull(reader.trickplaySheet(itemId, SOURCE_ID.toMediaSourceId(), 0))
+            assertEquals(sheet(1), reader.trickplaySheet(itemId, SOURCE_ID.toMediaSourceId(), 1)?.decodeToString())
+            assertEquals(sheet(2), reader.trickplaySheet(itemId, SOURCE_ID.toMediaSourceId(), 2)?.decodeToString())
+        } finally {
+            Files.deleteIfExists(link.toPath())
+            outside.delete()
+        }
+    }
+
+    @Test
+    fun `traversing version is rejected before requesting or reading sheets`() {
+        val root = File(context.filesDir, "trickplay").apply { mkdirs() }
+        val outside = File(root, "other-item").apply { mkdirs() }
+        File(outside, "0").writeText("other item")
+        val invalid = "../other-item"
+        download(failing = emptySet(), version = invalid)
+        assertEquals(emptyList<Int>(), requested)
+        assertEquals(listOf("0"), outside.list().orEmpty().toList())
+        assertEquals("other item", File(outside, "0").readText())
+        assertNull(DownloadedFilesOnDisk(context).trickplaySheet(itemId, invalid.toMediaSourceId(), 0))
+        assertNull(DownloadedFilesOnDisk(context).trickplaySheet("../trickplay".toItemId(), "other-item".toMediaSourceId(), 0))
+        download(failing = emptySet())
+        assertEquals(listOf(0, 1, 2), requested)
+    }
+
+    private fun download(failing: Set<Int>, info: ItemTrickplayInfo = this.info, version: String = SOURCE_ID) {
         val tiles = info.tileWidth.toLong() * info.tileHeight
         val sheetsOnServer = if (tiles > 0 && info.thumbnailCount > 0)
             (info.thumbnailCount.toLong() - 1) / tiles + 1 else 0L
@@ -236,7 +294,7 @@ class TrickplayDownloadTest {
                 Provider { error("No WorkManager in this test") },
                 MediaDownloadEngine(OkHttpClient(), Online),
             )
-        runBlocking { downloader.downloadTrickplayData(itemId, SOURCE_ID.toMediaSourceId(), info) }
+        runBlocking { downloader.downloadTrickplayData(itemId, version.toMediaSourceId(), info) }
     }
 
     private fun storedSheets(): List<String> =
