@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import runpy
 import sys
+import urllib.parse
 import time
 import xml.etree.ElementTree as ET
 
@@ -28,8 +29,10 @@ def snapshot(name, root):
     (E / name).write_bytes(ET.tostring(root, encoding="utf-8"))
 
 
-def catalog(observer):
-    rows = observer("/Items?recursive=true&includeItemTypes=Episode&fields=Chapters")["Items"]
+def catalog(observer, user_id):
+    query = urllib.parse.urlencode({"userId": user_id, "recursive": "true",
+        "includeItemTypes": "Episode", "fields": "Chapters"})
+    rows = observer("/Items?" + query)["Items"]
     rows = [row for row in rows if row.get("SeriesName") in SERIES]
     if len(rows) != 2 or {row.get("IndexNumber") for row in rows} != {1, 2}:
         return None
@@ -63,7 +66,7 @@ def run():
     users = [u for u in observer("/Users") if u.get("Name") == "contract"]
     assert len(users) == 1 and not users[0]["Policy"]["IsAdministrator"]
     uid = users[0]["Id"]
-    episodes = until(lambda: catalog(observer), "exact two chapter-bearing synthetic episodes", seconds=120)
+    episodes = until(lambda: catalog(observer, uid), "exact two chapter-bearing synthetic episodes for contract user", seconds=120)
     item = episodes[0]
     item_id = item["Id"]
     assert not any(s.get("UserId") == uid and s.get("NowPlayingItem") for s in observer("/Sessions"))
