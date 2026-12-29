@@ -4,6 +4,7 @@ import android.app.Application
 import dev.jdtech.jellyfin.domain.common.model.toServerId
 import dev.jdtech.jellyfin.domain.common.model.toUserId
 import java.io.File
+import java.nio.file.Files
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -49,6 +50,52 @@ class HomeCacheDiskTest {
         assertNull(cache.read(server, alice))
         assertNull(cache.read(server, bob))
         assertTrue(dir.listFiles()!!.isEmpty())
+    }
+
+    @Test
+    fun `oversized snapshot is a cache miss and exact byte limit remains readable`() = runBlocking {
+        val cache = HomeCache(dir, maxFileBytes = 256)
+        val target = File(dir, "server_alice.json")
+        cache.write(server, alice, HomeState(rowOrder = listOf("alice")))
+        cache.write(server, bob, HomeState(rowOrder = listOf("bob")))
+        val valid = target.readText()
+        val exact = valid.padEnd(256, ' ')
+        target.writeText(exact)
+        assertEquals(256L, target.length())
+        assertEquals(listOf("alice"), assertNotNull(cache.read(server, alice)).rowOrder)
+        target.appendText(" ")
+        assertNull(cache.read(server, alice))
+        assertEquals(257L, target.length())
+        assertEquals(listOf("bob"), assertNotNull(cache.read(server, bob)).rowOrder)
+    }
+
+    @Test
+    fun `oversized UTF8 refresh retains previous complete snapshot`() = runBlocking {
+        val cache = HomeCache(dir, maxFileBytes = 256)
+        cache.write(server, alice, HomeState(rowOrder = listOf("previous")))
+        val target = File(dir, "server_alice.json")
+        val previous = target.readBytes()
+        cache.write(server, alice, HomeState(rowOrder = listOf("ğ".repeat(120))))
+        assertTrue(previous.contentEquals(target.readBytes()))
+        assertEquals(listOf("previous"), assertNotNull(cache.read(server, alice)).rowOrder)
+        assertEquals(listOf(target.name), dir.list()!!.toList())
+        cache.write(server, alice, HomeState(rowOrder = listOf("next")))
+        assertEquals(listOf("next"), assertNotNull(cache.read(server, alice)).rowOrder)
+    }
+
+    @Test
+    fun `invalid UTF8 and linked snapshot are rejected without reading foreign data`() = runBlocking {
+        val cache = HomeCache(dir, maxFileBytes = 256)
+        val target = File(dir, "server_alice.json")
+        cache.write(server, alice, HomeState(rowOrder = listOf("valid")))
+        val valid = target.readBytes()
+        target.writeBytes(valid + byteArrayOf(0xC3.toByte()))
+        assertNull(cache.read(server, alice))
+        val outside = File(dir, "other-file").apply { writeBytes(valid) }
+        assertTrue(target.delete())
+        Files.createSymbolicLink(target.toPath(), outside.toPath())
+        assertNull(cache.read(server, alice))
+        assertTrue(valid.contentEquals(outside.readBytes()))
     }
 
     @Test
