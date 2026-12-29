@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-29",
+  "classification": "SOFTWARE_QUALIFIED",
+  "feature": "F-068",
+  "source": "c472e3116cbe033be6fce8ca5f53a029494a8fc6",
+  "tree": "7da6b71d1224723b0c9aabd2023164ab41c31030",
+  "base": "c15f01be10f5e27de4cf5e27d0e43c13de8be83a",
+  "workflow": "49d1581f5a56af95936c9c43ce824722614bb85d",
+  "run": 52529841257,
+  "job": 162520161663,
+  "artifact": {
+    "id": 18148029456,
+    "bytes": 9820,
+    "entries": 10,
+    "crcValid": true,
+    "sha256": "bf1e4870e9083095806d3787d8f79b85162365e7572dd6fb2bfa31d888d2087e",
+    "verification": "Downloaded actual ZIP; independent CRC, SHA256, unique entries, source.txt, paths.txt, player-lines.txt, raw XML and actual Gradle task lines inspected."
+  },
+  "rawXml": {
+    "cases": 15,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "actualTasks": [
+    ":domain:compileKotlin",
+    ":domain:test",
+    ":app:phone:compileLibreDebugKotlin",
+    ":app:tv:compileLibreDebugKotlin"
+  ],
+  "build": "BUILD SUCCESSFUL in 5m 5s",
+  "playerLines": 2424,
+  "lineLimit": 2424,
+  "fixturePreparation": {
+    "commit": "4f8292dd9be89c48173a1380e4b039228f66cbf2",
+    "blob": "cc3ba3b82574d14ba462b1a165c3ea02ad3dae2e",
+    "path": "ci/prepare-jellyfin-chapter-fixture.py",
+    "sourceBlobs": [
+      "54e6146456874c93c090f3260df7ea965656f3d4",
+      "764f4fdc475e547dafb66cf05abc4b72f554c9da"
+    ],
+    "staticReplay": "Equivalent transformation applied in JS to actual retrieved upstream source texts: exactly chapter generation retained; four chapter starts 0/60/180/300 s, two episodes, only Shows library, loopback binding, public tunnel branch removed. Actual Python execution and Docker/Android runtime not performed.",
+    "status": "PREPARED_NOT_EXECUTED"
+  },
+  "limits": [
+    "No installed UI refresh, selection, D-pad focus or actual engine-switch qualification.",
+    "No real user data, physical or release qualification."
+  ]
+}
