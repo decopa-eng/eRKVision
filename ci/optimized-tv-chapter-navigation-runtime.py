@@ -69,6 +69,81 @@ def owned_home(root):
     return None
 
 
+def focused_series_card(root):
+    """A query field or passive section heading is not a result card."""
+    if root is None:
+        return None
+    candidates = []
+    for node in root.iter("node"):
+        if (node.get("package") != PACKAGE or node.get("focused") != "true" or
+                node.get("clickable") != "true" or node.get("enabled") != "true"):
+            continue
+        descendants = list(node.iter("node"))
+        if any(n.get("class") == "android.widget.EditText" for n in descendants):
+            continue
+        if any(n.get("package") == PACKAGE and
+               (n.get("text") in SERIES or n.get("content-desc") in SERIES) for n in descendants):
+            candidates.append(node)
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def verify_series_card_guard():
+    # Reproduce the observed query/result label collision with synthetic XML.
+    def node(parent, **attrs):
+        return ET.SubElement(parent, "node", {"package": PACKAGE, "enabled": "true", **attrs})
+
+    root = ET.Element("hierarchy")
+    editor = node(root, **{"class": "android.widget.EditText", "focused": "true",
+                          "clickable": "true", "text": SERIES[0]})
+    card = node(root, **{"class": "android.view.View", "focused": "false", "clickable": "true"})
+    title = node(card, **{"class": "android.widget.TextView", "text": SERIES[0]})
+    heading = node(root, **{"class": "android.widget.TextView", "text": SERIES[0],
+                           "focused": "false", "clickable": "false"})
+    assert focused_series_card(root) is None
+    editor.set("focused", "false")
+    card.set("focused", "true")
+    assert focused_series_card(root) is card
+    title.set("text", SERIES[1])
+    assert focused_series_card(root) is card
+    for field, invalid in (("package", "other.app"), ("enabled", "false"), ("clickable", "false")):
+        previous = card.get(field)
+        card.set(field, invalid)
+        assert focused_series_card(root) is None
+        card.set(field, previous)
+    duplicate = node(root, **{"focused": "true", "clickable": "true", "text": SERIES[0]})
+    assert focused_series_card(root) is None
+    root.remove(duplicate)
+    card.set("focused", "false")
+    heading.set("focused", "true")
+    assert focused_series_card(root) is None
+    assert focused_series_card(None) is None
+    print("PASS series result focus guard: 2 positive, 7 negative cases", flush=True)
+
+
+def select_series_card():
+    root = until(tree, "actual TV search result hierarchy")
+    snapshot("chapter-search-before.xml", root)
+    # The query field starts focused. Walk the observed D-pad graph, not a
+    # label-only matcher that can select the editor or section heading.
+    edges = {}
+    for _ in range(24):
+        if focused_series_card(root) is not None:
+            snapshot("chapter-series-focused.xml", root)
+            key(23)
+            print("TV D-pad action: owned focused series result", flush=True)
+            return
+        state = h["tv"]["navigation_state"](root)
+        direction = h["tv"]["next_direction"](state, edges)
+        if direction is None:
+            break
+        key(direction)
+        root = until(tree, "TV series result focus update")
+        edges[(state, direction)] = h["tv"]["navigation_state"](root)
+    snapshot("chapter-series-focus-failure.xml", root)
+    h["tv"]["dump_ui"](root, "No unique focused clickable series result")
+    raise AssertionError("D-pad could not focus the owned series result")
+
+
 def chapter_dialog(root):
     if root is None or not h["own_label"](root, TITLE):
         return None
@@ -99,7 +174,7 @@ def run():
         until(lambda: owned_home(tree()) == "open", "owned drawer opened", seconds=30)
     select(h["SEARCH_LABELS"])
     enter(("Search movies, shows, episodes…", "Filmleri, dizileri, bölümleri arayın…"), "Chapters Show")
-    select(SERIES)
+    select_series_card()
     select(("Play", "Oynat", "Play the media", "Medyayı oynat"))
 
     def session(paused):
@@ -164,6 +239,7 @@ def run():
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--preflight"]:
+        verify_series_card_guard()
         fixture()
         print("PASS chapter-only server metadata preflight", flush=True)
     else:
