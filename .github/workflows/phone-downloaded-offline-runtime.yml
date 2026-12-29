@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
-      SOURCE_SHA: 31a1bd95fd7fe3fe657d3d8f52de3450fcfd1476
+      SOURCE_SHA: ed4baa682e90c2e93de143ee5fa9d1480c0795a6
       ANDROID_SERIAL: emulator-5554
       EPHYRA_TEST_SERVER_NAME: erkvision-contract-jellyfin
       EPHYRA_TEST_SERVER_PORT: '8096'
@@ -36,25 +36,32 @@ jobs:
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52469894835/artifacts | jq -e 'any(.artifacts[]; .id==18123855973 and .size_in_bytes==5767 and .digest=="sha256:ec60119c17aedc8dca625491fe920f938520c170d85b2ed36584679ec4275043")' > evidence/artwork-artifact.json
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52473213877 | jq -e '.id==52473213877 and .head_sha=="c27a9652b422eeed713952c30c27cd056dbe2b37" and .path==".github/workflows/download-cancel-version-preservation.yml" and .status=="completed" and .conclusion=="success"' > evidence/cancel-gate.json
           timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52473213877/artifacts | jq -e 'any(.artifacts[]; .id==18123364179 and .size_in_bytes==7643 and .digest=="sha256:9b71a84df0b6bd463b7de97234320a8425e566b9548f194b9f20a7c0f4c949e0")' > evidence/cancel-artifact.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52470944378 | jq -e '.id==52470944378 and .head_sha=="f97d0a20acdc68ce2f1149f21df8da4cbc914a71" and .path==".github/workflows/phone-downloaded-offline-runtime.yml" and .status=="completed" and .conclusion=="failure"' > evidence/previous-failed-run.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52470944378/artifacts | jq -e 'any(.artifacts[]; .id==18124551411 and .size_in_bytes==26554 and .digest=="sha256:ae3e36b17f089044ebe831e385ef8495b3129f17f647d033b32f9d31595eee06")' > evidence/previous-failed-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52474571120 | jq -e '.id==52474571120 and .head_sha=="6ad9eccfe3eee6a15c2a9655d5d2bb9a354763fa" and .path==".github/workflows/player-start-media-admission.yml" and .status=="completed" and .conclusion=="success"' > evidence/startup-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52474571120/artifacts | jq -e 'any(.artifacts[]; .id==18124153931 and .size_in_bytes==6905 and .digest=="sha256:26dfcfecce495cf5589fbc93d6a433b8405af958abcbcf1eb5de6df6522603ee")' > evidence/startup-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52481402251 | jq -e '.id==52481402251 and .head_sha=="952ff0fc1691613ff06db5a2110c082ca7a7ad86" and .path==".github/workflows/offline-item-known-unreachable.yml" and .status=="completed" and .conclusion=="success"' > evidence/metadata-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52481402251/artifacts | jq -e 'any(.artifacts[]; .id==18126823796 and .size_in_bytes==5188 and .digest=="sha256:ea8a63e8d55d0b20668015afd909c1b12b0005e56503bee33d29a51df80ca14b")' > evidence/metadata-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52473935278 | jq -e '.id==52473935278 and .head_sha=="b79bf26ebcb90b5560750df721078105318f958e" and .path==".github/workflows/phone-downloaded-offline-runtime.yml" and .status=="completed" and .conclusion=="failure"' > evidence/previous-failed-run.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52473935278/artifacts | jq -e 'any(.artifacts[]; .id==18124479425 and .size_in_bytes==26163 and .digest=="sha256:5ecf09874207709294536305ac692e9084aeb0c6056205e8ab143ced16d3db50")' > evidence/previous-failed-artifact.json
           git init project
-          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/download-cancel-version-preservation
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=2 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/offline-item-known-unreachable
           test "$(git -C project rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
           timeout 90 git -C project checkout --detach "$SOURCE_SHA"
-          test "$(git -C project rev-parse HEAD^{tree})" = f7243dd8f57d08b1a6bb6febf727f1187c1fb2f3
-          test "$(git -C project rev-parse HEAD^)" = 49fcacde87b22d7088d4f3feae96fc11a1dde558
+          test "$(git -C project rev-parse HEAD^{tree})" = 853bdb2faf8e0fa9556f44bbb65b92bc7519abc3
+          test "$(git -C project rev-parse HEAD^)" = d5dbf7e546ac8c4268c7ad27f317de5d925b8cba
           git -C project rev-parse HEAD HEAD^{tree} HEAD^ > evidence/source.txt
           test "$(git -C project hash-object upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/utils/DownloaderImpl.kt)" = 5fc9ef49d13e27a60e63df3251da0081cdecc7b7
           test "$(git -C project hash-object upstream/ephyra/downloads/src/main/java/dev/jdtech/jellyfin/work/ImagesDownloaderWorker.kt)" = c1bd991689c11532662214b0a4025c4cf1ca1bef
           test "$(git -C project hash-object upstream/ephyra/data/src/main/java/dev/jdtech/jellyfin/data/files/DownloadedFilesOnDisk.kt)" = 081f1641811cf67e358ae26938579f15598d31ce
+          test "$(git -C project hash-object upstream/ephyra/application/src/main/kotlin/dev/jdtech/jellyfin/application/catalog/service/MediaRepositoryImpl.kt)" = d60e59d934913164bbf6c00fd0e35a85959e7fbf
+          test "$(git -C project hash-object upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt)" = a1b58f7eaba1141f16271e7dbdcddc59d7500339
+          test "$(git -C project hash-object upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlaybackMediaItems.kt)" = 0d7882331dc733854c3869535d57020c6a9cc506
           grep -F 'isMinifyEnabled = true' project/upstream/ephyra/app/phone/build.gradle.kts
           grep -F 'isShrinkResources = true' project/upstream/ephyra/app/phone/build.gradle.kts
           git init harness
-          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git 0a4ced98e5293664ca88f41d2955e9fa6f95a46f
+          timeout 180 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C harness fetch --depth=1 --no-tags https://github.com/decopa-eng/eRKVision.git b2c9904b48ac66b9f1b315fb93662f024eb83d90
           timeout 90 git -C harness checkout --detach FETCH_HEAD
-          test "$(git -C harness rev-parse HEAD)" = 0a4ced98e5293664ca88f41d2955e9fa6f95a46f
-          test "$(git -C harness hash-object 'ci/phone-downloaded-offline-smoke.py')" = 51af996fcc7a96da7dc420b959a48568941f0aa8
+          test "$(git -C harness rev-parse HEAD)" = b2c9904b48ac66b9f1b315fb93662f024eb83d90
+          test "$(git -C harness hash-object 'ci/phone-downloaded-offline-smoke.py')" = 75765cce36f57f09a9049e0e8a231171b5ccb556
           test "$(git -C harness hash-object ci/boot-android-emulator.sh)" = 152568247066b1c4b5499edfa36c4f566d891ea4
           test "$(git -C harness hash-object ci/jellyfin-phone-smoke.py)" = 0254a452a41fbd49e038554a332b3eabdc09c56e
           test "$(git -C harness hash-object ci/phone-profile-smoke.py)" = 04b3bb9c39fb8243eac0592758d9a5de22f827cf
