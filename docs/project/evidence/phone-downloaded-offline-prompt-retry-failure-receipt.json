@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-077",
+    "F-078"
+  ],
+  "status": "FAILURE",
+  "source": "7333a0fac12b118f191c2ae70c504dd94e58c62c",
+  "tree": "1dd6339ee2594676def36da39bda535b3e95548c",
+  "parent": "108c9925b8da293dd234a1e5f1649e4c2764dc39",
+  "workflow": "1f9968ae791a3c5e49eed53325ab4ec2e7077bf2",
+  "run": 52457422151,
+  "job": 162277919703,
+  "artifact": {
+    "id": 18119665521,
+    "bytes": 15707,
+    "sha256": "84e6c4a116205fff03d2b7a1cf06d936ad91e8b528c1de3a4dd11d577d66b297",
+    "unique_entries": 18,
+    "crc_valid": true
+  },
+  "apk_sha256": "8194bb27f97c2b13606700851752a28868971875ff406505f6031e01b8fe70ad",
+  "installed_sha256": "8194bb27f97c2b13606700851752a28868971875ff406505f6031e01b8fe70ad",
+  "build": "SUCCESSFUL in 8m 3s",
+  "preinstall_crash_empty": true,
+  "final_crash_empty": true,
+  "notification_selector_preflight_passed": true,
+  "observed_notification_decline": false,
+  "download_completion_observed": false,
+  "offline_playback_observed": false,
+  "diagnosis": "Same foreground Google permission controller and exact English title/Allow/Don’t allow labels at 420s timeout. No prompt snapshot produced. Exact resource-id, clickable attribute and reason the stricter selector rejected the actual hierarchy are not in the captured diagnostic; do not infer which predicate failed. Earlier selector correction was insufficient.",
+  "next": "Avoid another selector guess. Explicitly grant only POST_NOTIFICATIONS to exact package, user 0, on fresh disposable API35 CI emulator before launch and verify actual grant. Preserve actual download and isolation assertions. Do not repeat old-source APK build; combine with qualified cumulative source."
+}
