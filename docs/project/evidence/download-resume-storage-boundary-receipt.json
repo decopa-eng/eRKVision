@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "e010601c5770a07e5a1ae67f8142cb89df2b9611",
+  "tree": "51d22611887ba2e9d2a97aafefe25f8d923d26d4",
+  "parents": [
+    "78ca8c20974fbbf6af1c78020144686442270e7e",
+    "5cca092cfa664739fcd4bb71928e7eb9bcd97fc8"
+  ],
+  "workflow": "2ee0574f3666540c9661fe4f0851d04e080fc5a9",
+  "run": 52459107869,
+  "job": 162283413991,
+  "artifact": {
+    "id": 18117154808,
+    "bytes": 6194,
+    "sha256": "e04eaf83feaedb8403ed5da884c72aaadcd3d8e0973ad234315c70a588742f7d",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 3.461
+  },
+  "actual_tasks": [
+    ":downloads:compileDebugKotlin",
+    ":downloads:testDebugUnitTest"
+  ],
+  "build": "SUCCESSFUL in 3m 16s",
+  "scope": "Mounted static restored video/sidecar destination admission; not all fresh writes, finalization, hostile concurrent replacement or installed playback."
+}
