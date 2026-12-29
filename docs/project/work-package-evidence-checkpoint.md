@@ -1,0 +1,31 @@
+# Work-package evidence checkpoint — revision 659
+
+Date: 2026-12-29. Canonical execution plan and feature scope remain controlling. This is a current traceability index, not a new acceptance database. Base main at review ff8359cf307dd31300f772df71d28deaa81ccd65; latest component-qualified cumulative candidate ed4baa682e90c2e93de143ee5fa9d1480c0795a6. No transfer of older installed acceptance to that candidate.
+
+## Verified scope accounting
+
+Compared the 91 distinct feature rows in [current delivery evidence](current-delivery-evidence.md) with the primary ownership rows in [execution plan](execution-plan.md). Exactly 91 assignments, 91 distinct IDs, no omissions or duplicates. Historical evidence class counts below describe the preserved register, NOT current completion, and do not close any whole feature or work package. R is bounded runtime/build in the historic reference, H historical runtime, C component evidence, O open or insufficient specific evidence, OPT optional, DEF deferred. Current scoped evidence is linked separately.
+
+| Package | Area | Primary IDs | R/H/C/O/OPT/DEF | Current software status | Evidence and open boundaries |
+|---|---|---|---|---|---|
+| WP-01 | Video and playback engine | 17 | 2/8/0/7/0/0 | PARTIAL_SOFTWARE | [Initial media admission](evidence/player-start-media-admission-receipt.json); earlier engine, cadence and recovery evidence retained. Installed startup on latest cumulative source, remaining codec/representation and actual output matrix. |
+| WP-02 | Audio and AVR | 13 | 0/3/5/5/0/0 | PARTIAL_SOFTWARE | Audio policy, track, delay and native engine regression evidence in the canonical register. Remaining actual codec/route/AVR output acceptance; physical evidence last. |
+| WP-03 | Resource performance | 4 | 1/0/1/2/0/0 | ACTIVE_SOFTWARE | [Version cancellation](evidence/download-cancel-version-preservation-receipt.json), [inventory barrier](evidence/orphan-sweep-read-barrier-receipt.json), [artwork HTTP](evidence/offline-artwork-http-integrity-receipt.json). Installed transfer/cleanup acceptance, measured resource targets and concurrent storage/queue limits; physical storage and thermal measurements last. |
+| WP-04 | Playback UX | 7 | 1/2/0/4/0/0 | ACTIVE_SOFTWARE | [Known-unreachable metadata](evidence/offline-item-known-unreachable-receipt.json); [partial player-open evidence](evidence/phone-downloaded-offline-player-open-receipt.json). [Offline run 52482382153](https://github.com/decopa-eng/eRKVision/actions/runs/52482382153) TESTING; real playback progress after restart/isolation still open. |
+| WP-05 | Premium UI | 5 | 4/1/0/0/0/0 | PARTIAL_SOFTWARE | Historical branded UI runtime, Turkish resource and accessibility evidence in register. Remaining exact-source phone/TV UX and final owner visual acceptance. |
+| WP-06 | Authorized catalog and source handling | 17 | 2/4/5/5/1/0 | PARTIAL_SOFTWARE | Authorized local/Jellyfin and synthetic TMDB evidence; current-server metadata shortcut. Remaining authorized catalogue/metadata/runtime cases and live credentials/speech; A02 independent providers deferred. |
+| WP-07 | Subtitles and recommendations | 11 | 2/6/2/0/1/0 | PARTIAL_SOFTWARE | Scoped native subtitle/import/PGS, alignment and translation component evidence in register. Remaining subtitle and profile recommendation scope, natural speech/physical acceptance. |
+| WP-08 | Profiles and sync | 10 | 2/6/1/0/1/0 | PARTIAL_SOFTWARE | Five-profile runtime and household regression evidence in register. Remaining integration and real paired LAN/device sync, backup and conflict cases. |
+| WP-09 | Security and update | 6 | 2/0/2/2/0/0 | PARTIAL_SOFTWARE | [Phone upgrade](evidence/credential-cumulative-phone-upgrade-receipt.json), [TV upgrade](evidence/credential-cumulative-tv-upgrade-receipt.json), [rollback journal policy](evidence/backup-journal-exclusion-receipt.json). Remaining exact cumulative security and package acceptance; owner-controlled durable signer, actual migration and release. |
+| WP-10 | Whole-product admission | 0 | 0/0/0/0/0/0 | OPEN | No independent feature ID or final acceptance. Meaningful cumulative phone/TV build and regression, residual field matrix, owner release decision. |
+| DEFERRED | Owner-deferred phone remote | 1 | 0/0/0/0/0/1 | DEFERRED | F-087 fully deferred by A02. No development or acceptance unless owner changes scope. |
+
+Historical totals: R=16, H=30, C=16, O=25, OPT=3, DEF=1. No whole-package software closure inferred; WP-10 unnumbered, F-087 deferred.
+
+## Owner-facing 39-group tracking
+
+The existing aggregate is 19 software groups, 15 field/service groups and 5 final delivery groups, from the earlier owner-facing list. Only group 01 has an explicit software closure in the plan (revision 360 onward, [MPV delayed-end receipt](evidence/delayed-end-mpv-complete-receipt.json)); 38 groups remain without a recorded closure, not 38 bugs. The original full numbered list was not recoverable in the current review; do not invent names or promote groups from isolated passing cases. The primary WP/91-ID mapping above is exact and provides the auditable index for further reconciliation. Prioritize current group 07 download/storage and group 08 playback UX (as recoverable from earlier list), not new group closure. Do not use 1/39 as a development percentage. Field and owner gates stay separate and last; no paid work.
+
+## Next action
+
+Finish current exact-source runtime, use network-wait evidence if failure persists, then address the highest-impact incomplete software requirement. Avoid repeated identical component tests; integrate only at a meaningful boundary. Keep physical and release decisions pending.
