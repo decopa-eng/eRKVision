@@ -19,24 +19,24 @@ jobs:
         run: |
           set -euo pipefail
           mkdir evidence
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52502226291 | jq -e '.id==52502226291 and .head_sha=="914dcf3526fee3fdb4940a027b99a4719c2e81a8" and .path==".github/workflows/sleep-timer-deadline-priority.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
-          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52502226291/artifacts | jq -e 'any(.artifacts[]; .id==18136182856 and .size_in_bytes==9350 and .digest=="sha256:f4cd3d771cb3871745d41c9e8d173b2ff00bd5ba75c5f1602613f26f4f5afb04")' > evidence/predecessor-artifact.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52504748394 | jq -e '.id==52504748394 and .head_sha=="b84dc7c96867bc7615ea27e8de47a7da8ce18e38" and .path==".github/workflows/chapter-timestamp-navigation.yml" and .status=="completed" and .conclusion=="success"' > evidence/predecessor-gate.json
+          timeout 45 gh api repos/decopa-eng/eRKVision/actions/runs/52504748394/artifacts | jq -e 'any(.artifacts[]; .id==18137068352 and .size_in_bytes==6325 and .digest=="sha256:9aa6850c20faf06f2888b76f927775d182b687adfb262dba21dc8ffae2e90c10")' > evidence/predecessor-artifact.json
           git init project
-          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=4 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/chapter-timestamp-navigation
-          test "$(git -C project rev-parse FETCH_HEAD)" = c6fae733360762c78e5d4725e4b1e47f6ff73743
-          git -C project checkout --detach c6fae733360762c78e5d4725e4b1e47f6ff73743
-          test "$(git -C project rev-parse HEAD^{tree})" = 5261cee2a13bea8363c367121e8b4787f62846e3
-          test "$(git -C project rev-parse HEAD^)" = 7a0b83029bf507b389a963ec83da484830b711be
-          test "$(git -C project rev-parse HEAD~2)" = 6d47e86f1da2396adb5c502e1e9e17c73139bc44
-          test "$(git -C project rev-parse HEAD~3)" = 607f977b15e9da58cdee6bbe4830bc2c8948d614
-          test "$(git -C project rev-parse HEAD~3^{tree})" = d7588e07a5752d23c0e1d5b7311793db09c6ee69
-          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 HEAD~3 > evidence/source.txt
-          git -C project diff --name-only HEAD~3 HEAD | LC_ALL=C sort > evidence/paths.txt
+          timeout 240 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C project fetch --depth=3 --no-tags https://github.com/decopa-eng/eRKVision.git refs/heads/development/chapter-duration-admission
+          test "$(git -C project rev-parse FETCH_HEAD)" = 6230b2f6acd83d45a5b3f2cf9675064c8b66e210
+          git -C project checkout --detach 6230b2f6acd83d45a5b3f2cf9675064c8b66e210
+          test "$(git -C project rev-parse HEAD^)" = ddd808e1f7c316248f95fdae20f6b1dab343d705
+          test "$(git -C project rev-parse HEAD~2)" = 4e9d9994b28e8bc172f61d5b42ac01f0ad798fbe
+          test "$(git -C project rev-parse HEAD~2^{tree})" = d6206ce99a177aa9ecfdcee668c6e6c226374ded
+          git -C project rev-parse HEAD HEAD^{tree} HEAD^ HEAD~2 > evidence/source.txt
+          git -C project diff --name-only HEAD~2 HEAD | LC_ALL=C sort > evidence/paths.txt
           printf '%s\n' 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigation.kt' 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigationTest.kt' 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt' | LC_ALL=C sort > expected.txt
           diff -u expected.txt evidence/paths.txt
-          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigation.kt')" = 0c7a24d1e1acdef7c8c9a9a29def764ad3fc8641
-          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigationTest.kt')" = 184d522442477d2fdae3a2da16dba7e0b5b54463
-          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = 600e9474ccd6ea22486af2e64389fa834d6af800
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/main/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigation.kt')" = ae4c85343b7c9ff27c0aa717a9265463d612a0db
+          test "$(git -C project hash-object 'upstream/ephyra/domain/src/test/kotlin/dev/jdtech/jellyfin/domain/playback/rule/ChapterNavigationTest.kt')" = e3b27906d1834571afdc71d1e25abb0228f91c6a
+          test "$(git -C project hash-object 'upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt')" = 636f2f8387af4a83f5920d68eb8f74a0c49b551a
+          wc -l < project/upstream/ephyra/player/local/src/main/java/dev/jdtech/jellyfin/player/local/presentation/PlayerViewModel.kt > evidence/player-lines.txt
+          test "$(cat evidence/player-lines.txt)" -le 2424
       - name: Restore dependency cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -52,22 +52,22 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           ./gradlew --no-daemon --max-workers=2 --console=plain :domain:test --tests dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigationTest :player:local:compileDebugKotlin 2>&1 | tee ../../../evidence/regression.txt
           git diff --exit-code
-      - name: Require exact nine passing chapter cases and actual compile
+      - name: Require exact twelve passing chapter cases and actual compile
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import pathlib,json,xml.etree.ElementTree as ET
-          expected=set(["selection requires matching item and actual marker","exact chapter start belongs to that chapter","next before first marker seeks first marker","previous restarts current only beyond five seconds","last and empty navigation retain bounded behavior","out of order chapter timestamps retain original server indices","negative markers never become navigation targets","duplicate timestamps do not trap navigation at the same chapter time","previous threshold does not overflow at large chapter starts"])
+          expected=set(["selection requires matching item and actual marker","exact chapter start belongs to that chapter","next before first marker seeks first marker","previous restarts current only beyond five seconds","last and empty navigation retain bounded behavior","out of order chapter timestamps retain original server indices","negative markers never become navigation targets","duplicate timestamps do not trap navigation at the same chapter time","previous threshold does not overflow at large chapter starts","known duration excludes end and beyond end markers without renumbering","no playable marker in a known empty or malformed interval","direct start admission preserves unknown duration and rejects known end"])
           root=pathlib.Path("project/upstream/ephyra/domain/build/test-results/test")
           cases=[c for f in root.glob("TEST-*.xml") for c in ET.parse(f).getroot().findall("testcase")]
-          assert len(cases)==9
+          assert len(cases)==12
           assert {c.attrib["name"].removesuffix("()") for c in cases}==expected
           assert all(c.attrib["classname"]=="dev.jdtech.jellyfin.domain.playback.rule.ChapterNavigationTest" and not any(c.find(k) is not None for k in ("failure","error","skipped")) for c in cases)
           log=pathlib.Path("evidence/regression.txt").read_text()
           assert "BUILD SUCCESSFUL" in log
           for task in (":domain:compileKotlin",":domain:test",":player:local:compileDebugKotlin"):
               assert any(line.strip()=="> Task "+task for line in log.splitlines()),task
-          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"c6fae733360762c78e5d4725e4b1e47f6ff73743","cases":9,"failures":0,"errors":0,"skips":0,"limits":"Chronological nonnegative chapter navigation retaining original indices and actual player compilation; not installed chapter UI or malformed duration admission."},indent=2)+"\n")
+          pathlib.Path("evidence/regression.json").write_text(json.dumps({"source":"6230b2f6acd83d45a5b3f2cf9675064c8b66e210","cases":12,"failures":0,"errors":0,"skips":0,"limits":"Chronological chapter navigation and direct seek admission inside known duration; original indices and unknown-duration behavior retained. Actual local player compile, not installed UI."},indent=2)+"\n")
           PY
       - name: Preserve raw evidence
         if: always()
