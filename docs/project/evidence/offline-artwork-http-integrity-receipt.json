@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-29",
+  "features": [
+    "F-077",
+    "F-078"
+  ],
+  "status": "SOFTWARE_QUALIFIED",
+  "source": "53e8b842ca46384faf28382ae5918d4df60027ee",
+  "tree": "e140233da59b468d68127540dabfc7b5bcf7a454",
+  "parents": [
+    "82a93560b36dfbbea1140c864ebfabb5609fbadb",
+    "92905691f4a9e4897c09199626dcca1071729323"
+  ],
+  "workflow": "cb9dd24a720de4f85a351f3aca7af5ac4ab689ae",
+  "run": 52469894835,
+  "job": 162318739867,
+  "artifact": {
+    "id": 18123855973,
+    "bytes": 5767,
+    "sha256": "ec60119c17aedc8dca625491fe920f938520c170d85b2ed36584679ec4275043",
+    "unique_entries": 9,
+    "crc_valid": true
+  },
+  "raw_xml": {
+    "cases": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 1.689
+  },
+  "build": "SUCCESSFUL in 3m 12s",
+  "actual_tasks": [
+    ":downloads:compileDebugKotlin",
+    ":downloads:testDebugUnitTest"
+  ],
+  "scope": "Synthetic OkHttp HTTP status admission and static file integrity, not live transport, decode, resource measurement, installed UI or concurrent race immunity."
+}
